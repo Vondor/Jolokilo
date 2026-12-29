@@ -5,9 +5,9 @@
 
     python3 tools/check_test_build.py new.apk before.apk certificate.sha256
 
-Both have the same app id and are signed with the expected certificate only,
-never with a debug key, and the version code of the new one is higher. Needs
-aapt2 and apksigner from the Android build tools. What the APK asks Android for
+Both have the app id of the test build and are signed with the expected
+certificate only, never with a debug key. The new one has the name of the test
+build and a higher version code. Needs aapt2 and apksigner from the Android build tools. What the APK asks Android for
 is checked by check_apk.py. Never prints anything about the certificate.
 """
 
@@ -17,6 +17,10 @@ import sys
 from pathlib import Path
 
 from check_apk import find_aapt2
+
+# Set by tools/test-build/. The store version has neither.
+APP_ID = "io.github.vondor.jolokilo.test"
+NAME = "Jolokilo Test"
 
 
 def signature_problems(certificates, expected):
@@ -38,10 +42,18 @@ def package(badging):
     return found[1], int(found[2]), found[3]
 
 
+def name_problems(badging):
+    """The name under the icon, in every language."""
+    names = set(re.findall(r"^application-label[^:]*:'(.*)'$", badging, re.M))
+    if names != {NAME}:
+        yield f"the name of the app is {sorted(names)}, not {NAME}"
+
+
 def update_problems(new, before):
     """Reasons why Android would not take `new` as an update of `before`."""
-    if new[0] != before[0]:
-        yield f"the app id is {new[0]}, before it was {before[0]}"
+    for which, app_id in (("new", new[0]), ("before", before[0])):
+        if app_id != APP_ID:
+            yield f"the app id of the {which} build is {app_id}, not {APP_ID}"
     if new[1] <= before[1]:
         yield f"the version code {new[1]} is not higher than {before[1]}"
     if not new[2].endswith("-test"):
@@ -64,8 +76,10 @@ def main():
     for apk in apks:
         certificates = run(aapt2.with_name("apksigner"), "verify", "--print-certs", apk)
         problems += [f"{apk} {it}" for it in signature_problems(certificates, expected)]
-    new, before = (package(run(aapt2, "dump", "badging", apk)) for apk in apks)
+    badgings = [run(aapt2, "dump", "badging", apk) for apk in apks]
+    new, before = map(package, badgings)
     print(f"new: {new}\nbefore: {before}")
+    problems += name_problems(badgings[0])
     problems += update_problems(new, before)
     for problem in problems:
         print(f"PROBLEM  {problem}")

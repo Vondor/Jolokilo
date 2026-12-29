@@ -293,7 +293,7 @@ This comes before the backup so that nobody trains for weeks without a way to sa
 Files: `.github/workflows/`, `android/`, `README.md`.
 
 - [ ] A test build is made after a merge that changes the app, or by hand, only from `main` (D-037), and always signed with the **same** test key; otherwise Android refuses the update and the data on the phone would be lost. The key is not in the repository and not readable for pull requests from others.
-- [ ] The test app has the same id as the later release (D-037) and says "test" in its version. The release has another key, so moving over goes through the backup of M3.
+- [ ] The test app has its own id `io.github.vondor.jolokilo.test` and its own name ("Jolokilo Test"), so it can stand beside the later release (D-037), and says "test" in its version. Moving over goes through the backup of M3.
 - [ ] A newer test build installed over an older one keeps all data, checked on an emulator with a filled database.
 - [ ] From the first build that a person really uses, **every** database change is a migration with a copy and a test, although the stage is still Alpha.
 - [ ] Tester round 1 is passed and the open points are issues. The phone list of section 8 is handed over.

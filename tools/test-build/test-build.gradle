@@ -1,0 +1,21 @@
+// SPDX-FileCopyrightText: 2026 Jolokilo contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Makes the release build a test build: an app id of its own, ending in
+// ".test", and the name "Jolokilo Test" (AndroidManifest.xml beside this
+// file), so that it can stand on a phone beside the app from the store
+// (docs/TEST_BUILD.md, D-037).
+//
+// Only test-build.yml switches it on: it copies both files into Gradle's
+// folder init.d, which Gradle applies to every build on that computer. Kept
+// out of android/, so no other build can become a test build by mistake, and
+// the build before gets the same id even if its commit knows nothing of this.
+
+def manifestOfTheTestBuild = new File(initscript.sourceFile.parentFile, 'AndroidManifest.xml')
+
+allprojects {
+    plugins.withId('com.android.application') {
+        android.buildTypes.getByName('release').applicationIdSuffix = '.test'
+        android.sourceSets.getByName('release').manifest.srcFile(manifestOfTheTestBuild)
+    }
+}

@@ -14,12 +14,11 @@ purpose changes the expectation here, too.
 
 import re
 import sqlite3
-import subprocess
 import sys
 import time
 
 from check_on_emulator import adb, is_shown, shell, wait_for
-from emulator_database import DatabaseCheck
+from emulator_database import DatabaseCheck, become_root
 
 NOW = 1_798_500_000_000
 DAY = "2026-12-29"
@@ -103,20 +102,6 @@ def losses(before, after):
                 yield f"{place}: {column} was {value!r}, now {after[place][column]!r}"
 
 
-def become_root():
-    """adb starts again on the phone for this, and often fails while it does."""
-    for _ in range(20):
-        try:
-            adb("root", timeout=20)
-            adb("wait-for-device", timeout=20)
-            if shell("id -u", timeout=20).strip() == "0":
-                return
-        except subprocess.SubprocessError:
-            pass
-        time.sleep(3)
-    sys.exit("FAILED  adb does not become root")
-
-
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
@@ -138,7 +123,7 @@ def main():
         # Flutter's first frame and the database.
         time.sleep(10)
 
-    become_root()
+    become_root(adb)
     database = DatabaseCheck(adb, app_id, start)
     old_code = version()
     start()

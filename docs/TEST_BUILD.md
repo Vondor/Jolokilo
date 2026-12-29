@@ -1,6 +1,6 @@
 # The test build: Jolokilo on your phone
 
-After every merge that changes the app, GitHub builds a test version by itself. It is kept for 14 days. This page says how it gets onto a phone from a Linux computer, how to update it, and what to try first.
+After every merge that changes the app, GitHub builds a test version by itself. On the phone it is called **Jolokilo Test**. It is kept for 14 days. This page says how it gets onto a phone from a Linux computer, how to update it, and what to try first.
 
 **Please read this first:** if you remove the app from the phone, **your training is gone with it**. Before you remove it, save it: More → My data → Save as a file. The app can't read that file back in yet (that comes with M3), but you then still have everything you logged.
 
@@ -12,14 +12,15 @@ After every merge that changes the app, GitHub builds a test version by itself. 
 
 ## Put the app on the phone, and update it later
 
-The same four commands every time:
+The same three commands every time:
 
 ```sh
-rm -f ~/jolokilo-test/*.apk
 run=$(gh run list -R Vondor/Jolokilo -w test-build.yml -b main -s success -L 20 --json databaseId,event -q 'map(select(.event != "pull_request"))[0].databaseId')
-gh run download "$run" -R Vondor/Jolokilo -n jolokilo-test-build -D ~/jolokilo-test
-adb push ~/jolokilo-test/jolokilo-test-*.apk /sdcard/Download/
+gh run download "$run" -R Vondor/Jolokilo -n jolokilo-test-build -D ~/jolokilo-test/"$run"
+adb push ~/jolokilo-test/"$run"/*.apk /sdcard/Download/
 ```
+
+Every version gets a folder of its own on the computer, named after the run that made it.
 
 Then on the phone:
 
@@ -29,15 +30,20 @@ Then on the phone:
 
 The file goes into the Download folder instead of straight into the phone (`adb install`), because some phones allow that only with an account of their maker.
 
-You can switch "USB debugging" off again afterwards. Which build you have is written in the phone's settings under Apps → Jolokilo, for example `0.261229.19-test`.
+You can switch "USB debugging" off again afterwards. Which build you have is written in the phone's settings under Apps → Jolokilo Test, for example `0.261229.19-test`.
 
 ## If something does not work
 
 | What you see | What to do |
 |---|---|
-| `no artifact matches any of the names` or `no valid artifacts found` | There is no test key yet (see below), or the newest build is older than 14 days. Make a new one: `gh workflow run test-build.yml -R Vondor/Jolokilo --ref main`, and try again after about 15 minutes. |
+| `no artifact matches any of the names` or `no valid artifacts found` | The newest build is older than 14 days. Make a new one: `gh workflow run test-build.yml -R Vondor/Jolokilo --ref main`, and try again after about 15 minutes. |
+| `file exists` | You already have the newest build on the computer. Go on with the third command. |
 | `no devices/emulators found` or `unauthorized` | Look at the phone: it waits for your OK. Otherwise unplug the cable and plug it in again. |
 | The phone says the app was not installed | The app on the phone was signed with another key, or it is newer. **Don't remove it before you have saved your training as a file.** |
+
+## Later: the version from the store
+
+The store version is an app of its own, called Jolokilo, and can stand on the phone beside Jolokilo Test. It doesn't see what the test build has stored. The training moves over with a backup: save it in Jolokilo Test, read it in in Jolokilo. That comes with M3; until then keep Jolokilo Test.
 
 ## What to try first (tester round 1)
 
@@ -59,28 +65,25 @@ Fifteen points, in this order. If something is wrong or feels odd, write down th
 14. **Light, dark, language.** Try both looks and all three languages under More → Settings. Is any text cut off or hard to read?
 15. **Save as a file.** More → My data → "Save as a file". Afterwards, install the next test build over this one and check that your workouts are still there.
 
-## Once: store the test key
+## The test key, for the record
 
-Android takes an update only if it is signed with the same key as the app on the phone. The maintainer makes this key himself. Nobody else needs it, and it never goes into the repository, an issue or a chat.
+Android takes an update only if it is signed with the same key as the app on the phone. The maintainer made this key himself and stored it on 2026-12-29 as two secrets of the repository; nothing is left to do. It never goes into the repository, an issue or a chat. This is how it was made:
 
 ```sh
 keytool -genkeypair -storetype PKCS12 -keystore jolokilo-test.p12 -alias jolokilo-test -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Jolokilo test build"
 base64 -w0 jolokilo-test.p12 | gh secret set JOLOKILO_TEST_KEYSTORE_BASE64 -R Vondor/Jolokilo
 gh secret set JOLOKILO_TEST_KEYSTORE_PASSWORD -R Vondor/Jolokilo
-gh workflow run test-build.yml -R Vondor/Jolokilo --ref main
 ```
 
-`keytool` comes with Java (`sudo apt install default-jre-headless`). It asks for a new password; the third command asks for the same one again. The last command makes the first build.
-
-**Keep `jolokilo-test.p12` and the password in a safe place.** If they are lost, no later build can update the app on the phone. The key is only for test builds; the release in the store gets another one.
+**Keep `jolokilo-test.p12` and the password in a safe place.** If they are lost, no later build can update the app on the phone. The release in the store gets another key.
 
 ## How it works, for developers
 
 [`test-build.yml`](../.github/workflows/test-build.yml) runs only for commits on `main`, never for a pull request:
 
-1. It builds the app twice: as it is now, and as it was one merge earlier. Android's version code is the date and the counter of the build version (`tools/version-code.sh`), so it rises with every merge.
+1. It builds the app twice: as it is now, and as it was one merge earlier. Android's version code is the date and the counter of the build version (`tools/version-code.sh`), so it rises with every merge. Both get the id `io.github.vondor.jolokilo.test` and the name "Jolokilo Test" from `tools/test-build/`, which this workflow alone puts into Gradle's folder `init.d`; every other build stays `io.github.vondor.jolokilo`.
 2. A separate job signs both with the test key. It builds nothing, and it is the only one that gets the key.
-3. `tools/check_apk.py` and `tools/check_test_build.py` look into the file: permissions, backup, the right key, no debug key, a higher version code.
+3. `tools/check_apk.py` and `tools/check_test_build.py` look into the file: permissions, backup, the right key, no debug key, the id and name of the test build, a higher version code.
 4. `tools/check_update.py` installs the earlier build on an emulator, fills it with a made-up plan and workouts, installs the new one over it and compares every row.
 5. Only if all of that passed is there a build for phones, `jolokilo-test-build`. What the other artifacts hold (`not-for-phones-…`) is unchecked and gone after a day.
 

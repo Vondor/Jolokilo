@@ -65,6 +65,19 @@ jobs:
         with:
           ref: ${{ matrix.commit }}
           persist-credentials: false
+      # From the commit of this run, not from the one that is built, so that
+      # both builds get the same id and name.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: this-run
+          sparse-checkout: tools/test-build
+          persist-credentials: false
+      - name: Switch on the id and the name of the test build
+        run: |
+          init="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init"
+          mv this-run/tools/test-build/* "$init"
+          rm -rf this-run
       - run: sh tools/ci-install-flutter.sh
       - run: flutter pub get --enforce-lockfile
       - name: Build the APK
@@ -133,7 +146,7 @@ jobs:
           path: apks
       - name: No internet, no Android backup, right Android versions
         run: python3 tools/check_apk.py apks/new.apk
-      - name: Right key, no debug key, higher version code
+      - name: Right key, no debug key, own id and name, higher version code
         run: python3 tools/check_test_build.py apks/new.apk apks/before.apk apks/certificate.sha256
       - run: sh tools/ci-start-emulator.sh "system-images;android-36;google_apis;x86_64" 4096
       - name: The new build goes over the one before, and a stored workout stays

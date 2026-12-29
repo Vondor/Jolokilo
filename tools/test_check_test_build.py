@@ -35,17 +35,31 @@ class Signature(unittest.TestCase):
         self.assertIn("is signed with a debug key", self.problems(text))
 
 
+class Name(unittest.TestCase):
+    def test_only_the_test_name_passes_in_every_language(self):
+        good = "application-label:'Jolokilo Test'\napplication-label-de:'Jolokilo Test'\n"
+        self.assertEqual(list(c.name_problems(good)), [])
+        self.assertEqual(len(list(c.name_problems(good + "application-label-pl:'Jolokilo'\n"))), 1)
+        self.assertEqual(len(list(c.name_problems(""))), 1)
+
+
 class Update(unittest.TestCase):
-    before = ("org.example.app", 261229003, "0.261229.3-test")
+    before = (c.APP_ID, 261229003, "0.261229.3-test")
 
     def test_a_later_build_passes(self):
-        new = ("org.example.app", 261229004, "0.261229.4-test")
+        new = (c.APP_ID, 261229004, "0.261229.4-test")
         self.assertEqual(list(c.update_problems(new, self.before)), [])
 
-    def test_the_same_code_another_id_or_no_mark_fails(self):
+    def test_the_same_code_or_no_mark_fails(self):
         self.assertEqual(len(list(c.update_problems(self.before, self.before))), 1)
-        new = ("org.example.other", 261229004, "0.261229.4")
-        self.assertEqual(len(list(c.update_problems(new, self.before))), 2)
+        new = (c.APP_ID, 261229004, "0.261229.4")
+        self.assertEqual(len(list(c.update_problems(new, self.before))), 1)
+
+    def test_the_id_of_the_store_version_fails_also_if_both_have_it(self):
+        store = c.APP_ID.removesuffix(".test")
+        new = (store, 261229004, "0.261229.4-test")
+        self.assertEqual(len(list(c.update_problems(new, self.before))), 1)
+        self.assertEqual(len(list(c.update_problems(new, (store, *self.before[1:])))), 2)
 
     def test_the_package_line_is_read(self):
         line = "package: name='org.example.app' versionCode='7' versionName='0.1.2-test' x='1'\n"

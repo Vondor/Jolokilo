@@ -24,7 +24,8 @@ android {
     defaultConfig {
         // The one place that sets the app's id. It is final from the first
         // store release on (docs/DECISIONS.md, Q-013); the checks in tools/
-        // read it from the finished APK.
+        // read it from the finished APK. The test build for phones adds
+        // ".test" (tools/test-build/, D-037).
         applicationId = "io.github.vondor.jolokilo"
         minSdk = 24 // Android 7.0
         targetSdk = 36
