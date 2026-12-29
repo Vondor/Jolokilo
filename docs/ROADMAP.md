@@ -9,7 +9,7 @@ Milestones for building the app are added only after the maintainer has approved
 
 ## M0: project setup
 
-- M0.1 Rules and docs filled from the template (`AGENTS.md`, `docs/`). Status: in review. PR: #1
+- M0.1 Rules and docs filled from the template (`AGENTS.md`, `docs/`). Status: done. PR: #1
 
 - M0.2 CI runs the product's formatter, linter and tests; the first source file also brings `LICENSES/GPL-3.0-or-later.txt` (REUSE rejects an unused licence text). Status: waits for Q-003. PR: -
 
@@ -17,9 +17,9 @@ Milestones for building the app are added only after the maintainer has approved
 
 ## M1: what we build
 
-- M1.1 Product description ([`SCOPE.md`](SCOPE.md)) approved by the maintainer. Status: open. PR: #1 (draft)
+- M1.1 Product description ([`SCOPE.md`](SCOPE.md)) approved by the maintainer. Status: open. PR: #1 (draft), #3
 
-- M1.2 Open questions Q-001 to Q-007 answered. Status: open. PR: -
+- M1.2 Open questions Q-001 to Q-008 answered. Status: open. PR: -
 
 - M1.3 Pictures of two sample exercises (bench press and one more) in the pictogram style. Status: open. PR: -
 

@@ -11,6 +11,14 @@ This is the draft product description. It waits for the maintainer's approval; p
 - Every plan shows which muscles it trains and how often, on a body picture (counting: Q-007).
 - Deleting is kept apart from harmless actions and can be undone.
 
+## Muscle balance
+
+- One folder is one split, for example push, pull and legs. The user marks the folder they are training now.
+- **Planned:** a body picture for that folder shows whether the split is balanced. It assumes each plan once a week; the user can change that per plan.
+- **Really trained:** the same picture for the last 7 or 14 days counts every logged set, whichever plan or folder it came from.
+- A single plan only shows which muscles it trains, without "missing" or "too much".
+- Limits for "a little", "enough", "a lot" and "maybe too much": Q-008, with the studies in [`RESEARCH.md`](RESEARCH.md).
+
 ## Training
 
 - A workout shows the exercise, its picture, the sets and last time's values, all clearly labelled.
