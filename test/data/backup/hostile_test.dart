@@ -112,6 +112,20 @@ void main() {
         .state;
   }
 
+  test('the checksum is the usual one', () {
+    // What gzip writes at its end is the same sum, made by somebody else.
+    final all = good.sublist(0, good.length - 9);
+    final zipped = Uint8List.fromList(gzip.encode(all));
+    final sum = ByteData.sublistView(
+      zipped,
+      zipped.length - 8,
+    ).getUint32(0, Endian.little);
+    expect(
+      latin1.decode(good.sublist(good.length - 9)),
+      '${sum.toRadixString(16).padLeft(8, '0')}\n',
+    );
+  });
+
   test('the good one is good', () async {
     place.files['copy.jolokilo'] = await wrapped(inside);
     await backups.discard(await backups.prepare(place, 'copy.jolokilo'));

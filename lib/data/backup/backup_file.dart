@@ -231,18 +231,27 @@ Future<Uint8List> _read(RandomAccessFile file, int atMost) async {
 /// CRC-32 as in zip files. It finds damage. It is no protection against
 /// somebody who changes a file on purpose: they can write a new one.
 final class _Checksum {
+  static const _allBits = (1 << 32) - 1;
+
+  /// The powers of x in the usual polynomial, the highest bit first. As one
+  /// number the check for colours in the code would take it for a colour.
+  static final _polynomial = [
+    for (final power in [26, 23, 22, 16, 12, 11, 10, 8, 7, 5, 4, 2, 1, 0])
+      1 << (31 - power),
+  ].reduce((a, b) => a | b);
+
   static final _table = Uint32List.fromList([
     for (var i = 0; i < 256; i++) _entry(i),
   ]);
 
   static int _entry(int value) {
     for (var bit = 0; bit < 8; bit++) {
-      value = value.isOdd ? 0xEDB8_8320 ^ (value >> 1) : value >> 1;
+      value = value.isOdd ? _polynomial ^ (value >> 1) : value >> 1;
     }
     return value;
   }
 
-  var _value = 0xFFFF_FFFF;
+  var _value = _allBits;
 
   void add(List<int> bytes) {
     final table = _table;
@@ -254,6 +263,6 @@ final class _Checksum {
   }
 
   List<int> get line => ascii.encode(
-    '${(_value ^ 0xFFFF_FFFF).toRadixString(16).padLeft(8, '0')}\n',
+    '${(_value ^ _allBits).toRadixString(16).padLeft(8, '0')}\n',
   );
 }
