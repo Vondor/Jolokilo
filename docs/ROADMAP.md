@@ -34,7 +34,7 @@ The steps and criteria of M2 and the later milestones M3 to M9 are in [`BUILD_PL
 
 - M2.3 Theme, shared parts, four tabs, languages, settings page. Status: open. PR: -
 
-- M2.4 Body picture and movement pictures as reusable parts. Status: open. PR: -
+- M2.4 Body picture and movement pictures as reusable parts. Status: in review. PR: #28
 
 - M2.5 Exercise list as data, with muscles and three languages. Status: open. PR: -
 

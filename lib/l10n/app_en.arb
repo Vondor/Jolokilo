@@ -17,5 +17,51 @@
   "databaseDamagedText": "The file with your training can’t be read. Jolokilo has not changed it. Restart your phone and try again. If this message comes back, please write to us: github.com/Vondor/Jolokilo. Please don’t delete the app, or the file goes with it.",
   "@databaseTryAgain": {
     "description": "This text and the ones starting with 'database': the page that is shown instead of the app when the stored training can't be opened."
+  },
+
+  "@@x-pictures": "Body and movement pictures (lib/pictures)",
+  "pictureMuscleUpperBack": "Upper back",
+  "pictureMuscleFrontShoulders": "Front shoulders",
+  "pictureMuscleSideShoulders": "Side shoulders",
+  "pictureMuscleRearShoulders": "Rear shoulders",
+  "pictureMuscleChest": "Chest",
+  "pictureMuscleBiceps": "Biceps",
+  "pictureMuscleTriceps": "Triceps",
+  "pictureMuscleForearms": "Forearms",
+  "pictureMuscleAbs": "Abs",
+  "pictureMuscleSideAbs": "Side abs",
+  "pictureMuscleLats": "Lats",
+  "pictureMuscleLowerBack": "Lower back",
+  "pictureMuscleGlutes": "Glutes",
+  "pictureMuscleFrontThighs": "Front thighs",
+  "pictureMuscleBackThighs": "Back thighs",
+  "pictureMuscleInnerThighs": "Inner thighs",
+  "pictureMuscleCalves": "Calves",
+  "pictureMarkMain": "Main",
+  "pictureMarkHelping": "Helping",
+  "pictureMarkLight": "Light",
+  "pictureMarkNotTrained": "Not trained",
+  "pictureMarkLittle": "A little",
+  "pictureMarkEnough": "Enough",
+  "pictureMarkLot": "A lot",
+  "pictureMarkMaybeTooMuch": "Maybe too much",
+  "pictureBody": "Body from the front and the back. {marks}",
+  "@pictureBody": {
+    "description": "Read aloud. marks is a list such as: Main: Chest, Triceps. Helping: Forearms.",
+    "placeholders": {
+      "marks": {
+        "type": "String"
+      }
+    }
+  },
+  "pictureBodyNoMark": "No muscle is marked.",
+  "pictureMovement": "{exercise}: the movement in two steps",
+  "@pictureMovement": {
+    "description": "Read aloud.",
+    "placeholders": {
+      "exercise": {
+        "type": "String"
+      }
+    }
   }
 }

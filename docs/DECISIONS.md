@@ -33,7 +33,7 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | D-024 | Reserved | for M2.1 | |
 | D-025 | Decided | **How the database is kept safe**, within D-017; decided by Claude (claude-opus-5-6), 2026-12-29. (1) All missing migrations of an update run in one transaction after one copy, so the file has either the old or the newest layout. (2) The file is checked before anything opens it for writing, because Android deletes a database it finds damaged. (3) Only the app itself creates or updates the database; a part beside it, such as a notification, asks to open the app first. (4) Exercises and body parts of the app use their permanent key as id instead of a random one. (5) Sets have a place in their exercise that is taken only once, so a set logged from two sides is stored once. (6) Muscles are stored by name without a fixed list in the file, so a new area needs no migration. | [`DATA_FORMAT.md`](DATA_FORMAT.md) |
 | D-026 | Reserved | for M2.3 | |
-| D-027 | Reserved | for M2.4 | |
+| D-027 | Decided | **Pictures are drawn by the app from numbers.** The drawings are lists of points in `tools/pictures/`; `tools/convert_pictures.py` turns them into Dart data, so the app needs no picture files and no package for them. A tap that misses a muscle finds the nearest one within half a fingertip (24 pixels), because many muscles are smaller than a finger. The shins are drawn but not counted: a tap on them does nothing. Decided by Claude (claude-opus-5-6). | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | D-028 | Reserved | for M2.5 | |
 | D-029 | Reserved | for M2.6 | |
 | D-030 | Reserved | for M2.7 | |
