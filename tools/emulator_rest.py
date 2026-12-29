@@ -135,26 +135,32 @@ class RestCheck:
         self.expect_shown([COUNTDOWN], f"a rest of {seconds} s starts")
         return ends
 
+    def keep_processor_on(self):
+        """A stopped processor gives adb no answer. Android's own sleep is not
+        touched by this, nor are the alarms."""
+        self.shell("echo jolokilo > /sys/power/wake_lock")
+
     def allow_sleep(self):
         """A phone with an alarm in the next hour does not fall into deep sleep
-        by itself. Here it does until one second before, the hardest case. The
-        processor stays on: without it adb gets no answer."""
-        self.shell("echo jolokilo > /sys/power/wake_lock; dumpsys battery unplug")
-        self.shell("dumpsys deviceidle enable")
+        by itself, and one that sleeps wakes up some minutes before. Here it
+        sleeps until the alarm itself, the hardest case."""
+        self.shell("dumpsys battery unplug; dumpsys deviceidle enable")
         self.shell("settings put global device_idle_constants min_time_to_alarm=1000")
         if self.api >= 31:
             self.shell("device_config put device_idle min_time_to_alarm 1000")
+            self.shell("device_config put alarm_manager min_device_idle_fuzz 0")
+            self.shell("device_config put alarm_manager max_device_idle_fuzz 0")
         time.sleep(2)
 
     def fall_asleep(self):
-        said = self.shell("dumpsys deviceidle force-idle").strip()
-        self.expect_asleep(said)
-
-    def expect_asleep(self, said=""):
-        state = self.shell("dumpsys deviceidle get deep").strip()
-        if state != "IDLE":
-            print(self.shell("dumpsys deviceidle | grep -iE 'min_time|mState|mScreen|mCharg'; true"))
-            self.fail(f"the phone does not sleep: {state}. {said}")
+        for _ in range(5):
+            said = self.shell("dumpsys deviceidle force-idle").strip()
+            state = self.shell("dumpsys deviceidle get deep").strip()
+            if state == "IDLE":
+                return
+        print(self.shell("dumpsys deviceidle | grep -iE 'min_time|mState|mScreen|mCharg'; true"))
+        print(self.shell("dumpsys alarm | grep -iE 'fuzz|idle' | head -n 30; true"))
+        self.fail(f"the phone does not sleep: {state}. {said}")
 
     def leave(self):
         """The screen goes off, and Android ends the app."""
@@ -167,7 +173,6 @@ class RestCheck:
 
     def end_sleep(self):
         self.shell("dumpsys deviceidle unforce; dumpsys battery reset")
-        self.shell("echo jolokilo > /sys/power/wake_unlock")
 
     def wait_until(self, moment):
         while self.now() < moment:
@@ -178,8 +183,8 @@ class RestCheck:
         ends = self.begin(minutes * 60 + 20)
         self.leave()
         self.fall_asleep()
-        self.wait_until(ends - 6000)
-        self.expect_asleep()
+        self.wait_until(ends - 8000)
+        self.fall_asleep()
         self.wait_until(ends + 4000)
         self.expect_shown([OVER], f"after {minutes} min, screen off, asleep, app ended")
         late = self.late(ends)
@@ -298,6 +303,7 @@ class RestCheck:
             time.sleep(3)
         self.adb("root")
         self.adb("wait-for-device")
+        self.keep_processor_on()
         left = (ends - self.now()) // 1000
         print(f"the phone has started again, {left} s before the end")
         if left > 60:
@@ -308,6 +314,7 @@ class RestCheck:
             self.fail(f"after a restart the signal came {self.late(ends)} ms late")
 
     def run(self):
+        self.keep_processor_on()
         if self.api >= 33:
             self.shell(f"pm grant {self.app_id} android.permission.POST_NOTIFICATIONS")
         if self.api >= 31:
