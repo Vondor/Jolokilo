@@ -124,7 +124,10 @@ def name_licence(text):
 def read_allowlist(third_party):
     section = third_party.split("## Licence allowlist", 1)[1].split("\n## ", 1)[0]
     line = next(line for line in section.splitlines() if line.strip())
-    names = re.findall(r"[A-Za-z]+[A-Za-z0-9.-]*[A-Za-z0-9]", line.split(". (")[0])
+    # Whole entries: "GPL-2.0-only WITH ..." must not allow plain GPL-2.0-only.
+    names = [" ".join(name.split()) for name in line.split(". (")[0].rstrip(". ").split(",")]
+    if not all(re.fullmatch(r"[A-Za-z0-9.-]+( WITH [A-Za-z0-9.-]+)?", name) for name in names):
+        sys.exit(f"An entry of the allowlist in docs/THIRD_PARTY.md is no licence: {names}")
     if len(names) < 5:
         sys.exit("The allowlist in docs/THIRD_PARTY.md cannot be read.")
     return set(names)
@@ -178,9 +181,9 @@ def android_licences(listing):
 
 
 def direct_problems(pubspec, third_party):
-    """Direct packages without an exact version or without a row in the docs."""
+    """Direct packages and overrides without an exact version or a row in the docs."""
     for section in re.findall(
-        r"^(?:dev_)?dependencies:\n((?:[ #].*\n|\n)*)", pubspec, re.MULTILINE
+        r"^(?:(?:dev_)?dependencies|dependency_overrides):\n((?:[ #].*\n|\n)*)", pubspec, re.MULTILINE
     ):
         entries = re.findall(
             r"^  (\w+):[ ]*(.*)\n(?:    (.*)\n)?", section, re.MULTILINE

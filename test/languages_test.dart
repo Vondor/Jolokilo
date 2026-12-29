@@ -29,4 +29,25 @@ void main() {
       expect(texts.values, everyElement(isNotEmpty));
     });
   }
+
+  for (final language in ['de', 'en', 'pl']) {
+    test('every text in $language stands in the block of its area', () {
+      final all = jsonDecode(
+        File('lib/l10n/app_$language.arb').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      String? area;
+      for (final key in all.keys) {
+        if (key.startsWith('@@x-') && key.endsWith('-end')) {
+          expect(key, '@@x-$area-end');
+          area = null;
+        } else if (key.startsWith('@@x-')) {
+          expect(area, isNull, reason: 'the block $area has no end');
+          area = key.substring(4);
+        } else if (key != '@@locale') {
+          expect(area, isNotNull, reason: '$key stands between two blocks');
+          expect(key, matches('^@?$area[A-Z]'), reason: 'wrong block or name');
+        }
+      }
+    });
+  }
 }
