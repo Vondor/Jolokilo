@@ -47,7 +47,7 @@ Sources behind the colours of the body picture and the progress check (Q-007, Q-
 ## Limits of this evidence
 
 - Most people studied were young men; one meta-analysis counts 79 % men [2]. Women, older people and beginners are studied less.
-- The studies measure muscle growth and strength, not joints, tendons or injuries.
+- Almost all of the studies measure muscle growth and strength. Only [10] looks at a joint, and none counts tendon problems or injuries.
 - Not read yet, because the pages could not be opened: Bell et al., [Overreaching and overtraining in strength sports and resistance training: A scoping review](https://www.tandfonline.com/doi/abs/10.1080/02640414.2020.1763077), Journal of Sports Sciences 2020, and the journal version of [7].
 - The app cannot see how hard a light set was, because it does not ask. Easy light sets are therefore counted too generously.
 
