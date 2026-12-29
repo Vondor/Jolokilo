@@ -9,6 +9,7 @@ import 'package:jolokilo/features/more/more_page.dart';
 import 'package:jolokilo/features/workout/rest/rest_page.dart';
 import 'package:jolokilo/features/workout/start_workout.dart';
 import 'package:jolokilo/features/workout/workout_page.dart';
+import 'package:jolokilo/widgets/app_icon.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/looks.dart';
@@ -186,6 +187,42 @@ void main() {
     // Only for that one set.
     expect(text('Same again: 85 kg × 8'), findsOneWidget);
   });
+
+  for (final later in [true, false]) {
+    testWidgets('a corrected set leaves no old number behind, later: $later', (
+      tester,
+    ) async {
+      await open(tester);
+      await start(tester, 'push');
+      await tap(tester, 'Same again: 80 kg × 8');
+      await leaveRest(tester);
+      await tap(
+        tester,
+        find
+            .byWidgetPredicate(
+              (it) => it is AppIcon && it.icon == AppIcons.check,
+            )
+            .first,
+      );
+      await tester.enterText(find.byType(EditableText).first, '85');
+      await tester.pumpAndSettle();
+      await tap(tester, 'Save change');
+      expect(text('Same again: 85 kg × 8'), findsOneWidget);
+      if (later) {
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tap(tester, 'Go on later');
+      } else {
+        clock.forward(days: 1);
+        await wakeUp(tester);
+      }
+      expect(find.byType(WorkoutPage), findsNothing);
+      await tap(tester, 'Continue');
+      // Nobody typed 80 for the next set.
+      expect(text('Same again: 85 kg × 8'), findsOneWidget);
+      expect(find.textContaining('Save set'), findsNothing);
+    });
+  }
 
   testWidgets('without a set nothing is asked, and it has today’s date', (
     tester,

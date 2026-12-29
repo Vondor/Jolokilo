@@ -13,7 +13,6 @@ import '../../app/theme.dart';
 import '../../data/workouts/workout_service.dart';
 import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
-import '../../domain/workout/effort_rules.dart';
 import '../../domain/workout/warmups.dart';
 import '../../domain/workout/workout_view.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -117,9 +116,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
   void _goHome() {
     _left = true;
     final (entry, open) = (_entry, _view?.open);
-    if (entry != null &&
-        open != null &&
-        (_entryIsKept || !entry.numbers.isSameAs(open.next.numbers))) {
+    if (entry != null && open != null && (_entryIsKept || entry.isTouched)) {
       // Those of the page on top, if there is one, are newer.
       _services.typedNumbers ??= (
         open.exercise.id,
