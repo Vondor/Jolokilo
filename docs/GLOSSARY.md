@@ -7,6 +7,8 @@ Plain-language term map: the word users see, the internal term, and a one-line e
 | Plan | plan | A list of exercises with their sets, for one kind of training day |
 | Folder | folder | Groups plans, for example all days of one split |
 | Archive | archived plan | Plans you don't use now but want to keep |
+| Training now | current folder | The one folder you train at the moment; its plans show up on the first page |
+| Bin | `deleted_utc_ms` | Deleted things, which can be brought back for 4 weeks |
 | Set | set | One round of an exercise: a weight and how often you lifted it |
 | Max strength | training type | Sets of 1 to 6 repetitions with a lot of weight |
 | Muscle building | training type | Sets of 7 to 20 repetitions |
