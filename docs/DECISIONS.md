@@ -38,7 +38,7 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | D-029 | Reserved | for M2.6 | |
 | D-030 | Reserved | for M2.7 | |
 | D-031 | Reserved | for M2.8 | |
-| D-032 | Reserved | for M2.9 | |
+| D-032 | Decided | **Rules of a workout,** in [`WORKOUT_RULES.md`](WORKOUT_RULES.md); decided by Claude (claude-opus-5-6), 2026-12-29, all easy to change. (1) Heavy starts at 80 % of the day's heaviest set: our own choice, not a study result. (2) While the user is still getting heavier towards last time's weight, light sets are shown as warm-ups at once, so "Same again" keeps offering the real set. (3) With more sets than last time, "Same again" follows the last one of last time, not the plan. (4) An exercise is better than last time if one set is better and none is worse. (5) The place of a set is never given away twice, so "Undo" always works. (6) A workout closed more than an hour after its last set ended with that set. (7) Exercises added during a workout rest 2 minutes. | [`BUILD_PLAN.md`](BUILD_PLAN.md) M2.9 |
 | D-033 | Reserved | for M2.10 | |
 | D-034 | Reserved | for M2.11 | |
 | D-035 | Reserved | for M2.12 | |

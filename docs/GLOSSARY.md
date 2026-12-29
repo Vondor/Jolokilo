@@ -8,6 +8,7 @@ Plain-language term map: the word users see, the internal term, and a one-line e
 | Folder | folder | Groups plans, for example all days of one split |
 | Archive | archived plan | Plans you don't use now but want to keep |
 | Set | set | One round of an exercise: a weight and how often you lifted it |
+| Warm-up | warm-up | A lighter set before the first heavy one; not counted |
 | Max strength | training type | Sets of 1 to 6 repetitions with a lot of weight |
 | Muscle building | training type | Sets of 7 to 20 repetitions |
 | Endurance | training type | Sets of 21 or more repetitions; not the same as Cardio |

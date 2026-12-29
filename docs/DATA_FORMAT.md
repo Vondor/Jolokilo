@@ -130,7 +130,7 @@ Copy of the muscles at the start of the workout.
 |---|---|
 | `id` | |
 | `workout_exercise_id` | |
-| `position` | place in the exercise, from 1. Each place is taken only once, so a set logged by the button and by the notification is stored once |
+| `position` | place in the exercise, from 1. Each place is taken only once, so a set logged by the button and by the notification is stored once. The app doesn't use the place of a removed set again, so there can be gaps; the number on the screen is counted |
 | `weight_g` | empty if there was none |
 | `reps`, `duration_s` | exactly one of the two |
 | `logged_*` | moment |
@@ -229,6 +229,8 @@ A question the app asked, about an exercise or a muscle.
 |---|---|
 | `key` | |
 | `value_json` | the value as JSON. A setting that was never changed has no row |
+
+`open_workout_exercise` holds the id of the exercise the user is at, only while a workout runs.
 
 ### `backup_run`
 
