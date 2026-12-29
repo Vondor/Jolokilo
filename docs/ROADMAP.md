@@ -38,7 +38,7 @@ The steps and criteria of M2 and the later milestones M3 to M9 are in [`BUILD_PL
 
 - M2.5 Exercise list as data, with muscles and three languages. Status: in review. PR: #31
 
-- M2.6 Pick, add and explain exercises. Status: in review. PR: -
+- M2.6 Pick, add and explain exercises. Status: in review. PR: #35
 
 - M2.7 Folders, plan list, archive, plan menu. Status: open. PR: -
 
