@@ -6,6 +6,7 @@
 /// that nothing the app itself does not understand can stop the export.
 library;
 
+import '../../domain/model/records.dart';
 import '../columns.dart';
 
 final class ExportList {
@@ -19,6 +20,13 @@ final class ExportList {
   /// something that is; null for a table where that can't be. Such a row is
   /// written into the part `bin`, so that nobody counts it by mistake.
   final String? hidden;
+
+  /// SQL for rows that are in no part: nothing of them is left but their id.
+  String get leftOut => switch (table) {
+    'plan' ||
+    'exercise' => "(coalesce(t.deleted_with, '') = '${Deletion.erased}')",
+    _ => '0',
+  };
 
   /// SQL for more columns.
   final String more;

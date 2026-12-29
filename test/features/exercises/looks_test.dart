@@ -112,7 +112,11 @@ void main() {
     prepare: (tester) async {
       await tester.enterText(find.byType(EditableText), 'hip thrust');
       FocusManager.instance.primaryFocus?.unfocus();
-      await tapFirst(tester, find.byType(AppButton));
+      // "Save", not "Move to the bin" above it.
+      await tapFirst(
+        tester,
+        find.byWidgetPredicate((it) => it is AppButton && it.icon == null),
+      );
     },
   );
   testLooks(

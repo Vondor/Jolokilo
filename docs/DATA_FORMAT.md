@@ -20,7 +20,7 @@ The code: [`lib/data/layout_v1.dart`](../lib/data/layout_v1.dart) creates the ta
 
 - **Moment:** three columns with the same beginning, for example `started_utc_ms`, `started_offset_min` and `started_day`. The day is the one at the place where it happened and does not change when the phone travels. What only the app itself compares, such as when a plan was made, has the `_utc_ms` column alone.
 - **Yes or no** is 1 or 0. **Fixed choices** are stored by name; a stored name never changes.
-- **Bin:** the columns `deleted_utc_ms` (since when; empty: not in the bin) and `deleted_with` (id of the thing it was deleted together with, for example the folder of a plan; empty: deleted by itself). Rows in the bin count nowhere. Parts that have no such columns, such as the sets of a workout in the bin, are hidden with their owner.
+- **Bin:** the columns `deleted_utc_ms` (since when; empty: not in the bin) and `deleted_with` (id of the thing it was deleted together with, for example the folder of a plan; empty: deleted by itself). Rows in the bin count nowhere. Parts that have no such columns, such as the sets of a workout in the bin, are hidden with their owner. How long they stay: "[The bin](#the-bin)" below.
 - **Nothing is counted in advance.** Sums, trends and "last time" are always computed from the sets.
 - **No passwords and no tokens** in this file.
 - `position` is the order in a list, starting at 0 (sets: at 1).
@@ -236,6 +236,8 @@ A question the app asked, about an exercise or a muscle.
 
 `exercise_list_version` is not a setting of the user either; it says which exercise list was stored last.
 
+`bin_time` is the time things have been in the bin, see "[The bin](#the-bin)". It is there only while something is in the bin.
+
 ### `backup_run`
 
 | Column | Meaning |
@@ -244,6 +246,40 @@ A question the app asked, about an exercise or a muscle.
 | `place` | where to |
 | `finished_*` | moment |
 | `failure` | short name of the reason; empty if it worked |
+
+## The bin
+
+[`lib/data/bin/bin_store.dart`](../lib/data/bin/bin_store.dart) is the only place that erases what the user deleted, always in one transaction. It looks at every start of the app and whenever the app comes back to the front.
+
+**How the four weeks are counted.** Nothing on the phone can tell a long holiday from a clock that jumped, so the bin does not compare two dates that are four weeks apart. It adds up the time from one look to the next, for each thing by itself, in `bin_time`: `last_look_utc_ms`, and in `things` for each one `deleted_utc_ms` and the milliseconds counted so far.
+
+1. A look adds the time since the last one, but at most **7 days**. For something that is new in the bin, "the last one" is when it was deleted.
+2. If the clock went back, all it went back is taken away, down to zero.
+3. A thing is erased at the first look at which it has **28 days**. "gone in 5 days" is what is missing to that, rounded up.
+
+With a clock that is right, nothing is erased before 28 real days, and whoever opens the app at least every 7 days gets exactly that: things go at the first start on or after day 28.
+
+Whoever opens it more rarely keeps things longer. Of each gap, what is over 7 days does not count: a gap of 7 days and 5 hours makes it 28 days and 5 hours, and the thing goes at the first start after that. Only a look every two weeks makes it eight weeks.
+
+**What a wrong clock can do.** Setting the clock back never brings anything closer to being erased. Setting it forward does, by at most 7 days each time, whether that makes it wrong or right again. So something can go after 28 real days less 7 for each time the clock was set forward while it was in the bin:
+
+| The clock is | What it costs |
+|---|---|
+| behind when something is deleted or while it is in the bin, then right | up to 7 days, and they stay lost: gone after 21 days at the earliest. If this happens again and again, it is still 7 days in all |
+| ahead | up to 7 days while it is ahead: what has 21 days or more can go at once |
+| ahead, then right again | nothing for what is still there: the days are taken away again. If it was more than 7 days ahead, things stay longer; at worst their four weeks start anew. What was erased meanwhile is gone |
+| behind, then right, and later ahead | up to 14 days: gone after 14 days at the earliest. It is never more as long as the clock is set right between two wrong settings |
+| ahead, and then further ahead without being right in between | up to 7 days each time. After four times, with the app opened after each, everything can be gone |
+
+So one wrong setting never empties the bin: whatever has been in it for less than 21 days stays. A gap in which nobody opened the app looks the same as a clock that was set forward, and adds 7 days, too.
+
+If `bin_time` can't be read, everything counts as new in the bin: from when it was deleted, at most 7 days.
+
+**What waits.** An own exercise does not go, and its time does not run, while a plan outside the bin has it. It runs from the last look at which such a plan had it. If only plans in the bin have it, it goes with the last of them. A workout does not go before the sets that were removed from it on their own. Body parts and measurements are not erased yet; that comes with their page (M5.3).
+
+**What stays of an erased plan or exercise.** Workouts have their own copies of names, numbers and muscles, but "last time" and the next plan need to know that two workouts had the same plan or exercise. So as long as a workout leads to it, an empty row stays: the id, `-` as name, `erased` in `deleted_with`, and for a plan its folder and place. Its exercises, muscles, tests and answers are gone. The row is on no page and not in "Save as a file", and goes when the last such workout is erased.
+
+A copy made before an update, in `copies-before-update/`, can still hold what was erased since.
 
 ## Changing the layout
 

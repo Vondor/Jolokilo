@@ -91,6 +91,8 @@ This guarantees two things, whatever is marked as a warm-up: the same workout ag
 
 - A set can be corrected or removed during and after a workout. It keeps its time and place. Removing moves it to the bin, and "Undo" brings it back to its place.
 - Leaving early keeps every set. A workout without a set is not saved; if all its sets were removed, it goes to the bin with them, and comes back with the first set that comes back.
+- A workout brought back from the bin has the sets it had when it was deleted. Sets removed before that stay in the bin, each with its own time.
+- Erasing a plan or an own exercise for good changes no past workout and no "last time" ([`DATA_FORMAT.md`](DATA_FORMAT.md), "The bin").
 - The day of a workout is the day at the place where it started, whatever happens to midnight, the time zone or summer time. The end is when the user finishes; if the last set is more than an hour ago, the workout was left behind and ended with that set (our own choice).
 
 ## The next workout

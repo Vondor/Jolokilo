@@ -29,6 +29,7 @@ A Flutter app (D-016) with one database on the phone. [`SCOPE.md`](SCOPE.md) des
 | `lib/domain/exercises/` | Rules about exercises: the search, with the other words people type (`search_words.dart`), the tap order of a muscle, best and latest result |
 | `lib/data/workouts/` | `WorkoutService`, the one way to read and change a workout for screens, notification and watch |
 | `lib/domain/plans/` | Folders and plans as the pages show them, the ready-made plans, and which plan comes next |
+| `lib/domain/bin/`, `lib/data/bin/` | What is in the bin, how its four weeks are counted, bringing back and erasing ([`DATA_FORMAT.md`](DATA_FORMAT.md), "The bin") |
 | `lib/data/home/`, `history/`, `cardio/` | What the first page and the list of past workouts ask; `CardioStore`, the one way to change a cardio entry |
 | `lib/data/` | The database: layout, opening, updating, reading and writing. No rules, no Flutter. `export/` writes everything into one file for other programs ([`EXPORT_FORMAT.md`](EXPORT_FORMAT.md)) |
 | `lib/platform/` | What needs Android itself, one folder per part, each with a small Kotlin half in `android/`. `files/`: Android's window for saving a file. `rest/`: the signal at the end of a rest |
@@ -76,6 +77,7 @@ How to use it:
 - The exercises of the app are rows like the user's own, but without a name: names come from `ExerciseList` (`lib/data/exercises/`), loaded from the asset. At the start, `openWithExercises` brings the rows up to date, only if the list has changed.
 - Queries and writes for one part of the app go into a folder of that part, for example `lib/data/workouts/`; rules into `lib/domain/`.
 - A part that runs beside the app, such as the buttons of a notification, uses `DatabaseOpener.openBeside()` and closes it at once. When the app comes back to the front it calls `noticeOutsideChanges()`.
+- Deleting only sets `deleted_utc_ms`; `BinStore` lists, brings back and erases. A new kind of thing with a bin gets its own `BinThing` there, or nobody can bring it back.
 - The signal of a rest needs nothing that runs: `RestKeeper` gives Android the end and the texts after every change, Android counts down and wakes `RestReceiver` with an alarm. The rest is kept in a small file of the app (`shared_prefs/rest.xml`), only for the time until it ends or is cleared, and set again after a restart or a changed clock.
 - A button of the notification starts `restButtons()` in a Flutter engine without a screen, so that the rules of a workout exist only once, in Dart. The app that may be open hears of it and reads again.
 - sqflite runs every connection of the app on one thread. So waiting for the other connection happens in Dart (`lib/data/patience.dart`), and what runs inside `write` can run a second time.

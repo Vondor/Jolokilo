@@ -16,12 +16,12 @@ One [JSON](https://www.rfc-editor.org/rfc/rfc8259) object in UTF-8, named `Jolok
 | `language` | `de`, `en` or `pl`: the language of the names of the app's own exercises in this file |
 | `counts` | how many entries each list has, without the bin |
 | `folders` to `backup_runs` | the lists below |
-| `bin` | the same lists with what the user deleted within the last four weeks. **Leave it out when you count or draw something.** An entry that belongs to a deleted one, such as a set of a deleted workout, is here too |
+| `bin` | the same lists with what the user deleted and the app has not erased yet. **Leave it out when you count or draw something.** An entry that belongs to a deleted one, such as a set of a deleted workout, is here too |
 | `settings` | what the user set in the app, by name. A setting that was never changed is missing. `exercise_list_version` is one of the app itself |
 
 ## Rules for all lists
 
-- **Ids** are texts and never change, so two files of the same app can be compared. They link the lists: `sets.workout_exercise_id` leads to `workout_exercises.id`, and that one's `workout_id` to `workouts.id`. An id may lead to something in `bin`.
+- **Ids** are texts and never change, so two files of the same app can be compared. They link the lists: `sets.workout_exercise_id` leads to `workout_exercises.id`, and that one's `workout_id` to `workouts.id`. An id may lead to something in `bin`. `plan_id` and `exercise_id` of a workout can also lead to nothing in the file, if the plan or exercise was erased; the same id still means the same plan or exercise.
 - **The unit stands at the end of the name.** All numbers are whole numbers.
 
 | Ending | Meaning |

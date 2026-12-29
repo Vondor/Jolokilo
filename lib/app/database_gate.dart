@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqlite_api.dart' show DatabaseException;
 
+import '../data/bin/bin_store.dart';
 import '../data/database_problem.dart';
 import '../data/patience.dart';
 import '../l10n/formats.dart';
@@ -16,6 +17,7 @@ import '../widgets/fit_text.dart';
 import 'database_settings_store.dart';
 import 'services.dart';
 import 'settings.dart';
+import 'stored.dart';
 import 'theme.dart';
 
 /// Opens the database and reads the settings before the app starts, and says
@@ -47,10 +49,26 @@ class _DatabaseGateState extends State<DatabaseGate> {
   AppSettings? _settings;
   DatabaseProblem? _problem;
 
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    // Android can keep the app for days, and then it never starts anew.
+    _lifecycle = AppLifecycleListener(onResume: _lookAtBin);
     unawaited(_open());
+  }
+
+  /// Erases what has been in the bin for its four weeks. The app does not wait
+  /// for it, and if it fails, the next start tries again.
+  Future<void> _lookAtBin() async {
+    final services = _services;
+    if (services == null) return;
+    try {
+      await BinStore(services.database, now: services.now).look();
+    } catch (error, trace) {
+      reportToConsole(error, trace);
+    }
   }
 
   Future<void> _open({bool fromCopy = false}) async {
@@ -63,6 +81,7 @@ class _DatabaseGateState extends State<DatabaseGate> {
           _services = services;
           _settings = settings;
         });
+        unawaited(_lookAtBin());
       } else {
         await services.database.close();
       }
@@ -95,6 +114,7 @@ class _DatabaseGateState extends State<DatabaseGate> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     unawaited(_services?.database.close());
     super.dispose();
   }

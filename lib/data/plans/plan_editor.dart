@@ -92,6 +92,10 @@ final class PlanEditor {
       if (old == null) return;
       await _database.write((writer) async {
         if (await writer.one(PlanExercises.table, id) != null) return;
+        final exercise = await writer.one(Exercises.table, old.exerciseId);
+        if (exercise == null || (exercise.deletion?.isErased ?? false)) {
+          throw StateError('The exercise was erased');
+        }
         // The switch may have been changed meanwhile.
         final others = await _rowsOf(writer, old.exerciseId);
         await writer.add(PlanExercises.table, old);
