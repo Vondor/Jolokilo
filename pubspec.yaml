@@ -33,6 +33,7 @@ flutter:
   uses-material-design: true
   # The font files are unchanged from IBM; docs/THIRD_PARTY.md says from where.
   assets:
+    - assets/exercises/exercises.json
     - assets/fonts/LICENSE.txt
   fonts:
     - family: IBM Plex Sans

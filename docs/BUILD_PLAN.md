@@ -214,7 +214,7 @@ Files: `lib/features/plans/list/`.
 
 Files: `lib/features/plans/editor/`, `assets/plans/`.
 
-- [ ] 1.2: the three starter choices create 1, 2 and 3 plans in a folder, in the app's language, and mark it "Training now". Their exercises come only from the 30 basic movements and together train **every** muscle area, so the app never calls its own starter plan incomplete.
+- [ ] 1.2: the three starter choices create 1, 2 and 3 plans in a folder, in the app's language, and mark it "Training now". Their exercises come from the 30 basic movements, plus one exercise of the full list for the side abs, which no basic movement trains; like the others it stays marked "not checked yet". Together they train **every** muscle area, so the app never calls its own starter plan incomplete.
 - [ ] Which exercises and set numbers they hold is recorded with sources or as our own choice (`AGENTS.md` §5).
 - [ ] 1.5: the muscles are computed from the exercises, never stored by hand.
 - [ ] 1.7: order by dragging and, for the screen reader, by "up" and "down".

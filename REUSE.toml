@@ -36,6 +36,18 @@ path = "lib/l10n/*.arb"
 SPDX-FileCopyrightText = "2026 Jolokilo contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
+# The exercise list: our names, keys and conversion of public domain data.
+[[annotations]]
+path = "assets/exercises/exercises.json"
+SPDX-FileCopyrightText = "2026 Jolokilo contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later AND Unlicense"
+
+# The part of free-exercise-db we use, not changed by us (docs/THIRD_PARTY.md).
+[[annotations]]
+path = "tools/exercises/source.json"
+SPDX-FileCopyrightText = "free-exercise-db contributors"
+SPDX-License-Identifier = "Unlicense"
+
 # The font, unchanged from IBM; docs/THIRD_PARTY.md says from where.
 [[annotations]]
 path = "assets/fonts/**"
