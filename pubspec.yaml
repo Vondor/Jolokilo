@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 Jolokilo contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: jolokilo
+description: Plan, log and understand strength training.
+publish_to: none
+# Never edited: the real number comes from tools/build-version.sh (D-004).
+version: 0.0.0
+
+environment:
+  sdk: ^3.14.4
+  flutter: 3.50.4
+
+# Exact versions only. Every package here has a row in docs/THIRD_PARTY.md;
+# tools/check_licences.py checks both.
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: 0.20.3
+  material_ui: 1.14.0
+
+dev_dependencies:
+  flutter_lints: 6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  generate: true
+  uses-material-design: true

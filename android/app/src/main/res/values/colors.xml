@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Jolokilo contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<resources>
+    <!-- The light background of lib/app/theme.dart, so that nothing flashes
+         while the app opens. A test compares the two. -->
+    <color name="app_background">#FFFFFF</color>
+</resources>

@@ -6,15 +6,34 @@ Every direct dependency, with its licence, why it is needed, and who approved it
 
 MIT, BSD-2-Clause, BSD-3-Clause, ISC, Apache-2.0, Zlib, Unlicense, CC0-1.0, MPL-2.0, LGPL-2.1-or-later, LGPL-3.0-or-later, GPL-3.0-or-later. (Proposed; becomes binding when the maintainer merges it.)
 
+CI compares every package with this list, direct and indirect, tests included, and also the Android libraries inside the release build (`tools/check_licences.py`, which reads the line above). A licence it cannot name fails the build. Flutter's engine is one entry there: its bundled notices were searched for copyleft and non-commercial terms, not checked text by text. The build tools are not part of the app and are listed here only.
+
 ## Direct dependencies
 
 | Name | Version | Licence | Why | Approved (Q-n / D-n) |
 |---|---|---|---|---|
+| flutter | Flutter SDK | BSD-3-Clause | The app framework, version 3.50.4 | D-016 |
+| flutter_localizations | Flutter SDK | BSD-3-Clause | Flutter's own texts and date formats in German and Polish | asked with M2.1 |
+| intl | 0.20.3 | BSD-3-Clause | Needed by the code Flutter generates for our texts; plural forms | asked with M2.1 |
+| material_ui | 1.14.0 | BSD-3-Clause | Buttons, fields and pages; a package of its own since Flutter separated it | asked with M2.1 |
+| flutter_test | Flutter SDK | BSD-3-Clause | Tests only | asked with M2.1 |
+| flutter_lints | 6.0.0 | BSD-3-Clause | Rules for the code analysis; development only | asked with M2.1 |
+
+## Build tools
+
+Not part of the app.
+
+| Name | Version | Licence | Why |
+|---|---|---|---|
+| Gradle | 9.5.0 | Apache-2.0 | Builds the Android app |
+| Android Gradle Plugin | 9.3.1 | Apache-2.0 | The same |
+| Kotlin Gradle Plugin | 2.4.20 | Apache-2.0 | Compiles the small Android part |
 
 ## Code adapted from other projects
 
 | File | Origin | Licence | Copyright | Approved |
 |---|---|---|---|---|
+| Gradle files, manifests, `styles.xml` and `MainActivity.kt` in `android/`, `.metadata` | Template of `flutter create`, Flutter 3.50.4 | BSD-3-Clause | The Flutter Authors | asked with M2.1 |
 
 ## Data considered, not yet used
 

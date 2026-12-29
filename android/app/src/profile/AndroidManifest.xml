@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Jolokilo contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Started from the template of `flutter create` (The Flutter Authors, BSD-3-Clause).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only in this development build: Flutter's tools talk to the running
+         app (hot reload, breakpoints). The release build has no internet
+         permission, which CI checks. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>

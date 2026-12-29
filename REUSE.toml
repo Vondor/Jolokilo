@@ -23,3 +23,15 @@ path = [
 ]
 SPDX-FileCopyrightText = "2026 Jolokilo contributors"
 SPDX-License-Identifier = "CC0-1.0"
+
+# Written by Flutter's tools; these files cannot hold a comment that lasts.
+[[annotations]]
+path = [".metadata", "pubspec.lock", "android/.gitignore", "android/gradle/wrapper/gradle-wrapper.properties"]
+SPDX-FileCopyrightText = "2026 Jolokilo contributors"
+SPDX-License-Identifier = "CC0-1.0"
+
+# The app's texts are part of its source code, but JSON has no comments.
+[[annotations]]
+path = "lib/l10n/*.arb"
+SPDX-FileCopyrightText = "2026 Jolokilo contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"

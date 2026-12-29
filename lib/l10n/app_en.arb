@@ -1,0 +1,7 @@
+{
+  "@@locale": "en",
+  "startNotReady": "This app is still being built. There is nothing to do here yet.",
+  "@startNotReady": {
+    "description": "Only text of the first start page, until the tabs exist."
+  }
+}

@@ -14,3 +14,11 @@
 *.key
 *.pem
 *.log
+
+# Flutter and Dart
+.dart_tool/
+.flutter-plugins-dependencies
+/coverage/
+*.iml
+/lib/l10n/generated/
+__pycache__/
