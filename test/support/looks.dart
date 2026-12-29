@@ -6,9 +6,12 @@ import 'dart:io';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/app.dart';
+import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/app/settings.dart';
 import 'package:jolokilo/app/theme.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'services.dart';
 
 /// The size of the approved pictures.
 const pictureSize = Size(390, 844);
@@ -37,16 +40,18 @@ const _drawLarge = bool.fromEnvironment('large');
 ///
 /// [page] is opened on top of the tabs, so that it has its way back; leave it
 /// out for the tabs themselves. [prepare] does what is needed to get to the
-/// state in question, for example a tap that opens a question.
+/// state in question, for example a tap that opens a question. A page that shows
+/// stored data gets it with [services], see `openServices`.
 void testLooks(
   String name, {
   Widget Function()? page,
   Object? argument,
   Size size = pictureSize,
+  Future<AppServices> Function(WidgetTester tester)? services,
   Future<void> Function(WidgetTester tester)? prepare,
 }) {
   Future<void> open(WidgetTester tester) async {
-    await startApp(tester);
+    await startApp(tester, services: await services?.call(tester));
     if (page != null) await openPage(tester, page(), argument: argument);
     await prepare?.call(tester);
     await tester.pumpAndSettle();
@@ -125,14 +130,22 @@ void setPhone(
   addTearDown(tester.platformDispatcher.clearAllTestValues);
 }
 
-/// Starts the whole app as `main` does, by default with nothing chosen yet.
+/// Starts the whole app as `main` does, by default with nothing chosen yet and
+/// without a database.
 Future<AppSettings> startApp(
   WidgetTester tester, {
   SettingsStore? store,
+  AppServices? services,
 }) async {
   final settings = await AppSettings.load(store ?? MemorySettingsStore());
   // A new key, so that a second start in one test really starts again.
-  await tester.pumpWidget(JolokiloApp(key: UniqueKey(), settings: settings));
+  await tester.pumpWidget(
+    JolokiloApp(
+      key: UniqueKey(),
+      services: services ?? noServices(),
+      settings: settings,
+    ),
+  );
   await tester.pumpAndSettle();
   return settings;
 }

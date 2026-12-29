@@ -45,8 +45,10 @@ Not part of the app.
 |---|---|---|---|---|
 | Gradle files, manifests, `styles.xml` and `MainActivity.kt` in `android/`, `.metadata` | Template of `flutter create`, Flutter 3.50.4 | BSD-3-Clause | The Flutter Authors | asked with M2.1 |
 
-## Data considered, not yet used
+## Data from other projects
 
-| Name | Licence | What for | Note |
-|---|---|---|---|
-| [free-exercise-db](https://github.com/yuhonas/free-exercise-db) | Unlicense | Exercise names and their muscles | Data only, never the photos: their origin is [questioned by its users](https://github.com/yuhonas/free-exercise-db/issues/13). Adding the data is a human gate. |
+| Name | Version | Licence | What for | Approved |
+|---|---|---|---|---|
+| [free-exercise-db](https://github.com/yuhonas/free-exercise-db) | commit `a304abf2afcf2d2e89db658431f2a1ae52b5ebf1` of 2026-12-20, file `dist/exercises.json` | Unlicense (`LICENSE` in that commit; its README says the same for the JSON data) | Names, equipment and muscles of the exercises, converted as described in [`EXERCISES.md`](EXERCISES.md) | the maintainer, 2026-12-29 |
+
+Never its photos, whose origin is [questioned by its users](https://github.com/yuhonas/free-exercise-db/issues/13) and which its README does not call public domain, and never its instruction texts. `tools/convert_exercises.py` leaves both out before anything reaches this repository. The project itself builds on [exercises.json](https://github.com/wrkout/exercises.json).

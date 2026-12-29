@@ -5,13 +5,13 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../data/database.dart';
 import '../data/database_problem.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
 import '../widgets/fit_text.dart';
 import 'database_settings_store.dart';
+import 'services.dart';
 import 'settings.dart';
 import 'theme.dart';
 
@@ -22,16 +22,16 @@ class DatabaseGate extends StatefulWidget {
   const DatabaseGate({required this.open, required this.app, super.key});
 
   /// Throws a [DatabaseProblem] when it can't.
-  final Future<JolokiloDatabase> Function() open;
+  final Future<AppServices> Function() open;
 
-  final Widget Function(JolokiloDatabase database, AppSettings settings) app;
+  final Widget Function(AppServices services, AppSettings settings) app;
 
   @override
   State<DatabaseGate> createState() => _DatabaseGateState();
 }
 
 class _DatabaseGateState extends State<DatabaseGate> {
-  JolokiloDatabase? _database;
+  AppServices? _services;
   AppSettings? _settings;
   DatabaseProblemKind? _problem;
 
@@ -43,15 +43,15 @@ class _DatabaseGateState extends State<DatabaseGate> {
 
   Future<void> _open() async {
     try {
-      final database = await widget.open();
-      final settings = await _settingsIn(database);
+      final services = await widget.open();
+      final settings = await _settingsIn(services);
       if (mounted) {
         setState(() {
-          _database = database;
+          _services = services;
           _settings = settings;
         });
       } else {
-        await database.close();
+        await services.database.close();
       }
     } on DatabaseProblem catch (problem) {
       // Only the kind, no data. The emulator check looks for this line.
@@ -60,7 +60,8 @@ class _DatabaseGateState extends State<DatabaseGate> {
     }
   }
 
-  Future<AppSettings> _settingsIn(JolokiloDatabase database) async {
+  Future<AppSettings> _settingsIn(AppServices services) async {
+    final database = services.database;
     try {
       return await AppSettings.load(DatabaseSettingsStore(database));
     } catch (error) {
@@ -76,13 +77,13 @@ class _DatabaseGateState extends State<DatabaseGate> {
 
   @override
   void dispose() {
-    unawaited(_database?.close());
+    unawaited(_services?.database.close());
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => switch ((_database, _settings)) {
-    (final database?, final settings?) => widget.app(database, settings),
+  Widget build(BuildContext context) => switch ((_services, _settings)) {
+    (final services?, final settings?) => widget.app(services, settings),
     _ => MaterialApp(
       title: 'Jolokilo',
       debugShowCheckedModeBanner: false,

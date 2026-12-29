@@ -8,6 +8,7 @@ puts the database of the finished app into the states that matter and looks at
 the file after the next start. Needs an emulator that allows `adb root`.
 """
 
+import json
 import shutil
 import sqlite3
 import subprocess
@@ -16,6 +17,7 @@ import tempfile
 import time
 from pathlib import Path
 
+EXERCISE_LIST = Path(__file__).resolve().parent.parent / "assets/exercises/exercises.json"
 LAYOUT_VERSION = 1
 APPLICATION_ID = 0x4A4F4C4F
 
@@ -80,13 +82,17 @@ class DatabaseCheck:
             value("PRAGMA quick_check"),
             value("PRAGMA user_version"),
             value("PRAGMA application_id"),
-            value("SELECT count(*) FROM setting"),
+            value("SELECT count(*) FROM setting WHERE key <> 'exercise_list_version'"),
         )
+        exercises = value("SELECT count(*) FROM exercise")
         tables = value("SELECT count(*) FROM sqlite_master WHERE type = 'table'")
-        print(f"{what}: {found}, {tables} tables, files {self.files()}")
+        print(f"{what}: {found}, {tables} tables, {exercises} exercises, files {self.files()}")
         database.close()
         if found != ("ok", LAYOUT_VERSION, APPLICATION_ID, 1) or tables < 18:
             sys.exit(f"FAILED  {what}: the database is not as expected")
+        listed = json.loads(EXERCISE_LIST.read_text(encoding="utf-8"))["exercises"]
+        if exercises != len(listed):
+            sys.exit(f"FAILED  {what}: the list has {len(listed)} exercises")
 
     def expect_refused(self, file, problem):
         """The app says why, and the file stays as it is."""

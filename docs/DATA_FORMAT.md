@@ -232,6 +232,8 @@ A question the app asked, about an exercise or a muscle.
 
 `open_workout_exercise` holds the id of the exercise the user is at, only while a workout runs. `replaced_rest` holds, also only then, the rest that ran when the newest set was logged, so that it runs on if the set is taken back: `replaced_by` (id of that set) and, if there was a rest, `set`, `started_utc_ms` and `ends_utc_ms` as in `running_rest`.
 
+`exercise_list_version` is not a setting of the user either; it says which exercise list was stored last.
+
 ### `backup_run`
 
 | Column | Meaning |

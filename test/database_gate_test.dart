@@ -6,14 +6,15 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/app.dart';
 import 'package:jolokilo/app/database_gate.dart';
+import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/app/theme.dart';
-import 'package:jolokilo/data/database.dart';
 import 'package:jolokilo/data/database_problem.dart';
 import 'package:jolokilo/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/support.dart';
 import 'support/looks.dart';
+import 'support/services.dart';
 
 void main() {
   const shown = {
@@ -85,12 +86,13 @@ void main() {
     /// The app as `main` starts it.
     Future<void> start(
       WidgetTester tester, {
-      Future<JolokiloDatabase> Function()? open,
+      Future<AppServices> Function()? open,
     }) => tester.pumpWidget(
       DatabaseGate(
         key: UniqueKey(),
-        open: open ?? openerFor(folder).open,
-        app: (_, settings) => JolokiloApp(settings: settings),
+        open: open ?? () => servicesIn(folder),
+        app: (services, settings) =>
+            JolokiloApp(services: services, settings: settings),
       ),
     );
 
@@ -171,7 +173,7 @@ void main() {
         tester,
         open: () async => ++tries == 1
             ? throw const DatabaseProblem(DatabaseProblemKind.phoneFull)
-            : openerFor(folder).open(),
+            : servicesIn(folder),
       );
       await waitForText(tester, 'Try again');
       await tester.tap(find.text('Try again'));
@@ -190,9 +192,11 @@ void main() {
       await start(
         tester,
         open: () async {
-          final database = await openerFor(folder).open();
-          await database.write((writer) => writer.run('DROP TABLE setting'));
-          return database;
+          final services = await servicesIn(folder);
+          await services.database.write(
+            (writer) => writer.run('DROP TABLE setting'),
+          );
+          return services;
         },
       );
       await waitForText(tester, 'Try again');

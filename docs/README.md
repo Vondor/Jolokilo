@@ -16,6 +16,7 @@ Start here instead of reading the big files in full. Each file below has one lin
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | The parts, how they depend on each other, where data lives. |
 | [`DATA_FORMAT.md`](DATA_FORMAT.md) | Every table and unit of the database, and how to change the layout. |
 | [`WORKOUT_RULES.md`](WORKOUT_RULES.md) | Warm-ups, last time, "Same again", better, next set, rest: every rule of a workout in words. |
+| [`EXERCISES.md`](EXERCISES.md) | Where the exercise list comes from, how its muscles were converted, and what is not checked yet. |
 | [`GLOSSARY.md`](GLOSSARY.md) | The plain words users see, and the internal terms behind them. |
 | [`THIRD_PARTY.md`](THIRD_PARTY.md) | Every dependency with its licence, and the licence allowlist. |
 | [`THREAT_MODEL.md`](THREAT_MODEL.md) | What we protect, from whom, and what stops each threat. |
