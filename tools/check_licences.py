@@ -26,16 +26,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-BSD_3 = (
+BSD_TERMS = (
     r"(all rights reserved )?redistribution and use in source and binary forms with or "
     r"without modification are permitted provided that the following conditions are met "
     r"redistributions of source code must retain the above copyright notice this list of "
     r"conditions and the following disclaimer redistributions in binary form must reproduce "
     r"the above copyright notice this list of conditions and the following disclaimer in the "
     r"documentation and or other materials provided with the distribution "
+)
+BSD_NO_ENDORSEMENT = (
     r"neither the name of [a-z ]{1,60} nor the names of its contributors may be used to "
     r"endorse or promote products derived from this software without specific prior written "
-    r"permission this software is provided by the copyright holders and contributors as is "
+    r"permission "
+)
+BSD_DISCLAIMER = (
+    r"this software is provided by the copyright holders and contributors as is "
     r"and any express or implied warranties including but not limited to the implied "
     r"warranties of merchantability and fitness for a particular purpose are disclaimed in no "
     r"event shall the copyright (holder|owner) or contributors be liable for any direct "
@@ -45,6 +50,26 @@ BSD_3 = (
     r"liability or tort including negligence or otherwise arising in any way out of the use of "
     r"this software even if advised of the possibility of such damage"
 )
+MIT = (
+    r"permission is hereby granted free of charge to any person obtaining a copy of this "
+    r"software and associated documentation files the software to deal in the software without "
+    r"restriction including without limitation the rights to use copy modify merge publish "
+    r"distribute sublicense and or sell copies of the software and to permit persons to whom "
+    r"the software is furnished to do so subject to the following conditions the above "
+    r"copyright notice and this permission notice shall be included in all copies or "
+    r"substantial portions of the software the software is provided as is without warranty of "
+    r"any kind express or implied including but not limited to the warranties of "
+    r"merchantability fitness for a particular purpose and noninfringement in no event shall "
+    r"the authors or copyright holders be liable for any claim damages or other liability "
+    r"whether in an action of contract tort or otherwise arising from out of or in connection "
+    r"with the software or the use or other dealings in the software"
+)
+# The whole text has to match, after an optional title.
+TEXTS = {
+    "BSD-3-Clause": BSD_TERMS + BSD_NO_ENDORSEMENT + BSD_DISCLAIMER,
+    "BSD-2-Clause": r"(bsd 2 clause license )?" + BSD_TERMS + BSD_DISCLAIMER,
+    "MIT": r"((the )?mit license( mit)? )?" + MIT,
+}
 # SHA-256 of the normalised text of the Apache License 2.0 up to "end of terms
 # and conditions". What may follow is only the advice on how to apply it.
 APACHE_2 = "3ed7d6acc328ae9cbc8f23b906e5cd2c7934f5349e1743dbe5b7b1940895ba46"
@@ -87,8 +112,9 @@ def normalise(text):
 def name_licence(text):
     """The SPDX name of a licence text, or None if it is not known."""
     words = normalise(text)
-    if re.fullmatch(BSD_3, words):
-        return "BSD-3-Clause"
+    for name, pattern in TEXTS.items():
+        if re.fullmatch(pattern, words):
+            return name
     body, end, _ = words.partition("end of terms and conditions")
     if end and hashlib.sha256(body.encode()).hexdigest() == APACHE_2:
         return "Apache-2.0"

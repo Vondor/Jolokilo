@@ -35,3 +35,9 @@ SPDX-License-Identifier = "CC0-1.0"
 path = "lib/l10n/*.arb"
 SPDX-FileCopyrightText = "2026 Jolokilo contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# Compared byte for byte with what the app creates.
+[[annotations]]
+path = "test/data/version_1.sql"
+SPDX-FileCopyrightText = "2026 Jolokilo contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"

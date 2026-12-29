@@ -1,0 +1,298 @@
+// SPDX-FileCopyrightText: 2026 Jolokilo contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import 'dart:io';
+
+import 'package:sqflite/sqlite_api.dart';
+
+import 'database.dart';
+import 'database_files.dart';
+import 'database_problem.dart';
+import 'layout.dart';
+import 'patience.dart';
+
+/// Opens the database, creates it at the first start and updates its layout.
+/// Whatever goes wrong, the user's data stays as it was.
+final class DatabaseOpener {
+  /// [folder] is where the database lies, on Android `getDatabasesPath()`.
+  DatabaseOpener(this._factory, String folder, {this.layout = jolokiloLayout})
+    : files = DatabaseFiles(folder);
+
+  final DatabaseFactory _factory;
+  final Layout layout;
+  final DatabaseFiles files;
+
+  /// For the app itself. Throws a [DatabaseProblem].
+  Future<JolokiloDatabase> open() async {
+    try {
+      await files.finishPuttingBack();
+      if (files.database.existsSync()) {
+        final found = await _look('app');
+        _refuse(found);
+        if (found.version > 0 && found.version < layout.version) {
+          await _update(found.version);
+        }
+      }
+      return await _openForUse(mayCreate: true);
+    } on DatabaseProblem {
+      rethrow;
+    } catch (error) {
+      throw DatabaseProblem(switch (error) {
+        _ when files.isPuttingBack => DatabaseProblemKind.updateFailed,
+        _ when isPhoneFull(error) => DatabaseProblemKind.phoneFull,
+        _ => DatabaseProblemKind.damaged,
+      }, error);
+    }
+  }
+
+  /// A second connection for a part that runs beside the app, for example the
+  /// buttons of a notification. It never creates or updates the database, so
+  /// that only one part of the app ever does. Close it as soon as the work is
+  /// done: a connection that is left behind can keep the app from writing.
+  Future<JolokiloDatabase> openBeside() async {
+    if (files.isPuttingBack || !files.database.existsSync()) {
+      throw const DatabaseProblem(DatabaseProblemKind.openAppFirst);
+    }
+    final found = await _look('beside');
+    _refuse(found);
+    if (found.version != layout.version) {
+      throw const DatabaseProblem(DatabaseProblemKind.openAppFirst);
+    }
+    return _openForUse(mayCreate: false);
+  }
+
+  void _refuse(_Found found) {
+    if (found.version > layout.version) {
+      throw const DatabaseProblem(DatabaseProblemKind.newer);
+    }
+    if (!found.isOurs) {
+      throw const DatabaseProblem(DatabaseProblemKind.damaged);
+    }
+  }
+
+  /// Checks the file before anything opens it for writing: when Android's
+  /// SQLite finds damage in a file opened for writing, it deletes the file.
+  Future<_Found> _look(String who) async {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        return await _using(files.database.path, readOnly: true, _lookAt);
+      } on DatabaseException {
+        // Damaged, or left in the middle of a write: then SQLite has to put
+        // it in order first, which it can't do read-only. Try on a copy.
+      }
+      try {
+        final copy = await files.copyForLooking(who);
+        // Not opened directly: Android would replace a damaged copy by a new,
+        // empty database without saying so, and that looks like a first start.
+        // A file attached to a database in memory only gives an error.
+        return await _using(inMemoryDatabasePath, (memory) async {
+          await memory.execute('ATTACH DATABASE ? AS looked', [copy.path]);
+          return _lookAt(memory, schema: 'looked');
+        });
+      } catch (error) {
+        if (isPhoneFull(error)) rethrow;
+        // The copy can also be bad because another part of the app was
+        // writing just then.
+        if (attempt == 3) {
+          throw DatabaseProblem(DatabaseProblemKind.damaged, error);
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      } finally {
+        await files.deleteLooking(who);
+      }
+    }
+  }
+
+  Future<_Found> _lookAt(Database database, {String schema = 'main'}) async {
+    final version = await _number(database, '$schema.user_version');
+    // This app may not even understand the tables of a newer one.
+    if (version > layout.version) return _Found(version: version, isOurs: true);
+    await _checkPages(database, schema: schema);
+    final application = await _number(database, '$schema.application_id');
+    final tables = await database.rawQuery(
+      "SELECT name FROM $schema.sqlite_master WHERE type = 'table' "
+      // Android adds this one to every database.
+      "AND name <> 'android_metadata'",
+    );
+    return _Found(
+      version: version,
+      // Version 0 without a table: the first start was cut off.
+      isOurs: version == 0
+          ? tables.isEmpty
+          : application == jolokiloApplicationId,
+    );
+  }
+
+  Future<void> _update(int from) async {
+    final File copy;
+    try {
+      // Opening and closing it for writing puts everything into one file.
+      await _using(files.database.path, (database) => _checkPages(database));
+      if (!files.isInOnePiece) {
+        throw FileSystemException('Still in use', files.database.path);
+      }
+      copy = await files.makeCopy(from);
+      final copied = await _using(copy.path, readOnly: true, (database) async {
+        await _checkPages(database);
+        return _number(database, 'user_version');
+      });
+      await DatabaseFiles.deleteNotes(copy);
+      if (copied != from) {
+        throw FileSystemException('Wrong version in the copy', copy.path);
+      }
+    } catch (error) {
+      throw DatabaseProblem(
+        isPhoneFull(error)
+            ? DatabaseProblemKind.phoneFull
+            : DatabaseProblemKind.copyFailed,
+        error,
+      );
+    }
+
+    try {
+      await _using(files.database.path, _migrate);
+      // On a new connection, which reads the file as it is on the disk.
+      final updated = await _using(files.database.path, readOnly: true, (
+        database,
+      ) async {
+        await _checkPages(database);
+        return _number(database, 'user_version');
+      });
+      if (updated != layout.version) {
+        throw StateError('Version $updated after the update');
+      }
+    } catch (error) {
+      await files.putBack(copy);
+      throw DatabaseProblem(
+        isPhoneFull(error)
+            ? DatabaseProblemKind.phoneFull
+            : DatabaseProblemKind.updateFailed,
+        error,
+      );
+    }
+    try {
+      await files.dropOldCopies();
+    } on FileSystemException {
+      // One copy too many does no harm.
+    }
+  }
+
+  /// Runs every missing migration in one transaction: the file has either the
+  /// layout it had or the newest one, never one in between.
+  Future<void> _migrate(Database database) async {
+    // Rebuilding a table must not delete the rows that point to it. Can't be
+    // switched inside a transaction.
+    await database.execute('PRAGMA foreign_keys = OFF');
+    await database.transaction((transaction) async {
+      final from = await _number(transaction, 'user_version');
+      // Another connection was faster.
+      if (from >= layout.version) return;
+      for (final migration in layout.migrations.skip(from)) {
+        await migration(transaction);
+      }
+      final broken = await transaction.rawQuery('PRAGMA foreign_key_check');
+      if (broken.isNotEmpty) {
+        throw StateError('Migration leaves ${broken.length} broken links');
+      }
+      await transaction.execute(
+        'PRAGMA application_id = $jolokiloApplicationId',
+      );
+      await transaction.execute('PRAGMA user_version = ${layout.version}');
+    }, exclusive: true);
+  }
+
+  Future<JolokiloDatabase> _openForUse({required bool mayCreate}) async {
+    // One connection for the whole app; a part beside it has its own.
+    Future<Database> connect() =>
+        _connect(files.database.path, singleInstance: mayCreate);
+
+    var database = await connect();
+    try {
+      if (mayCreate) {
+        // Android can end the app's screen but keep its process. The new
+        // screen then gets the old connection, and if that was cut off inside
+        // a transaction, it never answers. Closing it undoes the transaction.
+        try {
+          await database
+              .rawQuery('PRAGMA user_version')
+              .timeout(const Duration(seconds: 3));
+        } on Exception {
+          await database.close();
+          database = await connect();
+        }
+      }
+      await _setPatience(database);
+      await patiently(() async {
+        if (mayCreate && await _number(database, 'user_version') == 0) {
+          await _migrate(database);
+        }
+        await database.execute('PRAGMA foreign_keys = ON');
+        // Every stored set survives also when the phone goes off.
+        await database.execute('PRAGMA synchronous = FULL');
+        if (await _number(database, 'foreign_keys') != 1 ||
+            await _number(database, 'user_version') != layout.version) {
+          throw StateError('The database is not ready');
+        }
+      });
+      final opened = JolokiloDatabase(database);
+      await opened.noticeOutsideChanges();
+      return opened;
+    } catch (_) {
+      await database.close();
+      rethrow;
+    }
+  }
+
+  Future<Database> _connect(
+    String path, {
+    bool readOnly = false,
+    bool singleInstance = false,
+  }) => patiently(
+    () => _factory.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        readOnly: readOnly,
+        singleInstance: singleInstance,
+      ),
+    ),
+  );
+
+  /// Opens a connection of its own, and closes it whatever happens. [action]
+  /// can run more than once.
+  Future<R> _using<R>(
+    String path,
+    Future<R> Function(Database database) action, {
+    bool readOnly = false,
+  }) async {
+    final database = await _connect(path, readOnly: readOnly);
+    try {
+      await _setPatience(database);
+      return await patiently(() => action(database));
+    } finally {
+      await database.close();
+    }
+  }
+
+  static Future<void> _setPatience(Database database) =>
+      database.rawQuery('PRAGMA busy_timeout = ${waitInSqlite.inMilliseconds}');
+
+  static Future<void> _checkPages(
+    DatabaseExecutor database, {
+    String schema = 'main',
+  }) async {
+    final rows = await database.rawQuery('PRAGMA $schema.quick_check(1)');
+    final answer = rows.firstOrNull?.values.firstOrNull;
+    if (answer != 'ok') {
+      throw DatabaseProblem(DatabaseProblemKind.damaged, answer);
+    }
+  }
+
+  static Future<int> _number(DatabaseExecutor database, String pragma) async =>
+      (await database.rawQuery('PRAGMA $pragma')).single.values.single! as int;
+}
+
+final class _Found {
+  const _Found({required this.version, required this.isOurs});
+  final int version;
+  final bool isOurs;
+}

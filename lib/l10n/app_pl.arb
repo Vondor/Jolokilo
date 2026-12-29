@@ -1,4 +1,15 @@
 {
   "@@locale": "pl",
-  "startNotReady": "Ta aplikacja dopiero powstaje. Na razie nie ma tu nic do zrobienia."
+  "startNotReady": "Ta aplikacja dopiero powstaje. Na razie nie ma tu nic do zrobienia.",
+  "databaseTryAgain": "Spróbuj ponownie",
+  "databaseNewerTitle": "Ta aplikacja jest za stara dla twoich danych",
+  "databaseNewerText": "Twoje treningi były ostatnio otwarte w nowszej wersji Jolokilo. Zaktualizuj aplikację, a wszystko znów się pojawi. Nic nie zostało zmienione.",
+  "databasePhoneFullTitle": "Brak miejsca w telefonie",
+  "databasePhoneFullText": "Jolokilo potrzebuje trochę wolnego miejsca, żeby bezpiecznie otworzyć lub zaktualizować twoje treningi. Twoje treningi nadal tu są. Usuń coś, czego już nie potrzebujesz, na przykład filmy, i spróbuj ponownie.",
+  "databaseCopyFailedTitle": "Nie udało się skopiować twoich treningów",
+  "databaseCopyFailedText": "Przed aktualizacją Jolokilo robi kopię twoich treningów. To się nie udało, więc nic nie zostało zmienione. Uruchom telefon ponownie i spróbuj jeszcze raz.",
+  "databaseUpdateFailedTitle": "Aktualizacja się nie udała",
+  "databaseUpdateFailedText": "Twoje treningi nadal tu są, dokładnie takie jak wcześniej. Uruchom telefon ponownie i spróbuj jeszcze raz. Jeśli ten komunikat wróci, poczekaj na następną wersję aplikacji. Nie usuwaj aplikacji, bo razem z nią znikną twoje treningi.",
+  "databaseDamagedTitle": "Nie można otworzyć twoich treningów",
+  "databaseDamagedText": "Nie da się odczytać pliku z twoimi treningami. Jolokilo go nie zmieniło. Uruchom telefon ponownie i spróbuj jeszcze raz. Jeśli ten komunikat wróci, napisz do nas: github.com/Vondor/Jolokilo. Nie usuwaj aplikacji, bo razem z nią zniknie ten plik."
 }

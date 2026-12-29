@@ -63,5 +63,12 @@ class Transfer(unittest.TestCase):
         self.assertEqual(len(list(c.transfer_problems(rules))), 1)
 
 
+class Libraries(unittest.TestCase):
+    def test_the_sqlite_of_the_tests_stays_out(self):
+        names = ["lib/x86_64/libapp.so", "lib/x86_64/libflutter.so", "assets/sqlite.txt"]
+        self.assertEqual(list(c.library_problems(names)), [])
+        self.assertEqual(len(list(c.library_problems([*names, "lib/x86_64/libsqlite3.so"]))), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
