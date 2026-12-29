@@ -54,17 +54,17 @@ class AppButton extends StatelessWidget {
        accent = false,
        wide = true;
 
-  /// Only text. [accent] makes it green or lime.
+  /// Only text. [accent] makes it green or lime, [danger] is for deleting.
   const AppButton.quiet(
     this.label, {
     required this.onPressed,
     this.icon,
     this.accent = false,
+    this.danger = false,
     this.wide = true,
     super.key,
   }) : _kind = _Kind.quiet,
        size = AppButtonSize.normal,
-       danger = false,
        startAligned = false;
 
   /// A white or black button on the green page of the rest timer.
@@ -105,7 +105,14 @@ class AppButton extends StatelessWidget {
               colors.background,
               danger ? colors.warning : colors.ink,
             ),
-            _Kind.quiet => (null, accent ? colors.accent : colors.muted),
+            _Kind.quiet => (
+              null,
+              danger
+                  ? colors.warning
+                  : accent
+                  ? colors.accent
+                  : colors.muted,
+            ),
             _Kind.inverse => (colors.inverse, colors.onInverse),
           };
     final quiet = _kind == _Kind.quiet;

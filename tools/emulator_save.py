@@ -89,6 +89,7 @@ class SaveCheck:
     def tap_save(self):
         """The button does nothing while the window is still moving."""
         for _ in range(5):
+            self.close_keyboard()
             self.tap(SAVE)
             time.sleep(4)
             nodes = self.nodes()
@@ -102,6 +103,13 @@ class SaveCheck:
         print(self.shell("ls -ld /sdcard/ /sdcard/Download 2>&1; df -k /sdcard/ 2>&1; true"))
         print("\n".join(self.shell("logcat -d *:W").splitlines()[-60:]))
         sys.exit("FAILED  Android's window does not save")
+
+    def close_keyboard(self):
+        """On Android 7 it sometimes opens by itself and lies over the button,
+        which is still listed as if it could be tapped."""
+        if "mInputShown=true" in self.shell("dumpsys input_method"):
+            self.shell("input keyevent KEYCODE_BACK")
+            time.sleep(1)
 
     def picture(self, name):
         file = self.pictures.with_name(f"{self.pictures.name}-save-{name}.png")

@@ -5,6 +5,8 @@ import 'package:flutter/widgets.dart';
 
 import '../data/database.dart';
 import '../data/exercises/exercise_list.dart';
+import '../data/workouts/workout_service.dart';
+import '../domain/model/moment.dart';
 import '../platform/files/save_window.dart';
 import 'export_job.dart';
 
@@ -21,6 +23,7 @@ class AppServices {
     required this.database,
     required this._loadExerciseList,
     this._saveWindow = const SaveWindow(),
+    this.now = Moment.now,
   });
 
   final JolokiloDatabase database;
@@ -32,6 +35,12 @@ class AppServices {
   late final Future<ExerciseList> exerciseList = _loadExerciseList().then(
     ExerciseList.parse,
   );
+
+  /// The clock. Tests set their own.
+  final Moment Function() now;
+
+  /// The one way to change a workout.
+  late final workouts = WorkoutService(database, now: now);
 
   /// Saving everything as a file. It goes on when its page is left.
   late final export = ExportJob(this, _saveWindow);
