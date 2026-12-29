@@ -1,4 +1,4 @@
-# Contributing to {{PRODUCT}}
+# Contributing to Jolokilo
 
 Thank you for helping. Please read [`AGENTS.md`](AGENTS.md) first: it holds the project's rules for every contributor, human or AI.
 

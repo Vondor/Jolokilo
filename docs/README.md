@@ -9,6 +9,7 @@ Start here instead of reading the big files in full. Each file below has one lin
 | File | What it is |
 |---|---|
 | [`DECISIONS.md`](DECISIONS.md) | The ledger: every decision (D-nnn) and open question (Q-nnn), with who decided it. |
+| [`SCOPE.md`](SCOPE.md) | What the finished app does, and what it does not. |
 | [`ROADMAP.md`](ROADMAP.md) | Milestones and their steps with status and pull request. |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | The parts, how they depend on each other, where data lives. |
 | [`GLOSSARY.md`](GLOSSARY.md) | The plain words users see, and the internal terms behind them. |

@@ -6,17 +6,25 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 
 | ID | Status | Decision | Source |
 |---|---|---|---|
-| D-000 | Decided | The project is called **{{PRODUCT}}**; decided by Vondor. | |
-| D-001 | Decided | Code licence **{{LICENCE}}**; documentation CC-BY-SA-4.0, small configuration files CC0-1.0 (`REUSE.toml`); decided by Vondor. | |
+| D-000 | Decided | The project is called **Jolokilo** (Bhut Jolokia, the ghost pepper, plus kilo); decided by Vondor (2026-12-29). Searches of Google Play, Apple's App Store (Germany) and the web found no other use; the official trademark registers are still to be searched before a release (Q-001). | |
+| D-001 | Proposed | Code licence **GPL-3.0-or-later**; documentation CC-BY-SA-4.0, small configuration files CC0-1.0 (`REUSE.toml`). That the app is open source is decided by Vondor (2026-12-29); this licence is proposed by Claude (claude-opus-5-6) and becomes decided when Vondor merges it. | |
 | D-002 | Decided | Every commit is signed off under the DCO. Agents of the maintainer's team sign off every commit in his own git identity as committer, a standing permission for all his projects (2026-12-18, as in KassenSturz); never in their own or anyone else's name; decided by Vondor (team standard). | AGENTS.md §7.10 |
 | D-003 | Decided | Pull requests that touch no human gate are merged by the maintainer's own agent team itself once CI is green, under its rules in Agent-Teams (default for every project, 2026-12-18); every other human gate stays with the maintainer; decided by Vondor (team standard, as KassenSturz D-154). | AGENTS.md §3.2 |
 | D-004 | Decided | Build numbers are `MAJOR.YYMMDD.N`, computed from git by `tools/build-version.sh`; no step pull request edits a version file; decided by Vondor (team standard). | AGENTS.md §7.11 |
-| D-005 | Reserved | spare number: the coordinator hands it out; the pull request that records the decision replaces this row | |
-| D-006 | Reserved | spare number | |
-| D-007 | Reserved | spare number | |
+| D-005 | Decided | **What the app is:** strength training planner and log, open source, for everyone, without a login; the AI gets plain yes/no switches per part of the app, all off at first; charts use a true timeline; own design, no copy of another app; decided by Vondor (2026-12-29). | [`SCOPE.md`](SCOPE.md) |
+| D-006 | Decided | **Movement pictures are pictograms:** a plain silhouette in two steps, drawn by this project; muscles are shown on a separate body picture with different colours for primary, secondary and lightly used. Two sample exercises first, more only once the style is approved; decided by Vondor (2026-12-29). | |
+| D-007 | Decided | **Colours of SerpentSoftware** for the app and its pictures: slate `#2B3440`, green `#1F7A50`, lime `#B5E655`, orange `#E4572E`. The app has its own icon; the publisher's logo is only a small 'made by' mark; decided by Vondor (2026-12-29). | |
 
 # Open questions
 
 | ID | Asked by | Question | Options (R = recommended) | Answer |
 |---|---|---|---|---|
-| Q-001 | Reserved | spare number | | |
+| Q-001 | Claude | Is Jolokilo free as a trademark? DPMA, EUIPO and WIPO registers | R: search all three before the name appears in a store | |
+| Q-002 | Claude | Is cardio one simple entry (time and distance), with the app made for strength training? | R: yes | |
+| Q-003 | Claude | Language, UI toolkit, storage and build tool | after the scope is approved | |
+| Q-004 | Claude | Which watch must work? | R: Wear OS | |
+| Q-005 | Claude | Where do people get the app? | R: Play Store and a download on GitHub | |
+| Q-006 | Claude | Languages of the first version | R: German and English | |
+| Q-007 | Claude | How do muscles count in a plan summary? | R: a set counts fully for a primary muscle and half for a secondary one | |
+| Q-008 | Reserved | spare number | | |
+| Q-009 | Reserved | spare number | | |

@@ -1,7 +1,7 @@
 version = 1
-SPDX-PackageName = "{{PRODUCT}}"
-SPDX-PackageSupplier = "{{PRODUCT}} contributors"
-SPDX-PackageDownloadLocation = "https://github.com/{{REPO}}"
+SPDX-PackageName = "Jolokilo"
+SPDX-PackageSupplier = "Jolokilo contributors"
+SPDX-PackageDownloadLocation = "https://github.com/Vondor/Jolokilo"
 
 # Files covered here rather than with per-file headers. Documentation is
 # CC-BY-SA-4.0, small configuration files and templates CC0-1.0. Source code
@@ -9,7 +9,7 @@ SPDX-PackageDownloadLocation = "https://github.com/{{REPO}}"
 # `reuse lint` the same way.
 [[annotations]]
 path = ["**/*.md"]
-SPDX-FileCopyrightText = "{{YEAR}} {{PRODUCT}} contributors"
+SPDX-FileCopyrightText = "2026 Jolokilo contributors"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
 
 # Listed after the documentation on purpose: the last matching entry wins,
@@ -21,5 +21,5 @@ path = [
   "CODEOWNERS",
   ".github/**",
 ]
-SPDX-FileCopyrightText = "{{YEAR}} {{PRODUCT}} contributors"
+SPDX-FileCopyrightText = "2026 Jolokilo contributors"
 SPDX-License-Identifier = "CC0-1.0"
