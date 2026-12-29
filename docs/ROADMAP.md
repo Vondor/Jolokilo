@@ -59,6 +59,14 @@ The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
 ## M3: safe
 
-- M3.1 The bin. Status: in review; "Removed sets", the question before emptying and "Move to the bin" of an own exercise have no approved picture and wait for the maintainer's judgement. PR: #47
+- M3.1 The bin. Status: done; "Removed sets", the question before emptying and "Move to the bin" of an own exercise have no approved picture and wait for the maintainer's judgement. PR: #47
+
+- M3.2a Backup file: make, check, keep ten, restore. Status: open
+
+- M3.2b A folder on the phone as a place for backups. Status: open
+
+- M3.2c Pages for backup and restore. Status: open
+
+- M4.1 Counting rules for muscles (runs beside M3). Status: open
 
 <!-- One line per step with a blank line between items, so parallel steps setting their own status never touch neighbouring lines. -->
