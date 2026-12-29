@@ -524,7 +524,15 @@ def main():
     pictures.mkdir(parents=True, exist_ok=True)
     api = int(shell("getprop ro.build.version.sdk"))
     before = set(shell("pm list packages").split())
-    adb("install", apk, timeout=300)
+    for attempt in range(3):
+        try:
+            adb("install", "-r", apk, timeout=100)
+            break
+        except subprocess.TimeoutExpired:
+            # Android 7 once never answered, just after it had started.
+            if attempt == 2:
+                raise
+            print("installing takes too long, once more")
     (app_id,) = set(shell("pm list packages").split()) - before
     app_id = app_id.removeprefix("package:")
     print(f"installed {app_id} on API {api}")
