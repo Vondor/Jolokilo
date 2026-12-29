@@ -29,7 +29,8 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | D-020 | Decided | **Watches:** the first version uses phone notifications, which watches repeat; real watch apps come later, first where an open source library exists (D-011). Decided by Vondor (2026-12-29). | [`SCOPE.md`](SCOPE.md) |
 | D-021 | Decided | **Yardstick for every screen:** a gym-goer with no interest in technology understands it within seconds. What fails is simplified or moves to "For experts". Decided by Vondor (2026-12-29). | |
 | D-022 | Decided | **Full scope and building order:** everything in [`SCOPE.md`](SCOPE.md) is built, in this order: training, backup and bin, muscles, progress, AI button, first release; then the AI connection for experts, the watch apps and the link to the calorie app. Decided by Vondor (2026-12-29). | [`ROADMAP.md`](ROADMAP.md) |
-| D-023 | Reserved | spare number | |
+| D-023 | Decided | **Dark mode:** every screen has a light and a dark version from the first step on, not only the four drawn examples. Decided by Vondor (2026-12-29). | [`BUILD_PLAN.md`](BUILD_PLAN.md) |
+| D-024 | Reserved | spare number | |
 
 # Open questions
 
