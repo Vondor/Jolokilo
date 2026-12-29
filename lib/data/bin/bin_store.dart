@@ -47,7 +47,8 @@ final class BinStore {
       final lastLook = times.lastLook;
       return lastLook == null ||
           now.difference(lastLook).abs() >= const Duration(hours: 1) ||
-          things.any((it) => !times.has(it));
+          things.any((it) => !times.has(it)) ||
+          times.at(now, things).isAnyOver;
     });
     if (!isNeeded) return;
     await _database.write((writer) async {
@@ -421,12 +422,12 @@ typedef _Everything = ({
 });
 
 /// The stored time of everything in the bin. What is not in here, or was
-/// deleted again since, starts from zero: when it was deleted is only what the
-/// clock said then, and that is not believed.
+/// deleted again since, is counted from when it was deleted, as if that had
+/// been its last look: no more than a week of it is believed either.
 final class _Times {
   const _Times(this.lastLook, this._counted);
 
-  /// Anything that can't be read starts from zero, too.
+  /// Anything that can't be read counts as not stored.
   factory _Times.read(Object? stored) => switch (stored) {
     {
       'last_look_utc_ms': final int look,
@@ -442,6 +443,8 @@ final class _Times {
 
   final DateTime? lastLook;
   final Map<String, (int deleted, Duration counted)> _counted;
+
+  bool get isAnyOver => _counted.values.any((it) => it.$2 >= binTime);
 
   bool has(BinThing thing) => _known(thing.key, thing.deletion) != null;
 
@@ -461,8 +464,12 @@ final class _Times {
       it.key: (
         it.deletion.time.millisecondsSinceEpoch,
         switch (_known(it.key, it.deletion)) {
-          null => Duration.zero,
           _ when !it.canGo => Duration.zero,
+          null => countedNow(
+            Duration.zero,
+            lastLook: it.deletion.time,
+            now: now,
+          ),
           final counted => countedNow(counted, lastLook: lastLook!, now: now),
         },
       ),

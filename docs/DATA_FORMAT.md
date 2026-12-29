@@ -251,22 +251,31 @@ A question the app asked, about an exercise or a muscle.
 
 [`lib/data/bin/bin_store.dart`](../lib/data/bin/bin_store.dart) is the only place that erases what the user deleted, always in one transaction. It looks at every start of the app and whenever the app comes back to the front.
 
-**How the four weeks are counted.** Nothing on the phone can tell a long holiday from a clock that jumped, so the bin does not compare dates. It adds up the time from one look to the next, for each thing by itself, in `bin_time`: `last_look_utc_ms`, and in `things` for each one `deleted_utc_ms` and the milliseconds counted so far.
+**How the four weeks are counted.** Nothing on the phone can tell a long holiday from a clock that jumped, so the bin does not compare two dates that are four weeks apart. It adds up the time from one look to the next, for each thing by itself, in `bin_time`: `last_look_utc_ms`, and in `things` for each one `deleted_utc_ms` and the milliseconds counted so far.
 
-1. A thing starts at zero when the bin first sees it. What the clock said when it was deleted is not believed.
-2. A look adds the time since the last one, but at most **3 days**.
-3. If the clock went back, all it went back is taken away, down to zero.
-4. A thing is erased at **34 days** counted: the 28 promised and 6 more, because a wrong clock can add 3 when it is set right after it was behind, and 3 when it is ahead.
+1. A look adds the time since the last one, but at most **7 days**. For something that is new in the bin, "the last one" is when it was deleted.
+2. If the clock went back, all it went back is taken away, down to zero.
+3. A thing is erased at the first look at which it has **28 days**. "gone in 5 days" is what is missing to that, rounded up.
 
-So a clock that is wrong by any amount, forward or back, also while something is deleted, never erases a thing before it was in the bin for 28 real days. The page spreads the 6 days over the four weeks, so "gone in 5 days" never promises too much.
+With a clock that is right, nothing is erased before 28 real days, and whoever opens the app at least every 7 days gets exactly that: things go at the first start on or after day 28.
 
-The limits:
+Whoever opens it more rarely keeps things longer. Of each gap, what is over 7 days does not count: a gap of 7 days and 5 hours makes it 28 days and 5 hours, and the thing goes at the first start after that. Only a look every two weeks makes it eight weeks.
 
-- Things often stay longer. Whoever opens the app at least every third day keeps them for 34 days; whoever opens it once a week, for 12 weeks. After a clock was set back they may begin anew. Too long is the safe side.
-- Whoever sets the clock ahead several times, further each time and never back, and opens the app after each, adds 3 days each time. From the second time on this can make the 28 days shorter.
-- If `bin_time` can't be read, everything starts at zero.
+**What a wrong clock can do.** Setting the clock back never brings anything closer to being erased. Setting it forward does, by at most 7 days each time, whether that makes it wrong or right again. So something can go after 28 real days less 7 for each time the clock was set forward while it was in the bin:
 
-**What waits.** An own exercise does not go, and its time does not run, while a plan outside the bin has it. If only plans in the bin have it, it goes with the last of them. A workout does not go before the sets that were removed from it on their own. Body parts and measurements are not erased yet; that comes with their page (M5.3).
+| The clock is | What it costs |
+|---|---|
+| behind when something is deleted or while it is in the bin, then right | up to 7 days, and they stay lost: gone after 21 days at the earliest. If this happens again and again, it is still 7 days in all |
+| ahead | up to 7 days while it is ahead: what has 21 days or more can go at once |
+| ahead, then right again | nothing for what is still there: the days are taken away again. If it was more than 7 days ahead, things stay longer; at worst their four weeks start anew. What was erased meanwhile is gone |
+| behind, then right, and later ahead | up to 14 days: gone after 14 days at the earliest. It is never more as long as the clock is set right between two wrong settings |
+| ahead, and then further ahead without being right in between | up to 7 days each time. After four times, with the app opened after each, everything can be gone |
+
+So one wrong setting never empties the bin: whatever has been in it for less than 21 days stays. A gap in which nobody opened the app looks the same as a clock that was set forward, and adds 7 days, too.
+
+If `bin_time` can't be read, everything counts as new in the bin: from when it was deleted, at most 7 days.
+
+**What waits.** An own exercise does not go, and its time does not run, while a plan outside the bin has it. It runs from the last look at which such a plan had it. If only plans in the bin have it, it goes with the last of them. A workout does not go before the sets that were removed from it on their own. Body parts and measurements are not erased yet; that comes with their page (M5.3).
 
 **What stays of an erased plan or exercise.** Workouts have their own copies of names, numbers and muscles, but "last time" and the next plan need to know that two workouts had the same plan or exercise. So as long as a workout leads to it, an empty row stays: the id, `-` as name, `erased` in `deleted_with`, and for a plan its folder and place. Its exercises, muscles, tests and answers are gone. The row is on no page and not in "Save as a file", and goes when the last such workout is erased.
 

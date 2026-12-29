@@ -37,18 +37,23 @@ const _mayChange = {
   'is_current', 'folder_id', 'is_warmup',
 };
 
+typedef _Deleted = ({String thing, DateTime time, int wrongs, int longGaps});
+
 void main() {
   // Delete, bring back, wait, set the clock wrong and right, erase: whatever
-  // happens, a row is as it was, or it was in the bin for 28 real days, or the
-  // user emptied the bin.
+  // happens, a row is as it was, or it was in the bin for 28 real days less 7
+  // for each wrong setting of the clock, or the user emptied the bin. And with
+  // a clock that is right, things go at the first look after the 28 days.
   for (var seed = 1; seed <= 8; seed++) {
-    test('anything in any order, $seed', () async {
-      await _anything(Random(seed));
+    final isRight = seed.isEven;
+    test('anything in any order, $seed'
+        '${isRight ? ', clock right and a look every week' : ''}', () async {
+      await _anything(Random(seed), isRight: isRight);
     }, timeout: const Timeout(Duration(minutes: 3)));
   }
 }
 
-Future<void> _anything(Random random) async {
+Future<void> _anything(Random random, {required bool isRight}) async {
   final folder = Directory.systemTemp.createTempSync('jolokilo');
   final database = await openerFor(folder).open();
   await addTraining(database);
@@ -104,8 +109,24 @@ Future<void> _anything(Random random) async {
   final workouts = WorkoutService(database, now: clock.call);
   final cardio = CardioStore(database, now: clock.call);
 
-  /// Every row in the bin: with what it went, and when it really was.
-  final deleted = <String, ({String thing, DateTime time})>{};
+  // How often the clock was set wrong, and how often nobody looked for more
+  // than a week.
+  var (wrongs, longGaps) = (0, 0);
+
+  /// Every row in the bin: with what it went, when it really was, and what the
+  /// two numbers were before. A clock that is wrong already counts.
+  final deleted = <String, _Deleted>{};
+  _Deleted now(String thing) => (
+    thing: thing,
+    time: realTime,
+    wrongs: wrongBy == Duration.zero ? wrongs : wrongs - 1,
+    longGaps: longGaps,
+  );
+
+  /// Since when an exercise is in no plan outside the bin, if it was in one at
+  /// a look.
+  final waitedUntil = <String, DateTime>{};
+  var onTime = 0;
   final erased = <String>{};
 
   String? parentOf(String key) {
@@ -163,7 +184,11 @@ Future<void> _anything(Random random) async {
       bool isOver(String key) => switch (deleted[key]) {
         null => false,
         _ when mayErase => true,
-        final it => realTime.difference(it.time) >= const Duration(days: 28),
+        // Setting it right again never costs a week more, so with one wrong
+        // setting at a time it is two weeks at most.
+        final it =>
+          realTime.difference(it.time) >=
+              Duration(days: 28 - 7 * min(wrongs - it.wrongs, 2)),
       };
       expect(
         withParents(key).any(
@@ -177,6 +202,44 @@ Future<void> _anything(Random random) async {
       );
     }
     deleted.removeWhere((key, _) => erased.contains(key));
+  }
+
+  /// After a look: whatever had a right clock and a look every week is there
+  /// for less than 28 days.
+  Future<void> look() async {
+    await bin.look();
+    final rows = await rowsOf(database);
+    bool isIn(String key, {bool living = false}) => rows.entries.any(
+      (it) =>
+          it.key.startsWith('plan_exercise ') &&
+          'exercise ${it.value['exercise_id']}' == key &&
+          (!living ||
+              rows['plan ${it.value['plan_id']}']!['deleted_utc_ms'] == null),
+    );
+    for (final MapEntry(:key, :value) in deleted.entries) {
+      final isExercise = key.startsWith('exercise ');
+      if (isExercise && isIn(key, living: true)) waitedUntil[key] = realTime;
+      if (value.wrongs != wrongs || value.longGaps != longGaps) continue;
+      final row = rows[key];
+      if (row == null || row['deleted_with'] == Deletion.erased) {
+        onTime++;
+        continue;
+      }
+      // These wait for others, which are looked at here by themselves.
+      if (isExercise && isIn(key)) continue;
+      if (key.startsWith('workout ') &&
+          setsOf(key)
+              .any((it) => deleted.containsKey(it) && rows[it] != null)) {
+        continue;
+      }
+      var since = value.time;
+      if (waitedUntil[key] case final it? when it.isAfter(since)) since = it;
+      expect(
+        realTime.difference(since),
+        lessThan(const Duration(days: 28)),
+        reason: '$key is still there',
+      );
+    }
   }
 
   Future<void> delete() async {
@@ -221,7 +284,8 @@ Future<void> _anything(Random random) async {
         await cardio.remove(id);
     }
     for (final it in gone) {
-      deleted[it] = (thing: key, time: realTime);
+      deleted[it] = now(key);
+      waitedUntil.remove(it);
     }
   }
 
@@ -255,7 +319,7 @@ Future<void> _anything(Random random) async {
     }
     if (thing is BinSet) {
       // Removed once more.
-      deleted[thing.key] = (thing: thing.key, time: realTime);
+      deleted[thing.key] = now(thing.key);
     } else {
       expect(after, before);
       deleted.addAll(its);
@@ -264,6 +328,7 @@ Future<void> _anything(Random random) async {
 
   var erasings = 0;
   for (var step = 0; step < 150; step++) {
+    final before = erased.length;
     switch (random.nextInt(12)) {
       case < 4:
         await delete();
@@ -274,11 +339,21 @@ Future<void> _anything(Random random) async {
       case < 10:
         final story = await storyOf(database);
         for (var i = random.nextInt(8); i >= 0; i--) {
-          wait(Duration(minutes: random.nextInt(3 * 24 * 60)));
-          await bin.look();
+          // Mostly within a week, now and then a holiday.
+          final isLong = !isRight && random.nextInt(12) == 0;
+          if (isLong) longGaps++;
+          wait(
+            Duration(
+              minutes: isLong
+                  ? 7 * 24 * 60 + random.nextInt(30 * 24 * 60)
+                  : random.nextInt(7 * 24 * 60 + 1),
+            ),
+          );
+          await look();
+          await check();
         }
         expect(await storyOf(database), story);
-      case 10:
+      case 10 when !isRight:
         // Wrong, or right again.
         final years = Duration(days: random.nextInt(4000));
         wrongBy = wrongBy != Duration.zero
@@ -286,19 +361,20 @@ Future<void> _anything(Random random) async {
             : random.nextBool()
             ? years
             : -years;
+        if (wrongBy != Duration.zero) wrongs++;
         wait(const Duration(minutes: 1));
-        await bin.look();
+        await look();
       case 11 when random.nextInt(4) == 0:
         final story = await storyOf(database);
         await bin.empty(await bin.read());
         await check(mayErase: true);
         expect(await storyOf(database), story);
     }
-    final before = erased.length;
     await check();
     if (erased.length > before) erasings++;
   }
   expect(erasings, greaterThan(0));
+  if (isRight) expect(onTime, greaterThan(20));
 
   // Whatever is still in the bin can come back.
   for (

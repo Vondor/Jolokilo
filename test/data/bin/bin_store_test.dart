@@ -218,10 +218,10 @@ void main() {
       await plans.binFolder('folder');
       await binExercise();
       await bin.look();
-      await openDaily(bin, clock, 28);
+      await openDaily(bin, clock, 27);
       expect(await bin.keys(), hasLength(3));
-      expect({for (final it in (await bin.read()).things) it.daysLeft}, {5});
-      await openDaily(bin, clock, 6);
+      expect({for (final it in (await bin.read()).things) it.daysLeft}, {1});
+      await openDaily(bin, clock, 1);
 
       expect(await bin.keys(), isEmpty);
       expect((await plans.read()).isEmpty, isTrue);
@@ -296,9 +296,9 @@ void main() {
 
       // Out of the plan its four weeks begin.
       final undo = await PlanEditor(database).removeExercise('arms own');
-      await openDaily(bin, clock, 28);
+      await openDaily(bin, clock, 27);
       expect(await bin.keys(), ['exercise own']);
-      await openDaily(bin, clock, 7);
+      await openDaily(bin, clock, 1);
       expect(await bin.keys(), isEmpty);
       await expectLater(undo(), throwsStateError);
     });
@@ -309,7 +309,7 @@ void main() {
       clock.forward(days: 1);
       await plans.binPlan('arms');
       await bin.look();
-      await openDaily(bin, clock, 33);
+      await openDaily(bin, clock, 27);
       expect(await bin.keys(), unorderedEquals(['exercise own', 'plan arms']));
       await openDaily(bin, clock, 1);
       expect(await bin.keys(), isEmpty);
@@ -325,24 +325,77 @@ void main() {
       clock.forward(minutes: 1);
       await workouts.remove(workout);
       await bin.look();
-      await openDaily(bin, clock, 14);
+      await openDaily(bin, clock, 8);
       expect(await database.read.one(LoggedSets.table, first.id), isNull);
       await bin.bringBack(await bin.thing('workout $workout'));
       expect(await bin.keys(), ['logged_set ${second.id}']);
-      expect((await bin.thing('logged_set ${second.id}')).daysLeft, 16);
+      expect((await bin.thing('logged_set ${second.id}')).daysLeft, 20);
     });
 
     test('something deleted again has all its days again', () async {
       final undo = await plans.binPlan('arms');
       await bin.look();
       await openDaily(bin, clock, 20);
-      expect((await bin.thing('plan arms')).daysLeft, 12);
+      expect((await bin.thing('plan arms')).daysLeft, 8);
       await undo();
       clock.forward(minutes: 1);
       await plans.binPlan('arms');
       expect((await bin.thing('plan arms')).daysLeft, 28);
-      await openDaily(bin, clock, 33);
+      await openDaily(bin, clock, 27);
       expect(await bin.keys(), ['plan arms']);
+      await openDaily(bin, clock, 1);
+      expect(await bin.keys(), isEmpty);
+    });
+  });
+
+  group('looks', () {
+    /// Looks after each of these numbers of hours, the first since it was
+    /// deleted, and which of them finds the plan gone.
+    Future<int?> goneAt(List<int> hours) async {
+      await plans.binPlan('arms');
+      for (final (index, it) in hours.indexed) {
+        clock.forward(minutes: it * 60);
+        await bin.look();
+        if ((await bin.keys()).isEmpty) return index + 1;
+      }
+      return null;
+    }
+
+    const week = 7 * 24;
+
+    test('once a week: gone at the fourth, not earlier', () async {
+      // Nobody looks at the moment of deleting; it counts from there anyway.
+      expect(await goneAt([week, week, week, week - 1, 1]), 5);
+    });
+
+    test('a little over a week apart: gone at the fourth', () async {
+      expect(await goneAt([for (var i = 0; i < 4; i++) week + 5]), 4);
+    });
+
+    test('one gap over a week delays by what is over', () async {
+      expect(await goneAt([week + 5, week, week, week - 5, 4, 1]), 6);
+    });
+
+    test('one gap over a week after days with the app', () async {
+      expect(await goneAt([24, week + 5, week, week, 6 * 24 - 5, 4, 1]), 7);
+    });
+
+    test('every two weeks: eight weeks at most', () async {
+      expect(await goneAt([for (var i = 0; i < 5; i++) 2 * week]), 4);
+    });
+
+    test('a few minutes after another look, once it is over', () async {
+      await plans.binPlan('arms');
+      await openDaily(bin, clock, 27);
+      clock.forward(minutes: 24 * 60 - 20);
+      await bin.look();
+      expect(await bin.keys(), ['plan arms']);
+      clock.forward(minutes: 19);
+      await bin.look();
+      expect(await bin.keys(), ['plan arms']);
+      clock.forward(minutes: 1);
+      await bin.look();
+      expect(await bin.keys(), isEmpty);
     });
   });
 
@@ -350,122 +403,179 @@ void main() {
     Moment inDays(int days) =>
         Moment(clock.now.utc.add(Duration(days: days)), offsetMinutes: 60);
 
-    test('years ahead, at any time and for a while, erases nothing '
-        'early', () async {
-      for (final daysBefore in [0, 1, 14, 27]) {
+    Future<void> look(Moment at) async {
+      clock.now = at;
+      await bin.look();
+    }
+
+    Future<int> left() async => (await bin.thing('plan arms')).daysLeft;
+
+    /// Still there after all of [days] but the last, and then gone.
+    Future<void> expectGoneIn(int days) async {
+      await openDaily(bin, clock, days - 1);
+      expect(await bin.keys(), ['plan arms']);
+      await openDaily(bin, clock, 1);
+      expect(await bin.keys(), isEmpty);
+    }
+
+    test('years ahead costs a week, and nothing once it is right '
+        'again', () async {
+      for (final daysBefore in [0, 1, 14, 20]) {
         await plans.binPlan('arms');
-        await bin.look();
         await openDaily(bin, clock, daysBefore);
         final right = clock.now;
-        clock.now = inDays(3650);
+        await look(inDays(3650));
         await bin.look();
-        await bin.look();
-        expect(await bin.keys(), ['plan arms'], reason: '$daysBefore');
-        // Used with the wrong clock until the four weeks are over.
-        await openDaily(bin, clock, 27 - daysBefore);
-        expect(await bin.keys(), ['plan arms'], reason: '$daysBefore');
-        clock
-          ..now = right
-          ..forward(days: 27 - daysBefore);
-        await bin.look();
-        // Set right again: at worst it has its four weeks once more.
-        expect((await bin.thing('plan arms')).daysLeft, 28);
-        await openDaily(bin, clock, 33);
+        expect(await left(), 21 - daysBefore);
+        // At worst it has its four weeks once more.
+        await look(right);
+        expect(await left(), 28);
+        await openDaily(bin, clock, 27);
+        expect(await bin.keys(), ['plan arms']);
+        await bin.bringBack(await bin.thing('plan arms'));
+        clock.forward(minutes: 1);
+      }
+    });
+
+    test('years ahead for good: gone after three weeks', () async {
+      await plans.binPlan('arms');
+      await look(inDays(3650));
+      expect(await left(), 21);
+      await expectGoneIn(21);
+    });
+
+    test('years ahead in the last week: gone at once', () async {
+      await plans.binPlan('arms');
+      await openDaily(bin, clock, 21);
+      await look(inDays(3650));
+      expect(await bin.keys(), isEmpty);
+    });
+
+    test('deleted while it was behind, and set right: three weeks '
+        'left', () async {
+      for (final looksBefore in [false, true]) {
+        final right = clock.now;
+        clock.now = berlin('1970-01-0${looksBefore ? 1 : 2}T00:00:00');
+        await plans.binPlan('arms');
+        if (looksBefore) await bin.look();
+        await look(right);
+        expect(await left(), 21);
+        await openDaily(bin, clock, 20);
         expect(await bin.keys(), ['plan arms']);
         await bin.bringBack(await bin.thing('plan arms'));
       }
     });
 
-    test('deleted while it was in 1970, or in 2099', () async {
-      final right = clock.now;
-      for (final wrong in ['1970-01-01T00:00:00', '2099-01-01T00:00:00']) {
-        clock.now = berlin(wrong);
+    test('deleted while it was ahead, and set right: all four weeks', () async {
+      for (final looksBefore in [false, true]) {
+        final right = clock.now;
+        clock.now = berlin('2099-01-0${looksBefore ? 1 : 2}T00:00:00');
         await plans.binPlan('arms');
-        for (final looksBefore in [false, true]) {
-          if (looksBefore) await bin.look();
-          clock.now = right;
-          await bin.look();
-          await openDaily(bin, clock, 27);
-          expect(await bin.keys(), ['plan arms'], reason: wrong);
-          clock.now = berlin(wrong);
-        }
-        clock.now = right;
-        await bin.look();
-        await openDaily(bin, clock, 34);
-        expect(await bin.keys(), isEmpty, reason: wrong);
-        // For the next round: another plan of the same name.
-        await database.write(
-          (writer) =>
-              writer.change(Plans.table, 'arms', [Plans.deletion(null)]),
-        );
+        if (looksBefore) await bin.look();
+        await look(right);
+        expect(await left(), 28);
+        await openDaily(bin, clock, 27);
+        expect(await bin.keys(), ['plan arms']);
+        await bin.bringBack(await bin.thing('plan arms'));
       }
     });
 
     test('set back, things stay longer', () async {
       await plans.binPlan('arms');
-      await bin.look();
       await openDaily(bin, clock, 25);
-      clock.now = inDays(-10);
-      await bin.look();
-      expect((await bin.thing('plan arms')).daysLeft, 16);
-      await openDaily(bin, clock, 18);
-      expect(await bin.keys(), ['plan arms']);
-      await openDaily(bin, clock, 1);
-      expect(await bin.keys(), isEmpty);
+      await look(inDays(-10));
+      expect(await left(), 13);
+      await expectGoneIn(13);
     });
 
-    test('deleted while it was behind, set right, and later years '
-        'ahead', () async {
+    test('behind and right again, many times: one week in all', () async {
+      await plans.binPlan('arms');
+      final right = clock.now;
+      for (var i = 0; i < 10; i++) {
+        await look(inDays(-900));
+        await look(right);
+        expect(await left(), 21);
+      }
+      await expectGoneIn(21);
+    });
+
+    test('ahead and right again, many times: nothing in all', () async {
+      await plans.binPlan('arms');
+      await openDaily(bin, clock, 5);
+      final right = clock.now;
+      for (var i = 0; i < 10; i++) {
+        await look(inDays(3));
+        expect(await left(), 20);
+        await look(right);
+        expect(await left(), 23);
+      }
+      await expectGoneIn(23);
+    });
+
+    test('behind, right, and later ahead: two weeks at worst', () async {
       final right = clock.now;
       clock.now = inDays(-900);
       await plans.binPlan('arms');
-      await bin.look();
-      clock.now = right;
-      await bin.look();
-      await openDaily(bin, clock, 27);
-      clock.now = inDays(900);
-      await bin.look();
-      expect(await bin.keys(), ['plan arms']);
-      await openDaily(bin, clock, 1);
+      await look(right);
+      await openDaily(bin, clock, 13);
+      final before = clock.now;
+      await look(inDays(900));
+      expect(await left(), 1);
+      await look(before);
+      expect(await left(), 28);
+    });
+
+    test('ahead, further each time and never back: a week each', () async {
+      await plans.binPlan('arms');
+      for (final expected in [21, 14, 7]) {
+        await look(inDays(100));
+        expect(await left(), expected);
+      }
+      await look(inDays(100));
       expect(await bin.keys(), isEmpty);
     });
 
-    test('a long holiday looks the same, so nothing is gone after '
-        'it', () async {
+    test('a long holiday looks the same as one that is ahead', () async {
       await plans.binPlan('arms');
       await bin.look();
       clock.forward(days: 60);
       await bin.look();
-      expect((await bin.thing('plan arms')).daysLeft, 26);
+      expect(await left(), 21);
+      await expectGoneIn(21);
     });
 
-    test('a bin from before there was a page starts its four weeks '
-        'now', () async {
+    test('a bin from before there was a page has three weeks left', () async {
       clock.now = berlin('2026-11-20T10:00:00');
       await plans.binPlan('arms');
-      clock.now = berlin('2027-03-01T10:00:00');
-      await bin.look();
-      expect((await bin.thing('plan arms')).daysLeft, 28);
+      await look(berlin('2027-03-01T10:00:00'));
+      expect(await left(), 21);
     });
 
-    test('a stored time that can not be read starts again', () async {
-      await plans.binPlan('arms');
-      for (final broken in <Object>[
-        'x',
-        {'last_look_utc_ms': 'x', 'things': <String, Object?>{}},
-        {
-          'last_look_utc_ms': 0,
-          'things': {
-            'plan arms': 'x',
-            'plan push': [1, 2],
-          },
-        },
-      ]) {
-        await database.write((it) => it.setSetting(binSetting, broken));
-        await bin.look();
-        expect((await bin.thing('plan arms')).daysLeft, 28);
-      }
-    });
+    test(
+      'a stored time that can not be read counts from the deleting',
+      () async {
+        await plans.binPlan('arms');
+        for (final (broken, expected) in <(Object, int)>[
+          ('x', 26),
+          ({'last_look_utc_ms': 'x', 'things': <String, Object?>{}}, 24),
+          (
+            {
+              'last_look_utc_ms': 0,
+              'things': {
+                'plan arms': 'x',
+                'plan push': [1, 2],
+              },
+            },
+            22,
+          ),
+        ]) {
+          await database.write((it) => it.setSetting(binSetting, broken));
+          clock.forward(days: 2);
+          await bin.look();
+          expect(await left(), expected);
+        }
+      },
+    );
   });
 
   group('empty now', () {

@@ -325,7 +325,7 @@ One SQLite database. All names below are concepts; `docs/DATA_FORMAT.md` gets th
 
 **Past workouts never change.** A workout keeps the copies marked above. The link to plan and exercise is only used to find "last time" and may become empty. If a muscle value is corrected later, new workouts use the new value and old ones keep theirs.
 
-**Bin.** Folder, plan, own exercise, workout, set, cardio entry and measurement have "deleted since". Deleted rows vanish from every list and every count. Bringing something back restores what was deleted together with it. After 4 weeks, checked when the app starts, they are erased; an own exercise that a plan still uses is kept until it is removed from that plan. A phone clock set wrongly must not empty the bin early: the time is counted as [`DATA_FORMAT.md`](DATA_FORMAT.md), "The bin", says (D-041).
+**Bin.** Folder, plan, own exercise, workout, set, cardio entry and measurement have "deleted since". Deleted rows vanish from every list and every count. Bringing something back restores what was deleted together with it. After 4 weeks, checked when the app starts, they are erased; an own exercise that a plan still uses is kept until it is removed from that plan. A phone clock set wrongly must not empty the bin at once: the time is counted as [`DATA_FORMAT.md`](DATA_FORMAT.md), "The bin", says (D-041).
 
 **Migrations.** Numbered, each in one transaction, never changed after release. Before each one the copy described in M2.2. Tests upgrade from every version ever given to a person. Restoring an older backup runs the same migrations; a backup from a newer app is refused with a plain message.
 

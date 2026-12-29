@@ -105,7 +105,7 @@ void main() {
     final run = (await database.read.all(CardioEntries.table)).single.id;
     await CardioStore(database, now: clock.call).remove(run);
     await bin.look();
-    await openDaily(bin, clock, 33);
+    await openDaily(bin, clock, 27);
     final before = await rowsOf(database);
     await database.write(
       (it) => it.run(

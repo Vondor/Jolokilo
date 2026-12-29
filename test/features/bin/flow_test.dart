@@ -65,11 +65,11 @@ void main() {
     expect(lines(tester), [
       'Running, 25 Dec 2026 | gone in 28 days',
       '3 sets, 27 Dec 2026 | Pull, gone in 27 days',
-      'Squat, 100 kg × 8 | Set from 26 Dec 2026, gone in 24 days',
-      'Folder “Winter” | with 2 plans, gone in 21 days',
-      'Plan “Arms” | gone in 20 days',
-      'Workout, 24 Dec 2026 | Push, gone in 16 days',
-      'Exercise “Garage press” | gone in 12 days',
+      'Squat, 100 kg × 8 | Set from 26 Dec 2026, gone in 23 days',
+      'Folder “Winter” | with 2 plans, gone in 20 days',
+      'Plan “Arms” | gone in 18 days',
+      'Workout, 24 Dec 2026 | Push, gone in 14 days',
+      'Exercise “Garage press” | gone in 8 days',
     ]);
     expect(find.text('Bring back'), findsNWidgets(6));
   });
