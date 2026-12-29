@@ -19,6 +19,13 @@ class Licences(unittest.TestCase):
         self.assertLessEqual({"MIT", "BSD-3-Clause", "Apache-2.0", "GPL-3.0-or-later"}, allowed)
         self.assertNotIn("GPL-2.0-only", allowed)
 
+    def test_an_exception_does_not_allow_the_licence_without_it(self):
+        entry = "GPL-2.0-only WITH Classpath-exception-2.0"
+        allowed = c.read_allowlist(
+            f"## Licence allowlist\n\nMIT, ISC, Zlib, {entry}, OFL-1.1. (Note, with a comma.)\n"
+        )
+        self.assertEqual(allowed, {"MIT", "ISC", "Zlib", entry, "OFL-1.1"})
+
     def test_an_unlisted_licence_text_is_unknown(self):
         self.assertIsNone(c.name_licence((c.ROOT / "LICENSE").read_text()))
         self.assertIsNone(c.name_licence(""))
@@ -63,6 +70,17 @@ class DirectPackages(unittest.TestCase):
     def test_a_version_range_fails(self):
         for version in ("^0.20.3", "any", "", "'>=0.20.0 <0.21.0'"):
             self.assertEqual(len(self.problems(version)), 1, version)
+
+    def test_an_override_needs_an_exact_listed_version_too(self):
+        table = "| flutter | Flutter SDK |\n| intl | 0.20.3 |"
+        for entry, count in {
+            "intl: 0.20.3": 0,
+            "intl: ^0.20.3": 1,
+            "intl:\n    path: ../intl": 1,
+            "other: 1.0.0": 1,
+        }.items():
+            pubspec = f"{PUBSPEC.format('0.20.3')}\ndependency_overrides:\n  {entry}\n"
+            self.assertEqual(len(list(c.direct_problems(pubspec, table))), count, entry)
 
     def test_an_unlisted_version_fails(self):
         self.assertEqual(len(self.problems("0.20.4")), 1)

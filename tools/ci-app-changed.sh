@@ -11,7 +11,8 @@
 
 set -eu
 
-changed=$(git diff --name-only "$1...$2")
+# Without --no-renames, code moved into docs/ would only show its new place.
+changed=$(git diff --no-renames --name-only "$1...$2")
 # The licence check reads this one.
 if echo "$changed" | grep -qx docs/THIRD_PARTY.md; then
     echo app=true

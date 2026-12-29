@@ -79,6 +79,17 @@ void main() {
     }
   }
 
+  testWidgets('the shoulder blades belong to the upper back', (tester) async {
+    final taps = <Muscle>[];
+    await tester.pumpWidget(
+      page(BodyPicture(marks: balance, onMuscleTap: taps.add)),
+    );
+    for (final side in [-1, 1]) {
+      await tester.tapAt(_onScreen(tester, Offset(550.0 + side * 65, 200)));
+    }
+    expect(taps, [Muscle.upperBack, Muscle.upperBack]);
+  });
+
   testWidgets('a tap just beside a muscle still finds it, one far away or on '
       'the shin does nothing', (tester) async {
     final taps = <Muscle>[];

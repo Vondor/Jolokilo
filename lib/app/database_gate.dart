@@ -8,16 +8,23 @@ import 'package:material_ui/material_ui.dart';
 import '../data/database.dart';
 import '../data/database_problem.dart';
 import '../l10n/generated/app_localizations.dart';
+import '../widgets/app_button.dart';
+import '../widgets/app_page.dart';
+import '../widgets/fit_text.dart';
+import 'database_settings_store.dart';
+import 'settings.dart';
 import 'theme.dart';
 
-/// Opens the database before the app, and says what to do if that fails.
+/// Opens the database and reads the settings before the app starts, and says
+/// what to do if that fails. Until then language and look are those of the
+/// phone, because what the user chose is in the database.
 class DatabaseGate extends StatefulWidget {
   const DatabaseGate({required this.open, required this.app, super.key});
 
   /// Throws a [DatabaseProblem] when it can't.
   final Future<JolokiloDatabase> Function() open;
 
-  final Widget Function(JolokiloDatabase database) app;
+  final Widget Function(JolokiloDatabase database, AppSettings settings) app;
 
   @override
   State<DatabaseGate> createState() => _DatabaseGateState();
@@ -25,6 +32,7 @@ class DatabaseGate extends StatefulWidget {
 
 class _DatabaseGateState extends State<DatabaseGate> {
   JolokiloDatabase? _database;
+  AppSettings? _settings;
   DatabaseProblemKind? _problem;
 
   @override
@@ -36,8 +44,12 @@ class _DatabaseGateState extends State<DatabaseGate> {
   Future<void> _open() async {
     try {
       final database = await widget.open();
+      final settings = await _settingsIn(database);
       if (mounted) {
-        setState(() => _database = database);
+        setState(() {
+          _database = database;
+          _settings = settings;
+        });
       } else {
         await database.close();
       }
@@ -45,6 +57,15 @@ class _DatabaseGateState extends State<DatabaseGate> {
       // Only the kind, no data. The emulator check looks for this line.
       debugPrint('$problem');
       if (mounted) setState(() => _problem = problem.kind);
+    }
+  }
+
+  Future<AppSettings> _settingsIn(JolokiloDatabase database) async {
+    try {
+      return await AppSettings.load(DatabaseSettingsStore(database));
+    } catch (error) {
+      await database.close();
+      throw DatabaseProblem(DatabaseProblemKind.damaged, error);
     }
   }
 
@@ -60,10 +81,11 @@ class _DatabaseGateState extends State<DatabaseGate> {
   }
 
   @override
-  Widget build(BuildContext context) => switch (_database) {
-    final database? => widget.app(database),
-    null => MaterialApp(
+  Widget build(BuildContext context) => switch ((_database, _settings)) {
+    (final database?, final settings?) => widget.app(database, settings),
+    _ => MaterialApp(
       title: 'Jolokilo',
+      debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -110,35 +132,19 @@ class DatabaseProblemPage extends StatelessWidget {
         texts.databaseDamagedText,
       ),
     };
-    final styles = Theme.of(context).textTheme;
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(title, style: styles.headlineSmall),
-                ),
-                const SizedBox(height: 16),
-                Text(text, style: styles.bodyLarge),
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: onTryAgain,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(56),
-                  ),
-                  child: Text(texts.databaseTryAgain),
-                ),
-              ],
-            ),
-          ),
+    return AppPage(
+      back: false,
+      padding: const EdgeInsets.fromLTRB(AppSizes.page, 40, AppSizes.page, 16),
+      footer: [
+        AppButton.primary(texts.databaseTryAgain, onPressed: onTryAgain),
+      ],
+      children: [
+        Semantics(
+          header: true,
+          child: FitText(title, style: context.text.headline),
         ),
-      ),
+        Text(text, style: context.text.lead),
+      ],
     );
   }
 }
