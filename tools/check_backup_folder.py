@@ -189,9 +189,7 @@ class FolderCheck:
 
     def way_to(self, folder):
         name = rf"^{re.escape(folder)}$"
-        if self.api < 26:
-            # There "Documents" is a storage of its own.
-            return [r"^Documents$", name]
+        # The phone's storage has the name of the phone.
         phone = shell("settings get global device_name").strip()
         return [rf"^({re.escape(phone)}|Internal storage)$", r"^Documents$", name]
 

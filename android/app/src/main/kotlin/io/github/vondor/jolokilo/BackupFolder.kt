@@ -116,6 +116,12 @@ internal class BackupFolder(private val activity: Activity) {
         // could keep the app waiting; such places get their own way.
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
             .putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+            // Without it Android 7 opens an empty window, and the phone's own
+            // storage is hidden behind a menu. Only in Android's source, not in
+            // its documentation: the first name up to Android 9, the second
+            // after that. A window that does not know them ignores them.
+            .putExtra("android.content.extra.SHOW_ADVANCED", true)
+            .putExtra("android.provider.extra.SHOW_ADVANCED", true)
         try {
             activity.startActivityForResult(intent, REQUEST_CODE)
         } catch (_: ActivityNotFoundException) {
