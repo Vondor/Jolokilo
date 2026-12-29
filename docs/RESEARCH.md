@@ -22,7 +22,8 @@ Forum posts are ideas to check: do they explain why, do other experienced people
 | A helping muscle counts half | Likely [2] |
 | A lasting drop in performance is the sign of too much | Likely [5] |
 | Endurance sets need short breaks to train heart and lungs | Likely [11], [19] |
-| Squats train front thighs, inner thighs and glutes, hardly the hamstrings | Likely [20]; 8 men did full squats |
+| Squats train front thighs, inner thighs and glutes, hardly the hamstrings | Likely [20], [21] |
+| The lower back helps in the squat | Likely [22], [23], and the maintainer's experience |
 | The edges at 6 and 20 repetitions, 8-week tests, about 3 months of waiting for experienced users | Guess |
 
 ## How much is too little or too much
@@ -93,6 +94,10 @@ What follows (proposed, Q-008):
 
 The free-exercise-db entry for the barbell squat names the front thighs as primary, and calves, glutes, hamstrings and lower back as secondary. A 10-week study of full squats found something else: front thighs +4.9 %, inner thighs +6.2 %, glutes +6.7 %, and no growth in the hamstrings or the rectus femoris, one of the front thigh muscles [20]. With half squats, the glutes and inner thighs grew less.
 
+A second study, squats against hip thrusts, found no clear hamstring growth from squats either [21].
+
+**Lower back in the squat.** The first sample picture showed it as lightly used, which was only our own judgement. The maintainer's training experience said more, and muscle activity studies support him: at the same relative weight, the lowest part of the back extensors worked 34.5 % harder in the squat than in the deadlift, and the part above it 12.9 % harder in the deadlift [22]. Less experienced lifters used the lower back more than experienced ones [23]. It is now a helping muscle. Activity is not growth, and no study found measured whether the lower back grows from squats.
+
 What follows (proposed, Q-011): the database gives the names; the muscles are checked against studies for every exercise that gets a picture, and all others are marked as not checked. Otherwise the balance view would count half a set for the hamstrings with every squat set and hide that they are undertrained.
 
 ## Limits of this evidence
@@ -124,5 +129,8 @@ What follows (proposed, Q-011): the database gives the names; the muscles are ch
 18. Lasevicius T, Ugrinowitsch C, Schoenfeld BJ, et al.: Effects of different intensities of resistance training with equated volume load on muscle strength and hypertrophy. European Journal of Sport Science, 2018, 18(6):772-780. [doi:10.1080/17461391.2018.1450898](https://doi.org/10.1080/17461391.2018.1450898). 30 men. Abstract read.
 19. Campos GE, Luecke TJ, Wendeln HK, et al.: Muscular adaptations in response to three different resistance-training regimens: specificity of repetition maximum training zones. European Journal of Applied Physiology, 2002, 88:50-60. [doi:10.1007/s00421-002-0681-6](https://doi.org/10.1007/s00421-002-0681-6). 32 untrained men, legs only, 8 weeks. Abstract read. In this study the group with 20 to 28 repetitions showed no significant muscle growth, unlike the pooled studies in [8]; it also did fewer sets.
 20. Kubo K, Ikebukuro T, Yata H: Effects of squat training with different depths on lower limb muscle volumes. European Journal of Applied Physiology, 2019, 119:1933-1942. [doi:10.1007/s00421-019-04181-y](https://doi.org/10.1007/s00421-019-04181-y). 17 men, 8 of them with full squats. Abstract read.
+21. Squat against hip thrust training, muscle size by MRI. Preprint, 2023. [doi:10.1101/2023.06.21.545949](https://www.biorxiv.org/content/10.1101/2023.06.21.545949v2.full.pdf). Not peer reviewed in this version; the back was not measured.
+22. Hamlyn N, Behm DG, Young WB: [Trunk muscle activation during dynamic weight-training exercises and isometric instability activities](https://pubmed.ncbi.nlm.nih.gov/18076231/). Journal of Strength and Conditioning Research, 2007. 16 people. Read in the version of [N. Hamlyn's thesis](https://research.library.mun.ca/10606/1/Hamlyn_Nicolle.pdf).
+23. Trunk muscle activation in the back squat, novice against experienced lifters. European Journal of Applied Physiology, 2021. [doi:10.1007/s00421-020-04540-0](https://doi.org/10.1007/s00421-020-04540-0). 40 people.
 
 The simulation assumes even progress, 2 to 4.2 % random variation per workout, 10 % false "it worked" and 80 % detection.
