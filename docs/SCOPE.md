@@ -23,8 +23,8 @@ This is the draft product description. It waits for the maintainer's approval; p
 
 People differ, so the app compares users with themselves, not with an average. It uses plain statistics, no AI.
 
-- For each exercise it looks at the trend of the last weeks and how much the user's results normally vary: rising, flat, falling, or not enough data yet. One bad day is not a trend.
-- **Flat:** it suggests one change, for example one more set, fewer sets or a little more weight. The user can try it for 4 weeks, ask for something else, or decline. After the test it shows before and after, and the user decides what stays.
+- For each exercise it looks at the trend, over weeks for beginners and over months for experienced users, and how much the user's results normally vary: rising, flat, falling, or not enough data yet. One bad day is not a trend.
+- **Flat:** it suggests one change, for example one more set, fewer sets or a little more weight. The user can try it for 8 weeks, ask for something else, or decline. After the test it shows before and after, or says that it can't tell yet, and the user decides what stays.
 - **Falling:** it asks for the reason before it suggests anything: pain, illness or a break, sleep, stress or food, or on purpose.
 - **Pain:** the user names the body part. The app then stops suggesting more weight or sets for exercises that load it, and says that it is no doctor.
 - Questions come after a workout, never between sets, and one at a time. The app never asks how hard a set was; it uses only what the user logs.

@@ -20,7 +20,7 @@ Sources behind the colours of the body picture and the progress check (Q-007, Q-
 - Under 10 counted sets a week: "a little". 10 to 20: "enough". Over 20: "a lot", which is not a warning.
 - "Maybe too much" needs both: over 20 counted sets **and** falling performance in the exercises for that muscle, compared with the user's own trend. How long a drop must last is our choice; the studies give no number.
 - Falling performance with 20 sets or fewer gets its own hint, without blaming the training volume.
-- Both hints mention sleep, food, illness and stress, and suggest a lighter week. They never say "overtrained": that is a medical diagnosis.
+- Both hints mention sleep, food, illness and stress, and may suggest a lighter week. They never say "overtrained": that is a medical diagnosis.
 - The user can change the limits.
 
 ## Training types: few or many repetitions
@@ -44,13 +44,20 @@ Sources behind the colours of the body picture and the progress check (Q-007, Q-
 - An estimated maximum is shown only from sets of up to 10 repetitions.
 - Lighter sets before the first heavy one are a warm-up and do not count. Lighter sets after it do count.
 
-## Not checked yet
+## Progress check: how long, warm-ups and lighter weeks
 
-These parts of the plan are our own choice until a source is found:
+| Our idea | Finding | Source |
+|---|---|---|
+| No gain for 6 weeks means something should change | **Only for beginners.** Among 14,690 people doing a small amount of training, strength rose 30 to 50 % in the first year and almost levelled off after 1 to 2 years. For experienced people, 6 flat weeks are normal. | [14] |
+| A 4-week test shows whether a change worked | **Too short for most.** Even a tested maximum varies by about 4 % (median) from one test to the next [15]. In our own simulation (two workouts a week), a 4-week test only recognises a gain of about 5 to 10 %, an 8-week test about 3.5 to 7.5 %. | [15], simulation |
+| Light sets before a heavy one do not count | **Supported indirectly.** Sets that end closer to the limit lead to more muscle growth, and warm-ups end far from it. No study found tests warm-up sets themselves. For strength, closeness to the limit mattered little. | [16] |
+| A lighter week helps | **Not as a routine.** A planned week off in the middle of 9 weeks brought no more muscle and slightly less strength. The study did not look at people whose performance was falling. For them, recovery is the usual advice [6]. | [6], [17] |
 
-- the 6-week trend and the 4-week test in the progress check;
-- lighter sets before a heavy one do not count as training;
-- suggesting a lighter week when performance falls.
+What follows (proposed, Q-008):
+
+- The app waits longer before it calls an experienced user's trend flat: about 6 weeks for beginners, about 3 months after 1 to 2 years of training. The exact numbers are our choice.
+- A test lasts 8 weeks, and "can't tell yet" is a possible result. The app says "it worked" only if the gain is clearly larger than the user's normal ups and downs.
+- A lighter week is suggested only when performance falls, never as a routine.
 
 ## Limits of this evidence
 
@@ -74,3 +81,9 @@ These parts of the plan are our own choice until a source is found:
 11. Ramos-Campo DJ, Caravaca LA, Martínez-Rodríguez A, Rubio-Arias JÁ: Effects of Resistance Circuit-Based Training on Body Composition, Strength and Cardiorespiratory Fitness: A Systematic Review and Meta-Analysis. Biology, 2021, 10(5):377. [doi:10.3390/biology10050377](https://doi.org/10.3390/biology10050377). 45 studies.
 12. Sødal LK, Kristiansen E, Larsen S, van den Tillaar R: Effects of Drop Sets on Skeletal Muscle Hypertrophy: A Systematic Review and Meta-analysis. Sports Medicine - Open, 2023, 9:66. [doi:10.1186/s40798-023-00620-5](https://doi.org/10.1186/s40798-023-00620-5). 6 studies.
 13. Reynolds JM, Gordon TJ, Robergs RA: [Prediction of one repetition maximum strength from multiple repetition maximum testing and anthropometry](https://pubmed.ncbi.nlm.nih.gov/16937972/). Journal of Strength and Conditioning Research, 2006. Not read directly; its result is taken from the literature part of a [preprint by a fitness app company](https://arxiv.org/pdf/2603.17495).
+14. Steele J, Fisher J, Giessing J, et al.: Long-Term Time-Course of Strength Adaptation to Minimal Dose Resistance Training Through Retrospective Longitudinal Growth Modeling. Research Quarterly for Exercise and Sport, 2022, 94(4):913-930. [doi:10.1080/02701367.2022.2070592](https://doi.org/10.1080/02701367.2022.2070592). Small training amounts; people who train more may keep gaining for longer.
+15. Grgic J, Lazinica B, Schoenfeld BJ, Pedisic Z: Test-Retest Reliability of the One-Repetition Maximum (1RM) Strength Assessment: a Systematic Review. Sports Medicine - Open, 2020, 6:31. [doi:10.1186/s40798-020-00260-z](https://doi.org/10.1186/s40798-020-00260-z). 32 studies.
+16. Robinson ZP, Pelland JC, Remmert JF, et al.: [Exploring the dose-response relationship between estimated resistance training proximity to failure, strength gain, and muscle hypertrophy: a series of meta-regressions](https://rke.abertay.ac.uk/en/publications/exploring-the-dose-response-relationship-between-estimated-resist/). Sports Medicine, 2024, 54(9):2209-2231. Abstract read.
+17. Coleman M, Burke R, Augustin F, et al.: Gaining more from doing less? The effects of a one-week deload period during supervised resistance training on muscular adaptations. PeerJ, 2024, 12:e16777. [doi:10.7717/peerj.16777](https://doi.org/10.7717/peerj.16777). 39 people finished.
+
+The simulation assumes even progress, 2 to 4.2 % random variation per workout, 10 % false "it worked" and 80 % detection.
