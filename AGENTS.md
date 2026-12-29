@@ -75,11 +75,11 @@ The maintainer may delegate merging of pull requests that touch no human gate to
 
 | Area | Decision |
 |---|---|
-| Language / core | not decided (Q-003); no app code before it is |
-| UI | not decided (Q-003); SerpentSoftware colours in a light and a dark version (D-007) |
-| Storage | on the phone, versioned migrations from day one; format not decided (Q-003) |
-| Build and CI | not decided (Q-003); GitHub Actions |
-| Translation | all texts translatable from day one; languages open (Q-006) |
+| Language / core | Dart with Flutter (D-016); no app code before the prototype pictures are approved (D-013) |
+| UI | Flutter (D-016); SerpentSoftware colours in a light and a dark version (D-007) |
+| Storage | on the phone, versioned migrations from day one; SQLite (D-017) |
+| Build and CI | Flutter's own tools; GitHub Actions |
+| Translation | all texts translatable from day one; German, English and Polish (D-011) |
 
 Platform priority is **Android phones, then Wear OS watches**. A feature that works only on a lower-priority platform is a bug.
 

@@ -22,7 +22,13 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | D-013 | Decided | **Prototype pictures before code:** once everything is settled, every screen is drawn with all features, and the maintainer approves the pictures before any code is written; decided by Vondor (2026-12-29). | ROADMAP M1.4 |
 | D-014 | Decided | **A paper alone proves little.** The quality of sports science varies, and experienced lifters without an academic background can be right or wrong. The maintainer and the agents weigh each claim together: agents bring the sources, he brings his training experience. Adds to D-009; decided by Vondor (2026-12-29). How it is weighed: Q-012. | [`RESEARCH.md`](RESEARCH.md) |
 | D-015 | Decided | **Workout screen: one exercise at a time,** not the whole plan as a list. Last time's weight and repetitions are filled in; one tap logs the same again, or the user changes the number; the rest timer then starts by itself. Decided by Vondor (2026-12-29). | [`SCOPE.md`](SCOPE.md) |
-| D-016 | Reserved | spare number | |
+| D-016 | Decided | **Technology: Flutter**, so that a later Apple version can reuse most of the app; parts that need Android itself (watch links) are small extra pieces. Decided by Vondor (2026-12-29). Answers the language and UI part of Q-003. | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
+| D-017 | Decided | **Storage:** one SQLite database in the app; saved after every set; past workouts never change when a plan does; deleted things go to a bin that empties itself after 4 weeks; a copy is made before an update changes the database; everything can be exported to an open file. Decided by Vondor (2026-12-29). | [`SCOPE.md`](SCOPE.md) |
+| D-018 | Decided | **Backup:** off until turned on; Google Drive, Nextcloud or a folder on the phone; after each workout; own visible folder, no access to other files; last 10 kept; optional password; Android's own app backup off; no sync between phones. Decided by Vondor (2026-12-29). | [`SCOPE.md`](SCOPE.md) |
+| D-019 | Decided | **AI connection:** for everyone one button that hands question and data to the AI app on the phone, and a way to paste the answer back; for experts an MCP connection over the home network, under "For experts" only. No server run by the project. Android AppFunctions are looked at again when more AI apps use them. Decided by Vondor (2026-12-29). | [`SCOPE.md`](SCOPE.md) |
+| D-020 | Decided | **Watches:** the first version uses phone notifications, which watches repeat; real watch apps come later, first where an open source library exists (D-011). Decided by Vondor (2026-12-29). | [`SCOPE.md`](SCOPE.md) |
+| D-021 | Decided | **Yardstick for every screen:** a gym-goer with no interest in technology understands it within seconds. What fails is simplified or moves to "For experts". Decided by Vondor (2026-12-29). | |
+| D-022 | Reserved | spare number | |
 
 # Open questions
 
@@ -30,7 +36,7 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 |---|---|---|---|---|
 | Q-001 | Claude | Is Jolokilo free as a trademark? DPMA, EUIPO and WIPO registers | R: search all three before the name appears in a store | |
 | Q-002 | Claude | Is cardio one simple entry (time and distance), with the app made for strength training? | R: yes | Answered by Vondor (2026-12-29): simple entry for now; anything more for cardio comes later in this same app, not in a separate one ([#2](https://github.com/Vondor/Jolokilo/issues/2)) |
-| Q-003 | Claude | Language, UI toolkit, storage and build tool | after the scope is approved | |
+| Q-003 | Claude | Language, UI toolkit, storage and build tool | after the scope is approved | Answered by D-016 (Flutter) and D-017 (SQLite); the packages are chosen with the first build step |
 | Q-004 | Claude | Which watch must work? | R: Wear OS | Answered by D-011: those with an open source library. Checked 2026-12-29: Pebble ([PebbleKit Android 2](https://github.com/pebble-dev/PebbleKitAndroid2), Apache-2.0) and Bangle.js (through [Gadgetbridge](https://espruino.com/Gadgetbridge)) have a way in. Wear OS's usual phone link is [part of Google Play services](https://developer.android.com/training/wearables/data/overview), so it is not open source; whether a link without it works is checked with the technology (Q-003) |
 | Q-005 | Claude | Where do people get the app? | R: Play Store and a download on GitHub | Answered by D-011: both |
 | Q-006 | Claude | Languages of the first version | R: German and English | Answered by D-011: German, English and Polish |

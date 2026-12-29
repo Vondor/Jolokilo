@@ -4,16 +4,22 @@
 
 ## Overview
 
-Not decided yet (Q-003). The product comes first: [`SCOPE.md`](SCOPE.md) describes what the app does; the parts below follow once the maintainer has approved it.
+A Flutter app (D-016) with one database on the phone. [`SCOPE.md`](SCOPE.md) describes what it does. No code exists yet; it starts after the prototype pictures are approved (D-013).
 
 ## Components
 
 | Component | Responsibility | Depends on |
 |---|---|---|
+| App (Flutter) | Screens, plans, workouts, charts, progress check | Database |
+| Database (SQLite) | Plans, workouts, body data; versioned migrations | - |
+| Backup | Copies to Google Drive, Nextcloud or a folder | Database |
+| AI hand-over | Shares question and data, reads a pasted answer, shows the changes | Database |
+| Expert connection | MCP over the home network, off by default | Database |
+| Android part | Notifications, later the links to watch apps | App |
 
 ## Data storage
 
-On the user's phone. A copy goes to Google Drive or Nextcloud only if the user turns the backup on. Format and migrations: Q-003.
+On the user's phone. SQLite, with versioned migrations and a copy before each one (D-017). A copy leaves the app only if the user turns the backup on (D-018). Android's own app backup is switched off.
 
 ## Boundaries
 
