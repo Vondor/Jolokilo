@@ -114,6 +114,20 @@ class RestCheck:
 
     # What happens
 
+    def unlock(self):
+        """Closes the list of notifications and the lock screen."""
+        for _ in range(8):
+            self.shell("cmd statusbar collapse || service call statusbar 2")
+            self.shell("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
+            time.sleep(2)
+            focus = re.search(r"mCurrentFocus=.*", self.shell("dumpsys window")).group()
+            if not re.search(r"StatusBar|NotificationShade|Keyguard|=null", focus):
+                return
+            # Off and on again: then the list is closed for sure.
+            self.shell("input keyevent KEYCODE_SLEEP")
+            time.sleep(2)
+        self.fail(f"the lock screen stays: {focus}")
+
     def begin(self, seconds):
         """Ends the app, stores a rest and opens the app. Returns the end."""
         file = self.database.pull("rest.db")
@@ -130,7 +144,7 @@ class RestCheck:
             )
         database.close()
         self.database.push(file)
-        self.shell("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
+        self.unlock()
         self.start()
         self.expect_shown([COUNTDOWN], f"a rest of {seconds} s starts")
         return ends
@@ -213,6 +227,9 @@ class RestCheck:
                 if expand:
                     self.shell("input tap {} {}".format(*expand[0]))
                 time.sleep(2)
+            if step == "true":
+                self.ui.picture("rest-lock-screen")
+                print(f"on the lock screen: {[words for words, _, _ in nodes if words]}")
         self.ui.wait_for(pattern, 5)  # Says what is there, and ends.
 
     def check_done(self):
