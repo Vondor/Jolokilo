@@ -4,7 +4,7 @@
 
 ## Overview
 
-{{One paragraph: what the parts are and how data flows.}}
+Not decided yet (Q-003). The product comes first: [`SCOPE.md`](SCOPE.md) describes what the app does; the parts below follow once the maintainer has approved it.
 
 ## Components
 
@@ -13,8 +13,8 @@
 
 ## Data storage
 
-{{Where user data lives, its format, how it is versioned and migrated.}}
+On the user's phone. A copy goes to Google Drive or Nextcloud only if the user turns the backup on. Format and migrations: Q-003.
 
 ## Boundaries
 
-{{What the core may and may not do: network, UI code, plugins.}}
+The app works fully without a network. Only the backup and the AI access may use it, and both are off by default.
