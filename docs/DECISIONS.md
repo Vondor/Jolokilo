@@ -19,7 +19,9 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | D-010 | Decided | **Everyday words, scientific data:** users see everyday gym words for the training types; the rules behind them come from published studies (D-009). The types follow the repetitions: Max strength (1 to 6), Muscle building (7 to 20) and Endurance (21 or more); Cardio stays the word for running, cycling and the like. Decided by Vondor (2026-12-29). | |
 | D-011 | Decided | **Watches, languages, stores:** watches are supported where an open source library exists; the app ships in German, English and Polish; people get it from the Play Store and as a download on GitHub; a later Apple release stays possible, so nothing is chosen that rules it out. Decided by Vondor (2026-12-29). The Wear OS wording in AGENTS.md §2 and §4 is older and changes only with the maintainer's approval. | |
 | D-012 | Decided | **App Store permission:** the GPL gets an additional permission so that the app can later be offered in Apple's App Store ([`LICENSE-EXCEPTION.md`](../LICENSE-EXCEPTION.md)). Adding it is decided by Vondor (2026-12-29); the text was written by Claude (claude-opus-5-6), counts once he approves it, and is checked in the law review of the offer. | |
-| D-013 | Reserved | spare number | |
+| D-013 | Decided | **Prototype pictures before code:** once everything is settled, every screen is drawn with all features, and the maintainer approves the pictures before any code is written; decided by Vondor (2026-12-29). | ROADMAP M1.4 |
+| D-014 | Decided | **A paper alone proves little.** The quality of sports science varies, and experienced lifters without an academic background can be right or wrong. The maintainer and the agents weigh each claim together: agents bring the sources, he brings his training experience. Adds to D-009; decided by Vondor (2026-12-29). How it is weighed: Q-012. | [`RESEARCH.md`](RESEARCH.md) |
+| D-015 | Reserved | spare number | |
 
 # Open questions
 
@@ -36,4 +38,5 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | Q-009 | Claude | What is the type for 21 or more repetitions called: Endurance or Cardio? | R: Endurance | Answered by D-010: Endurance |
 | Q-010 | Claude | Add a permission for Apple's App Store to the licence? | R: yes, before the first outside contribution. Apple's store terms are [seen as incompatible with the GPL](https://signal.org/blog/license-update/); with an added permission the app may be shipped there, and later every contributor would have to agree | Answered by D-012: yes |
 | Q-011 | Claude | Are the database's muscle entries used as they are? | R: no; checked against studies for every exercise with a picture, the rest marked "not checked yet" ([`RESEARCH.md`](RESEARCH.md)) | |
-| Q-012 | Reserved | spare number | | |
+| Q-012 | Claude | How sure is a sports claim? | R: the labels solid, likely and guess in [`RESEARCH.md`](RESEARCH.md); only solid and likely claims lead to a hint in the app | |
+| Q-013 | Reserved | spare number | | |
