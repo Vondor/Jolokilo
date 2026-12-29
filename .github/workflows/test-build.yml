@@ -6,7 +6,7 @@
 name: Test build
 on:
   push:
-    branches: [claude/m2-14-test-build]
+    branches: [main]
     # The files that can't change the app; compare tools/ci-app-changed.sh.
     paths-ignore: ["docs/**", "**.md", ".github/ISSUE_TEMPLATE/**", "CODEOWNERS"]
   workflow_dispatch:
@@ -15,6 +15,7 @@ permissions:
 jobs:
   version:
     name: Version
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -89,6 +90,7 @@ jobs:
   sign:
     name: Sign
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -104,6 +106,9 @@ jobs:
           path: ${{ runner.temp }}/apks
       - name: Sign with the test key, or with a throwaway key if there is none
         id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.JOLOKILO_TEST_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.JOLOKILO_TEST_KEYSTORE_PASSWORD }}
         run: |
           result=$(sh tools/ci-sign-test-build.sh \
             "$RUNNER_TEMP/apks/new.apk" "$RUNNER_TEMP/apks/before.apk")
