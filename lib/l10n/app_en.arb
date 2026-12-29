@@ -1,7 +1,99 @@
 {
   "@@locale": "en",
-  "startNotReady": "This app is still being built. There is nothing to do here yet.",
-  "@startNotReady": {
-    "description": "Only text of the first start page, until the tabs exist."
-  }
+
+  "@@x-common": "common: shared by every page",
+  "commonNotReady": "This part is still being built.",
+  "@commonNotReady": {"description": "Stands on a page until its step is done."},
+  "commonBack": "Back",
+  "@commonBack": {"description": "Spoken name of the arrow."},
+  "commonCancel": "Cancel",
+  "commonSave": "Save",
+  "commonDone": "Done",
+  "commonUndo": "Undo",
+  "commonLess": "{what}: less",
+  "@commonLess": {"description": "Spoken name of the minus button.", "placeholders": {"what": {"type": "String"}}},
+  "commonMore": "{what}: more",
+  "@commonMore": {"description": "Spoken name of the plus button.", "placeholders": {"what": {"type": "String"}}},
+  "commonExercises": "{count, plural, =1{1 exercise} other{{count} exercises}}",
+  "@commonExercises": {"placeholders": {"count": {"type": "int"}}},
+  "commonPlans": "{count, plural, =1{1 plan} other{{count} plans}}",
+  "@commonPlans": {"placeholders": {"count": {"type": "int"}}},
+  "commonSets": "{count, plural, =1{1 set} other{{count} sets}}",
+  "@commonSets": {"placeholders": {"count": {"type": "int"}}},
+  "@@x-common-end": "",
+
+  "@@x-settings": "settings: settings, language and look, M2.3",
+  "settingsTitle": "Settings",
+  "settingsLanguage": "Language",
+  "settingsSameAsPhone": "Same as the phone",
+  "settingsLanguageNote": "Outside the 30 basic movements, some exercise names are only in English.",
+  "settingsLook": "Look",
+  "@settingsLook": {"description": "Light or dark."},
+  "settingsLookChoices": "light, dark",
+  "@settingsLookChoices": {"description": "Small, at the right end of the row."},
+  "settingsLookLight": "Light",
+  "settingsLookDark": "Dark",
+  "settingsNotSaved": "This could not be saved. It only lasts until you close the app. Please try again later.",
+  "@@x-settings-end": "",
+
+  "@@x-tabs": "tabs: the four tabs and More, M2.3",
+  "tabsTrain": "Train",
+  "tabsMuscles": "Muscles",
+  "tabsProgress": "Progress",
+  "tabsMore": "More",
+  "@@x-tabs-end": "",
+
+  "@@x-plans": "plans: folders, plans, starter plans, M2.7 and M2.8",
+  "@@x-plans-end": "",
+
+  "@@x-exercises": "exercises: pick, add and explain exercises, M2.6",
+  "@@x-exercises-end": "",
+
+  "@@x-workout": "workout: training, M2.10",
+  "@@x-workout-end": "",
+
+  "@@x-rest": "rest: rest timer and its notification, M2.11",
+  "@@x-rest-end": "",
+
+  "@@x-home": "home: first start and the Train tab, M2.12",
+  "@@x-home-end": "",
+
+  "@@x-cardio": "cardio: M2.12",
+  "@@x-cardio-end": "",
+
+  "@@x-history": "history: past workouts, M2.12",
+  "@@x-history-end": "",
+
+  "@@x-data": "data: save everything as a file, M2.13",
+  "@@x-data-end": "",
+
+  "@@x-bin": "bin: M3.1",
+  "@@x-bin-end": "",
+
+  "@@x-backup": "backup: M3.2 to M3.6",
+  "@@x-backup-end": "",
+
+  "@@x-muscles": "muscles: M4",
+  "@@x-muscles-end": "",
+
+  "@@x-progress": "progress: charts and hints, M5",
+  "@@x-progress-end": "",
+
+  "@@x-body": "body: body data, M5.3",
+  "@@x-body-end": "",
+
+  "@@x-ai": "ai: M6",
+  "@@x-ai-end": "",
+
+  "@@x-about": "about: M7.1",
+  "@@x-about-end": "",
+
+  "@@x-experts": "experts: M8.2",
+  "@@x-experts-end": "",
+
+  "@@x-watch": "watch: M8.3 to M8.5",
+  "@@x-watch-end": "",
+
+  "@@x-calories": "calories: M9.2",
+  "@@x-calories-end": ""
 }

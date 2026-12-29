@@ -15,3 +15,4 @@ Plain-language term map: the word users see, the internal term, and a one-line e
 | Main muscle | primary muscle | The muscle an exercise trains most |
 | Helping muscle | secondary muscle | A muscle that clearly works along |
 | My AI | MCP client | An AI program of your choice that you allow to see parts of the app |
+| Look | theme mode | Light, dark, or the same as the phone |

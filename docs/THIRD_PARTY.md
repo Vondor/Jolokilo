@@ -4,7 +4,7 @@ Every direct dependency, with its licence, why it is needed, and who approved it
 
 ## Licence allowlist
 
-MIT, BSD-2-Clause, BSD-3-Clause, ISC, Apache-2.0, Zlib, Unlicense, CC0-1.0, MPL-2.0, LGPL-2.1-or-later, LGPL-3.0-or-later, GPL-3.0-or-later. (Proposed; becomes binding when the maintainer merges it.)
+MIT, BSD-2-Clause, BSD-3-Clause, ISC, Apache-2.0, Zlib, Unlicense, CC0-1.0, MPL-2.0, LGPL-2.1-or-later, LGPL-3.0-or-later, GPL-3.0-or-later, OFL-1.1. (Proposed; becomes binding when the maintainer merges it.)
 
 CI compares every package with this list, direct and indirect, tests included, and also the Android libraries inside the release build (`tools/check_licences.py`, which reads the line above). A licence it cannot name fails the build. Flutter's engine is one entry there: its bundled notices were searched for copyleft and non-commercial terms, not checked text by text. The build tools are not part of the app and are listed here only.
 
@@ -18,6 +18,14 @@ CI compares every package with this list, direct and indirect, tests included, a
 | material_ui | 1.14.0 | BSD-3-Clause | Buttons, fields and pages; a package of its own since Flutter separated it | asked with M2.1 |
 | flutter_test | Flutter SDK | BSD-3-Clause | Tests only | asked with M2.1 |
 | flutter_lints | 6.0.0 | BSD-3-Clause | Rules for the code analysis; development only | asked with M2.1 |
+
+## Font
+
+| Name | Version | Licence | Why | Approved (Q-n / D-n) |
+|---|---|---|---|---|
+| IBM Plex Sans | 3.005, weights 400, 500, 600 and 700 | OFL-1.1, "Plex" is a reserved name | The font of the approved pictures; has all German and Polish letters | by the maintainer, 2026-12-29 |
+
+The four `.ttf` files and `LICENSE.txt` in `assets/fonts/` are unchanged from [IBM's repository](https://github.com/IBM/plex), tag `@ibm/plex-sans@1.1.0`, folder `packages/plex-sans/`. They stay unchanged: a shortened file may not be called "Plex" any more. The app loads nothing from the network, and the licence text is inside the app.
 
 ## Build tools
 

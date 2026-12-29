@@ -1,4 +1,90 @@
 {
   "@@locale": "de",
-  "startNotReady": "Diese App wird noch gebaut. Hier gibt es noch nichts zu tun."
+
+  "@@x-common": "common: shared by every page",
+  "commonNotReady": "Dieser Teil wird noch gebaut.",
+  "commonBack": "Zurück",
+  "commonCancel": "Abbrechen",
+  "commonSave": "Speichern",
+  "commonDone": "Fertig",
+  "commonUndo": "Rückgängig",
+  "commonLess": "{what}: weniger",
+  "commonMore": "{what}: mehr",
+  "commonExercises": "{count, plural, =1{1 Übung} other{{count} Übungen}}",
+  "commonPlans": "{count, plural, =1{1 Plan} other{{count} Pläne}}",
+  "commonSets": "{count, plural, =1{1 Satz} other{{count} Sätze}}",
+  "@@x-common-end": "",
+
+  "@@x-settings": "settings: settings, language and look, M2.3",
+  "settingsTitle": "Einstellungen",
+  "settingsLanguage": "Sprache",
+  "settingsSameAsPhone": "Wie auf dem Handy",
+  "settingsLanguageNote": "Außer bei den 30 Grundübungen gibt es manche Übungsnamen nur auf Englisch.",
+  "settingsLook": "Aussehen",
+  "settingsLookChoices": "hell, dunkel",
+  "settingsLookLight": "Hell",
+  "settingsLookDark": "Dunkel",
+  "settingsNotSaved": "Das konnte nicht gespeichert werden. Es gilt nur, bis du die App schließt. Versuch es später noch einmal.",
+  "@@x-settings-end": "",
+
+  "@@x-tabs": "tabs: the four tabs and More, M2.3",
+  "tabsTrain": "Training",
+  "tabsMuscles": "Muskeln",
+  "tabsProgress": "Fortschritt",
+  "tabsMore": "Mehr",
+  "@@x-tabs-end": "",
+
+  "@@x-plans": "plans: folders, plans, starter plans, M2.7 and M2.8",
+  "@@x-plans-end": "",
+
+  "@@x-exercises": "exercises: pick, add and explain exercises, M2.6",
+  "@@x-exercises-end": "",
+
+  "@@x-workout": "workout: training, M2.10",
+  "@@x-workout-end": "",
+
+  "@@x-rest": "rest: rest timer and its notification, M2.11",
+  "@@x-rest-end": "",
+
+  "@@x-home": "home: first start and the Train tab, M2.12",
+  "@@x-home-end": "",
+
+  "@@x-cardio": "cardio: M2.12",
+  "@@x-cardio-end": "",
+
+  "@@x-history": "history: past workouts, M2.12",
+  "@@x-history-end": "",
+
+  "@@x-data": "data: save everything as a file, M2.13",
+  "@@x-data-end": "",
+
+  "@@x-bin": "bin: M3.1",
+  "@@x-bin-end": "",
+
+  "@@x-backup": "backup: M3.2 to M3.6",
+  "@@x-backup-end": "",
+
+  "@@x-muscles": "muscles: M4",
+  "@@x-muscles-end": "",
+
+  "@@x-progress": "progress: charts and hints, M5",
+  "@@x-progress-end": "",
+
+  "@@x-body": "body: body data, M5.3",
+  "@@x-body-end": "",
+
+  "@@x-ai": "ai: M6",
+  "@@x-ai-end": "",
+
+  "@@x-about": "about: M7.1",
+  "@@x-about-end": "",
+
+  "@@x-experts": "experts: M8.2",
+  "@@x-experts-end": "",
+
+  "@@x-watch": "watch: M8.3 to M8.5",
+  "@@x-watch-end": "",
+
+  "@@x-calories": "calories: M9.2",
+  "@@x-calories-end": ""
 }

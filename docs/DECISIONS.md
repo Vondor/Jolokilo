@@ -32,7 +32,7 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | D-023 | Decided | **Dark mode:** every screen has a light and a dark version from the first step on, not only the four drawn examples. Decided by Vondor (2026-12-29). | [`BUILD_PLAN.md`](BUILD_PLAN.md) |
 | D-024 | Reserved | for M2.1 | |
 | D-025 | Reserved | for M2.2 | |
-| D-026 | Reserved | for M2.3 | |
+| D-026 | Decided | **Look of the app in code:** all colours, sizes and text styles are in `lib/app/theme.dart`, all screens are built from the parts in `lib/widgets/`, and a test compares every screen in light and dark with a picture in `test/screens/`. The dark background is `#161C22` as in the approved pictures. Things without an approved picture follow the drawn ones: choosing the look works like choosing the language (7.3), and questions, sheets and short messages use the same boxes and buttons. Decided by Claude (claude-opus-5-6), open for the maintainer's correction. | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | D-027 | Reserved | for M2.4 | |
 | D-028 | Reserved | for M2.5 | |
 | D-029 | Reserved | for M2.6 | |
