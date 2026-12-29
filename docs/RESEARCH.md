@@ -66,6 +66,12 @@ What follows (proposed, Q-008):
 - A test lasts 8 weeks, and "can't tell yet" is a possible result. The app says "it worked" only if the gain is clearly larger than the user's normal ups and downs.
 - A lighter week is suggested only when performance falls, never as a routine.
 
+## Which muscles an exercise trains
+
+The free-exercise-db entry for the barbell squat names the front thighs as primary, and calves, glutes, hamstrings and lower back as secondary. A 10-week study of full squats found something else: front thighs +4.9 %, inner thighs +6.2 %, glutes +6.7 %, and no growth in the hamstrings or the rectus femoris, one of the front thigh muscles [20]. With half squats, the glutes and inner thighs grew less.
+
+What follows (proposed, Q-011): the database gives the names; the muscles are checked against studies for every exercise that gets a picture, and all others are marked as not checked. Otherwise the balance view would count half a set for the hamstrings with every squat set and hide that they are undertrained.
+
 ## Limits of this evidence
 
 - Most people studied were young men; one meta-analysis counts 79 % men [2]. Women, older people and beginners are studied less.
@@ -94,5 +100,6 @@ What follows (proposed, Q-008):
 17. Coleman M, Burke R, Augustin F, et al.: Gaining more from doing less? The effects of a one-week deload period during supervised resistance training on muscular adaptations. PeerJ, 2024, 12:e16777. [doi:10.7717/peerj.16777](https://doi.org/10.7717/peerj.16777). 39 people finished.
 18. Lasevicius T, Ugrinowitsch C, Schoenfeld BJ, et al.: Effects of different intensities of resistance training with equated volume load on muscle strength and hypertrophy. European Journal of Sport Science, 2018, 18(6):772-780. [doi:10.1080/17461391.2018.1450898](https://doi.org/10.1080/17461391.2018.1450898). 30 men. Abstract read.
 19. Campos GE, Luecke TJ, Wendeln HK, et al.: Muscular adaptations in response to three different resistance-training regimens: specificity of repetition maximum training zones. European Journal of Applied Physiology, 2002, 88:50-60. [doi:10.1007/s00421-002-0681-6](https://doi.org/10.1007/s00421-002-0681-6). 32 untrained men, legs only, 8 weeks. Abstract read. In this study the group with 20 to 28 repetitions showed no significant muscle growth, unlike the pooled studies in [8]; it also did fewer sets.
+20. Kubo K, Ikebukuro T, Yata H: Effects of squat training with different depths on lower limb muscle volumes. European Journal of Applied Physiology, 2019, 119:1933-1942. [doi:10.1007/s00421-019-04181-y](https://doi.org/10.1007/s00421-019-04181-y). 17 men, 8 of them with full squats. Abstract read.
 
 The simulation assumes even progress, 2 to 4.2 % random variation per workout, 10 % false "it worked" and 80 % detection.
