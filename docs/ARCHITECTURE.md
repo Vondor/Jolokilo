@@ -28,6 +28,8 @@ A Flutter app (D-016) with one database on the phone. [`SCOPE.md`](SCOPE.md) des
 | `lib/domain/workout/` | The rules of a workout, in words in [`WORKOUT_RULES.md`](WORKOUT_RULES.md); no SQL, no Flutter |
 | `lib/data/` | The database: layout, opening, updating, reading and writing. No rules, no Flutter |
 | `lib/data/workouts/` | `WorkoutService`, the one way to read and change a workout for screens, notification and watch |
+| `lib/data/` | The database: layout, opening, updating, reading and writing. No rules, no Flutter. `export/` writes everything into one file for other programs ([`EXPORT_FORMAT.md`](EXPORT_FORMAT.md)) |
+| `lib/platform/` | What needs Android itself, one folder per part, each with a small Kotlin half in `android/`. `files/`: Android's window for saving a file |
 | `assets/exercises/` | The app's exercise list with its names, written by `tools/convert_exercises.py` ([`EXERCISES.md`](EXERCISES.md)); never edit it by hand |
 | `lib/pictures/` | Body picture, its key and the movement pictures (D-027). `picture_colours.dart` holds the colours only they have and takes the others from the theme. `drawings.g.dart` is written by `tools/convert_pictures.py`; change the drawing in `tools/pictures/`, never that file |
 | `assets/fonts/` | IBM Plex Sans, see [`THIRD_PARTY.md`](THIRD_PARTY.md) |
@@ -36,7 +38,7 @@ A Flutter app (D-016) with one database on the phone. [`SCOPE.md`](SCOPE.md) des
 | `test/` | Tests of the app |
 | `tools/` | Build number, checks of licences and of the finished APK, helpers for CI |
 
-The rest of `lib/domain/` and `lib/platform/` follow with the steps of the build plan.
+The rest of `lib/domain/` and `lib/platform/` follows with the steps of the build plan.
 
 The language and light or dark follow the phone until the user chooses. Android paints the launch screen before Flutter runs, so its two background colours are repeated in `android/app/src/main/res/values*/colors.xml`; a test compares them with the theme.
 
@@ -53,7 +55,7 @@ The language and light or dark follow the phone until the user chooses. Android 
 
 ## Checks
 
-GitHub Actions (`.github/workflows/ci.yml`) runs format, analysis, tests and the licence check, builds the release APK and looks into it: only listed permissions, no internet, no backup or transfer by Android. The same APK is then started and closed on an emulator with the lowest and the target Android version. Pull requests that change only documentation skip these.
+GitHub Actions (`.github/workflows/ci.yml`) runs format, analysis, tests and the licence check, builds the release APK and looks into it: only listed permissions, no internet, no backup or transfer by Android. The same APK is then started and closed on an emulator with the lowest and the target Android version, where it also has to save its data as a file (`tools/emulator_save.py`). Pull requests that change only documentation skip these.
 
 ## Data storage
 
@@ -66,6 +68,12 @@ How to use it:
 - Queries and writes for one part of the app go into a folder of that part, for example `lib/data/workouts/`; rules into `lib/domain/`.
 - A part that runs beside the app, such as the buttons of a notification, uses `DatabaseOpener.openBeside()` and closes it at once. When the app comes back to the front it calls `noticeOutsideChanges()`.
 - sqflite runs every connection of the app on one thread. So waiting for the other connection happens in Dart (`lib/data/patience.dart`), and what runs inside `write` can run a second time.
+
+## Saving as a file
+
+`ExportJob` (`context.services.export`) makes the file inside the app first and only then opens Android's window, so nothing lies at the chosen place before everything is ready. The Kotlin half copies it there, reads it back and compares; only then it says "saved". Whatever goes wrong, it removes what it wrote and says why. If Android ended the app while the user was choosing, the copy is still finished, and a short Android message tells the user.
+
+A new table or column shows up in the file: a column by itself, a table when it is added in `lib/data/export/export_lists.dart` (a test fails until then). Describe both in `EXPORT_FORMAT.md`.
 
 ## Boundaries
 

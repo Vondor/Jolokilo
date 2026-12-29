@@ -13,6 +13,7 @@ Plain-language term map: the word users see, the internal term, and a one-line e
 | Muscle building | training type | Sets of 7 to 20 repetitions |
 | Endurance | training type | Sets of 21 or more repetitions; not the same as Cardio |
 | Cardio | cardio entry | Running, cycling and the like, logged as one simple entry |
+| Save as a file | export | Everything you stored in one file that other programs can read; the app itself can’t read it back in |
 | Main muscle | primary muscle | The muscle an exercise trains most |
 | Helping muscle | secondary muscle | A muscle that clearly works along |
 | My AI | MCP client | An AI program of your choice that you allow to see parts of the app |
