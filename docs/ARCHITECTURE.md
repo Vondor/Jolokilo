@@ -4,7 +4,7 @@
 
 ## Overview
 
-A Flutter app (D-016) with one database on the phone. [`SCOPE.md`](SCOPE.md) describes what it does. No code exists yet; it starts after the prototype pictures are approved (D-013).
+A Flutter app (D-016) with one database on the phone. [`SCOPE.md`](SCOPE.md) describes what it does. The code follows the steps in [`BUILD_PLAN.md`](BUILD_PLAN.md), which also holds the planned data model.
 
 ## Components
 

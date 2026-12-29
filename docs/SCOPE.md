@@ -2,7 +2,7 @@
 
 A free, open source Android app for planning and logging strength training. It shows which muscles you train and lets you ask your own AI about your progress. It needs no login and works without internet.
 
-This is the draft product description. It waits for the maintainer's approval; points with a Q number are still open (`DECISIONS.md`).
+This is the product description the build follows (D-022); points with a Q number are still open (`DECISIONS.md`).
 
 ## Plans
 

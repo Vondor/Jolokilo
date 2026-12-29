@@ -5,7 +5,7 @@
 | M0 | Project setup: rules, docs, CI, repository settings | Alpha | in progress |
 | M1 | Product description approved, open questions answered, two sample pictures | Alpha | in progress |
 
-Milestones for building the app are added only after the maintainer has approved the product description and the work.
+The milestones M2 to M9 for building the app, with their steps and criteria, are in [`BUILD_PLAN.md`](BUILD_PLAN.md). M2 (Train) is next.
 
 ## M0: project setup
 
@@ -23,6 +23,6 @@ Milestones for building the app are added only after the maintainer has approved
 
 - M1.3 Pictures of two sample exercises (bench press and squat) in the pictogram style. Status: drawn, waits for approval. PR: -
 
-- M1.4 Prototype pictures of every screen, showing all features, approved by the maintainer before any code (D-013). Status: 56 pictures drawn, wait for approval; no app code before that. PR: -
+- M1.4 Prototype pictures of every screen, showing all features, approved by the maintainer before any code (D-013). Status: done, 56 pictures approved on 2026-12-29; details may still change. PR: #11
 
 <!-- One line per step with a blank line between items, so parallel steps setting their own status never touch neighbouring lines. -->
