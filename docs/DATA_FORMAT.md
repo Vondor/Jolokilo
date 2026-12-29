@@ -230,7 +230,7 @@ A question the app asked, about an exercise or a muscle.
 | `key` | |
 | `value_json` | the value as JSON. A setting that was never changed has no row |
 
-`open_workout_exercise` holds the id of the exercise the user is at, only while a workout runs.
+`open_workout_exercise` holds the id of the exercise the user is at, only while a workout runs. `replaced_rest` holds, also only then, the rest that ran when the newest set was logged, so that it runs on if the set is taken back: `replaced_by` (id of that set) and, if there was a rest, `set`, `started_utc_ms` and `ends_utc_ms` as in `running_rest`.
 
 ### `backup_run`
 

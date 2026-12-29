@@ -363,7 +363,7 @@ void main() {
       final first = await service.next(0, kilos(80, 8));
       final second = await service.next(0, kilos(81, 8));
       await service.removeSet(second.id);
-      expect((await now()).rest, isNull, reason: 'it followed that set');
+      expect((await now()).rest!.setId, first.id);
       final third = await service.next(0, kilos(82, 8));
       await service.removeSet(first.id);
       await service.restoreSet(second.id);
@@ -445,7 +445,8 @@ void main() {
       expect(view.exercises[1].lastTime, isNull);
       await service.next(0, kilos(62.5, 15));
       final set = (await now()).exercises.first.sets.single;
-      expect(set.lastTime!.done.weightGrams, 60000);
+      // The one most like it, not the 60 kg.
+      expect(set.lastTime!.done.weightGrams, 62500);
       expect(set.isBetter, isTrue);
     });
 
@@ -522,11 +523,66 @@ void main() {
         await service.next(0, kilos(100, 8));
         await service.finish(view.workout.id);
         clock.forward(days: 1);
-        // Then it came only once.
+        // Then only the first one was done.
         view = await twice([]);
-        expect(kilosOf(view.exercises.last.lastTime!.sets), [100]);
+        expect(kilosOf(view.exercises.last.lastTime!.sets), [60]);
       },
     );
+
+    test('the second one, never done, follows the plan', () async {
+      await train('chest', [kilos(80, 8)]);
+      clock.forward(days: 1);
+      await database.write((it) async {
+        await it.add(
+          PlanExercises.table,
+          PlanExercise(
+            id: 'light',
+            planId: 'push',
+            exerciseId: 'bench_press',
+            position: 3,
+            sets: 2,
+            target: kilos(50, 20),
+            restSeconds: 60,
+            weightChanged: utc('2026-10-01T12:00:00'),
+          ),
+        );
+      });
+      final view = await service.begin('push');
+      expect(view.exercises.first.next.from, NumbersFrom.lastTime);
+      expect(view.exercises.last.lastTime, isNull);
+      expect(view.exercises.last.next.numbers.weightGrams, 50000);
+      expect(view.exercises.last.next.from, NumbersFrom.plan);
+    });
+
+    test('rising sets every week: 60, 70, 80 and 3 of 3', () async {
+      final rising = [kilos(60, 12), kilos(70, 10), kilos(80, 8)];
+      await train('push', rising);
+      for (var week = 0; week < 3; week++) {
+        clock.forward(days: 7);
+        await service.begin('push');
+        for (final expected in rising) {
+          final next = (await now()).exercises.first.next;
+          expect(next.numbers.weightGrams, expected.weightGrams);
+          await service.next(0, next.numbers);
+        }
+        final bench = (await now()).exercises.first;
+        expect((bench.setsDone, bench.isDone), (3, true));
+        final id = bench.exercise.workoutId;
+        await service.finish(id);
+        expect((await service.workout(id))!.betterThanLastTime, 0);
+      }
+    });
+
+    test('is not a workout that was left while warming up', () async {
+      final good = await train('push', [kilos(100, 5)]);
+      clock.forward(days: 1);
+      final left = await train('push', [kilos(20, 10), kilos(40, 8)]);
+      clock.forward(days: 1);
+      expect((await service.workout(left))!.setsDone, 0);
+      final bench = (await service.begin('push')).exercises.first;
+      expect(bench.lastTime!.workout.id, good);
+      expect(bench.next.numbers.weightGrams, 100000);
+    });
 
     test('follows a weight changed in the plan since then', () async {
       await train('push', [kilos(82.5, 8)]);
@@ -579,6 +635,41 @@ void main() {
       expect(await rest(), isNull);
     });
 
+    test('runs on when a mistaken tap is taken back', () async {
+      final view = await service.begin('push');
+      Future<(String, DateTime)?> rest() async {
+        final rest = (await now()).rest;
+        return rest == null ? null : (rest.setId, rest.ends);
+      }
+
+      await service.next(0, kilos(80, 8));
+      await service.changeRest(view.workout.id, const Duration(seconds: 30));
+      final running = await rest();
+      clock.forward(seconds: 20);
+      final mistake = await service.next(1, const Effort(reps: 10));
+      final itsOwn = await rest();
+      expect(itsOwn, isNot(running));
+      await killAndOpen();
+      await service.removeSet(mistake.id);
+      expect(await rest(), running);
+      await service.removeSet(mistake.id);
+      expect(await rest(), running, reason: 'twice');
+      await service.restoreSet(mistake.id);
+      expect(await rest(), itsOwn);
+      await service.removeSet(mistake.id);
+      expect(await rest(), running);
+
+      // There was none: then there is none again.
+      await service.endRest(view.workout.id);
+      final other = await service.next(0, kilos(80, 8));
+      await service.removeSet(other.id);
+      expect(await rest(), isNull);
+      await service.restoreSet(other.id);
+      expect((await rest())!.$1, other.id);
+      await service.finish(view.workout.id);
+      expect(await database.read.setting('replaced_rest'), isNull);
+    });
+
     test('30 seconds more from app and notification add up', () async {
       final view = await service.begin('push');
       await service.next(0, kilos(80, 8));
@@ -618,6 +709,11 @@ void main() {
       expect(await database.read.setting('open_workout_exercise'), isNull);
 
       final before = await contents(database);
+      expect(
+        await service.openExercise(view.exercises.last.exercise.id),
+        isFalse,
+      );
+      expect(await service.openExercise('nothing'), isFalse);
       expect(
         await service.log(
           view.exercises.first.exercise.id,
@@ -662,6 +758,23 @@ void main() {
       expect(await service.past(), isEmpty, reason: 'still without a set');
       await service.restoreSet(set.id);
       expect((await service.past()).single.sets, 1);
+    });
+
+    test('and comes back with the first set that comes back', () async {
+      final view = await service.begin('push');
+      final sets = [
+        for (final reps in [8, 7]) await service.next(0, kilos(80, reps)),
+      ];
+      for (final set in sets) {
+        await service.removeSet(set.id);
+      }
+      await service.finish(view.workout.id);
+      await service.restoreSet(sets.last.id);
+      expect((await service.past()).single.sets, 1);
+      // The user's own removal of the workout stays.
+      await service.remove(view.workout.id);
+      await service.restoreSet(sets.first.id);
+      expect(await service.past(), isEmpty);
     });
 
     test('counts better exercises, by hand: 1 of 3', () async {

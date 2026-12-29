@@ -47,6 +47,11 @@ extension EffortRules on Effort {
     ExerciseKind.seconds => Effort(seconds: seconds),
   };
 
+  bool isSameAs(Effort other) =>
+      weightGrams == other.weightGrams &&
+      reps == other.reps &&
+      seconds == other.seconds;
+
   /// The one definition of "better than last time": more weight with at least
   /// as many repetitions, or more repetitions with at least the same weight.
   /// Seconds count like repetitions. More weight with fewer repetitions is

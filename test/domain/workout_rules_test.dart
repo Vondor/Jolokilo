@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/moment.dart';
@@ -25,7 +27,11 @@ Effort _effort(String text) {
   );
 }
 
-List<LoggedSet> _sets(List<String> texts, DateTime start) {
+List<LoggedSet> _sets(
+  List<String> texts,
+  DateTime start, {
+  List<bool> Function(List<LoggedSet> sets) warmups = computeWarmups,
+}) {
   final sets = [
     for (final (index, text) in texts.indexed)
       LoggedSet(
@@ -43,7 +49,7 @@ List<LoggedSet> _sets(List<String> texts, DateTime start) {
   ];
   // As the service stores them.
   return [
-    for (final (index, isWarmup) in computeWarmups(sets).indexed)
+    for (final (index, isWarmup) in warmups(sets).indexed)
       LoggedSet(
         id: sets[index].id,
         workoutExerciseId: 'we',
@@ -73,7 +79,7 @@ ExerciseView _view(
   int sets = 4,
   ExerciseKind kind = ExerciseKind.weightAndReps,
   String id = 'we',
-  bool isRunning = true,
+  bool isFinished = false,
 }) {
   final exercise = WorkoutExercise(
     id: id,
@@ -91,14 +97,33 @@ ExerciseView _view(
             weightChanged: planChanged,
           ),
   );
+  List<LoggedSet> stored(
+    List<String> texts,
+    DateTime start,
+    LastTime? before, {
+    required bool isFinished,
+  }) => _sets(
+    texts,
+    start,
+    warmups: (it) => warmupsOf(
+      it,
+      exercise: exercise,
+      lastTime: before,
+      isFinished: isFinished,
+    ),
+  );
+  final before = lastTime.isEmpty
+      ? null
+      : LastTime(
+          _workout(_before),
+          exercise,
+          stored(lastTime, _before, null, isFinished: true),
+        );
   return ExerciseView(
     exercise,
     muscles: const [],
-    allSets: _sets(today, _today),
-    lastTime: lastTime.isEmpty
-        ? null
-        : LastTime(_workout(_before), exercise, _sets(lastTime, _before)),
-    isRunning: isRunning,
+    allSets: stored(today, _today, before, isFinished: isFinished),
+    lastTime: before,
   );
 }
 
@@ -191,7 +216,7 @@ void main() {
     test('one exercise, set by set without warm-ups', () {
       const before = ['40x10', '80x8', '80x8', '80x7'];
       bool isBetter(List<String> today) =>
-          _view(today, lastTime: before, isRunning: false).isBetter;
+          _view(today, lastTime: before, isFinished: true).isBetter;
       expect(isBetter(['82.5x8', '82.5x8', '82.5x6']), isTrue);
       expect(isBetter(['80x8', '80x8', '80x8']), isTrue);
       expect(isBetter(['80x8', '80x8', '80x7']), isFalse);
@@ -431,9 +456,225 @@ void main() {
       // Trains light today: says so, or stays at the weight.
       expectWarming(['50x8n'], 2, '50000 8');
       expectWarming(['50x8', '50x8'], 3, '50000 8');
-      // A deload week, finished: the light sets were the real ones.
-      final light = _view(['50x8'], lastTime: before, isRunning: false);
-      expect(light.setsDone, 1);
+    });
+  });
+
+  group('pairs with last time', () {
+    List<String> pairs(ExerciseView view) => [
+      for (final it in view.sets)
+        it.lastTime == null ? '-' : _show(it.lastTime!.done),
+    ];
+
+    test('the same again is not better, whatever the user marked', () {
+      final before = ['60x10n', '70x10', '80x10'];
+      final same = _view(
+        ['60x10', '70x10', '80x10'],
+        lastTime: before,
+        plan: _effort('80x10'),
+        sets: 3,
+      );
+      expect(same.isBetter, isFalse);
+      expect(same.setsDone, 3);
+      expect(same.isDone, isTrue);
+      final marked = _view(['60x10w', '70x10', '80x10'], lastTime: before);
+      expect(marked.isBetter, isFalse);
+      expect(pairs(marked), ['60000 10', '70000 10', '80000 10']);
+    });
+
+    test('a raised weight turns no counted set into a warm-up', () {
+      final view = _view(
+        ['65x12', '82.5x8', '82.5x6'],
+        lastTime: ['65x12', '80x8', '80x6'],
+      );
+      expect(pairs(view), ['65000 12', '80000 8', '80000 6']);
+      expect(view.setsDone, 3);
+      expect(view.isBetter, isTrue);
+      // Also if the user calls it a warm-up.
+      final marked = _view(
+        ['65x12w', '82.5x8', '82.5x6'],
+        lastTime: ['65x12', '80x8', '80x6'],
+      );
+      expect(marked.isBetter, isTrue);
+      expect(_show(marked.betterSet!.lastTime!.done), '80000 8');
+    });
+
+    test('more or fewer warm-ups move nothing', () {
+      final before = ['40x10', '80x8', '80x7'];
+      for (final warmups in [
+        <String>[],
+        ['40x10'],
+        ['45x12'],
+        ['20x10', '40x10', '60x5'],
+      ]) {
+        final better = _view([
+          ...warmups,
+          '82.5x8',
+          '82.5x7',
+        ], lastTime: before);
+        expect(better.isBetter, isTrue, reason: '$warmups');
+        expect(pairs(better).skip(warmups.length), ['80000 8', '80000 7']);
+        final same = _view([...warmups, '80x8', '80x7'], lastTime: before);
+        expect(same.isBetter, isFalse, reason: '$warmups');
+        final worse = _view([...warmups, '80x7', '80x6'], lastTime: before);
+        expect(worse.isBetter, isFalse, reason: '$warmups');
+      }
+      // One more set is not a better one.
+      expect(
+        _view(['80x8', '80x7', '80x7'], lastTime: before).isBetter,
+        isFalse,
+      );
+    });
+
+    test('a warm-up that became a set that counts can be better', () {
+      final view = _view(['65x10', '80x8'], lastTime: ['62.5x10', '80x8']);
+      expect(view.sets.first.number, 1);
+      expect(view.isBetter, isTrue);
+      expect(pairs(view).first, '62500 10');
+      // Everything a bit better, and the first one crosses the 80 %.
+      final all = _view(
+        ['65x10', '80x9', '80x8'],
+        lastTime: ['62.5x10', '80x8', '80x7'],
+      );
+      expect(all.isBetter, isTrue);
+      expect(pairs(all), ['62500 10', '80000 7', '80000 8']);
+      // Never worse than a warm-up.
+      final less = _view(['55x9n', '80x9'], lastTime: ['60x10', '80x8']);
+      expect(less.isBetter, isTrue);
+    });
+
+    test('random workouts: the same is never better, one raised always', () {
+      final random = Random(29);
+      String mark() => ['', '', '', 'w', 'n'][random.nextInt(5)];
+      var raisedOnes = 0;
+      for (var round = 0; round < 20000; round++) {
+        final numbers = [
+          for (var i = random.nextInt(6); i >= 0; i--)
+            (20 + 2.5 * random.nextInt(33), 1 + random.nextInt(20)),
+        ];
+        List<String> marked(List<(double, int)> sets) => [
+          for (final (weight, reps) in sets) '${weight}x$reps${mark()}',
+        ];
+        final before = marked(numbers);
+        ExerciseView view(List<String> today) => _view(
+          today,
+          lastTime: before,
+          plan: _effort('80x8'),
+          sets: 1 + random.nextInt(5),
+          isFinished: random.nextBool(),
+        );
+        final same = view(marked(numbers));
+        if (same.lastTime!.sets.isEmpty) continue;
+        expect(same.isBetter, isFalse, reason: '$before, the same again');
+
+        final index = random.nextInt(numbers.length);
+        final (weight, reps) = numbers[index];
+        final raised = [...numbers];
+        raised[index] = random.nextBool()
+            ? (weight + 2.5 * (1 + random.nextInt(8)), reps)
+            : (weight, reps + 1 + random.nextInt(5));
+        final today = marked(raised);
+        final better = view(today);
+        // The one exception: a warm-up on both days.
+        final isWarmup =
+            better.sets[index].isWarmup &&
+            better.lastTime!.allSets[index].countsAsWarmup;
+        expect(better.isBetter, !isWarmup, reason: '$today after $before');
+        if (!isWarmup) raisedOnes++;
+      }
+      expect(raisedOnes, greaterThan(10000));
+    });
+  });
+
+  group('days that are not the usual one', () {
+    List<int> warm(ExerciseView view) => [
+      for (final (index, set) in view.sets.indexed)
+        if (set.isWarmup) index + 1,
+    ];
+    final heavy = ['100x8', '100x8', '100x8'];
+    ExerciseView day(
+      List<String> today, {
+      List<String>? before,
+      bool isFinished = false,
+    }) => _view(
+      today,
+      lastTime: before ?? heavy,
+      plan: _effort('100x8'),
+      sets: 3,
+      isFinished: isFinished,
+    );
+
+    test('rising sets are offered again and all count', () {
+      const rising = ['60x12', '70x10', '80x8'];
+      // The first week, there is nothing to compare with.
+      expect(warm(day(rising, before: [])), [1]);
+      expect(warm(day(rising, before: [], isFinished: true)), isEmpty);
+      for (var done = 0; done < 3; done++) {
+        final view = day([...rising.take(done)], before: rising);
+        expect(view.next.number, done + 1);
+        expect(_show(view.next.numbers), _show(_effort(rising[done])));
+      }
+      expect(day(rising, before: rising).isDone, isTrue);
+      final more = day(['62.5x12', '72.5x10', '82.5x8'], before: rising);
+      expect(more.setsDone, 3);
+      expect(more.isBetter, isTrue);
+    });
+
+    test('only as many as planned, each heavier, none too light', () {
+      for (final (sets, warmups) in [
+        (['40x10', '80x8', '80x8'], [1]),
+        (['40x10', '70x5', '100x8'], [1, 2]),
+        (['60x10', '70x5', '80x8', '90x8'], [1, 2]),
+        (['20x10w', '60x12', '70x10', '80x8'], [1]),
+      ]) {
+        final view = day(sets, before: [], isFinished: true);
+        expect(warm(view), warmups, reason: '$sets');
+      }
+    });
+
+    test('warming up as usual after rising sets', () {
+      final view = day(
+        ['20x10', '60x12', '70x10', '80x8'],
+        before: ['60x12', '70x10', '80x8'],
+      );
+      expect(warm(view), [1]);
+      // Much heavier than then: a warm-up again.
+      expect(
+        warm(day(['50x10', '75x5', '100x5'], before: ['50x8', '55x8', '60x8'])),
+        [1, 2],
+      );
+    });
+
+    test('a light day counts', () {
+      expect(day(['50x10', '55x10']).next.number, 1);
+      final light = day(['50x10', '55x10', '60x10']);
+      expect(light.setsDone, 3);
+      expect(light.isDone, isTrue);
+      expect(_show(light.next.numbers), '60000 10');
+      // It stays that way with a heavier one.
+      expect(day(['50x10', '50x10', '55x10']).setsDone, 3);
+      expect(day(['30x10', '30x10', '30x10']).setsDone, 3);
+      expect(day(['50x10n', '55x10']).setsDone, 2);
+    });
+
+    test('the empty bar twice is still a warm-up', () {
+      for (final today in [
+        ['20x10', '20x10'],
+        ['20x10', '20x10', '40x8'],
+        ['20x10', '20x10', '40x8', '60x5', '75x3'],
+      ]) {
+        final view = day(today);
+        expect(view.setsDone, 0, reason: '$today');
+        expect(_show(view.next.numbers), '100000 8');
+      }
+      expect(day(['20x10', '20x10', '40x8', '60x5', '100x8']).setsDone, 1);
+    });
+
+    test('left while warming up: nothing counts', () {
+      expect(day(['20x10', '40x10'], isFinished: true).setsDone, 0);
+      // A workout with light weights is not lost.
+      expect(day(['50x8'], isFinished: true).setsDone, 1);
+      expect(day(['60x15', '65x12'], isFinished: true).setsDone, 2);
+      expect(day(['20x10', '40x10', '100x8'], isFinished: true).setsDone, 1);
     });
   });
 

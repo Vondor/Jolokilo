@@ -6,7 +6,6 @@ import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
 import '../../domain/workout/effort_rules.dart';
 import '../../domain/workout/times.dart';
-import '../../domain/workout/warmups.dart';
 import '../../domain/workout/workout_view.dart';
 import '../database.dart';
 import '../database_opener.dart';
@@ -251,9 +250,20 @@ final class WorkoutService {
     return id;
   }
 
-  /// Remembers which exercise the user is at. Any order is fine.
-  Future<void> openExercise(String workoutExerciseId) =>
-      _database.write((writer) => _open(writer, workoutExerciseId));
+  /// Remembers which exercise of the running workout the user is at. Any order
+  /// is fine. False if the workout is over; then nothing is stored.
+  Future<bool> openExercise(String workoutExerciseId) =>
+      _database.write((writer) async {
+        final exercise = await writer.one(
+          WorkoutExercises.table,
+          workoutExerciseId,
+        );
+        if (exercise == null || !await _isRunning(writer, exercise.workoutId)) {
+          return false;
+        }
+        await _open(writer, workoutExerciseId);
+        return true;
+      });
 
   /// Also for leaving early: every set is kept. The exercises that were not
   /// done stay in the workout without sets. Finishing twice does no harm.
@@ -267,12 +277,13 @@ final class WorkoutService {
             ? FinishOutcome.saved
             : FinishOutcome.nothingToSave;
       }
+      final exercises = await writer.exercisesOf(workoutId);
       final sets = [
-        for (final exercise in await writer.exercisesOf(workoutId))
-          ...await writer.setsOf(exercise.id),
+        for (final exercise in exercises) ...await writer.setsOf(exercise.id),
       ];
       await writer.erase(RunningRests.table, workoutId);
       await writer.setSetting(openExerciseSetting, null);
+      await writer.setSetting(replacedRestSetting, null);
       if (sets.isEmpty) {
         await writer.erase(Workouts.table, workoutId);
         return FinishOutcome.nothingToSave;
@@ -288,6 +299,9 @@ final class WorkoutService {
         // The user removed every set. They can still be found in the bin.
         if (kept.isEmpty) Workouts.deletion(Deletion(now.utc)),
       ]);
+      for (final exercise in exercises) {
+        await _computeWarmups(writer, exercise.id);
+      }
       return kept.isEmpty ? FinishOutcome.nothingToSave : FinishOutcome.saved;
     });
   }
@@ -362,7 +376,8 @@ final class WorkoutService {
       );
       await _computeWarmups(writer, workoutExerciseId);
       await _open(writer, workoutExerciseId);
-      // A new set ends the rest before it.
+      // A new set ends the rest before it, until the set is taken back.
+      await _keepRest(writer, exercise.workoutId, replacedBy: id);
       await writer.erase(RunningRests.table, exercise.workoutId);
       final rest = startRest ? _restAfter(id, exercise, now.utc) : null;
       if (rest != null) await writer.add(RunningRests.table, rest);
@@ -393,7 +408,8 @@ final class WorkoutService {
 
   /// Moves a set to the bin, during or after the workout. The other sets keep
   /// their places, and nobody else gets this one, so [restoreSet] always
-  /// works. The rest after it isn't shown until it comes back.
+  /// works. The rest after it isn't shown until it comes back; if it is the
+  /// newest set, the rest before it runs on as if nothing had been logged.
   Future<bool> removeSet(String setId) {
     final now = _now();
     return _database.write((writer) async {
@@ -403,12 +419,14 @@ final class WorkoutService {
       await writer.change(LoggedSets.table, setId, [
         LoggedSets.deletion(Deletion(now.utc)),
       ]);
+      await _swapRest(writer, set);
       await _computeWarmups(writer, set.workoutExerciseId);
       return true;
     });
   }
 
-  /// The undo of [removeSet]. False if the set was erased for good.
+  /// The undo of [removeSet]. If all sets of a workout were removed and it
+  /// went to the bin with them, it comes back with the first one. False if the set was erased for good.
   Future<bool> restoreSet(String setId) => _database.write((writer) async {
     final set = await writer.one(LoggedSets.table, setId);
     if (set == null) return false;
@@ -423,6 +441,23 @@ final class WorkoutService {
       LoggedSets.deletion(null),
       if (isTaken) LoggedSets.position(sets.last.position + 1),
     ]);
+    await _swapRest(writer, set);
+    final exercise = (await writer.one(
+      WorkoutExercises.table,
+      set.workoutExerciseId,
+    ))!;
+    final workout = (await writer.one(Workouts.table, exercise.workoutId))!;
+    if (workout.deletion != null) {
+      final kept = [
+        for (final it in await writer.exercisesOf(workout.id))
+          ...(await writer.setsOf(it.id)).where((it) => it.deletion == null),
+      ];
+      if (kept.length == 1) {
+        await writer.change(Workouts.table, workout.id, [
+          Workouts.deletion(null),
+        ]);
+      }
+    }
     await _computeWarmups(writer, set.workoutExerciseId);
     return true;
   });
@@ -495,6 +530,56 @@ final class WorkoutService {
           );
   }
 
+  /// Remembers the rest of now, or that there is none, in case the set
+  /// [replacedBy] is taken back.
+  static Future<void> _keepRest(
+    Writer writer,
+    String workoutId, {
+    required String replacedBy,
+  }) async {
+    final rest = await writer.one(RunningRests.table, workoutId);
+    await writer.setSetting(replacedRestSetting, {
+      'replaced_by': replacedBy,
+      if (rest != null) ...{
+        'set': rest.setId,
+        'started_utc_ms': rest.started.millisecondsSinceEpoch,
+        'ends_utc_ms': rest.ends.millisecondsSinceEpoch,
+      },
+    });
+  }
+
+  /// The newest set was removed or came back: the rest before it and its own
+  /// one change places. For any other set nothing happens.
+  static Future<void> _swapRest(Writer writer, LoggedSet newest) async {
+    final kept = await writer.setting(replacedRestSetting);
+    if (kept is! Map || kept['replaced_by'] != newest.id) return;
+    final workoutId = (await writer.one(
+      WorkoutExercises.table,
+      newest.workoutExerciseId,
+    ))!.workoutId;
+    await _keepRest(writer, workoutId, replacedBy: newest.id);
+    await writer.erase(RunningRests.table, workoutId);
+    if (kept
+        case {
+          'set': final String setId,
+          'started_utc_ms': final int started,
+          'ends_utc_ms': final int ends,
+        }
+        when await writer.one(LoggedSets.table, setId) != null) {
+      DateTime time(int ms) =>
+          DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+      await writer.add(
+        RunningRests.table,
+        RunningRest(
+          workoutId: workoutId,
+          setId: setId,
+          started: time(started),
+          ends: time(ends),
+        ),
+      );
+    }
+  }
+
   /// One heavy set can turn those before it into warm-ups, and removing it
   /// turns them back.
   static Future<void> _computeWarmups(
@@ -505,7 +590,19 @@ final class WorkoutService {
       ...(await writer.setsOf(workoutExerciseId))
           .where((it) => it.deletion == null),
     ];
-    for (final (index, isWarmup) in computeWarmups(sets).indexed) {
+    if (sets.isEmpty) return;
+    final exercise = (await writer.one(
+      WorkoutExercises.table,
+      workoutExerciseId,
+    ))!;
+    final workout = (await writer.one(Workouts.table, exercise.workoutId))!;
+    final warmups = warmupsOf(
+      sets,
+      exercise: exercise,
+      lastTime: await writer.lastTimeOf(exercise, workout),
+      isFinished: workout.ended != null,
+    );
+    for (final (index, isWarmup) in warmups.indexed) {
       if (sets[index].isWarmup != isWarmup) {
         await writer.change(LoggedSets.table, sets[index].id, [
           LoggedSets.isWarmup(isWarmup),

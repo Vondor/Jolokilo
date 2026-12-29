@@ -6,24 +6,39 @@ What the app computes during and after a workout. The rules are in [`lib/domain/
 
 A set is a warm-up if it comes **before the first heavy set** of its exercise and is lighter than heavy. Heavy starts at **80 % of the day's heaviest set**; exactly 80 % is heavy. This number is our own choice, not a study result (`heavyFromPercent`).
 
-- What the user says about a set always wins. A set the user calls a warm-up is not the day's heaviest.
-- It is computed again for the whole exercise after every logged, corrected, removed or restored set. So 40 kg becomes a warm-up the moment 100 kg is logged, and 80 kg stays a real set after 82.5 kg.
+- **What the user says about a set always wins.** A set the user calls a warm-up is not the day's heaviest.
+- **What counted last time counts today.** If the first set that counted last time was lighter than that, heavy starts at its weight. So 65 kg stays a set when 80 kg becomes 82.5 kg, and a set the user once called no warm-up stays one the next time. This holds while the weights are similar: last time's heaviest set is at least 80 % of today's.
+- It is computed again for the whole exercise after every logged, corrected, removed or restored set, and when the workout is finished. So 40 kg becomes a warm-up the moment 100 kg is logged.
 - Exercises without kilos have no warm-ups by themselves.
-- **Still warming up:** in a running workout, a light set would count until the heavy one follows. If there is a last time, the app compares with the weight it expects instead: as long as every set so far is lighter than 80 % of it and the last one is heavier than the one before (or the only one), they are shown as warm-ups and the next set is still set 1. Whoever repeats a light weight, or says that it was no warm-up, trains light today, and those sets count. In a finished workout only the rule above counts.
 
-Warm-ups are not counted as sets, not compared, and not in "last time". They are shown apart.
+Three cases need more than that:
+
+| Case | Rule |
+|---|---|
+| **Warming up**, nothing heavy yet | If there is a last time, the app expects its heaviest set, or the changed weight of the plan. Until a set is heavy compared with that, all sets are shown as warm-ups and the next one is still set 1. |
+| **A light day** | The sets count without a heavy one as soon as the user shows that nothing heavy follows: says that one was no warm-up; does the same or a lighter weight again; or has done three sets. Below half of the expected weight only the same or a lighter weight three times in a row does, because the empty bar twice is still warming up. In a finished workout one set from half of the expected weight on is enough; if all were lighter, the user left while warming up, and none counts. |
+| **Rising sets**, such as 60, 70, 80 | When a workout is finished and an exercise has exactly as many sets as planned, three or more, each heavier than the one before and none below half of the last, all of them count. From the next time on they count at once, as last time. |
+
+Warm-ups are shown apart. They are not counted as sets and not in "last time".
+
+**Known limits.** One tap on "warm-up" corrects each of them.
+
+- The first time, rising sets show "2 of 3" until the workout is finished.
+- A light day shows warm-ups, and "Same again" offers the heavy weight, until the second or third set shows that it is one. In a plan with two sets, two rising light ones count only when the workout is finished.
+- Three warm-ups from half of the expected weight on (50, 60, 75 before 100) look like a light day until the heavy set is logged.
+- Whoever leaves after warm-ups of more than half of the expected weight has trained light, as far as the app can tell. The same goes for two warm-ups and a single heavy set in a plan with three sets, if they look like rising sets.
 
 ## Last time
 
-The newest finished workout that started earlier and has at least one real set of the same exercise, whichever plan it was in. Workouts and sets in the bin don't count. Today's first real set is compared with the first real one then, the second with the second, and so on. If an exercise comes twice in a workout, the second time is compared with the second time then, if there was one.
+The newest finished workout that started earlier and has at least one set of the same exercise that counts, whichever plan it was in. Workouts and sets in the bin don't count. If an exercise comes twice in a workout, the second time is compared with the newest second time; if it was never done, there is no last time and the plan applies.
 
 ## The numbers on "Same again"
 
 The first of these that applies:
 
-1. **Today's previous set, if the user changed the weight today:** any real set today had another weight than rules 2 to 5 said for it, or they said nothing. Other repetitions alone don't count.
-2. **The plan, if its weight was changed after last time,** which means after the last real set of that day.
-3. **The same set last time.** If there were fewer sets then, the last one of them.
+1. **Today's previous set, if the user changed the weight today:** any set that counts today had another weight than rules 2 to 5 said for it, or they said nothing. Other repetitions alone don't count.
+2. **The plan, if its weight was changed after last time,** which means after the last set of that day.
+3. **The same set last time:** the first that counts today gets the numbers of the first that counted then, and so on. If there were fewer sets then, the last one of them.
 4. **The plan,** as it was when the workout started.
 5. **Nothing:** the user enters the numbers.
 
@@ -33,11 +48,19 @@ If a number is missing, for example a plan without a weight, there is no "Same a
 
 A **set** is better if it has more weight with at least as many repetitions, or more repetitions with at least the same weight. Seconds count like repetitions. More weight with fewer repetitions is neither better nor worse.
 
-An **exercise** is better if at least one real set is better than the same set last time and none is worse. Sets that only one of the two workouts has don't matter.
+**Which sets are compared:** each set with the one of last time that is **most like it**; every set of last time is used once.
+
+1. Sets with exactly the same numbers belong together, whatever counts as a warm-up and wherever they stand.
+2. Every other set is compared with the one of closest weight that is left; if two are equally close, with the earlier one.
+3. Warm-ups are not compared with each other. A set that counts on only one of the two days is compared with a warm-up of the other day only if both have the same place, for example both came first. The set can be better that way, but not worse.
+
+An **exercise** is better if at least one set is better and none is worse. Sets that only one of the two workouts has don't matter.
+
+This guarantees two things, whatever is marked as a warm-up: the same workout again is never better, and one raised set with the rest unchanged always is, unless it was a warm-up on both days.
 
 ## Next set, next exercise
 
-- "Set 3" counts real sets. The place in the database counts every set ever logged there, also removed ones, and is never used twice. The screen gives the place back when it logs: whoever comes second with the same place, button or notification, stores nothing and gets the set that is there. The screen then has to read again and show it.
+- "Set 3" counts sets without warm-ups. The place in the database counts every set ever logged there, also removed ones, and is never used twice. The screen gives the place back when it logs: whoever comes second with the same place, button or notification, stores nothing and gets the set that is there. The screen then has to read again and show it.
 - After an exercise comes the next one with sets left, then those that were skipped, in the order of the plan. Every other order is possible; the app remembers which exercise is open.
 - An exercise that isn't in the plan is done after one set. "One more set" is always possible.
 
@@ -50,10 +73,10 @@ An **exercise** is better if at least one real set is better than the same set l
 - It starts with the logged set and is stored as its end, a point in time. The next logged set replaces it. An exercise that isn't in the plan has 2 minutes (our own choice).
 - "+ 30 s" is added to what is left; after the end it starts again with 30 seconds. "− 30 s" goes down to zero.
 - If somebody turns the clock back to before its start, the rest is over instead of standing still. A clock turned forward ends it early.
-- The rest after a removed set isn't shown; it comes back with the set.
+- A mistaken tap costs no rest: if the newest set is removed, the rest that ran before it runs on, also with its added seconds. If the set comes back, so does its own rest.
 
 ## Correct, remove, finish
 
 - A set can be corrected or removed during and after a workout. It keeps its time and place. Removing moves it to the bin, and "Undo" brings it back to its place.
-- Leaving early keeps every set. A workout without a set is not saved; if all its sets were removed, it goes to the bin with them.
+- Leaving early keeps every set. A workout without a set is not saved; if all its sets were removed, it goes to the bin with them, and comes back with the first set that comes back.
 - The day of a workout is the day at the place where it started, whatever happens to midnight, the time zone or summer time. The end is when the user finishes; if the last set is more than an hour ago, the workout was left behind and ended with that set (our own choice).

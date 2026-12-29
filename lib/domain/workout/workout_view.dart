@@ -11,18 +11,22 @@ import 'dart:math';
 import '../model/choices.dart';
 import '../model/records.dart';
 import 'effort_rules.dart';
+import 'pairs.dart';
 import 'warmups.dart';
 
 /// The newest earlier workout with the same exercise, whichever plan it had.
 final class LastTime {
-  LastTime(this.workout, this.exercise, List<LoggedSet> sets)
-    : sets = [...sets.where((it) => !it.countsAsWarmup)],
-      warmups = [...sets.where((it) => it.countsAsWarmup)];
+  LastTime(this.workout, this.exercise, this.allSets)
+    : sets = [...allSets.where((it) => !it.countsAsWarmup)],
+      warmups = [...allSets.where((it) => it.countsAsWarmup)];
 
   final Workout workout;
   final WorkoutExercise exercise;
 
-  /// Without warm-ups; the first one is compared with today's first one.
+  /// In their order, warm-ups included.
+  final List<LoggedSet> allSets;
+
+  /// Without warm-ups. Never empty.
   final List<LoggedSet> sets;
   final List<LoggedSet> warmups;
 }
@@ -74,14 +78,20 @@ final class SetView {
   /// "Set 3", counted without warm-ups; null for a warm-up.
   final int? number;
 
-  /// The same set last time.
+  /// The one of last time it is compared with, see [pairWithLastTime].
   final LoggedSet? lastTime;
 
   bool get isWarmup => number == null;
   SetWord? get word => SetWord.of(set.done.reps);
   bool get isBetter =>
       lastTime != null && set.done.isBetterThan(lastTime!.done);
-  bool get isWorse => lastTime != null && lastTime!.done.isBetterThan(set.done);
+
+  /// Only a set that counts on both days can be worse.
+  bool get isWorse =>
+      !isWarmup &&
+      lastTime != null &&
+      !lastTime!.countsAsWarmup &&
+      lastTime!.done.isBetterThan(set.done);
 }
 
 final class ExerciseView {
@@ -99,27 +109,19 @@ final class ExerciseView {
     required List<MuscleUse> muscles,
     required List<LoggedSet> allSets,
     required LastTime? lastTime,
-    required bool isRunning,
   }) {
     final sets = [...allSets.where((it) => it.deletion == null)];
-    final proposal = _Proposal(exercise, lastTime);
-    final isWarmingUp =
-        isRunning &&
-        lastTime != null &&
-        isStillWarmingUp(sets, proposal.without(today: 0).$1.weightGrams);
+    final pairs = pairWithLastTime(sets, lastTime?.allSets ?? const []);
     var number = 0;
     final views = [
-      for (final set in sets)
-        if (set.warmupByUser ?? (set.isWarmup || isWarmingUp))
-          SetView(set, number: null, lastTime: null)
-        else
-          SetView(
-            set,
-            number: ++number,
-            lastTime: lastTime?.sets.elementAtOrNull(number - 1),
-          ),
+      for (final (index, set) in sets.indexed)
+        SetView(
+          set,
+          number: set.countsAsWarmup ? null : ++number,
+          lastTime: pairs[index],
+        ),
     ];
-    final (numbers, from) = proposal.next([
+    final (numbers, from) = _Proposal(exercise, lastTime).next([
       for (final view in views)
         if (!view.isWarmup) view.set.done,
     ]);
@@ -158,8 +160,7 @@ final class ExerciseView {
 
   bool get isDone => setsDone >= max(setsPlanned ?? 1, 1);
 
-  /// At least one set better than the same one last time, and none worse.
-  /// Sets that only one of the two workouts has don't matter.
+  /// At least one set better than the one it is compared with, and none worse.
   bool get isBetter =>
       sets.any((it) => it.isBetter) && !sets.any((it) => it.isWorse);
 
@@ -217,6 +218,21 @@ final class WorkoutView {
   }
 }
 
+/// What the app takes for warm-ups among [sets], those of [exercise] that are
+/// not in the bin. The service stores the answer after every change.
+List<bool> warmupsOf(
+  List<LoggedSet> sets, {
+  required WorkoutExercise exercise,
+  required LastTime? lastTime,
+  required bool isFinished,
+}) => computeWarmups(
+  sets,
+  setsLastTime: lastTime?.sets ?? const [],
+  expectedGrams: _Proposal(exercise, lastTime).expectedGrams,
+  setsPlanned: exercise.planned?.sets,
+  isFinished: isFinished,
+);
+
 /// The order behind "Same again".
 final class _Proposal {
   _Proposal(WorkoutExercise exercise, this.lastTime)
@@ -239,21 +255,38 @@ final class _Proposal {
         : without(today: today.length);
   }
 
+  /// The target of the plan, if its weight was changed after last time.
+  Effort? get changedPlan {
+    final target = planned?.target.onlyFor(kind);
+    final changed = planned?.weightChanged;
+    return target?.weightGrams != null &&
+            changed != null &&
+            lastTime != null &&
+            changed.isAfter(lastTime!.sets.last.logged.utc)
+        ? target
+        : null;
+  }
+
+  /// The heaviest weight to expect today. Null without a last time.
+  int? get expectedGrams =>
+      changedPlan?.weightGrams ??
+      lastTime?.sets
+          .map((it) => it.done.weightGrams)
+          .nonNulls
+          .fold<int>(0, max);
+
   /// What the plan and last time say about the set with this [today] index,
   /// whatever the user did today.
   (Effort, NumbersFrom) without({required int today}) {
     final before = lastTime?.sets ?? const [];
-    final target = planned?.target.onlyFor(kind);
     if (before.isEmpty) {
+      final target = planned?.target.onlyFor(kind);
       return target == null
           ? (const Effort(), NumbersFrom.user)
           : (target, NumbersFrom.plan);
     }
-    final changed = planned?.weightChanged;
-    if (target?.weightGrams != null &&
-        changed != null &&
-        changed.isAfter(before.last.logged.utc)) {
-      return (target!, NumbersFrom.changedPlan);
+    if (changedPlan case final target?) {
+      return (target, NumbersFrom.changedPlan);
     }
     // More sets than last time: go on like its last one.
     final same = before[min(today, before.length - 1)];
