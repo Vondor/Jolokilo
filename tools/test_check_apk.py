@@ -1,0 +1,67 @@
+# SPDX-FileCopyrightText: 2026 Jolokilo contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""python3 -m unittest discover -s tools"""
+
+import unittest
+
+import check_apk as c
+
+GOOD = """package: name='org.example.app' versionCode='1' versionName='0.1.0'
+minSdkVersion:'24'
+targetSdkVersion:'36'
+uses-permission: name='org.example.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+"""
+NO_BACKUP = "A: http://schemas.android.com/apk/res/android:allowBackup(0x01010280)=false"
+
+
+class Manifest(unittest.TestCase):
+    def problems(self, badging=GOOD, manifest=NO_BACKUP):
+        return list(c.manifest_problems(badging, manifest))
+
+    def test_a_good_app_passes(self):
+        self.assertEqual(self.problems(), [])
+
+    def test_the_internet_permission_fails(self):
+        extra = "uses-permission: name='android.permission.INTERNET'\n"
+        self.assertEqual(
+            self.problems(GOOD + extra), ["asks for the permission android.permission.INTERNET"]
+        )
+
+    def test_a_permission_only_for_newer_phones_fails_too(self):
+        extra = "uses-permission-sdk-23: name='android.permission.CAMERA'\n"
+        self.assertEqual(len(self.problems(GOOD + extra)), 1)
+
+    def test_backup_must_be_off(self):
+        self.assertEqual(len(self.problems(manifest="")), 1)
+        self.assertEqual(len(self.problems(manifest=NO_BACKUP.replace("false", "true"))), 1)
+
+    def test_other_android_versions_and_debug_builds_fail(self):
+        self.assertEqual(len(self.problems(GOOD.replace("'24'", "'23'"))), 1)
+        self.assertEqual(len(self.problems(GOOD.replace("'36'", "'35'"))), 1)
+        self.assertEqual(len(self.problems(GOOD + "application-debuggable\n")), 1)
+
+
+class Transfer(unittest.TestCase):
+    def rules(self, ways=c.WAYS_OUT, domains=c.DOMAINS):
+        lines = ["E: data-extraction-rules (line=1)"]
+        for way in ways:
+            lines.append(f"  E: {way} (line=2)")
+            for domain in domains:
+                lines += ["    E: exclude (line=3)", f'      A: domain="{domain}" (Raw: "")']
+        return "\n".join(lines)
+
+    def test_everything_shut_passes(self):
+        self.assertEqual(list(c.transfer_problems(self.rules())), [])
+
+    def test_a_missing_way_or_folder_fails(self):
+        self.assertEqual(len(list(c.transfer_problems(self.rules(ways=c.WAYS_OUT[:1])))), 2)
+        rules = self.rules(domains=c.DOMAINS - {"database"})
+        self.assertEqual(len(list(c.transfer_problems(rules))), 3)
+
+    def test_an_include_fails(self):
+        rules = self.rules() + "\n    E: include (line=9)"
+        self.assertEqual(len(list(c.transfer_problems(rules))), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

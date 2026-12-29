@@ -1,6 +1,6 @@
-# Minimal CI from the template. Add the product's formatter, linter and tests
-# as jobs here; keep the job names stable, because the required checks in the
-# `Protect main` ruleset refer to them by name.
+# Keep the job names stable, because the required checks in the `Protect main`
+# ruleset refer to them by name. A pull request that changes only documentation
+# skips the app jobs; a skipped job counts as passed.
 name: CI
 on:
   pull_request:
@@ -8,6 +8,10 @@ on:
     branches: [main]
 permissions:
   contents: read
+concurrency:
+  # A newer push to a pull request stops the older run; runs on main all finish.
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 jobs:
   dco:
     name: DCO sign-off
@@ -46,3 +50,91 @@ jobs:
       - uses: actions/checkout@v5
       - name: Check every shell script
         run: git ls-files -z '*.sh' | xargs -0 -r shellcheck
+  changes:
+    name: Changed files
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.changed.outputs.app }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Does this change more than documentation?
+        id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: sh tools/ci-app-changed.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+  app:
+    name: App (format, analysis, tests, package licences)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: sh tools/ci-install-flutter.sh
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze --fatal-infos --fatal-warnings
+      - run: flutter test
+      - run: python3 -m unittest discover -s tools
+      - run: python3 tools/check_licences.py
+  apk:
+    name: Release APK (permissions, backup, library licences)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: sh tools/ci-install-flutter.sh
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build apk --release --build-name "$(sh tools/build-version.sh)"
+      - name: No internet, no Android backup, right Android versions
+        run: python3 tools/check_apk.py build/app/outputs/flutter-apk/app-release.apk
+      - name: Licences of the Android libraries in the APK
+        run: |
+          (cd android && ./gradlew -q -I ../tools/list-android-libraries.gradle.kts \
+            :app:listAndroidLibraries -Plibraries="$RUNNER_TEMP/libraries.txt")
+          python3 tools/check_licences.py --android "$RUNNER_TEMP/libraries.txt"
+      # For the emulator job only: signed with this runner's throwaway key, so
+      # it cannot be updated on a phone. Test builds for people come with M2.14.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'pull_request'
+        with:
+          name: apk-for-the-emulator-only
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 1
+  emulator:
+    name: Emulator (Android API ${{ matrix.api }})
+    needs: apk
+    # Not again after the merge: the pull request was tested merged with main.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The lowest version the app supports and the one it targets.
+        include:
+          - api: 24
+            image: system-images;android-24;default;x86_64
+          - api: 36
+            image: system-images;android-36;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-for-the-emulator-only
+      - run: sh tools/ci-start-emulator.sh "${{ matrix.image }}"
+      - name: Start the app in light and dark and close it
+        run: python3 tools/check_on_emulator.py app-release.apk "$RUNNER_TEMP/screens"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-api${{ matrix.api }}
+          path: ${{ runner.temp }}/screens
+          retention-days: 7

@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Jolokilo contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Starts the finished APK on a running emulator and closes it again.
+
+    python3 tools/check_on_emulator.py app-release.apk screenshots/
+
+Checks: the app installs, shows its start page, fills the screen in the light
+and the dark background colour when the phone says so, never flashes in the
+other one while opening, goes away with the back button, and logs no crash.
+Android before 10 has no dark mode, so there only light is checked. Uses only
+adb; it clears the emulator's log and changes its dark mode setting.
+"""
+
+import re
+import struct
+import subprocess
+import sys
+import time
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+RES = ROOT / "android/app/src/main/res"
+
+
+def adb(*arguments, text=True, timeout=60):
+    return subprocess.run(
+        ["adb", *arguments], check=True, capture_output=True, text=text, timeout=timeout
+    ).stdout
+
+
+def shell(command, **options):
+    return adb("shell", command, **options)
+
+
+def background(folder):
+    """The colour the app paints while it opens; a test ties it to the theme."""
+    xml = (RES / folder / "colors.xml").read_text()
+    value = re.search(r'name="app_background">#([0-9A-F]{6})<', xml).group(1)
+    return tuple(bytes.fromhex(value))
+
+
+def main_colour(raw):
+    """The most common colour of `screencap` output and its share."""
+    width, height = struct.unpack_from("<II", raw)
+    pixels = raw[len(raw) - width * height * 4 :]
+    # Every 37th pixel is enough and quick.
+    sample = Counter(pixels[i : i + 3] for i in range(0, len(pixels), 4 * 37))
+    colour, count = sample.most_common(1)[0]
+    return tuple(colour), count / sample.total()
+
+
+def screen():
+    return main_colour(adb("exec-out", "screencap", text=False))
+
+
+def is_shown(app_id):
+    """Whether the app's own window has the focus."""
+    return bool(re.search(rf"mCurrentFocus=.*\b{re.escape(app_id)}/", shell("dumpsys window")))
+
+
+def wait_for(what, condition, seconds=60):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if condition():
+            return
+        time.sleep(1)
+    print(shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"))
+    print(f"main colour of the screen: {screen()}")
+    raise SystemExit(f"FAILED  {what} (waited {seconds} s)")
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    apk, pictures = sys.argv[1], Path(sys.argv[2])
+    pictures.mkdir(parents=True, exist_ok=True)
+    api = int(shell("getprop ro.build.version.sdk"))
+
+    before = set(shell("pm list packages").split())
+    adb("install", apk, timeout=300)
+    installed = set(shell("pm list packages").split()) - before
+    if len(installed) != 1:
+        sys.exit(f"FAILED  expected one new app, found {installed or 'none'}")
+    app_id = installed.pop().removeprefix("package:")
+    print(f"installed {app_id} on API {api}")
+    shell("logcat -c")
+
+    colours = {"light": background("values"), "dark": background("values-night")}
+    for mode in ["light", "dark"] if api >= 29 else ["light"]:
+        if api >= 29:
+            shell(f"cmd uimode night {'yes' if mode == 'dark' else 'no'}")
+            time.sleep(3)
+        shell(f"am force-stop {app_id}")
+        shell(f"monkey -p {app_id} -c android.intent.category.LAUNCHER 1")
+
+        # From the first moment on: no picture in the other mode's colour.
+        other = colours["dark" if mode == "light" else "light"]
+        seen = []
+        for _ in range(12):
+            colour, share = screen()
+            seen.append(f"#{bytes(colour).hex()} {share:.0%}")
+            if mode == "dark" and colour == other and share > 0.5:
+                sys.exit(f"FAILED  a light flash while opening in dark: {seen}")
+        print(f"{mode}: while opening {seen}")
+
+        def ready():
+            colour, share = screen()
+            return is_shown(app_id) and colour == colours[mode] and share > 0.8
+
+        wait_for(f"the {mode} start page", ready)
+        time.sleep(3)
+        if not ready():
+            sys.exit(f"FAILED  the {mode} start page did not stay")
+        (pictures / f"api{api}-{mode}.png").write_bytes(
+            adb("exec-out", "screencap -p", text=False)
+        )
+        print(f"{mode}: start page shown")
+
+        shell("input keyevent KEYCODE_BACK")
+        wait_for("the app closes with the back button", lambda: not is_shown(app_id), 20)
+        print(f"{mode}: closed with the back button")
+
+    log = shell("logcat -d")
+    (pictures / f"api{api}-log.txt").write_text(log)
+    crashes = [
+        line
+        for line in log.splitlines()
+        if re.search(rf"FATAL EXCEPTION|ANR in {re.escape(app_id)}|E/flutter|E flutter", line)
+        or ("Process: " in line and app_id in line)
+    ]
+    if crashes:
+        print("\n".join(crashes[:20]))
+        sys.exit("FAILED  the log shows a crash or an error")
+    print("PASSED")
+
+
+if __name__ == "__main__":
+    main()
