@@ -111,6 +111,18 @@ jobs:
           name: apk-for-the-emulator-only
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 1
+      # The same Android part with a small program instead of the pages, because
+      # no page uses the folder for backups yet. After the upload above, because
+      # it takes the place of the APK.
+      - name: APK for the check of the folder for backups
+        if: github.event_name == 'pull_request'
+        run: flutter build apk --release -t test/platform/backup/app_on_a_phone.dart
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'pull_request'
+        with:
+          name: apk-for-the-folder-check-only
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 1
   emulator:
     name: Emulator (Android API ${{ matrix.api }})
     needs: apk
@@ -175,5 +187,38 @@ jobs:
         if: failure()
         with:
           name: long-rest-screens-api${{ matrix.api }}
+          path: ${{ runner.temp }}/screens
+          retention-days: 7
+  emulator-backup-folder:
+    # Beside the others, because it restarts the phone.
+    name: Folder for backups (Android API ${{ matrix.api }})
+    needs: apk
+    # Not again after the merge: the pull request was tested merged with main.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The lowest version the app supports and the one it targets.
+        include:
+          - api: 24
+            image: system-images;android-24;default;x86_64
+            memory: 2048
+          - api: 36
+            image: system-images;android-36;google_apis;x86_64
+            memory: 4096
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-for-the-folder-check-only
+      - run: sh tools/ci-start-emulator.sh "${{ matrix.image }}" ${{ matrix.memory }}
+      - name: Choose a folder, write, read, delete, and everything that goes wrong
+        run: python3 tools/check_backup_folder.py app-release.apk "$RUNNER_TEMP/screens"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: backup-folder-screens-api${{ matrix.api }}
           path: ${{ runner.temp }}/screens
           retention-days: 7
