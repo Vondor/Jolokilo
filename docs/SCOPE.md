@@ -11,9 +11,31 @@ This is the draft product description. It waits for the maintainer's approval; p
 - Every plan shows which muscles it trains and how often, on a body picture (counting: Q-007).
 - Deleting is kept apart from harmless actions and can be undone.
 
+## Muscle balance
+
+- One folder is one split, for example push, pull and legs. The user marks the folder they are training now.
+- **Planned:** a body picture for that folder shows whether the split is balanced. It assumes each plan once a week; the user can change that per plan.
+- **Really trained:** the same picture for the last 7 or 14 days counts every logged set, whichever plan or folder it came from.
+- A single plan only shows which muscles it trains, without "missing" or "too much".
+- Limits for "a little", "enough", "a lot" and "maybe too much": Q-008. The studies in [`RESEARCH.md`](RESEARCH.md) give starting values; the user's own progress replaces them over time.
+
+## Progress check
+
+People differ, so the app compares users with themselves, not with an average. It uses plain statistics, no AI.
+
+- For each exercise it looks at the trend, over weeks for beginners and over months for experienced users, and how much the user's results normally vary: rising, flat, falling, or not enough data yet. One bad day is not a trend.
+- **Flat:** it suggests one change, for example one more set, fewer sets or a little more weight. The user can try it for 8 weeks, ask for something else, or decline. After the test it shows before and after, or says that it can't tell yet, and the user decides what stays.
+- **Falling:** it asks for the reason before it suggests anything: pain, illness or a break, sleep, stress or food, or on purpose.
+- **Pain:** the user names the body part. The app then stops suggesting more weight or sets for exercises that load it, and says that it is no doctor.
+- Questions come after a workout, never between sets, and one at a time. The app never asks how hard a set was; it uses only what the user logs.
+- Nothing in a plan changes until the user confirms it.
+- The app names each set by its repetitions, in everyday words (D-010): 1 to 6 **Max strength**, 7 to 20 **Muscle building**, 21 or more **Endurance**. None is called wrong, and suggestions stay within the user's range. What each word does follows the studies in [`RESEARCH.md`](RESEARCH.md) (Q-009).
+- Lighter sets before the first heavy one are a warm-up and don't count. Lighter sets after it do count. The user can correct this with a tap.
+- An estimated maximum is used only for sets of up to 10 repetitions; longer sets are compared directly with last time.
+
 ## Training
 
-- A workout shows the exercise, its picture, the sets and last time's values, all clearly labelled.
+- A workout shows the exercise, its picture, the sets and, next to each, last time's weight and repetitions, all clearly labelled.
 - A rest timer runs between sets. A smartwatch shows the timer and the current set (Q-004).
 - Weights and machines are logged as kilos and repetitions, bodyweight exercises as repetitions or seconds. Cardio is one simple entry with time and distance. More for cardio may come later in this same app ([#2](https://github.com/Vondor/Jolokilo/issues/2)).
 

@@ -88,6 +88,7 @@ Platform priority is **Android phones, then Wear OS watches**. A feature that wo
 - **True timeline.** The distance between two points on a chart is the real time between them, however often the user measures. Every measurement is a dot; the app never draws values that were not measured as if they were.
 - **Muscles.** Every exercise names its primary, secondary and lightly used muscles. Plan summaries are computed from them, never typed in by hand.
 - **Carrying values over.** A higher weight goes into other plans only if the user turned that on.
+- **Sports facts need a source.** Every claim about training, muscles, recovery or injury, whoever makes it, the maintainer included, is checked against published studies before it becomes app logic or text, and recorded in `docs/RESEARCH.md` with what the studies do not show. A claim without a source is marked as our own choice. App design is the maintainer's decision (D-009).
 - **Labels.** Every number on screen says what it is (planned, last time, now).
 - **Exercise pictures.** Each has two: the muscle picture (one body, coloured by the app from the exercise's muscles) and the movement as a two-step pictogram (D-006).
 
