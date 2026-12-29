@@ -20,7 +20,7 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | ID | Asked by | Question | Options (R = recommended) | Answer |
 |---|---|---|---|---|
 | Q-001 | Claude | Is Jolokilo free as a trademark? DPMA, EUIPO and WIPO registers | R: search all three before the name appears in a store | |
-| Q-002 | Claude | Is cardio one simple entry (time and distance), with the app made for strength training? | R: yes | |
+| Q-002 | Claude | Is cardio one simple entry (time and distance), with the app made for strength training? | R: yes | Answered by Vondor (2026-12-29): simple entry for now; anything more for cardio comes later in this same app, not in a separate one ([#2](https://github.com/Vondor/Jolokilo/issues/2)) |
 | Q-003 | Claude | Language, UI toolkit, storage and build tool | after the scope is approved | |
 | Q-004 | Claude | Which watch must work? | R: Wear OS | |
 | Q-005 | Claude | Where do people get the app? | R: Play Store and a download on GitHub | |

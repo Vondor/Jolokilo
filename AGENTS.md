@@ -68,7 +68,6 @@ The maintainer may delegate merging of pull requests that touch no human gate to
 
 ### 3.3 Non-goals
 
-- Endurance sports features such as routes, pace or pulse zones (proposed, Q-002).
 - Importing data from other training apps as a supported feature.
 - Medical or physiotherapy advice: hints about load are hints.
 

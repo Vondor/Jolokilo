@@ -15,7 +15,7 @@ This is the draft product description. It waits for the maintainer's approval; p
 
 - A workout shows the exercise, its picture, the sets and last time's values, all clearly labelled.
 - A rest timer runs between sets. A smartwatch shows the timer and the current set (Q-004).
-- Weights and machines are logged as kilos and repetitions, bodyweight exercises as repetitions or seconds. Cardio is one simple entry with time and distance (Q-002).
+- Weights and machines are logged as kilos and repetitions, bodyweight exercises as repetitions or seconds. Cardio is one simple entry with time and distance. More for cardio may come later in this same app ([#2](https://github.com/Vondor/Jolokilo/issues/2)).
 
 ## Exercises and pictures
 
@@ -47,5 +47,4 @@ This is the draft product description. It waits for the maintainer's approval; p
 ## What it does not do
 
 - No account, no ads, no tracking.
-- No features for endurance sports (Q-002).
 - No supported import from other training apps.
