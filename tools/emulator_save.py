@@ -149,7 +149,7 @@ class SaveCheck:
             for statement in TEN_YEARS:
                 database.execute(statement)
         self.database.push(file)
-        self.shell("logcat -c")
+        self.database.clear_log()
 
         seconds = self.open_window()
         print(f"ten years: the window was there after {seconds:.0f} s")
@@ -193,19 +193,18 @@ class SaveCheck:
         both = self.saved()
         self.open_window()
         try:
-            # Room for the empty file of the window, not for what goes in.
-            free = int(self.shell("df -k /data | tail -n 1").split()[3]) // 1024 - 3
-            self.shell(
-                f"fallocate -l {free}M {FILL} || dd if=/dev/zero of={FILL} bs=1048576 count={free}",
-                timeout=300,
-            )
-            print(f"filled {free} MB, left: {self.shell('df -k /data | tail -n 1').strip()}")
+            # Room for the empty file of the window, not for the 15 MB that go
+            # in. Filling ends with an error, that is the point of it.
+            self.shell(f"dd if=/dev/zero of={FILL}.spare bs=1048576 count=4")
+            self.shell(f"dd if=/dev/zero of={FILL} bs=1048576; true", timeout=600)
+            self.shell(f"rm {FILL}.spare")
+            print(f"filled, left: {self.shell('df -k /data | tail -n 1').strip()}")
             self.tap(SAVE)
             self.wait_for("Not saved")
             self.picture("full")
             self.expect_no_new(both, "no room left")
         finally:
-            self.shell(f"rm -f {FILL}")
+            self.shell(f"rm -f {FILL} {FILL}.spare")
         print("no room left: the app says so, and there is no half file")
 
         log = self.shell("logcat -d")

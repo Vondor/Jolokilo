@@ -46,6 +46,17 @@ class DatabaseCheck:
     def shell(self, command):
         return self.adb("shell", command)
 
+    def clear_log(self):
+        """Android 7 sometimes refuses this while something else writes."""
+        for attempt in range(5):
+            try:
+                self.shell("logcat -c")
+                return
+            except subprocess.CalledProcessError:
+                if attempt == 4:
+                    raise
+                time.sleep(1)
+
     def pull(self, name):
         """The stopped app's file as a file here."""
         self.shell(f"am force-stop {self.app_id}")
@@ -97,7 +108,7 @@ class DatabaseCheck:
     def expect_refused(self, file, problem):
         """The app says why, and the file stays as it is."""
         self.push(file)
-        self.shell("logcat -c")
+        self.clear_log()
         self.start()
         end = time.monotonic() + 30
         while not self.problems() and time.monotonic() < end:
@@ -150,7 +161,7 @@ class DatabaseCheck:
         self.expect_refused(damaged, "damaged")
 
         self.push(good)
-        self.shell("logcat -c")
+        self.clear_log()
         self.start()
         self.expect_healthy(self.pull("last.db"), "put back by hand")
         if self.problems():
