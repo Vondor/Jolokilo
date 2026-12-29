@@ -47,6 +47,7 @@ Users see everyday words (D-010); what the app does behind each word follows the
 
 - Sets count the same for muscle balance under all three words.
 - The app does not call light training safe for the joints.
+- An estimated maximum is shown only from sets of up to 10 repetitions.
 - Lighter sets before the first heavy one are a warm-up and do not count. Lighter sets after it do count.
 
 ## Progress check: how long, warm-ups and lighter weeks
