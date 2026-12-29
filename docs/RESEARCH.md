@@ -18,7 +18,7 @@ Sources behind the colours of the body picture (Q-007, Q-008). Read on 2026-12-2
 ## What follows for the app (proposed, Q-008)
 
 - Under 10 counted sets a week: "a little". 10 to 20: "enough". Over 20: "a lot", which is not a warning.
-- "Maybe too much" needs both: over 20 counted sets **and** falling performance in the exercises for that muscle, for at least 2 weeks. The 2 weeks are our choice; the studies give no number.
+- "Maybe too much" needs both: over 20 counted sets **and** falling performance in the exercises for that muscle, compared with the user's own trend. How long a drop must last is our choice; the studies give no number.
 - Falling performance with 20 sets or fewer gets its own hint, without blaming the training volume.
 - Both hints mention sleep, food, illness and stress, and suggest a lighter week. They never say "overtrained": that is a medical diagnosis.
 - The user can change the limits.
