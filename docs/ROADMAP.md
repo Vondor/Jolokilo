@@ -38,13 +38,13 @@ The steps and criteria of M2 and the later milestones M3 to M9 are in [`BUILD_PL
 
 - M2.5 Exercise list as data, with muscles and three languages. Status: in review. PR: #31
 
-- M2.6 Pick, add and explain exercises. Status: open. PR: -
+- M2.6 Pick, add and explain exercises. Status: in review. PR: #35
 
-- M2.7 Folders, plan list, archive, plan menu. Status: open. PR: -
+- M2.7 Folders, plan list, archive, plan menu. Status: in review; the screens N1 to N8 wait for the maintainer's judgement. PR: #33
 
 - M2.8 Make, show and change a plan; starter plans. Status: open. PR: -
 
-- M2.9 Workout rules without screens. Status: open. PR: -
+- M2.9 Workout rules without screens ([`WORKOUT_RULES.md`](WORKOUT_RULES.md)). Status: in review. PR: #32
 
 - M2.10 Workout screens. Status: open. PR: -
 
@@ -52,7 +52,7 @@ The steps and criteria of M2 and the later milestones M3 to M9 are in [`BUILD_PL
 
 - M2.12 First start, home, cardio, past workouts. Status: open. PR: -
 
-- M2.13 Save everything as a file. Status: open. PR: -
+- M2.13 Save everything as a file. Status: done. PR: #34
 
 - M2.14 Test build for a phone, tester round 1. Status: open. PR: -
 

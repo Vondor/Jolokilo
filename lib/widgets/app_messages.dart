@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/theme.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'app_button.dart';
+import 'fit_text.dart';
 
 /// Asks before something that matters. True only if the user said yes; the
 /// back button and a tap beside the question mean no.
@@ -103,7 +104,11 @@ void showNotice(BuildContext context, String text, {VoidCallback? onUndo}) =>
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(text),
+          // A name the user typed can have a very long word.
+          content: Builder(
+            builder: (context) =>
+                FitText(text, style: DefaultTextStyle.of(context).style),
+          ),
           duration: Duration(seconds: onUndo == null ? 4 : 8),
           persist: onUndo != null && MediaQuery.accessibleNavigationOf(context),
           action: onUndo == null

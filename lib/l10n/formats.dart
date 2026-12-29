@@ -42,6 +42,9 @@ class Formats {
   String dayAndYear(DateTime date) =>
       _day(language == 'de' ? 'd. MMM y' : 'd MMM y', date);
 
+  /// "March 2023", as it stands after "since".
+  String monthAndYear(DateTime date) => _day('MMMM y', date);
+
   String _day(String pattern, DateTime date) =>
       DateFormat(pattern, language).format(date);
 

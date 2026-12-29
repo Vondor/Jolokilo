@@ -56,7 +56,11 @@ enum AppRoute {
 
   /// Needs the id of the exercise in the plan.
   planExercise(PlanExercisePage.new),
+
+  /// Open it with `pickExercise` or `pickExercises`, which give the answer.
   pickExercise(PickExercisePage.new),
+
+  /// Needs a `NewOwnExercise`, or the id of the own exercise to change.
   ownExercise(OwnExercisePage.new),
 
   /// Needs the id of the exercise.

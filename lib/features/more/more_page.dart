@@ -23,6 +23,13 @@ class MorePage extends StatelessWidget {
       gap: 0,
       children: [
         AppRow(
+          title: texts.dataTitle,
+          sub: texts.dataMoreSub,
+          icon: AppIcons.share,
+          height: 62,
+          onTap: () => AppRoute.export.open<void>(context),
+        ),
+        AppRow(
           title: texts.settingsTitle,
           icon: AppIcons.gear,
           height: 62,

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/theme.dart';
 import 'app_icon.dart';
 import 'app_switch.dart';
+import 'fit_text.dart';
 
 /// One row of a list, with a line below it unless it is the [last].
 class AppRow extends StatelessWidget {
@@ -66,7 +67,8 @@ class AppRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 2,
             children: [
-              Text(title, style: context.text.rowTitle),
+              // A name the user typed can have a very long word.
+              FitText(title, style: context.text.rowTitle),
               if (sub != null) Text(sub, style: context.text.sub),
               if (value != null && largeText) value,
             ],

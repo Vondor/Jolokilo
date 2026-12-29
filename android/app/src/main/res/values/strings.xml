@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Jolokilo contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Only for the short message in SaveWindow.kt when Android ended the app while
+the user was choosing a place. All other texts are in lib/l10n/.
+-->
+<resources>
+    <string name="file_saved">The file is saved.</string>
+    <string name="file_not_checked">The file was written, but could not be checked. Please open it once.</string>
+    <string name="file_not_saved">The file was not saved. Please try again.</string>
+</resources>

@@ -42,6 +42,10 @@ const _drawLarge = bool.fromEnvironment('large');
 /// out for the tabs themselves. [prepare] does what is needed to get to the
 /// state in question, for example a tap that opens a question. A page that shows
 /// stored data gets it with [services], see `openServices`.
+///
+/// [muscleTaps] is for a page with a body picture that can be tapped. Many
+/// muscles are smaller than 48 × 48, so the picture takes the nearest one, and
+/// the size of what can be tapped is not checked.
 void testLooks(
   String name, {
   Widget Function()? page,
@@ -49,6 +53,7 @@ void testLooks(
   Size size = pictureSize,
   Future<AppServices> Function(WidgetTester tester)? services,
   Future<void> Function(WidgetTester tester)? prepare,
+  bool muscleTaps = false,
 }) {
   Future<void> open(WidgetTester tester) async {
     await startApp(tester, services: await services?.call(tester));
@@ -75,7 +80,9 @@ void testLooks(
         _picture('test/screens/${name}_$look.png'),
       );
       await expectReadable(tester);
-      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      if (!muscleTaps) {
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      }
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     }
   });
@@ -263,9 +270,11 @@ Future<void> expectEverythingInReach(WidgetTester tester) async {
         widget is InkResponse && widget.onTap != null || widget is EditableText,
   );
   for (var i = 0; i < targets.evaluate().length; i++) {
-    final target = targets.at(i);
+    // By itself, not by its number: a long list builds other rows on the way.
+    final element = targets.evaluate().elementAt(i);
+    final target = find.byElementPredicate((it) => it == element);
     // A page below a question or sheet waits until that is closed.
-    if (ModalRoute.of(target.evaluate().single)?.isCurrent == false) continue;
+    if (ModalRoute.of(element)?.isCurrent == false) continue;
     await tester.ensureVisible(target);
     await tester.pumpAndSettle();
     expect(target.hitTestable(), findsOneWidget, reason: 'out of reach');
