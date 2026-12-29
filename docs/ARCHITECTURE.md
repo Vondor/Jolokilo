@@ -25,6 +25,7 @@ A Flutter app (D-016) with one database on the phone. [`SCOPE.md`](SCOPE.md) des
 | `lib/widgets/` | The shared parts every screen is built from |
 | `lib/features/` | One folder per area with its pages. A page that is not done yet shows `NotReadyPage`, and no button leads to it |
 | `lib/domain/model/` | What the app stores as plain Dart records, units and fixed choices; no SQL, no Flutter |
+| `lib/domain/exercises/` | Rules about exercises: the search, with the other words people type (`search_words.dart`), the tap order of a muscle, best and latest result |
 | `lib/data/` | The database: layout, opening, updating, reading and writing. No rules, no Flutter |
 | `assets/exercises/` | The app's exercise list with its names, written by `tools/convert_exercises.py` ([`EXERCISES.md`](EXERCISES.md)); never edit it by hand |
 | `lib/pictures/` | Body picture, its key and the movement pictures (D-027). `picture_colours.dart` holds the colours only they have and takes the others from the theme. `drawings.g.dart` is written by `tools/convert_pictures.py`; change the drawing in `tools/pictures/`, never that file |
@@ -44,6 +45,7 @@ The language and light or dark follow the phone until the user chooses. Android 
 - **Parts:** `AppRow`, `AppSwitchRow`, `AppChoiceList`, `AppBox`, `AppTag`, `AppButton`, `AppIconButton`, `AppSwitch`, `AppChips`, `AppSegments`, `NumberStepper`, `AppTextField`, `AppIcon`; `askFirst`, `showAppSheet` and `showNotice` (with "Undo") for questions and messages. `test/gallery/gallery_page.dart` shows each one in use.
 - **Style:** `context.colors.muted`, `context.text.rowTitle`. A colour anywhere else fails `test/colours_test.dart`. A new shared part goes into a new file.
 - **Pages:** `AppRoute.plan.open<void>(context, argument: id)` opens a page, `AppRoute.argumentOf<String>(context)` reads what it was given. Every page is already in the list.
+- **Choosing exercises:** `final picked = await pickExercises(context)` for several, `await pickExercise(context, title: ...)` for one (`lib/features/exercises/pick_exercise_page.dart`). Both give `KnownExercise`, with name, kind and muscles; going back gives what was chosen so far. `AppRoute.exercise.open<void>(context, argument: id)` explains one. `marksOf(exercise.muscles)` turns its muscles into marks for the body picture, and `texts.effort(...)` writes "100 kg × 8".
 - **Texts:** each area has its block in the three `.arb` files, between `@@x-plans` and `@@x-plans-end`; the name of a text starts with its area (`plansTitle`).
 - **Numbers and dates:** `Formats.of(context)`. Whole numbers in the smallest unit go in, text comes out.
 - **Tests:** `testLooks('plans', page: () => const PlansPage())` from `test/support/looks.dart` checks a screen in light and dark, contrast, size and names of buttons, and the largest text in all three languages and both looks. `flutter test --update-goldens test/<file>` draws its pictures into `test/screens/`; look at them beside the approved ones before committing.

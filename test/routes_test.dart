@@ -6,11 +6,12 @@ import 'package:jolokilo/app/routes.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/looks.dart';
+import 'support/services.dart';
 
 void main() {
   testWidgets('every page opens and gets what it was given', (tester) async {
     setPhone(tester);
-    await startApp(tester);
+    await startApp(tester, services: await openServices(tester));
     for (final route in AppRoute.values) {
       final tabs = tester.element(
         find.byType(Scaffold, skipOffstage: false).first,

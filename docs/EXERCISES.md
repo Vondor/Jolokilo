@@ -87,6 +87,10 @@ Only the squat is checked; it also uses the back thighs lightly.
 
 **Variations** are entries whose name leaves no doubt that they are the same movement with other equipment, grip or bench. Doubtful ones are left out (close-grip bench press, sumo deadlift, chin-up, butterfly, lunges with a jump). Once a movement is checked, its variations take over its muscles as a guess; until then they keep their own entry.
 
+## How the search finds them
+
+`lib/domain/exercises/exercise_search.dart` looks at the names in all languages, at the names of the basic movement a variation belongs to, at equipment and main muscles, and at `search_words.dart`: a list of our own with other words people type, in German, Polish and English, because most names exist only in English. Capitals, accents, "ue" for "ü", endings, hyphens and joined words ("Kurzhantelrudern") make no difference. Typing mistakes (one from 4 letters, two from 8) only count if nothing else is found. A word that is missing is one line in `search_words.dart`; a test refuses a line that belongs to no name.
+
 ## What the source is missing
 
 Not filled in by us, because that needs sources (M4.4). A plan made of these movements will show gaps that may not be real:
