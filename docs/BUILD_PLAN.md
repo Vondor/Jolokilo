@@ -194,7 +194,7 @@ Files: `lib/features/exercises/`.
 
 - [ ] 1.9: search finds names in the app's language and in English, ignores capitals and accents, and shows results while typing with the full list. Filters cover every muscle area, not only the four in the picture.
 - [ ] A new user sees the 30 basic movements first.
-- [ ] "Not checked yet" is shown wherever it applies.
+- [ ] Which muscles are checked is honest and calm (changed by the project coordination, D-029): in the list, only checked exercises have a small mark, and one line above the list says that the others are not checked yet. The page of an exercise explains it for that one.
 - [ ] 1.10: tapping a muscle goes main, helping, light, off. Name and at least one main muscle are needed; the message says what is missing. A double name is allowed after a hint.
 - [ ] 2.6: pictures, muscles, how sure we are in plain words, and the best and latest result. "My squat so far" links to the chart only once the chart exists.
 - [ ] Own exercises can be changed. The kind can't be changed once sets were logged.

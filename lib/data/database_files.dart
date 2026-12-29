@@ -89,6 +89,20 @@ final class DatabaseFiles {
     await finishPuttingBack();
   }
 
+  /// Puts the same as [copy] in the place of the database and keeps [copy].
+  Future<void> putCopyInPlace(File copy) async {
+    final unfinished = File('${copies.path}/unfinished');
+    try {
+      await _copy(copy, unfinished);
+      if (!await _same(copy, unfinished)) {
+        throw FileSystemException('The copy differs', unfinished.path);
+      }
+      await putBack(unfinished);
+    } finally {
+      await _delete(unfinished);
+    }
+  }
+
   /// Goes on where [putBack] was cut off, if it was.
   Future<void> finishPuttingBack() async {
     if (!isPuttingBack) return;

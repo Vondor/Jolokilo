@@ -4,8 +4,11 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:sqflite/sqlite_api.dart' show DatabaseException;
 
 import '../data/database_problem.dart';
+import '../data/patience.dart';
+import '../l10n/formats.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
@@ -19,10 +22,19 @@ import 'theme.dart';
 /// what to do if that fails. Until then language and look are those of the
 /// phone, because what the user chose is in the database.
 class DatabaseGate extends StatefulWidget {
-  const DatabaseGate({required this.open, required this.app, super.key});
+  const DatabaseGate({
+    required this.open,
+    required this.app,
+    this.takeCopy,
+    super.key,
+  });
 
   /// Throws a [DatabaseProblem] when it can't.
   final Future<AppServices> Function() open;
+
+  /// Puts the newest copy in the place of a missing database; [open] comes
+  /// right after. Throws a [DatabaseProblem] too.
+  final Future<void> Function()? takeCopy;
 
   final Widget Function(AppServices services, AppSettings settings) app;
 
@@ -33,7 +45,7 @@ class DatabaseGate extends StatefulWidget {
 class _DatabaseGateState extends State<DatabaseGate> {
   AppServices? _services;
   AppSettings? _settings;
-  DatabaseProblemKind? _problem;
+  DatabaseProblem? _problem;
 
   @override
   void initState() {
@@ -41,8 +53,9 @@ class _DatabaseGateState extends State<DatabaseGate> {
     unawaited(_open());
   }
 
-  Future<void> _open() async {
+  Future<void> _open({bool fromCopy = false}) async {
     try {
+      if (fromCopy) await widget.takeCopy!();
       final services = await widget.open();
       final settings = await _settingsIn(services);
       if (mounted) {
@@ -56,7 +69,7 @@ class _DatabaseGateState extends State<DatabaseGate> {
     } on DatabaseProblem catch (problem) {
       // Only the kind, no data. The emulator check looks for this line.
       debugPrint('$problem');
-      if (mounted) setState(() => _problem = problem.kind);
+      if (mounted) setState(() => _problem = problem);
     }
   }
 
@@ -66,13 +79,18 @@ class _DatabaseGateState extends State<DatabaseGate> {
       return await AppSettings.load(DatabaseSettingsStore(database));
     } catch (error) {
       await database.close();
-      throw DatabaseProblem(DatabaseProblemKind.damaged, error);
+      throw DatabaseProblem(
+        error is DatabaseException && isBusy(error)
+            ? DatabaseProblemKind.busy
+            : DatabaseProblemKind.damaged,
+        error,
+      );
     }
   }
 
-  void _tryAgain() {
+  void _tryAgain({bool fromCopy = false}) {
     setState(() => _problem = null);
-    unawaited(_open());
+    unawaited(_open(fromCopy: fromCopy));
   }
 
   @override
@@ -94,7 +112,12 @@ class _DatabaseGateState extends State<DatabaseGate> {
       // Empty while opening: the launch screen goes on without a flash.
       home: switch (_problem) {
         null => const Scaffold(),
-        final problem => DatabaseProblemPage(problem, onTryAgain: _tryAgain),
+        final problem => DatabaseProblemPage(
+          problem.kind,
+          copyMade: problem.copyMade,
+          onTryAgain: _tryAgain,
+          onTakeCopy: () => _tryAgain(fromCopy: true),
+        ),
       },
     ),
   };
@@ -102,10 +125,20 @@ class _DatabaseGateState extends State<DatabaseGate> {
 
 /// What happened, that nothing is lost, and what to do now.
 class DatabaseProblemPage extends StatelessWidget {
-  const DatabaseProblemPage(this.kind, {required this.onTryAgain, super.key});
+  const DatabaseProblemPage(
+    this.kind, {
+    required this.onTryAgain,
+    this.copyMade,
+    this.onTakeCopy,
+    super.key,
+  });
 
   final DatabaseProblemKind kind;
   final VoidCallback onTryAgain;
+
+  /// Both only for [DatabaseProblemKind.missing].
+  final DateTime? copyMade;
+  final VoidCallback? onTakeCopy;
 
   @override
   Widget build(BuildContext context) {
@@ -127,6 +160,16 @@ class DatabaseProblemPage extends StatelessWidget {
         texts.databaseUpdateFailedTitle,
         texts.databaseUpdateFailedText,
       ),
+      DatabaseProblemKind.missing => (
+        texts.databaseMissingTitle,
+        texts.databaseMissingText(
+          Formats.of(context).dayAndYear(copyMade ?? DateTime.now()),
+        ),
+      ),
+      DatabaseProblemKind.busy => (
+        texts.databaseBusyTitle,
+        texts.databaseBusyText,
+      ),
       // openAppFirst is only for parts beside the app and never gets here.
       DatabaseProblemKind.damaged || DatabaseProblemKind.openAppFirst => (
         texts.databaseDamagedTitle,
@@ -137,7 +180,11 @@ class DatabaseProblemPage extends StatelessWidget {
       back: false,
       padding: const EdgeInsets.fromLTRB(AppSizes.page, 40, AppSizes.page, 16),
       footer: [
-        AppButton.primary(texts.databaseTryAgain, onPressed: onTryAgain),
+        if (kind == DatabaseProblemKind.missing) ...[
+          AppButton.primary(texts.databaseTakeCopy, onPressed: onTakeCopy),
+          AppButton.secondary(texts.databaseTryAgain, onPressed: onTryAgain),
+        ] else
+          AppButton.primary(texts.databaseTryAgain, onPressed: onTryAgain),
       ],
       children: [
         Semantics(

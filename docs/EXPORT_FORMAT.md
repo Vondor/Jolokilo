@@ -35,7 +35,7 @@ One [JSON](https://www.rfc-editor.org/rfc/rfc8259) object in UTF-8, named `Jolok
 
 - An empty value is `null`. Yes or no is `true` or `false`.
 - The order of the entries has no meaning. Sort by `position` or by the time.
-- In `bin`, entries also have `deleted_at` and `deleted_with` (the id of the thing they were deleted together with). `deleted_at` is `null` if only the thing they belong to was deleted.
+- In `bin`, entries also have `deleted_at` and `deleted_with` (the id of the thing they were deleted together with). `deleted_at` is `null` if only the thing they belong to was deleted. `plan_exercises` and `workout_exercises` have neither field: such an entry is in `bin` only because its plan or workout is, and that one has the time.
 - Nothing is computed. Totals, maxima and trends have to be worked out from the sets.
 
 ## Opening it in a spreadsheet program

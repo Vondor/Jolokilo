@@ -69,6 +69,17 @@ void main() {
     }
   });
 
+  test('what became of an older file, in the same words', () async {
+    final kotlin = File(
+      'android/app/src/main/kotlin/io/github/vondor/jolokilo/SaveWindow.kt',
+    ).readAsStringSync();
+    for (final older in [null, ...OlderFile.values]) {
+      if (older != null) expect(kotlin, contains('"${older.name}"'));
+      answer = {'outcome': 'failed', 'olderFile': older?.name};
+      expect((await save()).olderFile, older);
+    }
+  });
+
   test('an answer that says nothing is never a success', () async {
     for (answer in [
       null,

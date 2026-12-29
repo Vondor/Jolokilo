@@ -292,6 +292,62 @@ void main() {
     expect(window.opened, 1);
   });
 
+  testWidgets('"Everything is in it" is only said as long as it is true', (
+    tester,
+  ) async {
+    await open(tester, answering(SaveOutcome.saved));
+    await _save(tester);
+    expect(find.textContaining('Everything is in it'), findsOneWidget);
+    final database = _of(tester).database;
+    Future<void> erase(String plan) => tester.runAsync(
+      () => database.write((writer) => writer.erase(Plans.table, plan)),
+    );
+    await erase('p0');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Everything is in it'), findsNothing);
+    expect(find.textContaining('has changed since'), findsOneWidget);
+    expect(find.text('16'), findsOneWidget);
+
+    await _save(tester);
+    expect(find.textContaining('Everything is in it'), findsOneWidget);
+  });
+
+  testWidgets('what is stored while the window is open is not in the file', (
+    tester,
+  ) async {
+    final chosen = Completer<SaveResult>();
+    final window = _Window((_) => chosen.future);
+    await open(tester, window);
+    await _tapSave(tester);
+    await _wait(tester, () => window.opened == 1);
+    await tester.runAsync(
+      () =>
+          _of(tester).database
+              .write((writer) => writer.erase(Plans.table, 'p0')),
+    );
+    chosen.complete(const SaveResult(SaveOutcome.saved, name: _name));
+    await _wait(tester, () => !_of(tester).export.isRunning);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('has changed since'), findsOneWidget);
+    expect(find.text('16'), findsOneWidget);
+  });
+
+  for (final (result, text) in [
+    (const SaveResult(SaveOutcome.taken), 'under a new name'),
+    (
+      const SaveResult(SaveOutcome.failed, olderFile: OlderFile.kept),
+      'still there, unchanged',
+    ),
+    (const SaveResult(SaveOutcome.full, olderFile: OlderFile.lost), 'was lost'),
+  ]) {
+    testWidgets('saving over an older file: $text', (tester) async {
+      await open(tester, _Window((_) => result));
+      await _save(tester);
+      expect(find.text('Not saved'), findsOneWidget);
+      expect(find.textContaining(text), findsOneWidget);
+    });
+  }
+
   testWidgets('leaving before the window opens calls it off', (tester) async {
     final window = answering(SaveOutcome.saved);
     await open(tester, window);

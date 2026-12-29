@@ -60,19 +60,22 @@ class _PlanMenuPageState extends State<PlanMenuPage> {
   }
 
   Future<void> _move(PlanLine line) async {
-    if (await movePlan(context, line) && mounted) Navigator.pop(context);
+    if (await movePlan(context, line) && mounted && isStillOpen(context)) {
+      Navigator.pop(context);
+    }
   }
 
   /// Does [change], says so with the text and the way back it gives, and
   /// returns to the list.
   Future<void> _andLeave(
     Future<(String, Undo)> Function(PlanStore store) change,
-  ) => changePlans(context, (store) async {
-    final (text, undo) = await change(store);
-    if (!mounted) return;
-    showUndo(context, text, undo);
-    leavePlan(context);
-  });
+  ) async {
+    if (await changePlansWithUndo(context, change) &&
+        mounted &&
+        isStillOpen(context)) {
+      leavePlan(context);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Stored(

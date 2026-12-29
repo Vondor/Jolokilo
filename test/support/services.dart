@@ -56,12 +56,13 @@ Future<AppServices> openServices(
   Future<void> Function(Writer writer)? fill,
   SaveWindow saveWindow = const SaveWindow(),
   Moment Function() now = Moment.now,
+  DatabaseFactory? factory,
 }) async {
   final folder = Directory.systemTemp.createTempSync('jolokilo');
   final services = (await tester.runAsync(() async {
     final services = await servicesIn(
       folder,
-      factory: databaseFactoryFfiNoIsolate,
+      factory: factory ?? databaseFactoryFfiNoIsolate,
       saveWindow: saveWindow,
       now: now,
     );

@@ -26,9 +26,15 @@ final class DatabaseOpener {
   Future<JolokiloDatabase> open() async {
     try {
       await files.finishPuttingBack();
-      if (files.database.existsSync()) {
+      final hasCopies = files.finishedCopies().isNotEmpty;
+      if (!files.database.existsSync()) {
+        // Not the first start: somebody or something took the file away.
+        if (hasCopies) throw await _missing();
+      } else {
         final found = await _look('app');
         _refuse(found);
+        // Without any table, as after Android has replaced a damaged file.
+        if (found.version == 0 && hasCopies) throw await _missing();
         if (found.version > 0 && found.version < layout.version) {
           await _update(found.version);
         }
@@ -40,8 +46,52 @@ final class DatabaseOpener {
       throw DatabaseProblem(switch (error) {
         _ when files.isPuttingBack => DatabaseProblemKind.updateFailed,
         _ when isPhoneFull(error) => DatabaseProblemKind.phoneFull,
-        _ => DatabaseProblemKind.damaged,
+        _ => _busyOrDamaged(error),
       }, error);
+    }
+  }
+
+  static DatabaseProblemKind _busyOrDamaged(Object error) =>
+      error is DatabaseException && isBusy(error)
+      ? DatabaseProblemKind.busy
+      : DatabaseProblemKind.damaged;
+
+  Future<DatabaseProblem> _missing() async =>
+      DatabaseProblem.missing((await _newestGoodCopy()).lastModifiedSync());
+
+  /// Throws a [DatabaseProblem] if none can be read.
+  Future<File> _newestGoodCopy() async {
+    Object? problem;
+    for (final copy in files.finishedCopies().reversed) {
+      try {
+        final found = await _using(copy.path, readOnly: true, _lookAt);
+        if (found.version > 0 && found.isOurs) return copy;
+      } catch (error) {
+        problem = error;
+      }
+    }
+    throw DatabaseProblem(DatabaseProblemKind.damaged, problem);
+  }
+
+  /// After [DatabaseProblemKind.missing], if the user agrees: puts the newest
+  /// copy that can be read in the place of the database. The copy itself
+  /// stays. Does nothing if there is a database after all. [open] comes next.
+  Future<void> takeNewestCopy() async {
+    try {
+      await files.finishPuttingBack();
+      if (files.database.existsSync() && (await _look('app')).version > 0) {
+        return;
+      }
+      await files.putCopyInPlace(await _newestGoodCopy());
+    } on DatabaseProblem {
+      rethrow;
+    } catch (error) {
+      throw DatabaseProblem(
+        isPhoneFull(error)
+            ? DatabaseProblemKind.phoneFull
+            : _busyOrDamaged(error),
+        error,
+      );
     }
   }
 
@@ -94,7 +144,7 @@ final class DatabaseOpener {
         // The copy can also be bad because another part of the app was
         // writing just then.
         if (attempt == 3) {
-          throw DatabaseProblem(DatabaseProblemKind.damaged, error);
+          throw DatabaseProblem(_busyOrDamaged(error), error);
         }
         await Future<void>.delayed(const Duration(milliseconds: 300));
       } finally {
@@ -144,6 +194,8 @@ final class DatabaseOpener {
       throw DatabaseProblem(
         isPhoneFull(error)
             ? DatabaseProblemKind.phoneFull
+            : error is DatabaseException && isBusy(error)
+            ? DatabaseProblemKind.busy
             : DatabaseProblemKind.copyFailed,
         error,
       );

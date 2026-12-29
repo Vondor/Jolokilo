@@ -57,12 +57,25 @@ Future<bool> changePlans(
   }
 }
 
-/// Says what happened and offers to take it back, also after the page that did
-/// it is closed.
-void showUndo(BuildContext context, String text, Undo undo) {
+/// Like [changePlans]. Then it says what happened, with the text that [change]
+/// gives, and offers to take it back, also if the page or the row that did it
+/// is gone by then.
+Future<bool> changePlansWithUndo(
+  BuildContext context,
+  Future<(String, Undo)> Function(PlanStore store) change,
+) {
   final app = Navigator.of(context).context;
-  showNotice(app, text, onUndo: () => changePlans(app, (_) => undo()));
+  return changePlans(app, (store) async {
+    final (text, undo) = await change(store);
+    if (!app.mounted) return;
+    showNotice(app, text, onUndo: () => changePlans(app, (_) => undo()));
+  });
 }
+
+/// Whether the page of [context] is still the one the user sees. Closing
+/// another one instead would take away more than was asked for.
+bool isStillOpen(BuildContext context) =>
+    context.mounted && (ModalRoute.of(context)?.isCurrent ?? false);
 
 /// Free space at the end of a page, so that the last row can be scrolled clear
 /// of the message with "Undo".
@@ -93,7 +106,9 @@ String planContent(AppLocalizations texts, PlanLine line) => line.exercises == 0
       );
 
 /// Asks for a folder and moves the plan there. True if it was moved.
-Future<bool> movePlan(BuildContext context, PlanLine line) async {
+Future<bool> movePlan(BuildContext row, PlanLine line) async {
+  // The row moves away with its plan, so it can't be asked later on.
+  final context = Navigator.of(row).context;
   final plan = line.plan;
   final texts = AppLocalizations.of(context);
   PlanLibrary? library;
@@ -142,11 +157,9 @@ Future<bool> movePlan(BuildContext context, PlanLine line) async {
   if (folderId == null || !context.mounted) return false;
 
   final target = folderId;
-  return changePlans(context, (store) async {
+  return changePlansWithUndo(context, (store) async {
     final undo = await store.movePlan(plan.id, folderId: target);
     final folder = (await store.read()).folder(target);
-    if (context.mounted) {
-      showUndo(context, texts.plansMoved(plan.name, folder?.name ?? ''), undo);
-    }
+    return (texts.plansMoved(plan.name, folder?.name ?? ''), undo);
   });
 }
