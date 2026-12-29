@@ -18,5 +18,9 @@ Plain-language term map: the word users see, the internal term, and a one-line e
 | Save as a file | export | Everything you stored in one file that other programs can read; the app itself can’t read it back in |
 | Main muscle | primary muscle | The muscle an exercise trains most |
 | Helping muscle | secondary muscle | A muscle that clearly works along |
+| Light | light muscle | A muscle that works along only a little |
+| not checked yet | check state `not_checked` | The muscles of this exercise come from the exercise list and were not compared with studies yet |
+| guess | check state `guess` | A kind of a checked exercise that took over its muscles |
+| My own exercise | own exercise | An exercise the user added; its muscles are the user's choice |
 | My AI | MCP client | An AI program of your choice that you allow to see parts of the app |
 | Look | theme mode | Light, dark, or the same as the phone |
