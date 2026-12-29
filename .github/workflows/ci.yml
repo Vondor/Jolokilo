@@ -64,7 +64,10 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: sh tools/ci-app-changed.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+        run: |
+          # Otherwise a failure of the script would count as "no".
+          set -o pipefail
+          sh tools/ci-app-changed.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
   app:
     name: App (format, analysis, tests, package licences)
     needs: changes

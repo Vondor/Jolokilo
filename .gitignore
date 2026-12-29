@@ -22,3 +22,6 @@
 *.iml
 /lib/l10n/generated/
 __pycache__/
+
+# Differences the picture tests found
+**/failures/
