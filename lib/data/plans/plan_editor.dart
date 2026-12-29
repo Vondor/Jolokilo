@@ -89,7 +89,12 @@ final class PlanEditor {
       if (old == null) return;
       await _database.write((writer) async {
         if (await writer.one(PlanExercises.table, id) != null) return;
+        // The switch may have been changed meanwhile.
+        final others = await _rowsOf(writer, old.exerciseId);
         await writer.add(PlanExercises.table, old);
+        if (others.firstOrNull case final other?) {
+          await _switchAll(writer, old.exerciseId, on: other.weightInAllPlans);
+        }
       });
     };
   });
@@ -114,10 +119,11 @@ final class PlanEditor {
 
   /// Stores the numbers of [wanted]; its place and its times are left alone.
   ///
-  /// The switch for the weight holds for the exercise in all plans. When it is
-  /// on, a weight that went up, or the weight at the moment it is switched on,
+  /// The switch for the weight belongs to the exercise, so all its rows say the
+  /// same, also a second one in the plan and those in the archive and the bin.
+  /// When it is on, a weight that went up, or the weight at the moment it is switched on,
   /// goes into every other plan with a lower one. It never lowers one, and
-  /// plans in the archive or the bin stay as they are. If another plan has the
+  /// the weights in the archive and the bin stay as they are. If another plan has the
   /// exercise twice, only the heavier one follows: the lighter one is meant to
   /// be light.
   ///
@@ -142,7 +148,6 @@ final class PlanEditor {
         PlanExercises.sets(wanted.sets),
         PlanExercises.target(wanted.target),
         PlanExercises.restSeconds(wanted.restSeconds),
-        PlanExercises.weightInAllPlans(inAll),
         if (weight != oldWeight) PlanExercises.weightChanged(now),
       ]);
 
@@ -160,22 +165,20 @@ final class PlanEditor {
             (goesUp || isSwitched) &&
             its == heaviest[planId] &&
             its < weight;
-        if (!follows && !isSwitched) continue;
+        if (!follows) continue;
         before.add(row);
         await writer.change(PlanExercises.table, row.id, [
-          PlanExercises.weightInAllPlans(inAll),
-          if (follows) ...[
-            PlanExercises.target(
-              Effort(
-                weightGrams: weight,
-                reps: row.target.reps,
-                seconds: row.target.seconds,
-              ),
+          PlanExercises.target(
+            Effort(
+              weightGrams: weight,
+              reps: row.target.reps,
+              seconds: row.target.seconds,
             ),
-            PlanExercises.weightChanged(now),
-          ],
+          ),
+          PlanExercises.weightChanged(now),
         ]);
       }
+      await _switchAll(writer, old.exerciseId, on: inAll);
       return before;
     });
   }
@@ -184,6 +187,20 @@ final class PlanEditor {
   Future<void> putBack(List<PlanExercise> rows) =>
       _database.write((writer) => _putBack(writer, rows));
 
+  /// Every row of the exercise, wherever its plan is.
+  static Future<void> _switchAll(
+    Writer writer,
+    String exerciseId, {
+    required bool on,
+  }) async {
+    for (final row in await _rowsOf(writer, exerciseId)) {
+      if (row.weightInAllPlans == on) continue;
+      await writer.change(PlanExercises.table, row.id, [
+        PlanExercises.weightInAllPlans(on),
+      ]);
+    }
+  }
+
   static Future<void> _putBack(Writer writer, List<PlanExercise> rows) async {
     for (final row in rows) {
       if (await writer.one(PlanExercises.table, row.id) == null) continue;
@@ -191,9 +208,9 @@ final class PlanEditor {
         PlanExercises.sets(row.sets),
         PlanExercises.target(row.target),
         PlanExercises.restSeconds(row.restSeconds),
-        PlanExercises.weightInAllPlans(row.weightInAllPlans),
         PlanExercises.weightChanged(row.weightChanged),
       ]);
+      await _switchAll(writer, row.exerciseId, on: row.weightInAllPlans);
     }
   }
 
@@ -210,6 +227,9 @@ final class PlanEditor {
   static Future<List<_Other>> _others(Reader reader, PlanExercise row) =>
       _elsewhere(reader, row.exerciseId, notIn: row.planId);
 }
+
+Future<List<PlanExercise>> _rowsOf(Reader reader, String exerciseId) => reader
+    .all(PlanExercises.table, where: [PlanExercises.exerciseId(exerciseId)]);
 
 typedef _Other = ({String planId, String planName, PlanExercise row});
 
@@ -246,9 +266,14 @@ Future<void> addPlanExercise(
   required Effort target,
   required int restSeconds,
 }) async {
+  final isOn = (await _rowsOf(
+    writer,
+    exerciseId,
+  )).any((it) => it.weightInAllPlans);
   final shared = [
-    for (final it in await _elsewhere(writer, exerciseId, notIn: planId))
-      if (it.row.weightInAllPlans) it.row.target.weightGrams,
+    if (isOn)
+      for (final it in await _elsewhere(writer, exerciseId, notIn: planId))
+        it.row.target.weightGrams,
   ];
   final weights = [...shared.nonNulls]..sort();
   await writer.add(
@@ -265,7 +290,7 @@ Future<void> addPlanExercise(
         seconds: target.seconds,
       ),
       restSeconds: restSeconds,
-      weightInAllPlans: shared.isNotEmpty,
+      weightInAllPlans: isOn,
     ),
   );
 }

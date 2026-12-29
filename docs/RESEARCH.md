@@ -110,7 +110,7 @@ The plans behind "New plan" ([`starter_plans.dart`](../lib/domain/plans/starter_
 | Repetitions | 10 for the large exercises, 12 for the small ones | Inside 7 to 20, a practical range for growing muscle [8]; the exact numbers are our choice |
 | Sets | 3 per exercise; in the full body plan 2 for the small ones, so that nine exercises fit into one workout | Our choice |
 | Rest | 2 minutes, for small exercises 1 minute | Our choice, as in the approved picture |
-| Weight | None. The user enters it | The app can't know it |
+| Weight | None; the user enters it. Only where the user has "Use this weight in all my plans" on for an exercise, a starter plan takes over that weight | The app can't know it, only repeat what the user entered |
 
 **What they don't reach:** with every plan once a week, no muscle gets the recommended 10 sets [1]. The full body plan gives each muscle 1 to 3.5 counted sets, upper and lower body 1.5 to 6, push, pull, legs 1.5 to 7.5. The forearms get least. Training a plan several times a week or adding sets brings more. The smallest amount with a detectable effect is about 4 counted sets [2]. The app shows this in the balance view (M4.2) and does not call a starter plan complete or enough.
 

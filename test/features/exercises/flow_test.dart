@@ -18,9 +18,11 @@ import 'package:jolokilo/pictures/trained_marks.dart';
 import 'package:jolokilo/widgets/app_choices.dart';
 import 'package:jolokilo/widgets/app_row.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../support/looks.dart';
 import '../../support/services.dart';
+import '../../support/slow_database.dart';
 import 'samples.dart';
 
 void main() {
@@ -37,6 +39,7 @@ void main() {
   }
 
   Future<void> tap(WidgetTester tester, String text) async {
+    await lookAt(tester);
     await tester.tap(find.text(text).last);
     await tester.pumpAndSettle();
   }
@@ -374,6 +377,37 @@ void main() {
     expect(answer!.nameIn('en'), '🏋' * 60);
   });
 
+  testWidgets('"Save exercise", then back before it is stored: stored once', (
+    tester,
+  ) async {
+    setPhone(tester);
+    final slow = SlowFactory(databaseFactoryFfiNoIsolate);
+    services = await openServices(tester, fill: addOwn, factory: slow);
+    await startApp(tester, services: services);
+    String? answer;
+    AppRoute.ownExercise
+        .open<String>(
+          tester.element(find.byType(Scaffold).first),
+          argument: const NewOwnExercise(name: 'Xylophone'),
+        )
+        .then((it) => answer = it)
+        .ignore();
+    await tester.pumpAndSettle();
+    await tapMuscle(tester, Muscle.chest);
+    await lookAt(tester);
+    slow.pause = const Duration(milliseconds: 300);
+    await tester.tap(find.text('Save exercise'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.binding.handlePopRoute();
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Leave without saving?'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.byType(OwnExercisePage), findsNothing);
+    expect(answer, isNotNull);
+  });
+
   testWidgets('leaving asks only if something was entered', (tester) async {
     final context = await start(tester);
     void open(Object argument) =>
@@ -406,6 +440,7 @@ void main() {
       expect(find.text('Leave without saving?'), findsOneWidget);
       await tap(tester, 'Keep editing');
       expect(page, findsOneWidget);
+      await lookAt(tester);
       await tester.tap(find.byTooltip('Back').last);
       await tester.pumpAndSettle();
       await tap(tester, 'Don’t save');

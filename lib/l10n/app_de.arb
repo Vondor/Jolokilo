@@ -422,6 +422,7 @@
   "dataTakenText": "Dort liegt schon eine Datei mit diesem Namen, und Jolokilo kann sie nicht sicher ersetzen. Sie wurde nicht verändert. Speichere noch einmal unter einem neuen Namen.",
   "dataOlderKept": "Die ältere Datei mit diesem Namen ist noch da, unverändert.",
   "dataOlderLost": "Die ältere Datei mit diesem Namen ist dabei verloren gegangen. Bitte speichere noch einmal an einem anderen Ort.",
+  "dataOlderNotChecked": "Falls dort schon eine Datei mit diesem Namen lag, öffne sie einmal: Jolokilo konnte nicht prüfen, ob sie noch ganz ist.",
   "@@x-data-end": "",
 
   "@@x-bin": "bin: M3.1",

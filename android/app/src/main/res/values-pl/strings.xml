@@ -11,4 +11,5 @@ the user was choosing a place. All other texts are in lib/l10n/.
     <string name="file_not_checked">Plik został zapisany, ale nie udało się go sprawdzić. Otwórz go raz.</string>
     <string name="file_not_saved">Plik nie został zapisany. Spróbuj ponownie.</string>
     <string name="file_older_lost">Plik nie został zapisany, a starszy plik o tej nazwie przepadł. Zapisz jeszcze raz w innym miejscu.</string>
+    <string name="file_older_not_checked">Plik nie został zapisany. Jeśli był tam już plik o tej nazwie, otwórz go raz: Jolokilo nie mogło sprawdzić, czy nadal jest cały.</string>
 </resources>

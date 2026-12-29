@@ -52,7 +52,7 @@ void main() {
 
   Future<void> tap(WidgetTester tester, Finder target) async {
     await tester.ensureVisible(target);
-    await tester.pumpAndSettle();
+    await lookAt(tester);
     await tester.tap(target);
     await tester.pumpAndSettle();
   }
@@ -290,6 +290,21 @@ void main() {
       await back(tester);
       expect(find.byType(ChangePlanPage), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('an old "Undo" does not take a later "Save" away', (
+      tester,
+    ) async {
+      await openBench(tester);
+      await tap(tester, plus('Sets'));
+      await back(tester);
+      await tapText(tester, 'Bench press');
+      expect(find.text('Undo'), findsOneWidget);
+      await tap(tester, plus('Weight'));
+      await tapText(tester, 'Save');
+      expect(find.byType(SnackBar), findsNothing);
+      final bench = await row('push_bench_press');
+      expect((bench.sets, bench.target.weightGrams), (5, 82500));
     });
 
     testWidgets('leaving the app stores the numbers', (tester) async {

@@ -84,7 +84,7 @@ Exercises of the app, filled from its exercise list, and the user's own. **Bin**
 | `weight_g` | empty if the kind of exercise has none |
 | `reps`, `duration_s` | at most one of the two |
 | `rest_s` | rest after each set |
-| `weight_in_all_plans` | "Use this weight in all my plans"; the app keeps it the same for an exercise in all plans outside the archive and the bin |
+| `weight_in_all_plans` | "Use this weight in all my plans"; it belongs to the exercise, so the app keeps it the same in every row of an exercise, also twice in a plan, in the archive and in the bin |
 | `weight_changed_utc_ms` | when the user last changed the weight here |
 
 ### `workout`

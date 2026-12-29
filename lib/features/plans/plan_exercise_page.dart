@@ -16,6 +16,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_box.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_icon.dart';
+import '../../widgets/app_messages.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
 import '../../widgets/number_kind.dart';
@@ -117,6 +118,8 @@ class _PlanExercisePageState extends State<PlanExercisePage> {
     final numbers = _numbers;
     Future<void> change() async {
       if (numbers == _storedNumbers) return;
+      // An older "Undo" would take these numbers away as well.
+      removeNotice(context);
       _before = await _editor.changeExercise(
         PlanExercise(
           id: opened.id,

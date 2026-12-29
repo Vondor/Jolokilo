@@ -75,7 +75,9 @@ final class DatabaseOpener {
 
   /// After [DatabaseProblemKind.missing], if the user agrees: puts the newest
   /// copy that can be read in the place of the database. The copy itself
-  /// stays. Does nothing if there is a database after all. [open] comes next.
+  /// stays. Does nothing if there is a database after all, except
+  /// for one that says version 0: the app never got as far as finishing that
+  /// one, so the copy takes its place. [open] comes next.
   Future<void> takeNewestCopy() async {
     try {
       await files.finishPuttingBack();

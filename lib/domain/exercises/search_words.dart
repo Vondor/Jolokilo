@@ -19,13 +19,14 @@ const wordsForNames = {
   'romaniandeadlift': 'RDL',
   'militarypress overheadpress':
       'OHP military Schulterdrücken barki żołnierskie',
+  'pressbehind': 'Nackendrücken',
   'press presses': 'drücken Presse wyciskanie',
   'benchpress': 'Bankdrücken wyciskanie leżąc',
   'inclinepress': 'Bank ławce leżąc',
   'chestpress': 'Brustpresse',
   'legpress': 'Beinpresse suwnica',
   'shoulderpress': 'Schulterdrücken Schulterpresse barki',
-  'row rows': 'Rudern wiosłowanie',
+  'row rows': 'Rudern Rudermaschine wiosłowanie',
   'curl curls': 'Curls beugen uginanie',
   'extension extensions': 'strecken Strecker prostowanie',
   'raise raises': 'heben unoszenie wznosy',
@@ -35,14 +36,15 @@ const wordsForNames = {
   'situp situps': 'Bauchaufzug brzuszki',
   'crunch crunches': 'Bauchpresse brzuszki spięcia',
   'fly flye flyes': 'Flys Fliegende Butterfly rozpiętki',
-  'butterfly': 'Fliegende rozpiętki pec deck',
+  'butterfly': 'Fliegende rozpiętki pec deck motyl motylek',
   'hipthrust': 'Hüftheben Hüftstoß wypychanie bioder',
   'hack': 'Hackenschmidt',
   'splitsquat splitsquats': 'Bulgarian Bulgarische bułgarski bułgarskie',
   'lateral laterals': 'Seitheben seitlich bokiem',
   'shrug shrugs': 'Nackenheben Schulterheben szrugsy wzruszanie',
-  'dip dips': 'Barrenstütz poręcze',
+  'dip dips': 'Barrenstütz poręcze pompki poręczach',
   'plank': 'Unterarmstütz Planke deska podpór',
+  'sidebridge sideplank': 'Seitstütz side plank bokiem',
   'bridge bridges': 'Beckenheben Brücke mostek',
   'hyperextension hyperextensions': 'Rückenstrecker prostowanie grzbietu',
   'skullcrusher': 'Stirndrücken wyciskanie francuskie',
@@ -59,9 +61,12 @@ const wordsForNames = {
   'preacher': 'Scottcurl Scottbank modlitewnik',
   'concentration': 'Konzentrationscurls',
   'hammer': 'młotkowe',
+  'abductor': 'abduction Abduktion Hüftabduktion odwodzenie',
+  'legraise legraises reversecrunch': 'lower unterer untere dolny dolne',
   // Position and grip
   'bench': 'Bank ławka ławce',
-  'incline': 'Schrägbank schräg skos skośna',
+  // For the upper chest.
+  'incline': 'Schrägbank schräg skos skośna upper obere oberer górna',
   'decline': 'Negativbank negativ skos ujemny',
   'flat': 'Flachbank płaska',
   'seated': 'sitzend siedząc',
@@ -103,8 +108,8 @@ const wordsForNames = {
 /// The words of `docs/EXERCISES.md` for equipment.
 const wordsForEquipment = {
   'barbell': 'barbell Langhantel Hantelstange sztanga',
-  'dumbbell': 'dumbbell Kurzhantel Hantel hantle hantlami sztangielki',
-  'cable': 'cable Kabelzug Seilzug wyciąg linka',
+  'dumbbell': 'dumbbell Kurzhantel Hantel hantle hantli hantlami sztangielki',
+  'cable': 'cable Kabelzug Kabel Seilzug wyciąg linka',
   'machine': 'machine Maschine Gerät maszyna',
   'kettlebell': 'kettlebell Kugelhantel odważnik kulowy',
   'ez_bar': 'ez curl bar SZ-Stange gryf łamany',
@@ -127,11 +132,11 @@ const wordsForMuscles = {
   TrainedMuscle.biceps: 'biceps arms Bizeps Arme ramiona',
   TrainedMuscle.triceps: 'triceps arms Trizeps Arme ramiona',
   TrainedMuscle.forearms: 'forearms Unterarme przedramiona',
-  TrainedMuscle.abs: 'abs core belly stomach Bauch brzuch',
+  TrainedMuscle.abs: 'abs core belly stomach Bauch Bauchmuskeln brzuch',
   TrainedMuscle.sideAbs:
       'side abs obliques core seitlicher Bauch boki skośne '
       'brzuch',
-  TrainedMuscle.glutes: 'glutes butt Gesäß Po pośladki',
+  TrainedMuscle.glutes: 'glutes butt booty Gesäß Po pośladki',
   TrainedMuscle.frontThighs:
       'front thighs quads legs Oberschenkel vorn '
       'Quadrizeps Beine uda nogi czworogłowy',
@@ -183,14 +188,31 @@ const firstForGeneralWords = {
     'overhead_triceps_extension',
   ],
   'forearms, Unterarme, Unterarm, przedramiona': ['wrist_curl'],
-  'abs, core, belly, stomach, Bauch, brzuch': ['crunch', 'leg_raise', 'plank'],
-  'glutes, butt, Po, Gesäß, pośladki': ['hip_thrust', 'squat', 'deadlift'],
+  'upper chest, obere Brust, górna klatka': [
+    'incline_press',
+    'incline_dumbbell_press',
+  ],
+  'lower abs, unterer Bauch, untere Bauchmuskeln, dolny brzuch': [
+    'leg_raise',
+    'reverse_crunch',
+  ],
+  'abs, core, belly, stomach, Bauch, Bauchmuskeln, brzuch': [
+    'crunch',
+    'leg_raise',
+    'plank',
+  ],
+  'glutes, butt, booty, Po, Gesäß, pośladki': [
+    'hip_thrust',
+    'squat',
+    'deadlift',
+  ],
   'hamstrings, Beinbizeps, dwugłowy uda': [
     'romanian_deadlift',
     'leg_curl',
     'deadlift',
   ],
   'calves, calf, Waden, Wade, łydki': ['calf_raise'],
+  'upper back, oberer Rücken': ['row'],
   'lats, Latissimus': ['lat_pulldown', 'pull_up'],
   'traps, Nacken, kaptur': ['shrug'],
   'neck, Hals, kark, szyja': ['isometric_neck_exercise_sides'],
@@ -201,6 +223,17 @@ const firstForGeneralWords = {
   'Adduktorenmaschine': ['thigh_adductor'],
   'abductors, Abduktoren, Abduktorenmaschine, odwodziciele': ['thigh_abductor'],
   // Movements and equipment
+  'row, rows, Rudern, wiosłowanie': ['row'],
+  'Rudermaschine': ['seated_cable_rows', 'leverage_iso_row'],
+  'Seitheben': ['side_raise'],
+  'side plank, Seitstütz': ['side_bridge'],
+  'pushup, pushups, Liegestütze, pompki': ['pushups'],
+  'pompki poręczach': ['dips'],
+  'dumbbell press, Kurzhantel drücken, wyciskanie hantli, '
+      'wyciskanie hantlami': [
+    'dumbbell_bench_press',
+    'incline_dumbbell_press',
+  ],
   'press, drücken, wyciskanie': [
     'bench_press',
     'incline_press',
@@ -215,6 +248,8 @@ const firstForGeneralWords = {
     'fly',
   ],
   'cable, Kabelzug, Seilzug, wyciąg': ['triceps_pushdown', 'lat_pulldown'],
+  'cable row, Kabelrudern': ['seated_cable_rows'],
+  'Nackendrücken': ['standing_barbell_press_behind_neck'],
   'machine, Maschine, maszyna': ['leg_press', 'leg_curl', 'leg_extension'],
   'bulgarian split squat, bulgarian squat, Bulgarische Kniebeuge, '
       'Bulgarische Kniebeugen, przysiad bułgarski, przysiady bułgarskie': [

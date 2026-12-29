@@ -239,6 +239,7 @@ class _ResultBox extends StatelessWidget {
       ...switch (result.olderFile) {
         OlderFile.kept => [texts.dataOlderKept],
         OlderFile.lost => [texts.dataOlderLost],
+        OlderFile.notChecked => [texts.dataOlderNotChecked],
         null => const <String>[],
       },
     ].join(' '),
