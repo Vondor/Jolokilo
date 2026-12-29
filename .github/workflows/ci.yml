@@ -69,6 +69,22 @@ jobs:
           # Otherwise a failure of the script would count as "no".
           set -o pipefail
           sh tools/ci-app-changed.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+  all-checks:
+    # One check for the ruleset that covers every job. It always runs,
+    # because a job that is left out has no result under the names of its
+    # matrix. A new job belongs into this list.
+    name: All checks
+    needs: [dco, reuse, build-version, shellcheck, changes, app, apk, emulator, emulator-long-rest]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: No check failed or was stopped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in *" failure "* | *" cancelled "*) exit 1 ;; esac
   app:
     name: App (format, analysis, tests, package licences)
     needs: changes
