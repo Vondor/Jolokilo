@@ -9,6 +9,9 @@ Plain-language term map: the word users see, the internal term, and a one-line e
 | Full body; Upper and lower body; Push, pull, legs | starter plan | Ready-made plans to start with; everything in them can be changed |
 | Archive | archived plan | Plans you don't use now but want to keep |
 | Training now | current folder | The one folder you train at the moment; its plans show up on the first page |
+| Next in … | next plan | The plan that comes after the one you trained last, in the order of your folder |
+| Not finished yet | running workout | A workout with sets that you have not ended; you can continue it or finish it here |
+| Past workouts | history | Everything you trained, by day, with cardio in between |
 | Bin | `deleted_utc_ms` | Deleted things, which can be brought back for 4 weeks |
 | Set | set | One round of an exercise: a weight and how often you lifted it |
 | Rest | running rest | The time between two sets; the app counts it down and gives a signal at the end |

@@ -10,6 +10,7 @@ import 'dart:math';
 
 import '../model/choices.dart';
 import '../model/records.dart';
+import 'duration.dart';
 import 'effort_rules.dart';
 import 'pairs.dart';
 import 'warmups.dart';
@@ -225,10 +226,8 @@ final class WorkoutView {
   bool get isDone => exercises.every((it) => it.isDone);
 
   /// Whole minutes until the end, or until [now] while it runs.
-  int minutes(DateTime now) => max(
-    0,
-    (workout.ended?.utc ?? now).difference(workout.started.utc).inMinutes,
-  );
+  int minutes(DateTime now) =>
+      minutesBetween(workout.started.utc, workout.ended?.utc ?? now);
 
   /// The exercise whose set comes after a rest: the open one, or if that is
   /// done the next one. One that isn't in the plan can always go on. Null if

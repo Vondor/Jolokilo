@@ -16,6 +16,7 @@ enum AppIcons {
   plus('M12 5v14M5 12h14'),
   minus('M5 12h14'),
   check('M5 13l5 5 9-11'),
+  calendar('M4 6h16v14H4zM4 10.5h16M8 3.5V7M16 3.5V7'),
   folder('M3 6.5h6l2 2.5h10v10.5H3z'),
   archive('M4 9v10.5h16V9M3 4.5h18V9H3zM10 13h4'),
   bin('M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13'),

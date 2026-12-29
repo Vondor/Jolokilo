@@ -86,3 +86,23 @@ This guarantees two things, whatever is marked as a warm-up: the same workout ag
 - A set can be corrected or removed during and after a workout. It keeps its time and place. Removing moves it to the bin, and "Undo" brings it back to its place.
 - Leaving early keeps every set. A workout without a set is not saved; if all its sets were removed, it goes to the bin with them, and comes back with the first set that comes back.
 - The day of a workout is the day at the place where it started, whatever happens to midnight, the time zone or summer time. The end is when the user finishes; if the last set is more than an hour ago, the workout was left behind and ended with that set (our own choice).
+
+## The next workout
+
+Which plan the first page offers ([`next_plan.dart`](../lib/domain/plans/next_plan.dart)):
+
+- With a folder marked "Training now": the plan after the one of that folder that was trained last, in the order of the folder; after the last plan comes the first. Nothing trained yet: the first plan.
+- Only the newest workout counts. A skipped plan is not made up for: after Push and Legs comes Push again, not Pull. A plan done twice goes on from there.
+- A workout with a plan of another folder, or of none, changes nothing: the current folder goes on where it was. What counts is the folder a plan is in now. When the user marks another folder, that one goes on where it stopped.
+- A last plan that has since gone to the archive or the bin keeps its place, so the one after it comes next. A workout in the bin, or without a set, does not count.
+- A plan without exercises is left out as long as there is another one.
+- Without a current folder: the newest plan, with the others of its folder below it (or those in no folder).
+
+A workout that was not finished comes before all that. One without any set does not: nothing would be lost, and starting another plan closes it.
+
+## About how long
+
+The minutes on the first page ([`duration.dart`](../lib/domain/workout/duration.dart)), in steps of five. The numbers are our own choice.
+
+- Trained before: the newest five workouts of this plan. For each, its minutes divided by its sets without warm-ups; the middle of these values times the sets planned now. Left out are workouts with less than half of the planned sets, below 1 minute or above 6 hours.
+- Never trained: for every set 4 seconds per repetition or the planned seconds, the planned rest after every set but the very last, and 2 minutes at every exercise for getting it ready and warming up.

@@ -146,10 +146,10 @@ Future<AppSettings> startApp(
   AppServices? services,
 }) async {
   final settings = await AppSettings.load(store ?? MemorySettingsStore());
-  // A new key, so that a second start in one test really starts again.
+  // A second start in one test really starts again: first the old app ends.
+  await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(
     JolokiloApp(
-      key: UniqueKey(),
       services: services ?? noServices(),
       settings: settings,
     ),

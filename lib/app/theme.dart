@@ -203,6 +203,9 @@ class AppText {
   /// Every page with a way back.
   TextStyle get pageTitle => _heading(24);
 
+  /// The first sentence a new user reads (1.1).
+  TextStyle get welcome => _heading(38);
+
   /// A sentence that opens a page.
   TextStyle get headline => _heading(28);
 

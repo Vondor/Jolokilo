@@ -112,8 +112,10 @@ def main():
         print(f"{mode}: while opening {seen}")
 
         def ready():
+            # Not all of it: Android's empty launch screen has the same colour,
+            # and the first page of a new app shows a large body picture.
             colour, share = screen()
-            return is_shown(app_id) and colour == colours[mode] and share > 0.8
+            return is_shown(app_id) and colour == colours[mode] and 0.6 < share < 0.9
 
         wait_for(f"the {mode} start page", ready)
         time.sleep(3)
