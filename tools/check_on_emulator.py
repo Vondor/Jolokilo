@@ -9,8 +9,8 @@ Checks: the app installs, shows its start page, fills the screen in the light
 and the dark background colour when the phone says so, never flashes in the
 other one while opening, goes away with the back button, and logs no crash.
 Android before 10 has no dark mode, so there only light is checked. Then the
-database, see emulator_database.py, and saving everything as a file, see
-emulator_save.py. Uses only adb; it clears the emulator's log,
+database, see emulator_database.py, saving everything as a file, see
+emulator_save.py, and the end of a rest, see emulator_rest.py. Uses only adb; it clears the emulator's log,
 changes its dark mode setting and restarts adb as root.
 """
 
@@ -23,6 +23,7 @@ from collections import Counter
 from pathlib import Path
 
 from emulator_database import DatabaseCheck
+from emulator_rest import RestCheck
 from emulator_save import SaveCheck
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -148,7 +149,9 @@ def main():
 
     database = DatabaseCheck(adb, app_id, start)
     database.run()
-    SaveCheck(adb, app_id, start, database, pictures / f"api{api}").run()
+    save = SaveCheck(adb, app_id, start, database, pictures / f"api{api}")
+    save.run()
+    RestCheck(adb, app_id, start, database, save).run()
     print("PASSED")
 
 

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/theme.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'app_button.dart';
+import 'app_icon.dart';
 import 'fit_text.dart';
 
 /// Asks before something that matters. True only if the user said yes; the
@@ -66,6 +67,7 @@ Future<bool> askFirst(
 Future<T?> showAppSheet<T>(
   BuildContext context, {
   required String title,
+  AppIcons? icon,
   required List<Widget> Function(BuildContext context) children,
 }) => showModalBottomSheet<T>(
   context: context,
@@ -85,6 +87,11 @@ Future<T?> showAppSheet<T>(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSizes.gap,
       children: [
+        if (icon != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppIcon(icon, size: 44, color: context.colors.accent),
+          ),
         Semantics(
           header: true,
           namesRoute: true,

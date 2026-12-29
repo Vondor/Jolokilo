@@ -9,6 +9,8 @@ import 'package:jolokilo/data/workouts/workout_service.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/domain/workout/workout_view.dart';
+import 'package:jolokilo/features/workout/rest/rest_page.dart';
+import 'package:jolokilo/platform/rest/rest_signal.dart';
 
 import '../../support/services.dart';
 import '../../workouts/support.dart';
@@ -85,11 +87,13 @@ Clock clockOfToday() =>
 Future<(AppServices, Clock)> openWorkouts(
   WidgetTester tester, {
   bool past = true,
+  RestSignal? restSignal,
 }) async {
   final clock = clockOfToday();
   final services = await openServices(
     tester,
     fill: fillWorkoutPlans,
+    restSignal: restSignal,
     now: clock.call,
   );
   if (past) {
@@ -132,4 +136,13 @@ Future<WorkoutView> startPlan(AppServices services, String plan) async {
 Future<void> finishRunning(AppServices services) async {
   final running = await services.workouts.running();
   await services.workouts.finish(running!.workout.id);
+}
+
+/// The rest opens its page (2.3) after a set. This goes back to the workout
+/// and lets it run, for tests that are about the sets.
+Future<void> leaveRest(WidgetTester tester) async {
+  if (find.byType(RestPage).evaluate().isEmpty) return;
+  await tester.binding.handlePopRoute();
+  await tester.pumpAndSettle();
+  await tester.pump(const Duration(milliseconds: 1100));
 }

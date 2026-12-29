@@ -1,0 +1,330 @@
+# SPDX-FileCopyrightText: 2026 Jolokilo contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The end of a rest on a real Android, called by check_on_emulator.py.
+
+Alarms, sleep, notifications and their buttons exist only there. With the
+screen off, the phone in its deepest sleep and the app ended by force: the
+signal comes at most 2 seconds late after 1, 3 and 10 minutes, its buttons work
+without opening the app, and a double tap stores one set. Then the clock is
+changed during a rest, the workout is finished, and the phone restarts during a
+rest. Runs after DatabaseCheck, which has made adb root. It changes the battery
+state, the clock and the sleep of the emulator, and puts them back.
+"""
+
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+
+COUNTDOWN, OVER = 1, 2
+MOST_LATE_MS = 2_000
+
+# One set of a long exercise is done. The app itself puts the rest of "now" in
+# the place of this one, there is no other way to a workout from outside.
+WORKOUT = [
+    """INSERT INTO workout (id, plan_name, state, started_utc_ms, started_offset_min, started_day)
+       VALUES ('w', 'Push', 'running', :now, 0, '2026-12-29')""",
+    """INSERT INTO workout_exercise (id, workout_id, exercise_id, exercise_name, kind, position,
+       planned_sets, planned_weight_g, planned_reps, planned_rest_s)
+       VALUES ('we', 'w', 'bench_press', 'Bench press', 'weight_reps', 0, 90, 80000, 8, 120)""",
+    """INSERT INTO logged_set (id, workout_exercise_id, position, weight_g, reps, is_warmup,
+       logged_from, logged_utc_ms, logged_offset_min, logged_day)
+       VALUES ('s', 'we', 1, 80000, 8, 0, 'app', :now, 0, '2026-12-29')""",
+    "INSERT INTO setting VALUES ('open_workout_exercise', '\"we\"')",
+]
+
+
+class RestCheck:
+    def __init__(self, adb, app_id, start, database, ui):
+        """`database` is the DatabaseCheck, `ui` the SaveCheck, for what they
+        can find and tap on the screen."""
+        self.adb = adb
+        self.app_id = app_id
+        self.start = start
+        self.database = database
+        self.ui = ui
+        self.api = int(self.shell("getprop ro.build.version.sdk"))
+
+    def shell(self, command, **options):
+        return self.adb("shell", command, **options)
+
+    def fail(self, what):
+        self.ui.picture("rest-failed")
+        print(self.shell("dumpsys notification --noredact")[:6000])
+        print(self.shell(f"dumpsys alarm | grep -A6 {self.app_id} | head -n 60; true"))
+        print("\n".join(self.shell("logcat -d *:W").splitlines()[-60:]))
+        sys.exit(f"FAILED  {what}")
+
+    def now(self):
+        """The clock of the phone. toybox on Android 7 has no milliseconds."""
+        return int(self.shell("date +%s")) * 1000
+
+    # What there is
+
+    def shown(self):
+        """The app's notifications: number -> what Android says about it."""
+        text = self.shell("dumpsys notification --noredact")
+        found = {}
+        for record in text.split("NotificationRecord(")[1:]:
+            head = record.split("\n", 1)[0]
+            number = re.search(r"\bid=(\d+)", head)
+            if f"pkg={self.app_id} " in head and number:
+                found.setdefault(int(number.group(1)), record)
+        return found
+
+    def expect_shown(self, numbers, what, seconds=30):
+        end = time.monotonic() + seconds
+        while set(self.shown()) != set(numbers):
+            if time.monotonic() > end:
+                self.fail(f"{what}: expected {numbers}, there is {sorted(self.shown())}")
+            time.sleep(1)
+        print(f"{what}: notifications {sorted(numbers)}")
+
+    def late(self, ends):
+        """How long after the end the signal came, in milliseconds."""
+        record = self.shown()[OVER]
+        came = re.search(r"mCreationTimeMs=(\d+)", record)
+        if not came:
+            self.fail(f"Android does not say when it came: {record[:1500]}")
+        return int(came.group(1)) - ends
+
+    def ask(self, question):
+        """Asks the database while the app may be writing."""
+        file = self.database.folder / "live.db"
+        for _ in range(10):
+            file.write_bytes(self.adb("exec-out", f"cat {self.database.path}", text=False))
+            database = sqlite3.connect(file)
+            try:
+                return database.execute(question).fetchall()
+            except sqlite3.DatabaseError:
+                time.sleep(1)
+            finally:
+                database.close()
+        return self.fail("the database can't be read")
+
+    def sets(self):
+        return self.ask("SELECT id FROM logged_set WHERE logged_from = 'notification'")
+
+    def rest(self):
+        """(id of the set, end) of the rest that runs, or None."""
+        found = self.ask("SELECT logged_set_id, ends_utc_ms FROM running_rest")
+        return found[0] if found else None
+
+    # What happens
+
+    def begin(self, seconds):
+        """Ends the app, stores a rest and opens the app. Returns the end."""
+        file = self.database.pull("rest.db")
+        database = sqlite3.connect(file)
+        with database:
+            now = self.now()
+            database.execute("DELETE FROM running_rest")
+            newest = database.execute(
+                "SELECT id FROM logged_set ORDER BY position DESC LIMIT 1"
+            ).fetchone()[0]
+            ends = now + seconds * 1000
+            database.execute(
+                "INSERT INTO running_rest VALUES ('w', ?, ?, ?)", (newest, now, ends)
+            )
+        database.close()
+        self.database.push(file)
+        self.shell("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
+        self.start()
+        self.expect_shown([COUNTDOWN], f"a rest of {seconds} s starts")
+        return ends
+
+    def sleep(self):
+        """Deepest sleep, before the rest begins. A phone with an alarm in the
+        next hour no longer falls into it by itself, but one that sleeps
+        already has to wake up for it: that is the harder case."""
+        self.shell("dumpsys battery unplug; dumpsys deviceidle enable")
+        self.shell("input keyevent KEYCODE_HOME; input keyevent KEYCODE_SLEEP")
+        time.sleep(2)
+        print(f"sleep: {self.shell('dumpsys deviceidle force-idle').strip()}")
+
+    def leave(self):
+        """The screen goes off, and Android ends the app."""
+        self.shell("input keyevent KEYCODE_HOME; input keyevent KEYCODE_SLEEP")
+        time.sleep(1)
+        self.shell(f"kill -9 $(pidof {self.app_id})")
+        time.sleep(1)
+        if self.shell(f"pidof {self.app_id}; true").strip():
+            self.fail("the app still runs")
+
+    def end_sleep(self):
+        self.shell("dumpsys deviceidle unforce; dumpsys battery reset")
+
+    def wait_until(self, moment):
+        while self.now() < moment:
+            time.sleep(min(20, max(0.5, (moment - self.now()) / 1000)))
+
+    def check_time(self, minutes):
+        self.sleep()
+        ends = self.begin(minutes * 60 + 15)
+        self.leave()
+        asleep = self.shell("dumpsys deviceidle get deep").strip()
+        if not asleep.startswith("IDLE"):
+            self.fail(f"the phone does not sleep: {asleep}")
+        self.wait_until(ends + 4000)
+        self.expect_shown([OVER], f"after {minutes} min, screen off, asleep, app ended")
+        late = self.late(ends)
+        print(f"after {minutes} min: {late} ms after the end")
+        if not -500 <= late <= MOST_LATE_MS:
+            self.fail(f"the signal came {late} ms after the end")
+        self.end_sleep()
+
+    def find_button(self, pattern):
+        """On the lock screen, or in the list of notifications."""
+        self.shell("input keyevent KEYCODE_WAKEUP")
+        for step in [
+            "true",
+            "cmd statusbar expand-notifications || service call statusbar 1",
+        ]:
+            self.shell(step)
+            time.sleep(3)
+            for _ in range(4):
+                nodes = self.ui.nodes()
+                for words, middle, is_on in nodes:
+                    if is_on and re.search(pattern, words):
+                        where = "lock screen" if step == "true" else "list"
+                        print(f"button {pattern}: on the {where}")
+                        return middle
+                expand = [middle for words, middle, _ in nodes if words == "Expand"]
+                if expand:
+                    self.shell("input tap {} {}".format(*expand[0]))
+                time.sleep(2)
+        self.ui.wait_for(pattern, 5)  # Says what is there, and ends.
+
+    def check_done(self):
+        """Two quick taps on "Done, same again"."""
+        before = len(self.sets())
+        x, y = self.find_button(r"(?i)^done, same again")
+        self.ui.picture("rest-over")
+        self.shell(f"input tap {x} {y} & input tap {x} {y}; wait")
+        end = time.monotonic() + 40
+        while len(self.sets()) == before and time.monotonic() < end:
+            time.sleep(1)
+        # The second tap has had its time, too.
+        time.sleep(8)
+        sets = self.sets()
+        if len(sets) != before + 1:
+            self.fail(f"two taps stored {len(sets) - before} sets")
+        rest = self.rest()
+        if rest is None or (rest[0],) not in sets or rest[1] <= self.now():
+            self.fail(f"no new rest after the set: {rest}")
+        self.expect_shown([COUNTDOWN], "Done, same again: one set, and the next rest")
+        self.expect_app_closed()
+
+    def check_more(self):
+        x, y = self.find_button(r"^\+ 30 s")
+        now = self.now()
+        self.shell(f"input tap {x} {y}")
+        self.expect_shown([COUNTDOWN], "+ 30 s after the end", 40)
+        _, ends = self.rest()
+        if not now + 28_000 <= ends <= now + 50_000:
+            self.fail(f"+ 30 s ends after {ends - now} ms")
+        self.expect_app_closed()
+
+    def expect_app_closed(self):
+        if re.search(rf"mCurrentFocus=.*{re.escape(self.app_id)}/", self.shell("dumpsys window")):
+            self.fail("the button opened the app")
+
+    def set_clock(self, seconds):
+        """Turns the clock forward or back."""
+        moment = time.gmtime(self.now() / 1000 + seconds)
+        self.shell(time.strftime("TZ=UTC date %m%d%H%M%Y.%S", moment))
+
+    def check_clock(self):
+        self.shell("settings put global auto_time 0")
+        for seconds, expected, what in [
+            (600, [OVER], "the clock goes 10 min forward"),
+            (-3600, [], "the clock goes 1 h back"),
+        ]:
+            self.begin(180)
+            self.leave()
+            self.set_clock(seconds)
+            self.expect_shown(expected, what)
+            self.set_clock(-seconds)
+        self.shell("settings put global auto_time 1")
+
+    def check_finished(self):
+        self.begin(180)
+        file = self.database.pull("finished.db")
+        kept = self.database.folder / "kept.db"
+        shutil.copy(file, kept)
+        database = sqlite3.connect(file)
+        with database:
+            database.execute("DELETE FROM running_rest")
+            database.execute(
+                "UPDATE workout SET state = 'finished', ended_utc_ms = started_utc_ms, "
+                "ended_offset_min = 0, ended_day = started_day"
+            )
+        database.close()
+        self.database.push(file)
+        self.start()
+        self.expect_shown([], "the workout is finished")
+        self.database.pull("finished.db")
+        self.database.push(kept)
+
+    def check_restart(self):
+        ends = self.begin(360)
+        self.leave()
+        self.adb("reboot")
+        time.sleep(15)
+        end = time.monotonic() + 420
+        while True:
+            try:
+                if self.shell("getprop sys.boot_completed", timeout=10).strip() == "1":
+                    break
+            except subprocess.SubprocessError:
+                pass
+            if time.monotonic() > end:
+                sys.exit("FAILED  Android did not start again")
+            time.sleep(3)
+        self.adb("root")
+        self.adb("wait-for-device")
+        left = (ends - self.now()) // 1000
+        print(f"the phone has started again, {left} s before the end")
+        if left > 60:
+            self.expect_shown([COUNTDOWN], "after a restart, app not opened", left - 20)
+        self.wait_until(ends + 4000)
+        self.expect_shown([OVER], "the end after a restart", 120)
+        if left > 60 and self.late(ends) > MOST_LATE_MS:
+            self.fail(f"after a restart the signal came {self.late(ends)} ms late")
+
+    def run(self):
+        if self.api >= 33:
+            self.shell(f"pm grant {self.app_id} android.permission.POST_NOTIFICATIONS")
+        if self.api >= 31:
+            self.shell(f"cmd appops set {self.app_id} SCHEDULE_EXACT_ALARM allow")
+        fresh = self.database.folder / "fresh.db"
+        shutil.copy(self.database.folder / "good.db", fresh)
+        database = sqlite3.connect(fresh)
+        with database:
+            for statement in WORKOUT:
+                database.execute(statement, {"now": self.now()})
+        database.close()
+        self.database.pull("before.db")
+        self.database.push(fresh)
+        self.database.clear_log()
+
+        self.check_time(1)
+        self.check_done()
+        self.check_time(3)
+        self.check_more()
+        self.check_time(10)
+        self.check_clock()
+        self.check_finished()
+        self.check_restart()
+
+        crashes = [
+            line
+            for line in self.shell("logcat -d").splitlines()
+            if re.search(rf"E/flutter|E flutter|ANR in {re.escape(self.app_id)}", line)
+            or f"Process: {self.app_id}" in line
+        ]
+        if crashes:
+            print("\n".join(crashes[:20]))
+            sys.exit("FAILED  the log shows a crash or an error during the rest")

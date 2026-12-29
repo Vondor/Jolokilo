@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/data/database.dart';
 import 'package:jolokilo/data/tables.dart';
+import 'package:jolokilo/data/workouts/workout_queries.dart';
 import 'package:jolokilo/data/workouts/workout_service.dart';
 import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/moment.dart';
@@ -637,11 +638,11 @@ void main() {
       expect((await rest())!.setId, set.id);
       expect((await rest())!.ends, utc('2026-12-24T17:02:00'));
       // The switch is off: the new set ends the old rest all the same.
+      await database.write((it) => it.setSetting(restStartsSetting, 'false'));
       final second = await service.log(
         view.exercises.first.exercise.id,
         place: 2,
         entry: SetEntry(kilos(80, 8)),
-        startRest: false,
       );
       expect((second as SetStored).rest, isNull);
       expect(await rest(), isNull);

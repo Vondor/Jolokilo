@@ -4,6 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/generated/app_localizations.dart';
+import '../features/workout/rest/rest_keeper.dart';
 import 'routes.dart';
 import 'services.dart';
 import 'settings.dart';
@@ -38,7 +39,7 @@ class JolokiloApp extends StatelessWidget {
           locale: context.settings.language.locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const TabsPage(),
+          home: const RestKeeper(child: TabsPage()),
           onGenerateRoute: AppRoute.generate,
         ),
       ),

@@ -15,7 +15,7 @@ import 'package:jolokilo/features/workout/workout_done_page.dart';
 import 'package:jolokilo/features/workout/workout_page.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'features/workout/samples.dart' show Clock, clockOfToday;
+import 'features/workout/samples.dart' show Clock, clockOfToday, leaveRest;
 import 'support/looks.dart';
 import 'support/services.dart';
 
@@ -40,6 +40,7 @@ void main() {
     await tester.pumpAndSettle();
     clock.forward(seconds: 2);
     await tester.pump(const Duration(milliseconds: 1100));
+    await leaveRest(tester);
   }
 
   Future<void> openPlans(WidgetTester tester) async {

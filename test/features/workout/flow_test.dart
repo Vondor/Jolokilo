@@ -59,6 +59,7 @@ void main() {
     await tester.pumpAndSettle();
     clock.forward(seconds: 2);
     await tester.pump(const Duration(milliseconds: 1100));
+    await leaveRest(tester);
   }
 
   Future<void> type(WidgetTester tester, Finder field, String text) async {

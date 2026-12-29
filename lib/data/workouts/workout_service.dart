@@ -330,15 +330,14 @@ final class WorkoutService {
 
   // Sets
 
-  /// Stores one set of the running workout and, if [startRest], starts the
-  /// rest after it. [place] is the one [NextSet.place] had when the numbers
+  /// Stores one set of the running workout and starts the rest after it,
+  /// unless the user switched that off or no set is left. [place] is the one [NextSet.place] had when the numbers
   /// were shown: whoever comes second with the same place gets [SetWasThere].
   Future<LogOutcome> log(
     String workoutExerciseId, {
     required int place,
     required SetEntry entry,
     LoggedFrom from = LoggedFrom.app,
-    bool startRest = true,
   }) {
     final now = _now();
     return _database.write((writer) async {
@@ -379,7 +378,13 @@ final class WorkoutService {
       // A new set ends the rest before it, until the set is taken back.
       await _keepRest(writer, exercise.workoutId, replacedBy: id);
       await writer.erase(RunningRests.table, exercise.workoutId);
-      final rest = startRest ? _restAfter(id, exercise, now.utc) : null;
+      var rest = await writer.setting(restStartsSetting) == 'false'
+          ? null
+          : _restAfter(id, exercise, now.utc);
+      if (rest != null) {
+        final workout = await writer.one(Workouts.table, exercise.workoutId);
+        if ((await writer.view(workout!)).upNext == null) rest = null;
+      }
       if (rest != null) await writer.add(RunningRests.table, rest);
       return SetStored((await writer.one(LoggedSets.table, id))!, rest: rest);
     });
