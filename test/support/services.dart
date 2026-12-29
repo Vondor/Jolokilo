@@ -8,6 +8,7 @@ import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/database.dart';
 import 'package:jolokilo/data/exercises/exercise_list.dart';
 import 'package:jolokilo/data/exercises/exercise_store.dart';
+import 'package:jolokilo/platform/files/save_window.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../data/support.dart';
@@ -20,6 +21,7 @@ import '../data/support.dart';
 Future<AppServices> servicesIn(
   Directory folder, {
   DatabaseFactory? factory,
+  SaveWindow saveWindow = const SaveWindow(),
 }) async {
   Future<String> loadList() async =>
       File(ExerciseList.asset).readAsStringSync();
@@ -30,6 +32,7 @@ Future<AppServices> servicesIn(
       onListProblem: (error, trace) => fail('$error'),
     ),
     loadExerciseList: loadList,
+    saveWindow: saveWindow,
   );
 }
 
@@ -48,12 +51,14 @@ Future<AppServices> servicesIn(
 Future<AppServices> openServices(
   WidgetTester tester, {
   Future<void> Function(Writer writer)? fill,
+  SaveWindow saveWindow = const SaveWindow(),
 }) async {
   final folder = Directory.systemTemp.createTempSync('jolokilo');
   final services = (await tester.runAsync(() async {
     final services = await servicesIn(
       folder,
       factory: databaseFactoryFfiNoIsolate,
+      saveWindow: saveWindow,
     );
     if (fill != null) await services.database.write(fill);
     return services;

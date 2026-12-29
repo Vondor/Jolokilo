@@ -1,0 +1,209 @@
+# SPDX-FileCopyrightText: 2026 Jolokilo contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Saving everything as a file on a real Android, called by check_on_emulator.py.
+
+Android's own window for choosing a place, and what happens behind it, exists
+only there. With ten years of made-up training: saves, closes the window without
+saving, saves after Android has ended the app behind the window, and saves with
+no room left. Every time it looks at the file, or that there is none. Runs after
+DatabaseCheck, which has made adb root.
+"""
+
+import json
+import re
+import sqlite3
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ElementTree
+
+DOWNLOADS = "/data/media/0"
+FILL = "/data/local/tmp/fill"
+
+TEN_YEARS = [
+    # 2,000 workouts of 6 exercises with 4 sets each; the last one is running.
+    """INSERT INTO workout (id, plan_name, state, started_utc_ms, started_offset_min,
+       started_day, ended_utc_ms, ended_offset_min, ended_day)
+       WITH RECURSIVE n (i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 1999)
+       SELECT 'w' || i, '=Push, "A"' || char(10) || '\U0001F4AA', CASE i WHEN 1999 THEN 'running'
+       ELSE 'finished' END, i * 1000, 60, '2016-12-01', CASE WHEN i < 1999 THEN i * 1000 END,
+       CASE WHEN i < 1999 THEN 60 END, CASE WHEN i < 1999 THEN '2016-12-01' END FROM n""",
+    """INSERT INTO workout_exercise (id, workout_id, exercise_name, kind, position)
+       WITH RECURSIVE n (i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 11999)
+       SELECT 'we' || i, 'w' || (i / 6), 'Exercise', 'weight_reps', i % 6 FROM n""",
+    """INSERT INTO workout_exercise_muscle SELECT id, 'chest', 'main' FROM workout_exercise""",
+    """INSERT INTO logged_set (id, workout_exercise_id, position, weight_g, reps, is_warmup,
+       logged_from, logged_utc_ms, logged_offset_min, logged_day)
+       WITH RECURSIVE n (i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 47999)
+       SELECT 's' || i, 'we' || (i / 4), i % 4 + 1, 82500, 8, 0, 'app', i * 1000, 60,
+       '2016-12-01' FROM n""",
+]
+
+
+class SaveCheck:
+    def __init__(self, adb, app_id, start, database, pictures):
+        """`pictures` is the beginning of the names of the screenshots."""
+        self.adb = adb
+        self.app_id = app_id
+        self.start = start
+        self.database = database
+        self.pictures = pictures
+
+    def shell(self, command, **options):
+        return self.adb("shell", command, **options)
+
+    def nodes(self):
+        """What is on the screen: (words, middle, is switched on)."""
+        try:
+            self.shell("rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml")
+            root = ElementTree.fromstring(self.shell("cat /data/local/tmp/ui.xml"))
+        except (subprocess.SubprocessError, ElementTree.ParseError):
+            return []  # The screen is moving; the caller asks again.
+        found = []
+        for node in root.iter("node"):
+            left, top, right, bottom = map(int, re.findall(r"-?\d+", node.get("bounds")))
+            words = f"{node.get('text', '')}\n{node.get('content-desc', '')}".strip()
+            middle = ((left + right) // 2, (top + bottom) // 2)
+            found.append((words, middle, node.get("enabled") == "true"))
+        return found
+
+    def wait_for(self, pattern, seconds=90):
+        """The middle of the first thing on the screen with these words."""
+        end = time.monotonic() + seconds
+        nodes = []
+        while time.monotonic() < end:
+            nodes = self.nodes()
+            for words, middle, is_on in nodes:
+                if is_on and re.search(pattern, words):
+                    return middle
+            time.sleep(1)
+        self.picture("failed")
+        print("\n".join(words for words, _, _ in nodes if words))
+        sys.exit(f"FAILED  nothing on the screen says {pattern!r}")
+
+    def tap(self, pattern):
+        x, y = self.wait_for(pattern)
+        self.shell(f"input tap {x} {y}")
+
+    def picture(self, name):
+        file = self.pictures.with_name(f"{self.pictures.name}-save-{name}.png")
+        file.write_bytes(self.adb("exec-out", "screencap -p", text=False))
+
+    def saved(self):
+        """The names of the files that are there."""
+        listed = self.shell(f"find {DOWNLOADS} -name 'Jolokilo*'")
+        return {line for line in listed.splitlines() if line}
+
+    def open_window(self):
+        self.start()
+        self.tap(r"^More\b")
+        self.tap(r"^My data")
+        self.tap(r"^Save as a file$")
+        started = time.monotonic()
+        # Android's window; its button is SAVE or Save.
+        self.wait_for(r"^(SAVE|Save)$")
+        return time.monotonic() - started
+
+    def expect_whole(self, path, database):
+        text = self.adb("exec-out", f"cat '{path}'", text=False)
+        content = json.loads(text)
+
+        def value(sql):
+            return database.execute(sql).fetchone()[0]
+
+        for name, table in [
+            ("workouts", "workout"),
+            ("workout_exercises", "workout_exercise"),
+            ("sets", "logged_set"),
+            ("exercises", "exercise"),
+        ]:
+            count = value(f"SELECT count(*) FROM {table}")
+            if not len(content[name]) == content["counts"][name] == count > 0:
+                sys.exit(f"FAILED  {name}: {len(content[name])} in the file, {count} stored")
+        names = {it["plan_name"] for it in content["workouts"]}
+        if names != {'=Push, "A"\n\U0001F4AA'} or content["settings"]["kept"] != "ä":
+            sys.exit(f"FAILED  the texts are different in the file: {names}")
+        print(f"{path}: {len(text)} bytes, everything is in it")
+
+    def expect_no_new(self, before, what):
+        after = self.saved()
+        if after != before:
+            sys.exit(f"FAILED  {what}: left {after - before}")
+
+    def run(self):
+        file = self.database.pull("years.db")
+        database = sqlite3.connect(file)
+        with database:
+            for statement in TEN_YEARS:
+                database.execute(statement)
+        self.database.push(file)
+        self.shell("logcat -c")
+
+        seconds = self.open_window()
+        print(f"ten years: the window was there after {seconds:.0f} s")
+        self.picture("window")
+        self.tap(r"^(SAVE|Save)$")
+        self.wait_for(r"\bSaved\b")
+        self.picture("saved")
+        first = self.saved()
+        if len(first) != 1:
+            sys.exit(f"FAILED  expected one file, found {first}")
+        self.expect_whole(*first, database)
+
+        self.open_window()
+        # The first one may only close the keyboard.
+        for _ in range(4):
+            self.shell("input keyevent KEYCODE_BACK")
+            time.sleep(2)
+            if any("Not saved" in words for words, _, _ in self.nodes()):
+                break
+        self.wait_for("Not saved", 20)
+        self.picture("cancelled")
+        self.expect_no_new(first, "closing the window")
+        print("window closed: the app says so, and there is no new file")
+
+        self.open_window()
+        self.shell(f"kill -9 $(pidof {self.app_id})")
+        time.sleep(2)
+        self.tap(r"^(SAVE|Save)$")
+        time.sleep(3)
+        self.picture("ended")
+        end = time.monotonic() + 40
+        while self.saved() == first and time.monotonic() < end:
+            time.sleep(1)
+        time.sleep(5)
+        second = self.saved() - first
+        if len(second) != 1:
+            sys.exit(f"FAILED  after Android ended the app: expected one new file, found {second}")
+        self.expect_whole(*second, database)
+        print("saved although Android had ended the app behind the window")
+
+        both = self.saved()
+        self.open_window()
+        try:
+            # Room for the empty file of the window, not for what goes in.
+            free = int(self.shell("df -k /data | tail -n 1").split()[3]) // 1024 - 3
+            self.shell(
+                f"fallocate -l {free}M {FILL} || dd if=/dev/zero of={FILL} bs=1048576 count={free}",
+                timeout=300,
+            )
+            print(f"filled {free} MB, left: {self.shell('df -k /data | tail -n 1').strip()}")
+            self.tap(r"^(SAVE|Save)$")
+            self.wait_for("Not saved")
+            self.picture("full")
+            self.expect_no_new(both, "no room left")
+        finally:
+            self.shell(f"rm -f {FILL}")
+        print("no room left: the app says so, and there is no half file")
+
+        log = self.shell("logcat -d")
+        crashes = [
+            line
+            for line in log.splitlines()
+            if re.search(rf"E/flutter|E flutter|ANR in {re.escape(self.app_id)}", line)
+            or (f"Process: {self.app_id}" in line)
+        ]
+        if crashes:
+            print("\n".join(crashes[:20]))
+            sys.exit("FAILED  the log shows a crash or an error while saving")
+        database.close()

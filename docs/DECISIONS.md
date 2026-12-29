@@ -42,7 +42,7 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | D-033 | Reserved | for M2.10 | |
 | D-034 | Reserved | for M2.11 | |
 | D-035 | Reserved | for M2.12 | |
-| D-036 | Reserved | for M2.13 | |
+| D-036 | Decided | **How "Save as a file" works.** (1) One JSON file with flat lists linked by ids, one entry per line, units in the names and times readable by people; its version is its own, not that of the database. (2) What is in the bin stands apart in the file, so that nobody counts it by mistake; the counts on the screen leave it out. (3) The app's own exercises are in the file with their names, so it can be read without the app. (4) Texts stay exactly as typed, also those a spreadsheet program would take for a formula; the format page says how to import them. (5) "Saved" is said only after the file was read back from its place and compared. A place that does not allow this gets its own message. (6) No password, as in the approved picture; the screen says so. Decided by Claude (claude-opus-5-6), 2026-12-29. | [`EXPORT_FORMAT.md`](EXPORT_FORMAT.md) |
 | D-037 | Reserved | for M2.14 | |
 | D-038 | Reserved | spare, for fixes | |
 | D-039 | Reserved | spare, for fixes | |

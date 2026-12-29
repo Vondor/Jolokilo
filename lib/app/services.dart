@@ -5,6 +5,8 @@ import 'package:flutter/widgets.dart';
 
 import '../data/database.dart';
 import '../data/exercises/exercise_list.dart';
+import '../platform/files/save_window.dart';
+import 'export_job.dart';
 
 /// What the pages need from below. There is one of it while the app runs.
 ///
@@ -15,16 +17,24 @@ import '../data/exercises/exercise_list.dart';
 /// Something that only needs the database is made where it is used. Only what
 /// has to live as long as the app, or comes from Android, gets a field here.
 class AppServices {
-  AppServices({required this.database, required this._loadExerciseList});
+  AppServices({
+    required this.database,
+    required this._loadExerciseList,
+    this._saveWindow = const SaveWindow(),
+  });
 
   final JolokiloDatabase database;
   final Future<String> Function() _loadExerciseList;
+  final SaveWindow _saveWindow;
 
   /// The app's own exercises with their names. Read when first asked for, so
   /// that it does not slow down the start, and then kept.
   late final Future<ExerciseList> exerciseList = _loadExerciseList().then(
     ExerciseList.parse,
   );
+
+  /// Saving everything as a file. It goes on when its page is left.
+  late final export = ExportJob(this, _saveWindow);
 }
 
 class ServicesScope extends InheritedWidget {

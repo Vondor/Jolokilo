@@ -15,6 +15,7 @@ Start here instead of reading the big files in full. Each file below has one lin
 | [`BUILD_PLAN.md`](BUILD_PLAN.md) | Every build step with order, criteria, tester rounds and the planned data model. |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | The parts, how they depend on each other, where data lives. |
 | [`DATA_FORMAT.md`](DATA_FORMAT.md) | Every table and unit of the database, and how to change the layout. |
+| [`EXPORT_FORMAT.md`](EXPORT_FORMAT.md) | The file of "Save as a file", for people who want to read it with another program. |
 | [`EXERCISES.md`](EXERCISES.md) | Where the exercise list comes from, how its muscles were converted, and what is not checked yet. |
 | [`GLOSSARY.md`](GLOSSARY.md) | The plain words users see, and the internal terms behind them. |
 | [`THIRD_PARTY.md`](THIRD_PARTY.md) | Every dependency with its licence, and the licence allowlist. |
