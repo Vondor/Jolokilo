@@ -137,6 +137,21 @@ void main() {
     expect((await library()).current!.id, 'ppl');
   });
 
+  testWidgets('"I’m training this now" tapped twice: "Undo" still works', (
+    tester,
+  ) async {
+    await start(tester);
+    await tap(tester, 'Holiday');
+    slow.pause = const Duration(milliseconds: 200);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.text('I’m training this now'));
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    await settle(tester);
+    await tap(tester, 'Undo');
+    expect((await library()).current!.id, 'ppl');
+  });
+
   testWidgets('a plan out of the archive, then back', (tester) async {
     await start(tester);
     await tap(tester, 'Archive');

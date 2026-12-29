@@ -23,6 +23,7 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/app_messages.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/fit_text.dart';
+import '../../widgets/tap_guard.dart';
 import '../exercises/exercise_texts.dart';
 import 'change_set_page.dart';
 import 'parts/effort_entry.dart';
@@ -45,12 +46,6 @@ class WorkoutPage extends StatefulWidget {
 }
 
 class _WorkoutPageState extends State<WorkoutPage> {
-  /// After a set is saved the same button already stands for the next one, or
-  /// for the next exercise. Taps on the buttons at the bottom don't count
-  /// until this time has passed without one. Our own choice: longer than any
-  /// double tap, shorter than any set.
-  static const _calm = Duration(seconds: 1);
-
   late final AppServices _services = context.services;
   late final StreamSubscription<void> _changes;
   late final AppLifecycleListener _phone;
@@ -62,7 +57,6 @@ class _WorkoutPageState extends State<WorkoutPage> {
 
   /// Something is being saved, or a page or question is open.
   var _busy = false;
-  Timer? _calming;
   var _left = false;
 
   /// The exercise for which the user wants a set more than planned.
@@ -91,7 +85,6 @@ class _WorkoutPageState extends State<WorkoutPage> {
   void dispose() {
     unawaited(_changes.cancel());
     _phone.dispose();
-    _calming?.cancel();
     _entry?.dispose();
     super.dispose();
   }
@@ -112,10 +105,14 @@ class _WorkoutPageState extends State<WorkoutPage> {
     if (view == null || view.workout.ended != null) return _leave(view);
     final open = view.open!;
     final before = _view?.open;
-    if (before != null &&
-        (before.exercise.id != open.exercise.id ||
-            before.next.place != open.next.place)) {
-      _calmDown();
+    // A page on top of this one keeps its buttons.
+    if (ModalRoute.of(context)?.isCurrent != false &&
+        (before?.exercise.id != open.exercise.id ||
+            before?.next.place != open.next.place)) {
+      // The big button is there only now or means something else. "Next" is all
+      // right for a fast user; the others store a set or end the workout.
+      final isNext = !_showsNext(open) && view.after(open) != null;
+      TapGuard.of(context)?.changed(alsoLater: !isNext);
     }
     final entryFor = (open.exercise.id, open.next.place);
     if (_entryFor != entryFor) {
@@ -152,10 +149,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
     }
   }
 
-  void _calmDown() {
-    _calming?.cancel();
-    _calming = Timer(_calm, () {});
-  }
+  /// Whether the buttons are for one more set, not for what comes after it.
+  bool _showsNext(ExerciseView open) =>
+      !open.isDone || _oneMoreFor == open.exercise.id;
 
   /// Does one thing at a time. What is tapped meanwhile is dropped.
   Future<void> _do(Future<void> Function() action) async {
@@ -172,12 +168,6 @@ class _WorkoutPageState extends State<WorkoutPage> {
     } finally {
       _busy = false;
     }
-  }
-
-  /// For the buttons at the bottom, see [_calm].
-  void _press(Future<void> Function() action) {
-    if (_calming?.isActive ?? false) return _calmDown();
-    unawaited(_do(action));
   }
 
   Future<void> _log(ExerciseView exercise, Effort numbers) async => _logged(
@@ -218,7 +208,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
 
   /// The cross and the phone's own back button.
   Future<void> _end(WorkoutView view) async {
-    if (!view.isEmpty && !view.isDone) {
+    if (!view.isEmpty && (!view.isDone || _showsNext(view.open!))) {
       final texts = AppLocalizations.of(context);
       final yes = await showAppSheet<bool>(
         context,
@@ -272,7 +262,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
     final exercise = open.exercise;
     final id = exercise.exerciseId;
     final lastTime = open.lastTime;
-    final showsNext = !open.isDone || _oneMoreFor == exercise.id;
+    final showsNext = _showsNext(open);
     // The first time, or if a number is missing, the user enters them here.
     final enters =
         showsNext &&
@@ -425,7 +415,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
         AppButton.primary(
           label,
           size: AppButtonSize.huge,
-          onPressed: () => _press(action),
+          onPressed: () => _do(action),
         );
 
     if (!showsNext) {
@@ -440,8 +430,8 @@ class _WorkoutPageState extends State<WorkoutPage> {
           ),
         AppButton.secondary(
           texts.workoutOneMoreSet,
-          onPressed: () => _press(() async {
-            _calmDown();
+          onPressed: () => _do(() async {
+            TapGuard.of(context)?.changed();
             setState(() => _oneMoreFor = open.exercise.id);
           }),
         ),
@@ -480,7 +470,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
       AppButton.secondary(
         texts.workoutChangeNumbers,
         onPressed: () =>
-            _press(() async => _logged(await enterSet(context, open))),
+            _do(() async => _logged(await enterSet(context, open))),
       ),
     ];
   }

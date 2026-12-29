@@ -3,8 +3,9 @@
 
 import 'package:material_ui/material_ui.dart';
 
-import '../l10n/generated/app_localizations.dart';
 import '../features/workout/rest/rest_keeper.dart';
+import '../l10n/generated/app_localizations.dart';
+import '../widgets/tap_guard.dart';
 import 'routes.dart';
 import 'services.dart';
 import 'settings.dart';
@@ -12,7 +13,7 @@ import 'tabs_page.dart';
 import 'theme.dart';
 
 /// The whole app. Language and look follow the phone until the user chooses.
-class JolokiloApp extends StatelessWidget {
+class JolokiloApp extends StatefulWidget {
   const JolokiloApp({
     required this.services,
     required this.settings,
@@ -23,10 +24,23 @@ class JolokiloApp extends StatelessWidget {
   final AppSettings settings;
 
   @override
+  State<JolokiloApp> createState() => _JolokiloAppState();
+}
+
+class _JolokiloAppState extends State<JolokiloApp> {
+  final _taps = TapGuard();
+
+  @override
+  void dispose() {
+    _taps.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => ServicesScope(
-    services: services,
+    services: widget.services,
     child: SettingsScope(
-      settings: settings,
+      settings: widget.settings,
       child: Builder(
         builder: (context) => MaterialApp(
           title: 'Jolokilo',
@@ -41,6 +55,8 @@ class JolokiloApp extends StatelessWidget {
           supportedLocales: AppLocalizations.supportedLocales,
           home: const RestKeeper(child: TabsPage()),
           onGenerateRoute: AppRoute.generate,
+          navigatorObservers: [_taps],
+          builder: (_, pages) => TapGuardArea(guard: _taps, child: pages),
         ),
       ),
     ),

@@ -51,7 +51,10 @@ class _WhichExercisePageState extends State<WhichExercisePage> {
         picked.id,
         nameOf: (_) => picked.nameIn(texts.localeName),
       );
-      if (mounted) Navigator.pop(context, id);
+      // The user may have gone back meanwhile.
+      if (mounted && ModalRoute.isCurrentOf(context) != false) {
+        Navigator.pop(context, id);
+      }
     } catch (error, trace) {
       reportToConsole(error, trace);
       if (mounted) showNotice(context, texts.workoutNotSaved);

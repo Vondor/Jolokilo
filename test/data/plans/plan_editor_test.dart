@@ -260,7 +260,7 @@ void main() {
       expect(await grams('push_bench_press'), 82500);
 
       expect(await grams('old_bench_press'), 50000);
-      expect((await row('old_bench_press')).weightInAllPlans, isFalse);
+      expect((await row('old_bench_press')).weightInAllPlans, isTrue);
     });
 
     test('a new plan takes part', () async {
@@ -276,6 +276,66 @@ void main() {
       await change('push_bench_press', grams: 85000, inAll: true);
       expect(await grams('full_bench_press'), 85000);
       expect(await grams('light'), 40000);
+    });
+
+    Future<Set<bool>> switches() async => {
+      for (final it in await database.read.all(PlanExercises.table))
+        if (it.exerciseId == 'bench_press') it.weightInAllPlans,
+    };
+
+    test('holds for both rows of a plan that has the exercise twice', () async {
+      await editor.addExercise('push', 'bench_press', id: 'light');
+      await change('light', grams: 40000);
+      await change('full_bench_press', inAll: true);
+      expect(await switches(), {true});
+      await change('push_bench_press', inAll: false);
+      expect(await switches(), {false});
+
+      await change('light', grams: 95000);
+      expect(await grams('full_bench_press'), 70000);
+      await editor.addExercise('kinds', 'bench_press', id: 'later');
+      expect(await grams('later'), isNull);
+      expect(await switches(), {false});
+
+      await change('light', inAll: true);
+      expect(await switches(), {true});
+    });
+
+    test('holds in the archive and in the bin, whose weights stay', () async {
+      await change('push_bench_press', inAll: true);
+      await store.archivePlan('full');
+      final undoBin = await store.binPlan('old');
+      await change('push_bench_press', inAll: false);
+      expect(await switches(), {false});
+      await store.bringBack('full');
+      await undoBin();
+      await change('full_bench_press', grams: 99000);
+      await change('old_bench_press', grams: 99000);
+      expect(await grams('push_bench_press'), 80000);
+
+      await store.archivePlan('full');
+      await store.binPlan('old');
+      await change('push_bench_press', grams: 120000, inAll: true);
+      expect(await switches(), {true});
+      expect(await grams('full_bench_press'), 99000);
+      expect(await grams('old_bench_press'), 99000);
+    });
+
+    test('is known from the archive by a plan that comes later', () async {
+      await change('push_bench_press', inAll: true);
+      await store.archivePlan('push');
+      await store.archivePlan('full');
+      await editor.addExercise('kinds', 'bench_press', id: 'later');
+      expect(await grams('later'), isNull);
+      expect(await switches(), {true});
+    });
+
+    test('a removed row comes back with the switch as it is now', () async {
+      await change('push_bench_press', inAll: true);
+      final undo = await editor.removeExercise('full_bench_press');
+      await change('push_bench_press', inAll: false);
+      await undo();
+      expect(await switches(), {false});
     });
 
     test('undo, and a number that was stored on the way', () async {

@@ -103,6 +103,10 @@ Future<T?> showAppSheet<T>(
   ),
 );
 
+/// Takes the last message away, before a step that its "Undo" would undo too.
+void removeNotice(BuildContext context) =>
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+
 /// A short message at the bottom. With [onUndo] it has a button that takes the
 /// last step back; it then stays longer, and with a screen reader until it is
 /// closed.

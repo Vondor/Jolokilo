@@ -222,9 +222,10 @@ class _OwnExercisePageState extends State<OwnExercisePage> {
     _State.loading || _State.ready => ListenableBuilder(
       listenable: _name,
       builder: (context, page) => PopScope<Object?>(
-        canPop: !_isChanged,
+        // The page closes by itself once it is stored.
+        canPop: !_isChanged && !_saving,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) unawaited(_leave());
+          if (!didPop && !_saving) unawaited(_leave());
         },
         child: page!,
       ),

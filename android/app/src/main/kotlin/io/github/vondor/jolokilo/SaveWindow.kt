@@ -37,7 +37,9 @@ import kotlin.concurrent.thread
  *
  * If the user picks a file that is already there, a copy of it is kept inside
  * the app until the new one is safe, and goes back after a failure. Without
- * such a copy the older file is not touched.
+ * such a copy the older file is not touched. If the place does not even say
+ * whether there is one, nothing is removed after a failure, and the user is
+ * told to look.
  */
 internal class SaveWindow(private val activity: Activity) {
     private class Request(val size: Long, val result: MethodChannel.Result)
@@ -129,6 +131,7 @@ internal class SaveWindow(private val activity: Activity) {
                         answer["outcome"] == "saved" -> R.string.file_saved
                         answer["outcome"] == "notChecked" -> R.string.file_not_checked
                         answer["olderFile"] == "lost" -> R.string.file_older_lost
+                        answer["olderFile"] == "notChecked" -> R.string.file_older_not_checked
                         else -> R.string.file_not_saved
                     }
                     Toast.makeText(app, text, Toast.LENGTH_LONG).show()
@@ -142,10 +145,9 @@ internal class SaveWindow(private val activity: Activity) {
         val name = nameOf(target)
         // The window has made an empty file, or the user picked an older one.
         val olderFile = File(activity.cacheDir, "older_file")
-        var mayRemove = false
+        val isEmpty = isEmpty(target)
+        var hasWritten = false
         val older = try {
-            val isEmpty = isEmpty(target)
-            mayRemove = isEmpty == true
             if (isEmpty == false) keep(target, olderFile) else null
         } catch (_: Exception) {
             source.delete()
@@ -161,7 +163,7 @@ internal class SaveWindow(private val activity: Activity) {
                     throw IOException("The file to be saved is not complete")
                 }
                 openForWriting(target).use { place ->
-                    mayRemove = true
+                    hasWritten = true
                     val output = FileOutputStream(place.fileDescriptor)
                     val sent = digest(input, output::write)
                     output.flush()
@@ -174,16 +176,22 @@ internal class SaveWindow(private val activity: Activity) {
         } catch (error: Exception) {
             // Not only IOException: the place is another app, and what goes
             // wrong there can arrive here as anything.
-            val isBack = older != null && putBack(olderFile, older, target)
+            val olderNow = when {
+                older != null -> putBack(olderFile, older, target)
+                isEmpty == null && hasWritten -> "notChecked"
+                else -> null
+            }
+            // What may be an older file stays, even if it may not be whole.
+            val mayRemove = when (olderNow) {
+                null -> isEmpty == true
+                "lost" -> hasWritten
+                else -> false
+            }
             mapOf(
                 "outcome" to if (isFull(error)) "full" else "failed",
                 "name" to name,
-                "isLeftBehind" to (!isBack && mayRemove && !remove(target)),
-                "olderFile" to when {
-                    older == null -> null
-                    isBack -> "kept"
-                    else -> "lost"
-                },
+                "isLeftBehind" to (mayRemove && !remove(target)),
+                "olderFile" to olderNow,
             )
         } finally {
             olderFile.delete()
@@ -208,19 +216,24 @@ internal class SaveWindow(private val activity: Activity) {
             digest
         }
 
-    /** Returns true only if the older file is there again, byte for byte. */
-    private fun putBack(copy: File, older: ByteArray, target: Uri): Boolean = try {
+    /**
+     * "kept" only if the older file is there again, byte for byte. "notChecked"
+     * if it was written back whole, but the place does not let us read it.
+     */
+    private fun putBack(copy: File, older: ByteArray, target: Uri): String = try {
         // The failure may have come before the first byte was written.
-        holds(target, older) || run {
+        if (holds(target, older)) {
+            "kept"
+        } else {
             openForWriting(target).use { place ->
                 val output = FileOutputStream(place.fileDescriptor)
                 FileInputStream(copy).use { digest(it, output::write) }
                 writeThrough(place)
             }
-            isThere(target, older)
+            if (isThere(target, older)) "kept" else "notChecked"
         }
     } catch (_: Exception) {
-        false
+        "lost"
     }
 
     private fun holds(target: Uri, content: ByteArray): Boolean = try {

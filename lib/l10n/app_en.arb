@@ -556,6 +556,7 @@
   "dataTakenText": "There is already a file with this name, and Jolokilo can’t replace it safely. It was not changed. Save again under a new name.",
   "dataOlderKept": "The older file with this name is still there, unchanged.",
   "dataOlderLost": "The older file with this name was lost. Please save again at another place.",
+  "dataOlderNotChecked": "If there was already a file with this name, open it once: Jolokilo could not check whether it is still complete.",
   "@dataLeftBehind": {"description": "Follows the reason why the file was not saved."},
   "@@x-data-end": "",
 
