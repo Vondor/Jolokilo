@@ -35,7 +35,8 @@ People differ, so the app compares users with themselves, not with an average. I
 
 ## Training
 
-- A workout shows the exercise, its picture, the sets and, next to each, last time's weight and repetitions, all clearly labelled.
+- A workout shows one exercise at a time (D-015). Last time's values are filled in, one tap logs the same again, and the rest timer then starts by itself.
+- It shows the exercise, its picture, the sets and, next to each, last time's weight and repetitions, all clearly labelled.
 - A rest timer runs between sets. A smartwatch shows the timer and the current set. Watches with an open source library are supported (D-011).
 - Weights and machines are logged as kilos and repetitions, bodyweight exercises as repetitions or seconds. Cardio is one simple entry with time and distance. More for cardio may come later in this same app ([#2](https://github.com/Vondor/Jolokilo/issues/2)).
 

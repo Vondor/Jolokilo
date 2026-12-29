@@ -21,7 +21,8 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | D-012 | Decided | **App Store permission:** the GPL gets an additional permission so that the app can later be offered in Apple's App Store ([`LICENSE-EXCEPTION.md`](../LICENSE-EXCEPTION.md)). Adding it is decided by Vondor (2026-12-29); the text was written by Claude (claude-opus-5-6), counts once he approves it, and is checked in the law review of the offer. | |
 | D-013 | Decided | **Prototype pictures before code:** once everything is settled, every screen is drawn with all features, and the maintainer approves the pictures before any code is written; decided by Vondor (2026-12-29). | ROADMAP M1.4 |
 | D-014 | Decided | **A paper alone proves little.** The quality of sports science varies, and experienced lifters without an academic background can be right or wrong. The maintainer and the agents weigh each claim together: agents bring the sources, he brings his training experience. Adds to D-009; decided by Vondor (2026-12-29). How it is weighed: Q-012. | [`RESEARCH.md`](RESEARCH.md) |
-| D-015 | Reserved | spare number | |
+| D-015 | Decided | **Workout screen: one exercise at a time,** not the whole plan as a list. Last time's weight and repetitions are filled in; one tap logs the same again, or the user changes the number; the rest timer then starts by itself. Decided by Vondor (2026-12-29). | [`SCOPE.md`](SCOPE.md) |
+| D-016 | Reserved | spare number | |
 
 # Open questions
 
@@ -37,6 +38,6 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | Q-008 | Claude | When does the body picture say "a little", "enough", "a lot" and "maybe too much"? | R: under 10, 10 to 20, over 20 sets a week; "maybe too much" only if the user's own performance also falls ([`RESEARCH.md`](RESEARCH.md)) | Partly answered by Vondor (2026-12-29): averages are not enough, because people differ; the app checks each user's own progress with statistics, without AI. The starting numbers are still open |
 | Q-009 | Claude | What is the type for 21 or more repetitions called: Endurance or Cardio? | R: Endurance | Answered by D-010: Endurance |
 | Q-010 | Claude | Add a permission for Apple's App Store to the licence? | R: yes, before the first outside contribution. Apple's store terms are [seen as incompatible with the GPL](https://signal.org/blog/license-update/); with an added permission the app may be shipped there, and later every contributor would have to agree | Answered by D-012: yes |
-| Q-011 | Claude | Are the database's muscle entries used as they are? | R: no; checked against studies for every exercise with a picture, the rest marked "not checked yet" ([`RESEARCH.md`](RESEARCH.md)) | |
+| Q-011 | Claude | Are the database's muscle entries used as they are? | R: no; about 30 basic movements are judged by the maintainer and checked against studies, variations take over their values marked "guess", the rest stays marked "not checked yet" ([`RESEARCH.md`](RESEARCH.md)) | |
 | Q-012 | Claude | How sure is a sports claim? | R: the labels solid, likely and guess in [`RESEARCH.md`](RESEARCH.md); only solid and likely claims lead to a hint in the app | |
 | Q-013 | Reserved | spare number | | |
