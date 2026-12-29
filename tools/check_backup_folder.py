@@ -171,8 +171,14 @@ class FolderCheck:
             self.screen.tap(ROOTS)
             time.sleep(2)
         for step in steps:
-            self.screen.tap(step)
-            time.sleep(3)
+            # The window ignores a tap while it is still moving.
+            self.screen.wait_for(step)
+            before = self.screen.nodes()
+            for _ in range(5):
+                self.screen.tap(step)
+                time.sleep(3)
+                if self.screen.nodes() not in ([], before):
+                    break
         self.screen.picture("window")
         self.screen.tap(USE)
         # Android 11 and later ask once more.
