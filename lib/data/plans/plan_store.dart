@@ -399,8 +399,11 @@ SELECT plan.*,
   (SELECT count(*) FROM plan_exercise WHERE plan_id = plan.id) AS exercises,
   (SELECT coalesce(sum(sets), 0) FROM plan_exercise
     WHERE plan_id = plan.id) AS sets,
-  (SELECT max(started_day) FROM workout
-    WHERE plan_id = plan.id AND deleted_utc_ms IS NULL) AS last_done
+  (SELECT max(started_day) FROM workout w
+    WHERE plan_id = plan.id AND deleted_utc_ms IS NULL AND EXISTS (
+      SELECT 1 FROM workout_exercise e JOIN logged_set s
+      ON s.workout_exercise_id = e.id
+      WHERE e.workout_id = w.id AND s.deleted_utc_ms IS NULL)) AS last_done
 FROM plan
 WHERE deleted_utc_ms IS NULL
 ORDER BY position, created_utc_ms, id'''))

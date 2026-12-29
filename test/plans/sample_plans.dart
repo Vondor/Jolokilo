@@ -3,6 +3,7 @@
 
 import 'package:jolokilo/data/database.dart';
 import 'package:jolokilo/data/tables.dart';
+import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
 
@@ -123,6 +124,27 @@ Future<void> fillPlans(Writer writer, {bool longNames = false}) async {
         folderName: 'Holiday',
         started: start,
         ended: start,
+      ),
+    );
+    await writer.add(
+      WorkoutExercises.table,
+      WorkoutExercise(
+        id: 'e_$id',
+        workoutId: 'w_$id',
+        exerciseId: null,
+        exerciseName: 'Squat',
+        kind: ExerciseKind.weightAndReps,
+        position: 0,
+      ),
+    );
+    await writer.add(
+      LoggedSets.table,
+      LoggedSet(
+        id: 's_$id',
+        workoutExerciseId: 'e_$id',
+        position: 1,
+        done: const Effort(weightGrams: 60000, reps: 8),
+        logged: start,
       ),
     );
   }

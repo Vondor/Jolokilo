@@ -87,9 +87,7 @@ void main() {
     // Its folder is still in the bin.
     await tap(tester, bringBack('Plan “Arms”'));
     expect(
-      text(
-        'Back again: Plan “Arms”. Its folder is gone, so it is in no folder.',
-      ),
+      text('Back again: Plan “Arms”. It is in no folder now.'),
       findsOneWidget,
     );
     await tap(tester, bringBack('Workout, 24 Dec 2026'));
@@ -151,8 +149,8 @@ void main() {
     await tap(tester, find.text('Empty the bin now'));
     expect(
       text(
-        '10 things are erased for good. You can’t undo this. Everything '
-        'outside the bin stays.',
+        '10 things are erased for good, with everything that belongs to them. '
+        'You can’t undo this. Everything outside the bin stays.',
       ),
       findsOneWidget,
     );
