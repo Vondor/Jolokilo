@@ -197,6 +197,17 @@ class FolderCheck:
             nodes = again
         return nodes
 
+    def finger(self, x, y):
+        """The list of folders in Android 7 only takes a tap that says it comes
+        from a finger, and that of `input` does not say so there. That of the
+        emulator goes through its touch screen."""
+        if self.api >= 26:
+            shell(f"input tap {x} {y}")
+            return
+        for is_down in (1, 0):
+            adb("emu", "event", "mouse", str(x), str(y), "0", str(is_down))
+            time.sleep(0.1)
+
     def go(self, step, following):
         """Opens the folder `step`. The window ignores a tap while it moves, so
         this taps until `following` is there, or for the last folder until the
@@ -204,7 +215,7 @@ class FolderCheck:
         self.screen.wait_for(step)
         for _ in range(6):
             before = self.settled()
-            self.screen.tap(step)
+            self.finger(*self.screen.wait_for(step))
             time.sleep(1)
             after = self.settled()
             print(f"    after {step}: {[words for words, _, _ in after if words]}")
@@ -213,6 +224,7 @@ class FolderCheck:
             if following and any(re.search(following, words) for words, _, _ in after):
                 return
         self.screen.picture("failed")
+        print(shell("getevent -lp"))
         fail(f"Android's window does not go to {step}")
 
     def way_to(self, folder):
