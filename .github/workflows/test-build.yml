@@ -105,10 +105,6 @@ jobs:
       - name: Sign with the test key, or with a throwaway key if there is none
         id: sign
         run: |
-          KEYSTORE_PASSWORD=$(openssl rand -hex 12); export KEYSTORE_PASSWORD
-          keytool -genkeypair -keystore /tmp/t.p12 -storetype PKCS12 -alias jolokilo-test \
-            -storepass:env KEYSTORE_PASSWORD -keyalg RSA -dname CN=Trial
-          KEYSTORE_BASE64=$(base64 /tmp/t.p12); export KEYSTORE_BASE64
           result=$(sh tools/ci-sign-test-build.sh \
             "$RUNNER_TEMP/apks/new.apk" "$RUNNER_TEMP/apks/before.apk")
           echo "$result" >> "$GITHUB_OUTPUT"
