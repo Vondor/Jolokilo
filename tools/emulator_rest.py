@@ -259,6 +259,7 @@ class RestCheck:
         self.expect_app_closed()
         if not self.is_covered():
             self.fail("the button has unlocked the phone")
+        self.let_end(rest[1])
 
     def check_more(self):
         x, y = self.find_button(r"(?i)^\+ 30 s")
@@ -269,6 +270,17 @@ class RestCheck:
         if not now + 28_000 <= ends <= now + 50_000:
             self.fail(f"+ 30 s ends after {ends - now} ms")
         self.expect_app_closed()
+        self.let_end(ends)
+
+    def let_end(self, ends):
+        """The rest that a button began. It has to be over before the next one:
+        that begins with a forced stop of the app, and Android 7 then keeps the
+        lost alarm in mind and never falls into deep sleep again."""
+        self.wait_until(ends + 4000)
+        self.expect_shown([OVER], "the rest that the button began is over")
+        late = self.late(ends)
+        if not -500 <= late <= MOST_LATE_MS:
+            self.fail(f"its signal came {late} ms after the end")
 
     def expect_app_closed(self):
         if re.search(rf"mCurrentFocus=.*{re.escape(self.app_id)}/", self.shell("dumpsys window")):
