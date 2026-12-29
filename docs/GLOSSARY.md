@@ -6,6 +6,7 @@ Plain-language term map: the word users see, the internal term, and a one-line e
 |---|---|---|
 | Plan | plan | A list of exercises with their sets, for one kind of training day |
 | Folder | folder | Groups plans, for example all days of one split |
+| Full body; Upper and lower body; Push, pull, legs | starter plan | Ready-made plans to start with; everything in them can be changed |
 | Archive | archived plan | Plans you don't use now but want to keep |
 | Training now | current folder | The one folder you train at the moment; its plans show up on the first page |
 | Bin | `deleted_utc_ms` | Deleted things, which can be brought back for 4 weeks |

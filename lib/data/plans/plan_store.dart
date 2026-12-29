@@ -3,10 +3,12 @@
 
 import '../../domain/model/records.dart';
 import '../../domain/plans/plan_library.dart';
+import '../../domain/plans/starter_plans.dart';
 import '../columns.dart';
 import '../database.dart';
 import '../new_id.dart';
 import '../tables.dart';
+import 'plan_editor.dart';
 
 /// Takes one step back. It only touches what that step changed.
 typedef Undo = Future<void> Function();
@@ -37,6 +39,102 @@ final class PlanStore {
       if (current) await _setCurrent(writer, id);
     });
     return id;
+  }
+
+  /// Makes an empty plan at the end of this folder and returns its id. Without
+  /// a folder it goes into the one the user trains now, if there is one. If the
+  /// name is taken it gets a number.
+  Future<String> addPlan(String name, {String? folderId}) async {
+    final id = newId();
+    await _database.write((writer) async {
+      await _addPlan(
+        writer,
+        id: id,
+        name: _freeName(name, [
+          for (final it in await writer.all(Plans.table)) it.name,
+        ]),
+        folderId: folderId ?? (await _current(writer))?.id,
+      );
+    });
+    return id;
+  }
+
+  /// Makes the plans of [choice]. Without [folderId] they get a folder of their
+  /// own, which becomes the current one. A folder the user chose is marked only
+  /// if no other one is; [current] says whether it now is. "Undo" moves what was
+  /// made to the bin.
+  Future<({Undo undo, String folder, bool current})> addStarterPlans(
+    StarterChoice choice, {
+    required String folderName,
+    required String Function(StarterPlan plan) nameOf,
+    String? folderId,
+  }) async {
+    final newFolderId = newId();
+    final ids = {for (final plan in choice.plans) plan: newId()};
+    final (name, old, isMarked) = await _database.write((writer) async {
+      final old = await _current(writer);
+      final folders = await _folders(writer);
+      final given = folders.where((it) => it.id == folderId).firstOrNull;
+      final folder =
+          given ??
+          Folder(
+            id: newFolderId,
+            name: _freeName(folderName, [for (final it in folders) it.name]),
+            position: await _endOf(writer, 'folder'),
+          );
+      if (given == null) await writer.add(Folders.table, folder);
+      final isMarked = given == null || old == null;
+      if (isMarked) await _setCurrent(writer, folder.id);
+      for (final MapEntry(key: plan, value: id) in ids.entries) {
+        await _addPlan(writer, id: id, name: nameOf(plan), folderId: folder.id);
+        for (final (position, it) in plan.exercises.indexed) {
+          await addPlanExercise(
+            writer,
+            id: newId(),
+            planId: id,
+            exerciseId: it.id,
+            position: position,
+            sets: it.sets,
+            target: it.target,
+            restSeconds: it.restSeconds,
+          );
+        }
+      }
+      return (folder.name, old, isMarked);
+    });
+    Future<void> undo() => _database.write((writer) async {
+      final made = await writer.one(Folders.table, newFolderId);
+      final inFolder = await writer.all(
+        Plans.table,
+        where: [Plans.folderId(newFolderId)],
+      );
+      // Not if the user has put something else into it.
+      final withFolder =
+          made != null && inFolder.every((it) => ids.containsValue(it.id));
+      final now = DateTime.now();
+      for (final id in ids.values) {
+        await writer.change(Plans.table, id, [
+          Plans.deletion(
+            Deletion(now, withId: withFolder ? newFolderId : null),
+          ),
+        ]);
+      }
+      final current = (await _current(writer))?.id;
+      if (isMarked && current == (made?.id ?? folderId)) {
+        final back = old == null
+            ? null
+            : await writer.one(Folders.table, old.id);
+        await _setCurrent(writer, back?.deletion == null ? back?.id : null);
+      }
+      if (withFolder) {
+        await writer.change(Folders.table, newFolderId, [
+          Folders.isCurrent(false),
+          Folders.deletion(Deletion(now)),
+        ]);
+      }
+    });
+
+    return (undo: undo, folder: name, current: isMarked);
   }
 
   Future<void> renameFolder(String id, String name) => _database.write(
@@ -236,6 +334,31 @@ final class PlanStore {
   );
 
   static void _ignore(Undo _) {}
+
+  static Future<void> _addPlan(
+    Writer writer, {
+    required String id,
+    required String name,
+    required String? folderId,
+  }) async => writer.add(
+    Plans.table,
+    Plan(
+      id: id,
+      folderId: folderId,
+      name: name,
+      position: await _endOfPlans(writer, folderId),
+      created: DateTime.now(),
+    ),
+  );
+
+  /// [name], or the first of "name 2", "name 3" and so on that is not taken.
+  static String _freeName(String name, List<String> taken) {
+    var free = name;
+    for (var number = 2; taken.contains(free); number++) {
+      free = '$name $number';
+    }
+    return free;
+  }
 
   static Future<Folder?> _current(Reader reader) async => (await reader.all(
     Folders.table,
