@@ -51,6 +51,10 @@ class EffortEntry extends ChangeNotifier {
 
   Effort get numbers => _numbers;
 
+  /// Whether the user has entered a number, so these are more than a proposal.
+  bool get isTouched => _isTouched;
+  var _isTouched = false;
+
   /// Whether the numbers can be stored as they are.
   bool get isReady => _numbers.isWholeSetOf(kind);
 
@@ -67,6 +71,7 @@ class EffortEntry extends ChangeNotifier {
       part == EffortPart.weight && _numbers.weightGrams != null;
 
   void put(EffortPart part, int? value) {
+    if (value != part.from(_numbers)) _isTouched = true;
     _numbers = part.put(_numbers, value);
     if (value == null) _opened.add(part);
     notifyListeners();

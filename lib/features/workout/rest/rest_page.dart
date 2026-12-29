@@ -147,7 +147,15 @@ class _RestPageState extends State<RestPage> {
       return const AppPage(title: '', back: false, children: []);
     }
     final texts = AppLocalizations.of(context);
-    final height = MediaQuery.sizeOf(context).height;
+    final phone = MediaQuery.of(context);
+    final height = phone.size.height;
+    // On a very small phone the ring gets what the texts and buttons leave, so
+    // that the numbers of the next set are seen without scrolling.
+    final isShort = height < 600;
+    final space = height * (isShort ? 0.02 : 0.07);
+    final ring = isShort
+        ? (height - phone.padding.vertical - 364).clamp(120.0, height * 0.36)
+        : min(290.0, height * 0.36);
     final left = rest.left(_services.now().utc);
     final isOver = left == Duration.zero;
     final next = view!.upNext;
@@ -185,7 +193,7 @@ class _RestPageState extends State<RestPage> {
           SizedBox(height: MediaQuery.textScalerOf(context).scale(90)),
       ],
       children: [
-        const SizedBox(height: 16),
+        SizedBox(height: isShort ? 0 : 16),
         Semantics(
           header: true,
           namesRoute: true,
@@ -196,14 +204,14 @@ class _RestPageState extends State<RestPage> {
             style: context.text.pageTitle,
           ),
         ),
-        SizedBox(height: height * 0.07),
+        SizedBox(height: space),
         Center(
           child: SizedBox.square(
-            dimension: min(290, height * 0.36),
-            child: _Ring(rest, left: left),
+            dimension: ring,
+            child: _Ring(rest, left: left, isSmall: ring < 200),
           ),
         ),
-        SizedBox(height: height * 0.07),
+        SizedBox(height: space),
         if (next != null) ...[
           FitText(
             texts.restNext(
@@ -229,10 +237,11 @@ class _RestPageState extends State<RestPage> {
 
 /// What is left, as a ring and as a time.
 class _Ring extends StatelessWidget {
-  const _Ring(this.rest, {required this.left});
+  const _Ring(this.rest, {required this.left, required this.isSmall});
 
   final RunningRest rest;
   final Duration left;
+  final bool isSmall;
 
   @override
   Widget build(BuildContext context) {
@@ -249,7 +258,7 @@ class _Ring extends StatelessWidget {
           rest: context.colors.accent,
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40),
+          padding: EdgeInsets.symmetric(horizontal: isSmall ? 24 : 40),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(

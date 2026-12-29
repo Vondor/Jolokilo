@@ -184,9 +184,10 @@ final class ExerciseView {
       sets.any((it) => it.isBetter) && !sets.any((it) => it.isWorse);
 
   /// Whether the numbers for the next set are the ones of last time or of a
-  /// set of today. What only the plan says is not "the same again".
+  /// set of today. What only the plan says, or a workout with another plan, is
+  /// not "the same again".
   bool get isSameAgain =>
-      next.from == NumbersFrom.lastTime ||
+      lastTime != null && next.from == NumbersFrom.lastTime ||
       sets.any((it) => it.set.done.isSameAs(next.numbers));
 
   /// The set that shows it: "82.5 kg × 8, last time 80 kg × 8".

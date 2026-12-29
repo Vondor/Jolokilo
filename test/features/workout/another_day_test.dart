@@ -9,6 +9,7 @@ import 'package:jolokilo/features/more/more_page.dart';
 import 'package:jolokilo/features/workout/rest/rest_page.dart';
 import 'package:jolokilo/features/workout/start_workout.dart';
 import 'package:jolokilo/features/workout/workout_page.dart';
+import 'package:jolokilo/widgets/app_icon.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/looks.dart';
@@ -148,6 +149,78 @@ void main() {
       await wakeUp(tester);
       expect(find.byType(WorkoutPage), findsNothing);
       expect(text('Not finished yet'), findsOneWidget);
+      // The numbers are still there when the user goes on after all.
+      await tap(tester, 'Continue');
+      await tap(tester, 'Save set: 62.5 kg × 10');
+      final sets = (await running()).open!.sets;
+      expect(sets.single.set.done.weightGrams, 62500);
+    });
+  }
+
+  testWidgets('numbers typed on the page for a set are kept, too', (
+    tester,
+  ) async {
+    await open(tester);
+    await start(tester, 'push');
+    await tap(tester, 'Same again: 80 kg × 8');
+    await leaveRest(tester);
+    Future<void> type(String kilos) async {
+      await tap(tester, 'Change the numbers');
+      await tester.enterText(find.byType(EditableText).first, kilos);
+      await tester.pumpAndSettle();
+    }
+
+    // Going back on purpose drops them, as ever.
+    await type('90');
+    await tester.binding.handlePopRoute();
+    await lookAt(tester);
+    expect(text('Same again: 80 kg × 8'), findsOneWidget);
+    await type('85');
+    clock.forward(days: 1);
+    await wakeUp(tester);
+    expect(find.byType(WorkoutPage), findsNothing);
+    await tap(tester, 'Continue');
+    expect((await running()).setsDone, 1);
+    await tap(tester, 'Save set: 85 kg × 8');
+    await leaveRest(tester);
+    expect((await running()).setsDone, 2);
+    // Only for that one set.
+    expect(text('Same again: 85 kg × 8'), findsOneWidget);
+  });
+
+  for (final later in [true, false]) {
+    testWidgets('a corrected set leaves no old number behind, later: $later', (
+      tester,
+    ) async {
+      await open(tester);
+      await start(tester, 'push');
+      await tap(tester, 'Same again: 80 kg × 8');
+      await leaveRest(tester);
+      await tap(
+        tester,
+        find
+            .byWidgetPredicate(
+              (it) => it is AppIcon && it.icon == AppIcons.check,
+            )
+            .first,
+      );
+      await tester.enterText(find.byType(EditableText).first, '85');
+      await tester.pumpAndSettle();
+      await tap(tester, 'Save change');
+      expect(text('Same again: 85 kg × 8'), findsOneWidget);
+      if (later) {
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tap(tester, 'Go on later');
+      } else {
+        clock.forward(days: 1);
+        await wakeUp(tester);
+      }
+      expect(find.byType(WorkoutPage), findsNothing);
+      await tap(tester, 'Continue');
+      // Nobody typed 80 for the next set.
+      expect(text('Same again: 85 kg × 8'), findsOneWidget);
+      expect(find.textContaining('Save set'), findsNothing);
     });
   }
 

@@ -73,6 +73,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
   EffortEntry? _entry;
   (String, int)? _entryFor;
 
+  /// [_entry] began with numbers typed before the app went to the first page.
+  var _entryIsKept = false;
+
   @override
   void initState() {
     super.initState();
@@ -112,6 +115,15 @@ class _WorkoutPageState extends State<WorkoutPage> {
   /// Leaves the workout open. The first page offers to go on with it.
   void _goHome() {
     _left = true;
+    final (entry, open) = (_entry, _view?.open);
+    if (entry != null && open != null && (_entryIsKept || entry.isTouched)) {
+      // Those of the page on top, if there is one, are newer.
+      _services.typedNumbers ??= (
+        open.exercise.id,
+        open.next.place,
+        entry.numbers,
+      );
+    }
     TabsPage.show(context, 0);
   }
 
@@ -147,7 +159,16 @@ class _WorkoutPageState extends State<WorkoutPage> {
       if (old != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
       }
-      _entry = EffortEntry(open.exercise.kind, open.next.numbers);
+      var numbers = open.next.numbers;
+      _entryIsKept = false;
+      if (_services.typedNumbers case (final id, final place, final typed)
+          when (id, place) == entryFor) {
+        numbers = typed;
+        _entryIsKept = true;
+        if (open.isDone) _oneMoreFor = id;
+      }
+      _services.typedNumbers = null;
+      _entry = EffortEntry(open.exercise.kind, numbers);
       _entryFor = entryFor;
     }
     setState(() {
@@ -303,7 +324,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
     // The first time, or if a number is missing, the user enters them here.
     final enters =
         showsNext &&
-        (!open.next.isReady || lastTime == null && open.sets.isEmpty);
+        (!open.next.isReady ||
+            _entryIsKept ||
+            lastTime == null && open.sets.isEmpty);
     final notes = [
       for (final set in lastTime?.allSets ?? const <LoggedSet>[])
         if (set.note case final note?)
@@ -509,8 +532,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
       ),
       AppButton.secondary(
         texts.workoutChangeNumbers,
-        onPressed: () =>
-            _do(() async => _logged(await enterSet(context, open))),
+        onPressed: () => _do(() async {
+          final outcome = await enterSet(context, open);
+          // The user went back: that drops the numbers.
+          if (!_left) _services.typedNumbers = null;
+          _logged(outcome);
+        }),
       ),
       if (canMoveOn) AppButton.quiet(goOn, onPressed: () => _do(moveOn)),
     ];

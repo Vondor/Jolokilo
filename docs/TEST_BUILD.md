@@ -50,24 +50,26 @@ The store version is an app of its own, called Jolokilo, and can stand on the ph
 Fifteen points, in this order. If something is wrong or feels odd, write down the number of the point and what you saw; a photo of the screen helps.
 
 1. **First start.** Open the app. Is it clear what you can do first?
-2. **Make a plan.** Take one of the ready plans, for example "Full body", and look at the picture of the muscles.
-3. **Change the plan.** Tap "Change plan". Change a weight, move an exercise up, take one out, and tap "Undo".
-4. **Your own exercise.** Add an exercise the list does not have.
-5. **Start a workout.** Tap "Start workout" and save your first set. Can you do it with one hand?
-6. **Same again.** Do the next set with the big button. Are the numbers on it the right ones?
-7. **Correct a set.** Tap a set you saved, change it, and add a note.
-8. **Rest.** Is the rest time easy to read? Try "+ 30 s".
+2. **Make a plan.** Tap "Make my first plan" and take one of the ready plans, for example "Full body". Then tap the folder at the top right of "Train", open the plan and look at the picture of the muscles.
+3. **Change the plan.** Tap "Change plan". Hold an exercise and drag it up. Tap one, enter a weight and tap "Save". Tap another one, take it out with the bin at the top right, and tap "Undo".
+4. **Your own exercise.** On the same page tap "Add exercise", then "My exercise is missing", and add one the list does not have.
+5. **Start a workout.** Tap "Start workout". If the plan has no weight yet, enter it. Save your first set. Can you do it with one hand?
+6. **Same again.** Do the next set with the big button "Same again". Are the numbers on it the right ones?
+7. **Correct a set.** Tap a set you saved, change it, tap "Add a note", and then "Save change".
+8. **Rest.** The rest starts by itself after a set. The first time, the app may ask whether you want a signal: tap "Yes, tell me". Is the rest time easy to read? Try "+ 30 s".
 9. **Rest with the phone locked.** Lock the phone and put it in your pocket. Do you feel it when the rest is over, and in time?
-10. **Another order.** Go to another exercise in the middle, then come back. Is everything still there?
-11. **Stop halfway.** Close the app during a workout and open it again. Can you go on where you were?
-12. **Finish.** Tap "Finish workout". Do the minutes and the number of sets fit?
-13. **The second time.** Start the same plan again. Do you see what you did last time?
+10. **Another order.** Tap "Next exercise" in the middle, choose another one, then come back the same way. Is everything still there?
+11. **Stop halfway.** Close the app during a workout and open it again. Tap "Continue". Can you go on where you were?
+12. **Finish.** After the last set tap "Finish workout"; to stop earlier, tap the cross at the top right first. Do the minutes and the number of sets fit?
+13. **The second time.** Start the same plan again, on another day if you can. Do you see what you did last time?
 14. **Light, dark, language.** Try both looks and all three languages under More → Settings. Is any text cut off or hard to read?
 15. **Save as a file.** More → My data → "Save as a file". Afterwards, install the next test build over this one and check that your workouts are still there.
 
 ## The test key, for the record
 
-Android takes an update only if it is signed with the same key as the app on the phone. The maintainer made this key himself and stored it on 2026-12-29 as two secrets of the repository; nothing is left to do. It never goes into the repository, an issue or a chat. This is how it was made:
+Android takes an update only if it is signed with the same key as the app on the phone. The maintainer made this key himself and stored it on 2026-12-29 as two secrets of the repository; nothing is left to do. The key is kept in a folder on his computer, with a backup copy. It never goes into the repository, an issue or a chat.
+
+This is how it was made, for the case that a new one is ever needed. `keytool` comes with Java (on Kubuntu: `sudo apt install default-jre-headless`). Open a terminal in the folder where the key is to be kept, and run the commands one after the other, not all at once: the first asks for a new password, twice, and the last one for the same password.
 
 ```sh
 keytool -genkeypair -storetype PKCS12 -keystore jolokilo-test.p12 -alias jolokilo-test -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Jolokilo test build"

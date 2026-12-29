@@ -7,6 +7,7 @@ import '../data/database.dart';
 import '../data/exercises/exercise_list.dart';
 import '../data/workouts/workout_service.dart';
 import '../domain/model/moment.dart';
+import '../domain/model/records.dart';
 import '../platform/files/save_window.dart';
 import '../platform/rest/rest_signal.dart';
 import 'export_job.dart';
@@ -46,6 +47,11 @@ class AppServices {
 
   /// The one way to change a workout.
   late final workouts = WorkoutService(database, now: now);
+
+  /// Numbers for the next set that were typed but not saved when the app went
+  /// back to the first page: for which exercise of the workout and which place.
+  /// The workout page takes them when the user goes on.
+  (String workoutExerciseId, int place, Effort numbers)? typedNumbers;
 
   /// Saving everything as a file. It goes on when its page is left.
   late final export = ExportJob(this, _saveWindow);
