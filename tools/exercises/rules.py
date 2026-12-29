@@ -93,9 +93,10 @@ def muscles(entry):
 
 # What is logged. The source does not say it.
 WITH_KILOS = {"barbell", "dumbbell", "cable", "machine", "kettlebells", "e-z curl bar", "medicine ball"}
-# "other" can be anything from a sled to rings; these move only the body.
+# "other" can be anything from a sled to rings; these move only the
+# body. Compared with the source's descriptions, which the names can hide.
 OTHER_WITHOUT_KILOS = set(
-    """Ab_Roller Band_Assisted_Pull-Up Bodyweight_Mid_Row Dips_-_Chest_Version Donkey_Calf_Raises
+    """Ab_Roller Band_Assisted_Pull-Up Bodyweight_Mid_Row Dips_-_Chest_Version
     Gironda_Sternum_Chins Hyperextensions_Back_Extensions Inverted_Row Inverted_Row_with_Straps
     Kipping_Muscle_Up Knee_Hip_Raise_On_Parallel_Bars London_Bridges Mixed_Grip_Chin Muscle_Up
     One_Arm_Chin-Up Parallel_Bar_Dip Platform_Hamstring_Slides Ring_Dips Rocky_Pull-Ups_Pulldowns

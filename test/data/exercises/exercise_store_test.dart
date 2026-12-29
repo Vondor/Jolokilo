@@ -177,6 +177,38 @@ void main() {
     expect(await database!.read.one(Exercises.table, 'dips'), isNotNull);
   });
 
+  test('an exercise of the list that is in the bin is corrected and stays '
+      'there', () async {
+    database = await openerFor(folder).open();
+    await storeExerciseList(database!, ExerciseList([listed('row')]), '1');
+    final deletion = Deletion(utc('2026-12-20T08:00:00'));
+    await database!.write(
+      (writer) =>
+          writer.change(Exercises.table, 'row', [Exercises.deletion(deletion)]),
+    );
+
+    await storeExerciseList(
+      database!,
+      ExerciseList([
+        listed(
+          'row',
+          equipment: 'cable',
+          muscles: const {TrainedMuscle.lats: MuscleRole.main},
+        ),
+      ]),
+      '2',
+    );
+
+    expect(await database!.read.all(Exercises.table), isEmpty);
+    final row = (await database!.read.all(
+      Exercises.table,
+      bin: Bin.only,
+    )).single;
+    expect(row.deletion?.time, deletion.time);
+    expect(row.equipment, 'cable');
+    expect(await musclesOf('row'), {TrainedMuscle.lats: MuscleRole.main});
+  });
+
   test("an own exercise with a key of the list stays the user's", () async {
     database = await openerFor(folder).open();
     const own = Exercise(id: 'row', ownName: 'Mine', kind: ExerciseKind.reps);

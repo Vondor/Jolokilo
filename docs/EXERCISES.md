@@ -19,7 +19,7 @@ Plyometrics (63, such as box jumps) are in the list, since only stretching and c
 
 - **Key:** permanent, the id in the database. Ours for the basic movements, otherwise made from the id of the source.
 - **Names:** the basic movements in English, German and Polish. **All others are in English only**; `isNamedIn` tells a screen so.
-- **Kind** (what is logged): the source does not say it. Barbell, dumbbell, cable, machine, kettlebell, curl bar and medicine ball: kilos and repetitions. Body only, bands and exercise ball: repetitions. Exercises where one only holds: seconds. "Other" equipment: kilos and repetitions, apart from a list of those that move only the body, sorted by hand from their names. Loaded carries are logged in seconds, without the weight.
+- **Kind** (what is logged): the source does not say it. Barbell, dumbbell, cable, machine, kettlebell, curl bar and medicine ball: kilos and repetitions. Body only, bands and exercise ball: repetitions. Exercises where one only holds: seconds. "Other" equipment: kilos and repetitions, apart from a list of those that move only the body, sorted by hand and compared with the source's descriptions. Loaded carries are logged in seconds, without the weight.
 - **Equipment:** `barbell`, `dumbbell`, `cable`, `machine`, `kettlebell`, `ez_bar`, `medicine_ball`, `bodyweight`, `bands`, `exercise_ball`, `foam_roll` (none at the moment) or `other`.
 - **Check state:** *checked* (compared with studies in [`RESEARCH.md`](RESEARCH.md)): only the squat. *Guess*: the 22 variations of the squat, which take over its muscles. *Not checked yet*: all others.
 
@@ -70,17 +70,17 @@ Only the squat is checked; it also uses the back thighs lightly.
 | `lat_pulldown` | Lat pulldown | Latzug | Ściąganie drążka | Wide-Grip Lat Pulldown | lats | biceps, rear shoulders, upper back | 6 |
 | `row` | Row | Rudern | Wiosłowanie | Bent Over Barbell Row | upper back | biceps, lats, rear shoulders | 15 |
 | `back_extension` | Back extension | Rückenstrecker | Prostowanie grzbietu | Hyperextensions (Back Extensions) | lower back | back thighs, glutes | 2 |
-| `shrug` | Shrug | Schulterheben | Szrugsy | Barbell Shrug | upper back | - | 6 |
+| `shrug` | Shrug | Shrugs | Szrugsy | Barbell Shrug | upper back | - | 6 |
 | `pullover` | Pullover | Überzüge | Przenoszenie hantla za głowę | Straight-Arm Dumbbell Pullover | chest | lats, rear shoulders, triceps | 3 |
 | `overhead_press` | Overhead press | Schulterdrücken | Wyciskanie nad głowę | Standing Military Press | front shoulders | triceps | 12 |
 | `side_raise` | Side raise | Seitheben | Wznosy bokiem | Side Lateral Raise | side shoulders | - | 4 |
 | `reverse_fly` | Reverse fly | Reverse Fly | Odwrotne rozpiętki | Reverse Flyes | rear shoulders | - | 5 |
-| `upright_row` | Upright row | Aufrechtes Rudern | Podciąganie do brody | Upright Barbell Row | side shoulders | upper back | 6 |
+| `upright_row` | Upright row | Aufrechtes Rudern | Podciąganie sztangi do brody | Upright Barbell Row | side shoulders | upper back | 6 |
 | `biceps_curl` | Biceps curl | Bizepscurls | Uginanie na biceps | Dumbbell Bicep Curl | biceps | forearms | 12 |
 | `hammer_curl` | Hammer curl | Hammercurls | Uginanie młotkowe | Hammer Curls | biceps | - | 5 |
 | `triceps_pushdown` | Triceps pushdown | Trizepsdrücken | Prostowanie ramion na wyciągu | Triceps Pushdown | triceps | - | 3 |
 | `overhead_triceps_extension` | Overhead triceps extension | Trizepsstrecken über Kopf | Prostowanie ramion nad głową | Triceps Overhead Extension with Rope | triceps | - | 5 |
-| `wrist_curl` | Wrist curl | Handgelenkcurls | Uginanie nadgarstków | Seated Palm-Up Barbell Wrist Curl | forearms | - | 7 |
+| `wrist_curl` | Wrist curl | Unterarmcurls | Uginanie nadgarstków | Seated Palm-Up Barbell Wrist Curl | forearms | - | 7 |
 | `crunch` | Crunch | Crunches | Brzuszki | Crunches | abs | - | 11 |
 | `leg_raise` | Leg raise | Beinheben | Unoszenie nóg | Flat Bench Lying Leg Raise | abs | - | 1 |
 | `plank` | Plank | Plank | Deska | Plank | abs | - | 0 |
@@ -91,7 +91,7 @@ Only the squat is checked; it also uses the back thighs lightly.
 
 Not filled in by us, because that needs sources (M4.4). A plan made of these movements will show gaps that may not be real:
 
-- **Side abs:** no basic movement trains them, not even the plank. The source has a single belly area. 22 other exercises get them by their name, for example Oblique Crunches and Side Bridge.
+- **Side abs:** no basic movement trains them, not even the plank, so a starter plan may use one other exercise for them (M2.8). The source has a single belly area. 22 other exercises get them by their name, for example Oblique Crunches and Side Bridge.
 - **Inner thighs:** of the basic movements only the squat, where we checked. The source names them for neither leg press, lunge nor deadlift. Thigh Adductor and Cable Hip Adduction train them.
 - **Side shoulders:** only side raise and upright row, and only by our rule. The overhead press gets the front alone.
 - **Forearms:** missing for hammer curl, rows and pull-ups, though the source has them for the biceps curl.

@@ -129,7 +129,7 @@ BASICS = {
         "Hyperextensions_With_No_Hyperextension_Bench Weighted_Ball_Hyperextension",
     ),
     "shrug": movement(
-        "Shrug", "Schulterheben", "Szrugsy", "Barbell_Shrug",
+        "Shrug", "Shrugs", "Szrugsy", "Barbell_Shrug",
         """Barbell_Shrug_Behind_The_Back Cable_Shrugs Calf-Machine_Shoulder_Shrug
         Dumbbell_Shrug Leverage_Shrug Smith_Machine_Behind_the_Back_Shrug""",
     ),
@@ -159,7 +159,7 @@ BASICS = {
         Reverse_Machine_Flyes Sled_Reverse_Flye""",
     ),
     "upright_row": movement(
-        "Upright row", "Aufrechtes Rudern", "Podciąganie do brody", "Upright_Barbell_Row",
+        "Upright row", "Aufrechtes Rudern", "Podciąganie sztangi do brody", "Upright_Barbell_Row",
         """Dumbbell_One-Arm_Upright_Row Smith_Machine_One-Arm_Upright_Row
         Smith_Machine_Upright_Row Standing_Dumbbell_Upright_Row Upright_Cable_Row
         Upright_Row_-_With_Bands""",
@@ -191,7 +191,7 @@ BASICS = {
         Standing_Overhead_Barbell_Triceps_Extension""",
     ),
     "wrist_curl": movement(
-        "Wrist curl", "Handgelenkcurls", "Uginanie nadgarstków", "Seated_Palm-Up_Barbell_Wrist_Curl",
+        "Wrist curl", "Unterarmcurls", "Uginanie nadgarstków", "Seated_Palm-Up_Barbell_Wrist_Curl",
         """Cable_Wrist_Curl Palms-Up_Barbell_Wrist_Curl_Over_A_Bench
         Palms-Up_Dumbbell_Wrist_Curl_Over_A_Bench Seated_Dumbbell_Palms-Up_Wrist_Curl
         Seated_One-Arm_Dumbbell_Palms-Up_Wrist_Curl
