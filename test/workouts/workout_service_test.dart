@@ -450,6 +450,26 @@ void main() {
       expect(set.isBetter, isTrue);
     });
 
+    test(
+      'a light plan is not better than the warm-ups of a heavy one',
+      () async {
+        final heavy = [
+          kilos(40, 10),
+          kilos(60, 5),
+          for (var i = 0; i < 3; i++) kilos(100, 5),
+        ];
+        final light = [for (var i = 0; i < 4; i++) kilos(60, 15)];
+        for (var week = 0; week < 2; week++) {
+          for (final (plan, sets) in [('push', heavy), ('chest', light)]) {
+            final view = (await service.workout(await train(plan, sets)))!;
+            expect(view.exercises.first.setsDone, plan == 'push' ? 3 : 4);
+            expect(view.betterThanLastTime, 0, reason: '$plan, week $week');
+            clock.forward(days: 3);
+          }
+        }
+      },
+    );
+
     test('skips workouts in the bin, without a set, only warm-ups', () async {
       final good = await train('push', [kilos(80, 8)]);
       clock.forward(days: 1);

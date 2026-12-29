@@ -27,6 +27,8 @@ Warm-ups are shown apart. They are not counted as sets and not in "last time".
 - A light day shows warm-ups, and "Same again" offers the heavy weight, until the second or third set shows that it is one. In a plan with two sets, two rising light ones count only when the workout is finished.
 - Three warm-ups from half of the expected weight on (50, 60, 75 before 100) look like a light day until the heavy set is logged.
 - Whoever leaves after warm-ups of more than half of the expected weight has trained light, as far as the app can tell. The same goes for two warm-ups and a single heavy set in a plan with three sets, if they look like rising sets.
+- On a heavy day after a light one (60 × 15, then 40, 60, 100), 60 kg shows as "1 of 3" until 100 kg is logged.
+- After rising sets (60, 70, 80), a day with 40, 60 and three times 90 shows "4 of 3", and 60 × 5 counts as worse than 60 × 12, which hides the progress.
 
 ## Last time
 
@@ -52,7 +54,7 @@ A **set** is better if it has more weight with at least as many repetitions, or 
 
 1. Sets with exactly the same numbers belong together, whatever counts as a warm-up and wherever they stand.
 2. Every other set is compared with the one of closest weight that is left; if two are equally close, with the earlier one.
-3. Warm-ups are not compared with each other. A set that counts on only one of the two days is compared with a warm-up of the other day only if both have the same place, for example both came first. The set can be better that way, but not worse.
+3. Warm-ups are not compared with each other. A set that counts on only one of the two days is compared with a warm-up of the other day only if both have the same place, for example both came first. The set can be better that way, but not worse. A warm-up of last time is only used if today's heaviest set is at least as heavy as the one of last time: a light day is not better than the warm-ups of a heavy one.
 
 An **exercise** is better if at least one set is better and none is worse. Sets that only one of the two workouts has don't matter.
 

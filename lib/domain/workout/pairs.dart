@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:math';
+
 import '../model/records.dart';
 import 'effort_rules.dart';
 import 'warmups.dart';
@@ -12,7 +14,9 @@ import 'warmups.dart';
 ///    place, whatever counts as a warm-up. So the same workout again is never
 ///    better, and after one raised set just that one and its old self are left.
 /// 2. Every other set that counts is compared with the one of closest weight
-///    among those left that counted; a warm-up only if it had the same place.
+///    among those left that counted. A warm-up only if it had the same place
+///    and today is at least as heavy: a light day has nothing to do with the
+///    warm-ups of a heavy one.
 /// 3. What is left are today's warm-ups. Each is compared with a set that
 ///    counted at the same place, if that is still there.
 ///
@@ -42,13 +46,15 @@ List<LoggedSet?> pairWithLastTime(
   }
 
   int weight(LoggedSet set) => set.done.weightGrams ?? 0;
+  int heaviest(List<LoggedSet> sets) => sets.map(weight).fold(0, max);
+  final isAsHeavy = heaviest(today) >= heaviest(lastTime);
   for (final index in places) {
     final set = today[index];
     if (found.containsKey(index) || set.countsAsWarmup) continue;
     int? closest;
     int distance(int place) => (weight(left[place]!) - weight(set)).abs();
     for (final MapEntry(key: place, value: before) in left.entries) {
-      if (before.countsAsWarmup && place != index) continue;
+      if (before.countsAsWarmup && !(isAsHeavy && place == index)) continue;
       if (closest == null || distance(place) < distance(closest)) {
         closest = place;
       }
@@ -56,9 +62,8 @@ List<LoggedSet?> pairWithLastTime(
     pair(index, closest);
   }
   for (final index in places) {
-    if (!found.containsKey(index) && left.containsKey(index)) {
-      pair(index, index);
-    }
+    if (found.containsKey(index) || !today[index].countsAsWarmup) continue;
+    if (left.containsKey(index)) pair(index, index);
   }
   return [
     for (final index in places)

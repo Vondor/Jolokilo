@@ -542,6 +542,66 @@ void main() {
       expect(less.isBetter, isTrue);
     });
 
+    test('a light day is not better than the warm-ups of a heavy one', () {
+      for (final (before, today, sets) in [
+        (
+          ['40x10', '60x5', '100x5', '100x5', '100x5'],
+          ['60x15', '60x15', '60x15', '60x15'],
+          4,
+        ),
+        (['40x10', '100x10', '100x10', '100x10'], ['60x10'], 3),
+        (['40x10', '60x5', '100x5', '100x5', '100x5'], ['50x10', '50x10'], 3),
+        // Only a little lighter, but not better either.
+        (
+          ['40x10', '75x5', '100x5', '100x5', '100x5'],
+          ['82.5x12', '82.5x12', '82.5x12'],
+          3,
+        ),
+      ]) {
+        final view = _view(
+          today,
+          lastTime: before,
+          sets: sets,
+          isFinished: true,
+        );
+        expect(view.setsDone, today.length);
+        expect(view.isBetter, isFalse, reason: '$today after $before');
+        expect(view.betterSet, isNull);
+      }
+    });
+
+    test('random heavy and light plans in turn are never better', () {
+      final random = Random(9);
+      for (var round = 0; round < 20000; round++) {
+        final weight = 40 + 2.5 * random.nextInt(41);
+        final reps = 3 + random.nextInt(6);
+        // From half of the heavy weight to just below it, more repetitions.
+        final least = (weight / 5).ceil();
+        final most = (weight / 2.5).round() - 1;
+        final less = 2.5 * (least + random.nextInt(most - least + 1));
+        final heavy = [
+          for (final share in [0.4, 0.6, 0.75])
+            if (random.nextBool())
+              '${(weight * share / 2.5).round() * 2.5}'
+                  'x${1 + random.nextInt(reps)}',
+          for (var i = random.nextInt(5); i >= 0; i--) '${weight}x$reps',
+        ];
+        final light = [
+          for (var i = random.nextInt(5); i >= 0; i--)
+            '${less}x${reps + 4 + random.nextInt(10)}',
+        ];
+        for (final (today, before) in [(light, heavy), (heavy, light)]) {
+          final view = _view(
+            today,
+            lastTime: before,
+            plan: _effort(today.last),
+            isFinished: random.nextBool(),
+          );
+          expect(view.isBetter, isFalse, reason: '$today after $before');
+        }
+      }
+    });
+
     test('random workouts: the same is never better, one raised always', () {
       final random = Random(29);
       String mark() => ['', '', '', 'w', 'n'][random.nextInt(5)];
