@@ -75,14 +75,20 @@ final class DatabaseOpener {
   Future<_Found> _look(String who) async {
     for (var attempt = 1; ; attempt++) {
       try {
-        return await _lookAt(files.database.path, readOnly: true);
+        return await _using(files.database.path, readOnly: true, _lookAt);
       } on DatabaseException {
         // Damaged, or left in the middle of a write: then SQLite has to put
         // it in order first, which it can't do read-only. Try on a copy.
       }
       try {
         final copy = await files.copyForLooking(who);
-        return await _lookAt(copy.path, readOnly: false);
+        // Not opened directly: Android would replace a damaged copy by a new,
+        // empty database without saying so, and that looks like a first start.
+        // A file attached to a database in memory only gives an error.
+        return await _using(inMemoryDatabasePath, (memory) async {
+          await memory.execute('ATTACH DATABASE ? AS looked', [copy.path]);
+          return _lookAt(memory, schema: 'looked');
+        });
       } catch (error) {
         if (isPhoneFull(error)) rethrow;
         // The copy can also be bad because another part of the app was
@@ -97,28 +103,25 @@ final class DatabaseOpener {
     }
   }
 
-  Future<_Found> _lookAt(String path, {required bool readOnly}) =>
-      _using(path, readOnly: readOnly, (database) async {
-        final version = await _number(database, 'user_version');
-        // This app may not even understand the tables of a newer one.
-        if (version > layout.version) {
-          return _Found(version: version, isOurs: true);
-        }
-        await _checkPages(database);
-        final application = await _number(database, 'application_id');
-        final tables = await database.rawQuery(
-          "SELECT name FROM sqlite_master WHERE type = 'table' "
-          // Android adds this one to every database.
-          "AND name <> 'android_metadata'",
-        );
-        return _Found(
-          version: version,
-          // Version 0 without a table: the first start was cut off.
-          isOurs: version == 0
-              ? tables.isEmpty
-              : application == jolokiloApplicationId,
-        );
-      });
+  Future<_Found> _lookAt(Database database, {String schema = 'main'}) async {
+    final version = await _number(database, '$schema.user_version');
+    // This app may not even understand the tables of a newer one.
+    if (version > layout.version) return _Found(version: version, isOurs: true);
+    await _checkPages(database, schema: schema);
+    final application = await _number(database, '$schema.application_id');
+    final tables = await database.rawQuery(
+      "SELECT name FROM $schema.sqlite_master WHERE type = 'table' "
+      // Android adds this one to every database.
+      "AND name <> 'android_metadata'",
+    );
+    return _Found(
+      version: version,
+      // Version 0 without a table: the first start was cut off.
+      isOurs: version == 0
+          ? tables.isEmpty
+          : application == jolokiloApplicationId,
+    );
+  }
 
   Future<void> _update(int from) async {
     final File copy;
@@ -273,8 +276,11 @@ final class DatabaseOpener {
   static Future<void> _setPatience(Database database) =>
       database.rawQuery('PRAGMA busy_timeout = ${waitInSqlite.inMilliseconds}');
 
-  static Future<void> _checkPages(DatabaseExecutor database) async {
-    final rows = await database.rawQuery('PRAGMA quick_check(1)');
+  static Future<void> _checkPages(
+    DatabaseExecutor database, {
+    String schema = 'main',
+  }) async {
+    final rows = await database.rawQuery('PRAGMA $schema.quick_check(1)');
     final answer = rows.firstOrNull?.values.firstOrNull;
     if (answer != 'ok') {
       throw DatabaseProblem(DatabaseProblemKind.damaged, answer);

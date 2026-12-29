@@ -35,8 +35,9 @@ void main() {
   Future<void> expectProblem(
     DatabaseProblemKind kind, {
     Layout layout = version2,
+    DatabaseFactory? factory,
   }) => expectLater(
-    openerFor(folder, layout: layout).open(),
+    openerFor(folder, layout: layout, factory: factory).open(),
     throwsA(isA<DatabaseProblem>().having((it) => it.kind, 'kind', kind)),
   );
 
@@ -228,8 +229,15 @@ void main() {
   group('a damaged file is refused and not touched:', () {
     Future<void> check() async {
       final bytes = file.readAsBytesSync();
-      await expectProblem(DatabaseProblemKind.damaged, layout: jolokiloLayout);
-      await expectProblem(DatabaseProblemKind.damaged);
+      for (final factory in [databaseFactoryFfi, AndroidLikeFactory()]) {
+        for (final layout in [jolokiloLayout, version2]) {
+          await expectProblem(
+            DatabaseProblemKind.damaged,
+            layout: layout,
+            factory: factory,
+          );
+        }
+      }
       expect(file.readAsBytesSync(), bytes);
       expect(filesIn(folder), ['jolokilo.db']);
     }

@@ -16,8 +16,41 @@ import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-DatabaseOpener openerFor(Directory folder, {Layout layout = jolokiloLayout}) =>
-    DatabaseOpener(databaseFactoryFfi, folder.path, layout: layout);
+DatabaseOpener openerFor(
+  Directory folder, {
+  Layout layout = jolokiloLayout,
+  DatabaseFactory? factory,
+}) =>
+    DatabaseOpener(factory ?? databaseFactoryFfi, folder.path, layout: layout);
+
+/// Does what Android does with a damaged file that is opened for writing: it
+/// deletes the file and opens a new, empty one, without saying so.
+final class AndroidLikeFactory implements DatabaseFactory {
+  @override
+  Future<Database> openDatabase(
+    String path, {
+    OpenDatabaseOptions? options,
+  }) async {
+    final database = await databaseFactoryFfi.openDatabase(
+      path,
+      options: options,
+    );
+    if (options?.readOnly ?? false) return database;
+    try {
+      await database.rawQuery('SELECT count(*) FROM sqlite_master');
+      return database;
+    } on DatabaseException catch (error) {
+      // SQLITE_CORRUPT and SQLITE_NOTADB.
+      if (![11, 26].contains((error.getResultCode() ?? 0) & 0xFF)) rethrow;
+      await database.close();
+      await databaseFactoryFfi.deleteDatabase(path);
+      return databaseFactoryFfi.openDatabase(path, options: options);
+    }
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 DateTime utc(String time) => DateTime.parse('${time}Z');
 Moment berlin(String time) => Moment(utc(time), offsetMinutes: 60);
