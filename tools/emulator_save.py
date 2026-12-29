@@ -17,8 +17,7 @@ import sys
 import time
 import xml.etree.ElementTree as ElementTree
 
-DOWNLOADS = "/data/media/0"
-FILL = "/data/local/tmp/fill"
+DOWNLOADS = "/data/media/0/Download"
 # The button of Android's window.
 SAVE = r"^(SAVE|Save)$"
 
@@ -87,6 +86,20 @@ class SaveCheck:
         x, y = self.wait_for(pattern)
         self.shell(f"input tap {x} {y}")
 
+    def tap_save(self):
+        """The button does nothing while the window is still moving."""
+        for _ in range(5):
+            self.tap(SAVE)
+            time.sleep(4)
+            nodes = self.nodes()
+            while not nodes:
+                time.sleep(1)
+                nodes = self.nodes()
+            if not any(re.search(SAVE, words) for words, _, _ in nodes):
+                return
+        self.picture("failed")
+        sys.exit("FAILED  Android's window does not save")
+
     def picture(self, name):
         file = self.pictures.with_name(f"{self.pictures.name}-save-{name}.png")
         file.write_bytes(self.adb("exec-out", "screencap -p", text=False))
@@ -154,7 +167,7 @@ class SaveCheck:
         seconds = self.open_window()
         print(f"ten years: the window was there after {seconds:.0f} s")
         self.picture("window")
-        self.tap(SAVE)
+        self.tap_save()
         self.wait_for(r"\bSaved\b")
         self.picture("saved")
         first = self.saved()
@@ -177,7 +190,7 @@ class SaveCheck:
         self.open_window()
         self.shell(f"kill -9 $(pidof {self.app_id})")
         time.sleep(2)
-        self.tap(SAVE)
+        self.tap_save()
         time.sleep(3)
         self.picture("ended")
         end = time.monotonic() + 40
@@ -190,21 +203,22 @@ class SaveCheck:
         self.expect_whole(*second, database)
         print("saved although Android had ended the app behind the window")
 
-        both = self.saved()
-        self.open_window()
+        # A small disk in the place of Downloads: room for the empty file of the
+        # window, not for the 15 MB that go in.
+        self.shell(
+            "mount -t tmpfs -o size=2m,uid=1023,gid=1023,mode=0777,"
+            f"context=u:object_r:media_rw_data_file:s0 tmpfs {DOWNLOADS}"
+        )
         try:
-            # Room for the empty file of the window, not for the 15 MB that go
-            # in. Filling ends with an error, that is the point of it.
-            self.shell(f"dd if=/dev/zero of={FILL}.spare bs=1048576 count=4")
-            self.shell(f"dd if=/dev/zero of={FILL} bs=1048576; true", timeout=600)
-            self.shell(f"rm {FILL}.spare")
-            print(f"filled, left: {self.shell('df -k /data | tail -n 1').strip()}")
-            self.tap(SAVE)
-            self.wait_for("Not saved")
+            print(f"small disk: {self.shell('df -k /sdcard/Download | tail -n 1').strip()}")
+            before = self.saved()
+            self.open_window()
+            self.tap_save()
+            self.wait_for("not enough room")
             self.picture("full")
-            self.expect_no_new(both, "no room left")
+            self.expect_no_new(before, "no room left")
         finally:
-            self.shell(f"rm -f {FILL} {FILL}.spare")
+            self.shell(f"umount -l {DOWNLOADS}")
         print("no room left: the app says so, and there is no half file")
 
         log = self.shell("logcat -d")
