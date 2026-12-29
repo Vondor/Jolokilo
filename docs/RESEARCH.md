@@ -98,7 +98,7 @@ A second study, squats against hip thrusts, found no clear hamstring growth from
 
 **Lower back in the squat.** The first sample picture showed it as lightly used, which was only our own judgement. The maintainer's training experience said more, and muscle activity studies support him: at the same relative weight, the lowest part of the back extensors worked 34.5 % harder in the squat than in the deadlift, and the part above it 12.9 % harder in the deadlift [22]. Less experienced lifters used the lower back more than experienced ones [23]. It is now a helping muscle. Activity is not growth, and no study found measured whether the lower back grows from squats.
 
-What follows (proposed, Q-011): the database gives the names; the muscles are checked against studies for every exercise that gets a picture, and all others are marked as not checked. Otherwise the balance view would count half a set for the hamstrings with every squat set and hide that they are undertrained.
+What follows (proposed, Q-011): the database gives the names. The maintainer judges about 30 basic movements and each is checked against studies. Variations of a basic movement take over its values, marked "guess" until checked; exercises that fit none keep the database's entry, marked "not checked yet". Muscle use has three levels (main, helping, light), not percentages, because the evidence does not support that precision. Otherwise the balance view would count half a set for the hamstrings with every squat set and hide that they are undertrained.
 
 ## Limits of this evidence
 
