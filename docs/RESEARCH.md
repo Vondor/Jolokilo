@@ -2,6 +2,29 @@
 
 Sources behind the colours of the body picture and the progress check (Q-007, Q-008, Q-009). Read on 2026-12-29 by Claude (claude-opus-5-6). A **counted set** below means: a set counts 1 for a main muscle and 0.5 for a helping muscle.
 
+## How sure are we (proposed, Q-012)
+
+A published paper is not proof by itself, and a forum post is not wrong by itself (D-014). Every claim gets a label:
+
+| Label | Means | In the app |
+|---|---|---|
+| **Solid** | Many studies agree, for example in a large review | May lead to a hint |
+| **Likely** | One or a few small studies, or many experienced lifters agree and nothing speaks against it | May lead to a hint, worded carefully |
+| **Guess** | One opinion, one forum post, or our own choice | Only a setting the user can change |
+
+Forum posts are ideas to check: do they explain why, do other experienced people agree, does the author sell something? If a study and the maintainer's experience disagree, the label goes down and both are written here.
+
+| Claim | Label |
+|---|---|
+| Heavy weight with few repetitions is best for maximum strength | Solid [8], [9] |
+| Muscle grows with light and heavy weight, if the sets are hard | Solid [8], [9] |
+| More sets bring more growth, but less and less per set | Solid [2] |
+| A helping muscle counts half | Likely [2] |
+| A lasting drop in performance is the sign of too much | Likely [5] |
+| Endurance sets need short breaks to train heart and lungs | Likely [11], [19] |
+| Squats train front thighs, inner thighs and glutes, hardly the hamstrings | Likely [20]; 8 men did full squats |
+| The edges at 6 and 20 repetitions, 8-week tests, about 3 months of waiting for experienced users | Guess |
+
 ## How much is too little or too much
 
 | Question | Finding | Source |
