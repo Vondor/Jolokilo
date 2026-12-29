@@ -1,0 +1,202 @@
+// SPDX-FileCopyrightText: 2026 Jolokilo contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jolokilo/app/app.dart';
+import 'package:jolokilo/app/database_gate.dart';
+import 'package:jolokilo/app/theme.dart';
+import 'package:jolokilo/data/database.dart';
+import 'package:jolokilo/data/database_problem.dart';
+import 'package:jolokilo/l10n/generated/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'data/support.dart';
+import 'support/looks.dart';
+
+void main() {
+  const shown = {
+    DatabaseProblemKind.newer,
+    DatabaseProblemKind.phoneFull,
+    DatabaseProblemKind.copyFailed,
+    DatabaseProblemKind.updateFailed,
+    DatabaseProblemKind.damaged,
+  };
+
+  Future<void> showProblem(
+    WidgetTester tester,
+    DatabaseProblemKind kind, {
+    String language = 'en',
+  }) async {
+    tester.platformDispatcher.localesTestValue = [Locale(language)];
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pumpWidget(
+      DatabaseGate(
+        key: UniqueKey(),
+        open: () async => throw DatabaseProblem(kind, 'secret'),
+        app: (_, _) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('every problem has its own words in every language', (
+    tester,
+  ) async {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final pages = <String>{};
+      for (final kind in shown) {
+        await showProblem(tester, kind, language: locale.languageCode);
+        pages.add(
+          [
+            for (final text in tester.widgetList<Text>(find.byType(Text)))
+              text.data,
+          ].join('\n'),
+        );
+        expect(find.textContaining('secret'), findsNothing);
+      }
+      expect(pages, hasLength(shown.length), reason: '$locale');
+    }
+  });
+
+  testLooks(
+    'database_problem',
+    page: () =>
+        DatabaseProblemPage(DatabaseProblemKind.damaged, onTryAgain: () {}),
+  );
+
+  testWidgets('the problem page follows the look of the phone', (tester) async {
+    for (final (brightness, colors) in [
+      (Brightness.light, AppColors.light),
+      (Brightness.dark, AppColors.dark),
+    ]) {
+      setPhone(tester, brightness: brightness);
+      await showProblem(tester, DatabaseProblemKind.newer);
+      expect(pageColour(tester), colors.background);
+    }
+  });
+
+  group('with a real file', () {
+    late Directory folder;
+    setUp(() => folder = Directory.systemTemp.createTempSync('jolokilo'));
+    tearDown(() => folder.deleteSync(recursive: true));
+
+    /// The app as `main` starts it.
+    Future<void> start(
+      WidgetTester tester, {
+      Future<JolokiloDatabase> Function()? open,
+    }) => tester.pumpWidget(
+      DatabaseGate(
+        key: UniqueKey(),
+        open: open ?? openerFor(folder).open,
+        app: (_, settings) => JolokiloApp(settings: settings),
+      ),
+    );
+
+    /// The database works outside the made-up time of the test.
+    Future<void> waitFor(WidgetTester tester, bool Function() condition) async {
+      for (var i = 0; i < 500 && !condition(); i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+      expect(condition(), isTrue, reason: 'waited 5 seconds');
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> waitForText(WidgetTester tester, String text) =>
+        waitFor(tester, () => find.text(text).evaluate().isNotEmpty);
+
+    /// What is stored, read on a connection of its own as the next start does.
+    Future<Object?> stored(WidgetTester tester, String key) =>
+        tester.runAsync<Object?>(() async {
+          final database = await openerFor(folder).openBeside();
+          final value = await database.read.setting(key);
+          await database.close();
+          return value;
+        });
+
+    Future<void> tapThrough(WidgetTester tester, List<String> texts) async {
+      for (final text in texts) {
+        await tester.tap(find.text(text).last);
+        await tester.pumpAndSettle();
+      }
+    }
+
+    Future<void> waitForStored(
+      WidgetTester tester,
+      String key,
+      String value,
+    ) async {
+      for (var i = 0; i < 100 && await stored(tester, key) != value; i++) {
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+      expect(await stored(tester, key), value);
+    }
+
+    testWidgets('language and look are still there after a restart', (
+      tester,
+    ) async {
+      setPhone(tester);
+      await start(tester);
+      await waitForText(tester, 'More');
+      await tapThrough(tester, ['More', 'Settings', 'Look', 'Dark']);
+      await waitForStored(tester, 'look', 'dark');
+      await tester.tap(find.byTooltip('Back').last);
+      await tester.pumpAndSettle();
+      await tapThrough(tester, ['Language', 'Polski']);
+      await waitForStored(tester, 'language', 'polish');
+
+      // Closes the app and its connection, then opens the same file again.
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await start(tester);
+      await waitForText(tester, 'Trening');
+      expect(pageColour(tester), AppColors.dark.background);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+    });
+
+    testWidgets('trying again opens the app', (tester) async {
+      setPhone(tester);
+      var tries = 0;
+      await start(
+        tester,
+        open: () async => ++tries == 1
+            ? throw const DatabaseProblem(DatabaseProblemKind.phoneFull)
+            : openerFor(folder).open(),
+      );
+      await waitForText(tester, 'Try again');
+      await tester.tap(find.text('Try again'));
+      await waitForText(tester, 'More');
+      expect(tries, 2);
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+    });
+
+    testWidgets('settings that cannot be read are a problem of the database', (
+      tester,
+    ) async {
+      setPhone(tester);
+      await start(
+        tester,
+        open: () async {
+          final database = await openerFor(folder).open();
+          await database.write((writer) => writer.run('DROP TABLE setting'));
+          return database;
+        },
+      );
+      await waitForText(tester, 'Try again');
+      expect(find.text('Your training can’t be opened'), findsOneWidget);
+    });
+  });
+}

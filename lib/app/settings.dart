@@ -3,8 +3,9 @@
 
 import 'package:material_ui/material_ui.dart';
 
-/// Where the settings are kept. The database gives the lasting one (M2.2);
-/// [MemorySettingsStore] forgets everything when the app closes.
+/// Where the settings are kept: in the app in the database
+/// (`DatabaseSettingsStore`). [MemorySettingsStore] is for tests, it forgets
+/// everything when the app closes.
 abstract interface class SettingsStore {
   /// Null if this setting was never changed.
   Future<String?> read(String name);

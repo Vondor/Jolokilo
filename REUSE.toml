@@ -47,3 +47,9 @@ SPDX-License-Identifier = "OFL-1.1"
 path = "test/screens/*.png"
 SPDX-FileCopyrightText = "2026 Jolokilo contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# Compared byte for byte with what the app creates.
+[[annotations]]
+path = "test/data/version_1.sql"
+SPDX-FileCopyrightText = "2026 Jolokilo contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"

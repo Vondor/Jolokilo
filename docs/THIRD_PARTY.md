@@ -13,17 +13,19 @@ CI compares every package with this list, direct and indirect, tests included, a
 | Name | Version | Licence | Why | Approved (Q-n / D-n) |
 |---|---|---|---|---|
 | flutter | Flutter SDK | BSD-3-Clause | The app framework, version 3.50.4 | D-016 |
-| flutter_localizations | Flutter SDK | BSD-3-Clause | Flutter's own texts and date formats in German and Polish | asked with M2.1 |
-| intl | 0.20.3 | BSD-3-Clause | Needed by the code Flutter generates for our texts; plural forms | asked with M2.1 |
-| material_ui | 1.14.0 | BSD-3-Clause | Buttons, fields and pages; a package of its own since Flutter separated it | asked with M2.1 |
-| flutter_test | Flutter SDK | BSD-3-Clause | Tests only | asked with M2.1 |
-| flutter_lints | 6.0.0 | BSD-3-Clause | Rules for the code analysis; development only | asked with M2.1 |
+| flutter_localizations | Flutter SDK | BSD-3-Clause | Flutter's own texts and date formats in German and Polish | the maintainer, 2026-12-29 |
+| intl | 0.20.3 | BSD-3-Clause | Needed by the code Flutter generates for our texts; plural forms | the maintainer, 2026-12-29 |
+| material_ui | 1.14.0 | BSD-3-Clause | Buttons, fields and pages; a package of its own since Flutter separated it | the maintainer, 2026-12-29 |
+| sqflite | 2.4.8 | BSD-2-Clause | The database: hands our SQL to the SQLite that Android brings along (D-017) | the maintainer, 2026-12-29 |
+| flutter_test | Flutter SDK | BSD-3-Clause | Tests only | the maintainer, 2026-12-29 |
+| flutter_lints | 6.0.0 | BSD-3-Clause | Rules for the code analysis; development only | the maintainer, 2026-12-29 |
+| sqflite_common_ffi | 2.4.8 | BSD-2-Clause | Tests only: the same database on a computer. Brings `sqlite3` (MIT), which downloads a ready-made SQLite (public domain) from its GitHub releases and checks its hash | the maintainer, 2026-12-29 |
 
 ## Font
 
 | Name | Version | Licence | Why | Approved (Q-n / D-n) |
 |---|---|---|---|---|
-| IBM Plex Sans | 3.005, weights 400, 500, 600 and 700 | OFL-1.1, "Plex" is a reserved name | The font of the approved pictures; has all German and Polish letters | by the maintainer, 2026-12-29 |
+| IBM Plex Sans | 3.005, weights 400, 500, 600 and 700 | OFL-1.1, "Plex" is a reserved name | The font of the approved pictures; has all German and Polish letters | the maintainer, 2026-12-29 |
 
 The four `.ttf` files and `LICENSE.txt` in `assets/fonts/` are unchanged from [IBM's repository](https://github.com/IBM/plex), tag `@ibm/plex-sans@1.1.0`, folder `packages/plex-sans/`. They stay unchanged: a shortened file may not be called "Plex" any more. The app loads nothing from the network, and the licence text is inside the app.
 

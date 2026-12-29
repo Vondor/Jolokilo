@@ -28,8 +28,8 @@ const _drawLarge = bool.fromEnvironment('large');
 ///   `plans_dark.png`, and it changes from one to the other while it is open.
 /// - Text can be read (4.5 to 1), buttons are at least 48 × 48 and have a
 ///   spoken name.
-/// - With the largest text on a small phone, in all three languages, nothing
-///   is cut off and every button can be reached.
+/// - With the largest text on a small phone, in all three languages, light and
+///   dark, nothing is cut off and every button can be reached.
 ///
 /// Write the pictures after a wanted change with
 /// `flutter test --update-goldens <file>` and look at them beside the approved
@@ -76,20 +76,30 @@ void testLooks(
   });
 
   for (final language in languages) {
-    testWidgets('$name: largest text on a small phone, $language', (
-      tester,
-    ) async {
-      setPhone(tester, size: smallPhone, language: language, textScale: 2);
-      await open(tester);
-      if (_drawLarge) {
-        await expectLater(
-          find.byType(MaterialApp),
-          _picture('build/large/${name}_$language.png'),
+    for (final brightness in Brightness.values) {
+      final look = brightness.name;
+      testWidgets('$name: largest text on a small phone, $language, $look', (
+        tester,
+      ) async {
+        setPhone(
+          tester,
+          size: smallPhone,
+          language: language,
+          textScale: 2,
+          brightness: brightness,
         );
-      }
-      expectNothingCutOff(tester);
-      await expectEverythingInReach(tester);
-    });
+        await open(tester);
+        if (_drawLarge) {
+          await expectLater(
+            find.byType(MaterialApp),
+            _picture('build/large/${name}_${language}_$look.png'),
+          );
+        }
+        await expectReadable(tester);
+        expectNothingCutOff(tester);
+        await expectEverythingInReach(tester);
+      });
+    }
   }
 }
 

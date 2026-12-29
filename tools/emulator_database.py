@@ -1,0 +1,151 @@
+# SPDX-FileCopyrightText: 2026 Jolokilo contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The database on a real Android, called by check_on_emulator.py.
+
+The tests in test/data/ run with a new SQLite on a computer. Android brings its
+own, on Android 7 one from 2015, and deletes a file it finds damaged. So this
+puts the database of the finished app into the states that matter and looks at
+the file after the next start. Needs an emulator that allows `adb root`.
+"""
+
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+LAYOUT_VERSION = 1
+APPLICATION_ID = 0x4A4F4C4F
+
+# Leaves a file in the state it has when the phone goes off inside a write.
+STOPPED_WRITE = """
+import os, sqlite3, sys
+database = sqlite3.connect(sys.argv[1], isolation_level=None)
+database.execute("PRAGMA cache_size = 5")
+database.execute("BEGIN IMMEDIATE")
+database.executemany(
+    "INSERT INTO setting VALUES (?, ?)", ((f"half {i}", "x" * 1000) for i in range(3000))
+)
+os._exit(9)
+"""
+
+
+class DatabaseCheck:
+    def __init__(self, adb, app_id, start):
+        """`start` starts the app and waits until it shows something."""
+        self.adb = adb
+        self.app_id = app_id
+        self.start = start
+        self.path = f"/data/data/{app_id}/databases/jolokilo.db"
+        self.folder = Path(tempfile.mkdtemp())
+
+    def shell(self, command):
+        return self.adb("shell", command)
+
+    def pull(self, name):
+        """The stopped app's file as a file here."""
+        self.shell(f"am force-stop {self.app_id}")
+        file = self.folder / name
+        file.write_bytes(self.adb("exec-out", f"cat {self.path}", text=False))
+        return file
+
+    def push(self, file, suffix=""):
+        target = self.path + suffix
+        self.adb("push", str(file), "/data/local/tmp/pushed")
+        # Writing into the file keeps its owner; a new one gets the same.
+        self.shell(
+            f"cat /data/local/tmp/pushed > {target} && "
+            f"chown $(stat -c %u:%g {self.path}) {target} && restorecon {target} && "
+            "rm /data/local/tmp/pushed"
+        )
+
+    def files(self):
+        return sorted(self.shell(f"ls $(dirname {self.path})").split())
+
+    def problems(self):
+        """Kinds of the problems the app has logged since the log was cleared."""
+        log = self.shell("logcat -d")
+        return [line.split("Database problem: ")[1].strip()
+                for line in log.splitlines() if "Database problem: " in line]
+
+    def expect_healthy(self, file, what):
+        database = sqlite3.connect(file)
+
+        def value(sql):
+            return database.execute(sql).fetchone()[0]
+
+        found = (
+            value("PRAGMA quick_check"),
+            value("PRAGMA user_version"),
+            value("PRAGMA application_id"),
+            value("SELECT count(*) FROM setting"),
+        )
+        tables = value("SELECT count(*) FROM sqlite_master WHERE type = 'table'")
+        print(f"{what}: {found}, {tables} tables, files {self.files()}")
+        database.close()
+        if found != ("ok", LAYOUT_VERSION, APPLICATION_ID, 1) or tables < 18:
+            sys.exit(f"FAILED  {what}: the database is not as expected")
+
+    def expect_refused(self, file, problem):
+        """The app says why, and the file stays as it is."""
+        self.push(file)
+        self.shell("logcat -c")
+        self.start()
+        end = time.monotonic() + 30
+        while not self.problems() and time.monotonic() < end:
+            time.sleep(1)
+        said = self.problems()
+        after = self.pull("after.db").read_bytes()
+        print(f"{problem}: the app says {said}, files {self.files()}")
+        if said != [problem]:
+            sys.exit(f"FAILED  the app does not say that the file is {problem}")
+        if after != file.read_bytes():
+            sys.exit(f"FAILED  the app changed a file that is {problem}")
+
+    def run(self):
+        self.adb("root")
+        self.adb("wait-for-device")
+        if self.problems():
+            sys.exit(f"FAILED  the app could not open its database: {self.problems()}")
+
+        good = self.pull("good.db")
+        with sqlite3.connect(good) as database:
+            database.execute("""INSERT INTO setting VALUES ('kept', '"ä"')""")
+        database.close()
+        self.push(good)
+        self.start()
+        self.expect_healthy(self.pull("again.db"), "opened again")
+
+        half = self.folder / "half.db"
+        shutil.copy(good, half)
+        subprocess.run([sys.executable, "-c", STOPPED_WRITE, str(half)], check=False)
+        journal = Path(f"{half}-journal")
+        if half.stat().st_size < good.stat().st_size + 1_000_000 or not journal.stat().st_size:
+            sys.exit("FAILED  the half written file could not be made")
+        self.push(half)
+        self.push(journal, "-journal")
+        self.start()
+        self.expect_healthy(self.pull("undone.db"), "after a write that was cut off")
+        if self.problems():
+            sys.exit(f"FAILED  the app says {self.problems()}")
+
+        newer = self.folder / "newer.db"
+        shutil.copy(good, newer)
+        with sqlite3.connect(newer) as database:
+            database.execute(f"PRAGMA user_version = {LAYOUT_VERSION + 1}")
+        database.close()
+        self.expect_refused(newer, "newer")
+
+        damaged = self.folder / "damaged.db"
+        pages = good.read_bytes()
+        damaged.write_bytes(pages[:4096] + b"\x55" * (len(pages) - 4096))
+        self.expect_refused(damaged, "damaged")
+
+        self.push(good)
+        self.shell("logcat -c")
+        self.start()
+        self.expect_healthy(self.pull("last.db"), "put back by hand")
+        if self.problems():
+            sys.exit(f"FAILED  the app says {self.problems()}")

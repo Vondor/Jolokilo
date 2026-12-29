@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 # Only the step that adds the first connection may allow INTERNET here.
@@ -86,6 +87,13 @@ def transfer_problems(rules):
             yield f"{way} may copy {', '.join(sorted(missing))}"
 
 
+def library_problems(names):
+    """The tests bring their own SQLite; the app uses the one of Android."""
+    for name in names:
+        if re.search(r"^lib/.*sqlite", name):
+            yield f"{name} is only for the tests"
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -117,6 +125,7 @@ def main():
     else:
         problems.append("android:dataExtractionRules is not set")
 
+    problems += library_problems(zipfile.ZipFile(apk).namelist())
     for problem in problems:
         print(f"PROBLEM  {problem}")
     if not problems:
