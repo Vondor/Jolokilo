@@ -7,9 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/app.dart';
 import 'package:jolokilo/app/database_gate.dart';
 import 'package:jolokilo/app/services.dart';
+import 'package:jolokilo/app/tabs_page.dart';
 import 'package:jolokilo/app/theme.dart';
+import 'package:jolokilo/data/database_opener.dart';
 import 'package:jolokilo/data/database_problem.dart';
+import 'package:jolokilo/data/tables.dart';
+import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/l10n/generated/app_localizations.dart';
+import 'package:jolokilo/widgets/app_button.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/support.dart';
@@ -108,6 +113,20 @@ void main() {
       ),
     );
 
+    /// Until something was made, the app opens with its first page and has no
+    /// tabs yet.
+    Future<void> makeSomething(DatabaseOpener opener) async {
+      final database = await opener.open();
+      await database.write((writer) async {
+        await writer.add(
+          Folders.table,
+          const Folder(id: 'f', name: 'Split', position: 0, isCurrent: true),
+        );
+        await writer.setSetting('look', 'dark');
+      });
+      await database.close();
+    }
+
     /// The database works outside the made-up time of the test.
     Future<void> waitFor(WidgetTester tester, bool Function() condition) async {
       for (var i = 0; i < 500 && !condition(); i++) {
@@ -122,6 +141,19 @@ void main() {
 
     Future<void> waitForText(WidgetTester tester, String text) =>
         waitFor(tester, () => find.text(text).evaluate().isNotEmpty);
+
+    /// Until the first tab has read what it shows: the offer to add a plan.
+    /// Closing the database earlier would leave it waiting.
+    Future<void> waitForHome(WidgetTester tester) => waitFor(
+      tester,
+      () => find
+          .descendant(
+            of: find.byType(TabsPage),
+            matching: find.byType(AppButton),
+          )
+          .evaluate()
+          .isNotEmpty,
+    );
 
     /// What is stored, read on a connection of its own as the next start does.
     Future<Object?> stored(WidgetTester tester, String key) =>
@@ -154,10 +186,11 @@ void main() {
       tester,
     ) async {
       setPhone(tester);
+      await tester.runAsync(() => makeSomething(openerFor(folder)));
       await start(tester);
-      await waitForText(tester, 'More');
-      await tapThrough(tester, ['More', 'Settings', 'Look', 'Dark']);
-      await waitForStored(tester, 'look', 'dark');
+      await waitForHome(tester);
+      await tapThrough(tester, ['More', 'Settings', 'Look', 'Light']);
+      await waitForStored(tester, 'look', 'light');
       await tester.tap(find.byTooltip('Back').last);
       await tester.pumpAndSettle();
       await tapThrough(tester, ['Language', 'Polski']);
@@ -169,8 +202,9 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
       await start(tester);
-      await waitForText(tester, 'Trening');
-      expect(pageColour(tester), AppColors.dark.background);
+      await waitForHome(tester);
+      expect(find.text('Trening'), findsWidgets);
+      expect(pageColour(tester), AppColors.light.background);
 
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(
@@ -189,7 +223,7 @@ void main() {
       );
       await waitForText(tester, 'Try again');
       await tester.tap(find.text('Try again'));
-      await waitForText(tester, 'More');
+      await waitForText(tester, 'Make my first plan');
       expect(tries, 2);
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(
@@ -203,9 +237,7 @@ void main() {
       setPhone(tester);
       final opener = openerFor(folder);
       await tester.runAsync(() async {
-        final database = await opener.open();
-        await database.write((it) => it.setSetting('look', 'dark'));
-        await database.close();
+        await makeSomething(opener);
         await opener.files.makeCopy(1);
         await opener.files.database.delete();
       });
@@ -220,7 +252,7 @@ void main() {
       await waitForText(tester, 'Your training is missing');
       expect(opener.files.database.existsSync(), isFalse);
       await tester.tap(find.text('Use this copy'));
-      await waitForText(tester, 'More');
+      await waitForHome(tester);
       expect(pageColour(tester), AppColors.dark.background);
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(

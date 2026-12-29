@@ -50,7 +50,7 @@ The steps and criteria of M2 and the later milestones M3 to M9 are in [`BUILD_PL
 
 - M2.11 Rest timer and notification. Status: open. PR: -
 
-- M2.12 First start, home, cardio, past workouts. Status: open. PR: -
+- M2.12 First start, home, cardio, past workouts. Status: in review; the screens N17 to N20 wait for the maintainer's judgement. PR: #PRNR
 
 - M2.13 Save everything as a file. Status: done. PR: #34
 

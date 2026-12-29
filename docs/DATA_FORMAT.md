@@ -156,7 +156,7 @@ At most one per workout, and only while it runs.
 | Column | Meaning |
 |---|---|
 | `id` | |
-| `activity` | for example `running`, `cycling`, `other` |
+| `activity` | `running`, `cycling`, `rowing`, `walking`, `swimming` or `other`; a name the app does not know is shown as "other" and kept |
 | `done_*` | moment |
 | `duration_s` | |
 | `distance_m` | empty if not known |

@@ -45,6 +45,17 @@ class Formats {
   /// "March 2023", as it stands after "since".
   String monthAndYear(DateTime date) => _day('MMMM y', date);
 
+  /// "Thursday"
+  String weekday(DateTime date) => _day('EEEE', date);
+
+  /// "Thu", "Do", "czw"
+  String weekdayShort(DateTime date) => _day('EEE', date).replaceAll('.', '');
+
+  /// "December 2026" as a title. Polish has another form for it than after
+  /// "since".
+  String monthTitle(DateTime date) =>
+      toBeginningOfSentenceCase(_day('LLLL y', date), language);
+
   String _day(String pattern, DateTime date) =>
       DateFormat(pattern, language).format(date);
 

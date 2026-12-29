@@ -60,12 +60,16 @@ extension WorkoutTexts on AppLocalizations {
 }
 
 /// "24 Dec", with the year if it was another one.
-String dayOf(BuildContext context, Moment moment, {required Moment now}) {
-  final day = DateTime.parse(moment.day);
+String dayOf(BuildContext context, Moment moment, {required Moment now}) =>
+    dateOf(context, moment.day, now: now);
+
+/// The same for a day written as `2026-12-24`.
+String dateOf(BuildContext context, String day, {required Moment now}) {
+  final date = DateTime.parse(day);
   final formats = Formats.of(context);
-  return day.year == DateTime.parse(now.day).year
-      ? formats.day(day)
-      : formats.dayAndYear(day);
+  return date.year == DateTime.parse(now.day).year
+      ? formats.day(date)
+      : formats.dayAndYear(date);
 }
 
 /// Whether things that stand side by side need a line each.

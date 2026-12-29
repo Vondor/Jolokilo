@@ -3,11 +3,11 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../features/home/start_page.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'routes.dart';
 import 'services.dart';
 import 'settings.dart';
-import 'tabs_page.dart';
 import 'theme.dart';
 
 /// The whole app. Language and look follow the phone until the user chooses.
@@ -38,7 +38,7 @@ class JolokiloApp extends StatelessWidget {
           locale: context.settings.language.locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const TabsPage(),
+          home: const StartPage(),
           onGenerateRoute: AppRoute.generate,
         ),
       ),
