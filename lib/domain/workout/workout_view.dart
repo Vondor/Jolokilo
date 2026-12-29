@@ -10,6 +10,7 @@ import 'dart:math';
 
 import '../model/choices.dart';
 import '../model/records.dart';
+import 'duration.dart';
 import 'effort_rules.dart';
 import 'pairs.dart';
 import 'warmups.dart';
@@ -219,10 +220,8 @@ final class WorkoutView {
   bool get isDone => exercises.every((it) => it.isDone);
 
   /// Whole minutes until the end, or until [now] while it runs.
-  int minutes(DateTime now) => max(
-    0,
-    (workout.ended?.utc ?? now).difference(workout.started.utc).inMinutes,
-  );
+  int minutes(DateTime now) =>
+      minutesBetween(workout.started.utc, workout.ended?.utc ?? now);
 
   /// What "Next: ..." offers after [current]: the next exercise with sets
   /// left, and after the last one those that were skipped. Null when all are

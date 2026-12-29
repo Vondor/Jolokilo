@@ -28,6 +28,8 @@ A Flutter app (D-016) with one database on the phone. [`SCOPE.md`](SCOPE.md) des
 | `lib/domain/workout/` | The rules of a workout, in words in [`WORKOUT_RULES.md`](WORKOUT_RULES.md); no SQL, no Flutter |
 | `lib/domain/exercises/` | Rules about exercises: the search, with the other words people type (`search_words.dart`), the tap order of a muscle, best and latest result |
 | `lib/data/workouts/` | `WorkoutService`, the one way to read and change a workout for screens, notification and watch |
+| `lib/domain/plans/` | Folders and plans as the pages show them, the ready-made plans, and which plan comes next |
+| `lib/data/home/`, `history/`, `cardio/` | What the first page and the list of past workouts ask; `CardioStore`, the one way to change a cardio entry |
 | `lib/data/` | The database: layout, opening, updating, reading and writing. No rules, no Flutter. `export/` writes everything into one file for other programs ([`EXPORT_FORMAT.md`](EXPORT_FORMAT.md)) |
 | `lib/platform/` | What needs Android itself, one folder per part, each with a small Kotlin half in `android/`. `files/`: Android's window for saving a file |
 | `assets/exercises/` | The app's exercise list with its names, written by `tools/convert_exercises.py` ([`EXERCISES.md`](EXERCISES.md)); never edit it by hand |
@@ -55,6 +57,8 @@ The language and light or dark follow the phone until the user chooses. Android 
 - **Stored data:** `Stored(read: ..., builder: ...)` from `lib/app/stored.dart` reads again after every change.
 - **Plans:** all reading and writing of folders and plans is in `PlanStore` (`context.plans`). A step that can be taken back returns an `Undo`; `changePlansWithUndo` in `features/plans/list/plan_actions.dart` stores it, tells the user if that fails, and offers "Undo", also if the page is closed by then. `AppRoute.plan` gets the id of the plan, `AppRoute.newPlan` the id of the folder or null.
 - **Inside a plan:** `PlanEditor` (`context.planEditor`) reads a plan with its exercises and changes them; the ready-made plans are data in `lib/domain/plans/starter_plans.dart`. `startWorkout(context, planId)` in `features/workout/start_workout.dart` starts a workout and opens it; if another one with sets is still running, it asks whether to go on with that one. A page with a "Save" button stores in `AppLifecycleListener(onHide: ...)` too, as `PlanExercisePage` does, because Android may end the app at any time after that.
+- **First page:** `StartPage` shows 1.1 until a plan, folder, workout or cardio entry was ever made, then the tabs. `dayWords` in `features/history/history_texts.dart` writes "yesterday" or "Sunday"; count days with `daysSince`, never by hours.
+- **Past workouts:** `AppRoute.pastWorkout` gets the id of the workout, `AppRoute.cardio` null for a new entry or the id of one to correct.
 - **Tabs on a page above them:** put `AppTabs(chosen: 0)` below the page, as in `PlansPage`.
 - **Settings:** `context.settings`. `AppSettings` reads and writes through `SettingsStore`: in the app that is the database, in most tests a store in memory. `DatabaseGate` reads the settings before the app shows anything. Only while the database is being opened, and on the page that says it can't be, language and look are those of the phone, because the choice is in the database.
 
