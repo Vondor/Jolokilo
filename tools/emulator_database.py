@@ -34,6 +34,20 @@ os._exit(9)
 """
 
 
+def become_root(adb):
+    """adb starts again on the phone for this, and often fails while it does."""
+    for _ in range(20):
+        try:
+            adb("root", timeout=20)
+            adb("wait-for-device", timeout=20)
+            if adb("shell", "id -u", timeout=20).strip() == "0":
+                return
+        except subprocess.SubprocessError:
+            pass
+        time.sleep(3)
+    sys.exit("FAILED  adb does not become root")
+
+
 class DatabaseCheck:
     def __init__(self, adb, app_id, start):
         """`start` starts the app and waits until it shows something."""
@@ -122,8 +136,7 @@ class DatabaseCheck:
             sys.exit(f"FAILED  the app changed a file that is {problem}")
 
     def run(self):
-        self.adb("root")
-        self.adb("wait-for-device")
+        become_root(self.adb)
         if self.problems():
             sys.exit(f"FAILED  the app could not open its database: {self.problems()}")
 

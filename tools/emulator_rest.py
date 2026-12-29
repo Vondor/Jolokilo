@@ -18,6 +18,8 @@ import subprocess
 import sys
 import time
 
+from emulator_database import become_root
+
 COUNTDOWN, OVER = 1, 2
 MOST_LATE_MS = 2_000
 
@@ -321,8 +323,7 @@ class RestCheck:
             if time.monotonic() > end:
                 sys.exit("FAILED  Android did not start again")
             time.sleep(3)
-        self.adb("root")
-        self.adb("wait-for-device")
+        become_root(self.adb)
         self.keep_processor_on()
         left = (ends - self.now()) // 1000
         print(f"the phone has started again, {left} s before the end")
