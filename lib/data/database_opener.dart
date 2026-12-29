@@ -175,15 +175,27 @@ final class DatabaseOpener {
     );
   }
 
-  Future<void> _update(int from) async {
-    final File copy;
+  /// Puts [ready], a checked database of the layout of this app, in the place
+  /// of the one there, once a copy of that one is in [copies]. No connection
+  /// may be open. If it throws, the database is what it was, unless
+  /// [DatabaseFiles.isPuttingBack] says that [open] will finish the exchange.
+  Future<void> replaceWith(File ready, {required DatabaseFiles copies}) async {
+    await files.finishPuttingBack();
+    final found = await _look('app');
+    _refuse(found);
+    await _copyInto(copies, found.version);
+    await files.putBack(ready);
+  }
+
+  /// Copies the closed database and checks the copy.
+  Future<File> _copyInto(DatabaseFiles copies, int from) async {
     try {
       // Opening and closing it for writing puts everything into one file.
       await _using(files.database.path, (database) => _checkPages(database));
       if (!files.isInOnePiece) {
         throw FileSystemException('Still in use', files.database.path);
       }
-      copy = await files.makeCopy(from);
+      final copy = await copies.makeCopy(from);
       final copied = await _using(copy.path, readOnly: true, (database) async {
         await _checkPages(database);
         return _number(database, 'user_version');
@@ -192,6 +204,7 @@ final class DatabaseOpener {
       if (copied != from) {
         throw FileSystemException('Wrong version in the copy', copy.path);
       }
+      return copy;
     } catch (error) {
       throw DatabaseProblem(
         isPhoneFull(error)
@@ -202,7 +215,10 @@ final class DatabaseOpener {
         error,
       );
     }
+  }
 
+  Future<void> _update(int from) async {
+    final copy = await _copyInto(files, from);
     try {
       await _using(files.database.path, _migrate);
       // On a new connection, which reads the file as it is on the disk.
