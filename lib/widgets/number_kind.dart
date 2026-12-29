@@ -24,6 +24,10 @@ sealed class NumberKind {
   /// none. Never below zero, never rounded.
   int? parse(String text);
 
+  /// Whether [text] is only the start of a number, so that it may stand there
+  /// even if [parse] finds none, or one that is too big.
+  bool isStart(String text);
+
   /// Whether the text needs more than digits.
   bool get hasMark;
 }
@@ -38,6 +42,9 @@ class _Whole extends NumberKind {
   @override
   int? parse(String text) =>
       RegExp(r'^\d{1,9}$').hasMatch(text) ? int.parse(text) : null;
+
+  @override
+  bool isStart(String text) => false;
 
   @override
   bool get hasMark => false;
@@ -64,6 +71,9 @@ class _Decimal extends NumberKind {
   }
 
   @override
+  bool isStart(String text) => text == ',' || text == '.';
+
+  @override
   bool get hasMark => true;
 }
 
@@ -73,13 +83,20 @@ class _Clock extends NumberKind {
   @override
   String format(int value, Formats formats) => formats.clock(value);
 
-  /// "2" is two minutes, "2:30", "2,30" and "2.30" are two and a half, and so
-  /// is "2,5", because one digit after a comma is a part of a minute.
+  /// A plain number below this means minutes, from here on seconds: nobody
+  /// rests for 90 minutes. Our own choice.
+  static const _firstSeconds = 10;
+
+  /// "2" is two minutes and "90" is 90 seconds. "2:30", "2,30" and "2.30" are
+  /// two and a half minutes, and so is "2,5", because one digit after a comma
+  /// is a part of a minute.
   @override
   int? parse(String text) {
     final match = RegExp(r'^(\d{1,3})(?:([:.,])(\d{0,2}))?$').firstMatch(text);
     if (match == null) return null;
-    final minutes = int.parse(match[1]!) * 60;
+    final number = int.parse(match[1]!);
+    if (match[2] == null && number >= _firstSeconds) return number;
+    final minutes = number * 60;
     final rest = match[3] ?? '';
     if (rest.isEmpty) return minutes;
     if (rest.length == 1 && match[2] != ':') {
@@ -88,6 +105,10 @@ class _Clock extends NumberKind {
     final seconds = int.parse(rest);
     return seconds < 60 ? minutes + seconds : null;
   }
+
+  /// "9" on the way to "90", where 9 minutes would be too much.
+  @override
+  bool isStart(String text) => RegExp(r'^\d$').hasMatch(text);
 
   @override
   bool get hasMark => true;

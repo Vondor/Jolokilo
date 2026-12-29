@@ -113,7 +113,7 @@ class _NumberStepperState extends State<NumberStepper> {
 
   void _typed(String text) {
     final value = widget.kind.parse(text);
-    if (value != null && value >= widget.min) {
+    if (value != null && value >= widget.min && value <= widget.max) {
       if (value != widget.value) widget.onChanged(value);
     } else if (text.isEmpty && widget.value != null) {
       widget.onCleared?.call();
@@ -314,8 +314,7 @@ class _NumberStepperState extends State<NumberStepper> {
   /// Keys that would not give a number do nothing.
   TextEditingValue _onlyNumbers(TextEditingValue old, TextEditingValue next) {
     final text = next.text;
-    if (text.isEmpty) return next;
-    if (widget.kind.hasMark && (text == ',' || text == '.')) return next;
+    if (text.isEmpty || widget.kind.isStart(text)) return next;
     final value = widget.kind.parse(text);
     return value == null || value > widget.max ? old : next;
   }

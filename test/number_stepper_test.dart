@@ -200,4 +200,44 @@ void main() {
     expect(value(), 70000);
     expect(field.hitTestable(), findsOneWidget);
   });
+
+  testWidgets('90 can be typed as a rest although 9 minutes are too many', (
+    tester,
+  ) async {
+    setPhone(tester);
+    await startApp(tester);
+    var rest = 120;
+    await openPage(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) => AppPage(
+          title: 'Rest',
+          children: [
+            NumberStepper(
+              label: 'Rest',
+              kind: const NumberKind.clock(),
+              step: 15,
+              max: 300,
+              value: rest,
+              onChanged: (next) => setState(() => rest = next),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.tap(field);
+    await tester.enterText(field, '9');
+    expect((rest, shown(tester)), (120, '9'), reason: 'too much, not taken');
+    await tester.enterText(field, '90');
+    expect((rest, shown(tester)), (90, '90'));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect((rest, shown(tester)), (90, '1:30'));
+
+    await tester.tap(field);
+    await tester.enterText(field, '9');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect((rest, shown(tester)), (90, '1:30'), reason: 'the old one again');
+  });
 }
