@@ -170,15 +170,8 @@ class FolderCheck:
         if any(re.search(ROOTS, words) for words in nodes):
             self.screen.tap(ROOTS)
             time.sleep(2)
-        for step in steps:
-            # The window ignores a tap while it is still moving.
-            self.screen.wait_for(step)
-            before = self.screen.nodes()
-            for _ in range(5):
-                self.screen.tap(step)
-                time.sleep(3)
-                if self.screen.nodes() not in ([], before):
-                    break
+        for step, following in zip(steps, [*steps[1:], None]):
+            self.go(step, following)
         self.screen.picture("window")
         self.screen.tap(USE)
         # Android 11 and later ask once more.
@@ -192,6 +185,35 @@ class FolderCheck:
         self.screen.picture("failed")
         print("\n".join(words for words, _, _ in nodes if words))
         fail("Android's window stays open")
+
+    def settled(self):
+        """The screen once it does not move any more."""
+        nodes = self.screen.nodes()
+        for _ in range(10):
+            time.sleep(1)
+            again = self.screen.nodes()
+            if again and again == nodes:
+                break
+            nodes = again
+        return nodes
+
+    def go(self, step, following):
+        """Opens the folder `step`. The window ignores a tap while it moves, so
+        this taps until `following` is there, or for the last folder until the
+        screen is another one."""
+        self.screen.wait_for(step)
+        for _ in range(6):
+            before = self.settled()
+            self.screen.tap(step)
+            time.sleep(1)
+            after = self.settled()
+            print(f"    after {step}: {[words for words, _, _ in after if words]}")
+            if following is None and after != before:
+                return
+            if following and any(re.search(following, words) for words, _, _ in after):
+                return
+        self.screen.picture("failed")
+        fail(f"Android's window does not go to {step}")
 
     def way_to(self, folder):
         name = rf"^{re.escape(folder)}$"
@@ -550,6 +572,7 @@ def main():
     except BaseException:
         try:
             check.screen.picture("last")
+            print("\n".join(shell("logcat -d *:W").splitlines()[-60:]))
         except (subprocess.SubprocessError, OSError) as error:
             print(f"no picture: {error}")
         print_app_log(app_id)
