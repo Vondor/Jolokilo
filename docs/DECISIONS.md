@@ -35,4 +35,5 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | Q-008 | Claude | When does the body picture say "a little", "enough", "a lot" and "maybe too much"? | R: under 10, 10 to 20, over 20 sets a week; "maybe too much" only if the user's own performance also falls ([`RESEARCH.md`](RESEARCH.md)) | Partly answered by Vondor (2026-12-29): averages are not enough, because people differ; the app checks each user's own progress with statistics, without AI. The starting numbers are still open |
 | Q-009 | Claude | What is the type for 21 or more repetitions called: Endurance or Cardio? | R: Endurance | Answered by D-010: Endurance |
 | Q-010 | Claude | Add a permission for Apple's App Store to the licence? | R: yes, before the first outside contribution. Apple's store terms are [seen as incompatible with the GPL](https://signal.org/blog/license-update/); with an added permission the app may be shipped there, and later every contributor would have to agree | Answered by D-012: yes |
-| Q-011 | Reserved | spare number | | |
+| Q-011 | Claude | Are the database's muscle entries used as they are? | R: no; checked against studies for every exercise with a picture, the rest marked "not checked yet" ([`RESEARCH.md`](RESEARCH.md)) | |
+| Q-012 | Reserved | spare number | | |
