@@ -4,7 +4,20 @@
   "@startNotReady": {
     "description": "Only text of the first start page, until the tabs exist."
   },
-<<<<<<< HEAD
+  "databaseTryAgain": "Try again",
+  "databaseNewerTitle": "This app is too old for your data",
+  "databaseNewerText": "Your training was last opened with a newer version of Jolokilo. Update the app, then everything is there again. Nothing was changed.",
+  "databasePhoneFullTitle": "Your phone is full",
+  "databasePhoneFullText": "Jolokilo needs some free space to open or update your training safely. Your training is still there. Delete something you no longer need, for example videos, and try again.",
+  "databaseCopyFailedTitle": "Your training could not be copied",
+  "databaseCopyFailedText": "Before an update, Jolokilo makes a copy of your training. That did not work, so nothing was changed. Restart your phone and try again.",
+  "databaseUpdateFailedTitle": "The update did not work",
+  "databaseUpdateFailedText": "Your training is still there, exactly as before. Restart your phone and try again. If this message comes back, wait for the next version of the app. Please don’t delete the app, or your training goes with it.",
+  "databaseDamagedTitle": "Your training can’t be opened",
+  "databaseDamagedText": "The file with your training can’t be read. Jolokilo has not changed it. Restart your phone and try again. If this message comes back, please write to us: github.com/Vondor/Jolokilo. Please don’t delete the app, or the file goes with it.",
+  "@databaseTryAgain": {
+    "description": "This text and the ones starting with 'database': the page that is shown instead of the app when the stored training can't be opened."
+  },
 
   "@@x-pictures": "Body and movement pictures (lib/pictures)",
   "pictureMuscleUpperBack": "Upper back",
@@ -50,20 +63,5 @@
         "type": "String"
       }
     }
-=======
-  "databaseTryAgain": "Try again",
-  "databaseNewerTitle": "This app is too old for your data",
-  "databaseNewerText": "Your training was last opened with a newer version of Jolokilo. Update the app, then everything is there again. Nothing was changed.",
-  "databasePhoneFullTitle": "Your phone is full",
-  "databasePhoneFullText": "Jolokilo needs some free space to open or update your training safely. Your training is still there. Delete something you no longer need, for example videos, and try again.",
-  "databaseCopyFailedTitle": "Your training could not be copied",
-  "databaseCopyFailedText": "Before an update, Jolokilo makes a copy of your training. That did not work, so nothing was changed. Restart your phone and try again.",
-  "databaseUpdateFailedTitle": "The update did not work",
-  "databaseUpdateFailedText": "Your training is still there, exactly as before. Restart your phone and try again. If this message comes back, wait for the next version of the app. Please don’t delete the app, or your training goes with it.",
-  "databaseDamagedTitle": "Your training can’t be opened",
-  "databaseDamagedText": "The file with your training can’t be read. Jolokilo has not changed it. Restart your phone and try again. If this message comes back, please write to us: github.com/Vondor/Jolokilo. Please don’t delete the app, or the file goes with it.",
-  "@databaseTryAgain": {
-    "description": "This text and the ones starting with 'database': the page that is shown instead of the app when the stored training can't be opened."
->>>>>>> e945a91c7a546fb9817bd2d54af36037c52c62b9
   }
 }
