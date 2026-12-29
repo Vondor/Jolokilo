@@ -336,8 +336,12 @@ class RestCheck:
 
     def run(self):
         self.keep_processor_on()
-        # The emulator for Android 7 has none otherwise.
-        print(self.shell("locksettings set-disabled false").strip())
+        # The emulator for Android 7 has no lock screen otherwise, and no
+        # command for it: the call is setBoolean(name, no, first user).
+        self.shell(
+            "locksettings set-disabled false || "
+            "service call lock_settings 1 s16 lockscreen.disabled i32 0 i32 0"
+        )
         if self.api >= 33:
             self.shell(f"pm grant {self.app_id} android.permission.POST_NOTIFICATIONS")
         if self.api >= 31:
