@@ -8,7 +8,33 @@ Release stage: **Alpha**. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Install
 
-There is nothing to install yet. The app is being planned; [`docs/SCOPE.md`](docs/SCOPE.md) describes what it will do.
+There is nothing to install yet. The app has only an empty start page so far; [`docs/SCOPE.md`](docs/SCOPE.md) describes what it will do.
+
+## Build and test
+
+Needs [Flutter](https://docs.flutter.dev/install) **3.50.4** (exactly this version), and for the APK the Android SDK with platform 36 and Java 17 or newer.
+
+```sh
+flutter pub get --enforce-lockfile
+
+# Before every push; CI runs the same:
+dart format .
+flutter analyze --fatal-infos --fatal-warnings
+flutter test
+python3 -m unittest discover -s tools
+python3 tools/check_licences.py
+reuse lint
+git ls-files -z '*.sh' | xargs -0 shellcheck
+
+# Build the app and look into the finished file (no internet, no Android backup):
+flutter build apk --release --build-name "$(sh tools/build-version.sh)"
+python3 tools/check_apk.py build/app/outputs/flutter-apk/app-release.apk
+
+# Start it on a running emulator, light and dark, and close it:
+python3 tools/check_on_emulator.py build/app/outputs/flutter-apk/app-release.apk screens/
+```
+
+`flutter run` starts a development build. A release build made this way is signed with your own debug key and only meant for trying out.
 
 ## Contributing
 
