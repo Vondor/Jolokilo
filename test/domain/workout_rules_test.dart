@@ -336,6 +336,17 @@ void main() {
         '85000 5',
         NumbersFrom.changedPlan,
       );
+      // Changed between two sets: the later one is newer than the change.
+      expectNext(
+        _view(
+          [],
+          lastTime: ['80x8', '80x8'],
+          plan: changed,
+          planChanged: _before.add(const Duration(minutes: 1)),
+        ),
+        '80000 8',
+        NumbersFrom.lastTime,
+      );
       // The weight was taken out of the plan.
       expectNext(
         _view(
