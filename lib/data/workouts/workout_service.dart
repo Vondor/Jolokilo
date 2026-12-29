@@ -39,8 +39,8 @@ final class WorkoutStarted extends StartOutcome {
   final String workoutId;
 }
 
-/// Another workout isn't finished; nothing was started. It has to be continued
-/// or finished first.
+/// A workout with sets isn't finished; nothing was started. It has to be
+/// continued or finished first.
 final class AlreadyRunning extends StartOutcome {
   const AlreadyRunning(this.workoutId);
   final String workoutId;
@@ -75,6 +75,12 @@ final class SetWasThere extends LogOutcome {
 /// The workout is finished or gone, so nothing was stored. Say so.
 final class WorkoutIsOver extends LogOutcome {
   const WorkoutIsOver();
+}
+
+/// What the notification said is not what comes next any more, so nothing was
+/// stored.
+final class NotNextAnyMore extends LogOutcome {
+  const NotNextAnyMore();
 }
 
 enum FinishOutcome {
@@ -139,14 +145,23 @@ final class WorkoutService {
 
   /// Copies the plan as it is now. [nameOf] gives the name of an exercise in
   /// the language of the app.
+  ///
+  /// An unfinished workout without a set is dropped, also one of the same plan:
+  /// it could be days old and have the plan of then. One with sets is only
+  /// finished if [finishRunning] says so.
   Future<StartOutcome> start(
     String planId, {
     required String Function(Exercise exercise) nameOf,
+    bool finishRunning = false,
   }) {
     final now = _now();
     return _database.write((writer) async {
       final running = await writer.runningWorkout();
-      if (running != null) return AlreadyRunning(running.id);
+      if (running != null &&
+          !finishRunning &&
+          (await writer.keptSetsOf(running.id)).isNotEmpty) {
+        return AlreadyRunning(running.id);
+      }
       final plan = await writer.one(Plans.table, planId);
       final planned = await writer.all(
         PlanExercises.table,
@@ -156,6 +171,7 @@ final class WorkoutService {
       if (plan == null || plan.deletion != null || planned.isEmpty) {
         return const NothingToStart();
       }
+      if (running != null) await _finish(writer, running, now);
       final folder = plan.folderId == null
           ? null
           : await writer.one(Folders.table, plan.folderId!);
@@ -182,7 +198,7 @@ final class WorkoutService {
             sets: it.sets,
             target: it.target,
             restSeconds: it.restSeconds,
-            weightChanged: it.weightChanged,
+            numbersChanged: it.numbersChanged,
           ),
         );
         if (position == 0) await writer.setSetting(openExerciseSetting, id);
@@ -277,33 +293,42 @@ final class WorkoutService {
             ? FinishOutcome.saved
             : FinishOutcome.nothingToSave;
       }
-      final exercises = await writer.exercisesOf(workoutId);
-      final sets = [
-        for (final exercise in exercises) ...await writer.setsOf(exercise.id),
-      ];
-      await writer.erase(RunningRests.table, workoutId);
-      await writer.setSetting(openExerciseSetting, null);
-      await writer.setSetting(replacedRestSetting, null);
-      if (sets.isEmpty) {
-        await writer.erase(Workouts.table, workoutId);
-        return FinishOutcome.nothingToSave;
-      }
-      final kept = [...sets.where((it) => it.deletion == null)];
-      final last = (kept.isEmpty ? sets : kept)
-          .map((it) => it.logged)
-          .reduce((a, b) => b.utc.isAfter(a.utc) ? b : a);
-      await writer.change(Workouts.table, workoutId, [
-        Workouts.ended(
-          endOfWorkout(started: workout.started, lastSet: last, now: now),
-        ),
-        // The user removed every set. They can still be found in the bin.
-        if (kept.isEmpty) Workouts.deletion(Deletion(now.utc)),
-      ]);
-      for (final exercise in exercises) {
-        await _computeWarmups(writer, exercise.id);
-      }
-      return kept.isEmpty ? FinishOutcome.nothingToSave : FinishOutcome.saved;
+      return _finish(writer, workout, now);
     });
+  }
+
+  static Future<FinishOutcome> _finish(
+    Writer writer,
+    Workout workout,
+    Moment now,
+  ) async {
+    final workoutId = workout.id;
+    final exercises = await writer.exercisesOf(workoutId);
+    final sets = [
+      for (final exercise in exercises) ...await writer.setsOf(exercise.id),
+    ];
+    await writer.erase(RunningRests.table, workoutId);
+    await writer.setSetting(openExerciseSetting, null);
+    await writer.setSetting(replacedRestSetting, null);
+    if (sets.isEmpty) {
+      await writer.erase(Workouts.table, workoutId);
+      return FinishOutcome.nothingToSave;
+    }
+    final kept = [...sets.where((it) => it.deletion == null)];
+    final last = (kept.isEmpty ? sets : kept)
+        .map((it) => it.logged)
+        .reduce((a, b) => b.utc.isAfter(a.utc) ? b : a);
+    await writer.change(Workouts.table, workoutId, [
+      Workouts.ended(
+        endOfWorkout(started: workout.started, lastSet: last, now: now),
+      ),
+      // The user removed every set. They can still be found in the bin.
+      if (kept.isEmpty) Workouts.deletion(Deletion(now.utc)),
+    ]);
+    for (final exercise in exercises) {
+      await _computeWarmups(writer, exercise.id);
+    }
+    return kept.isEmpty ? FinishOutcome.nothingToSave : FinishOutcome.saved;
   }
 
   /// Moves a finished workout to the bin. False if it is still running.
@@ -334,11 +359,15 @@ final class WorkoutService {
   /// unless the user switched that off or no set is left. [place] is the one
   /// [NextSet.place] had when the numbers were shown: whoever comes second with
   /// the same place gets [SetWasThere].
+  ///
+  /// With [onlyIfNext] it is stored only if exactly this set comes next at this
+  /// moment. For the notification, whose text can be older.
   Future<LogOutcome> log(
     String workoutExerciseId, {
     required int place,
     required SetEntry entry,
     LoggedFrom from = LoggedFrom.app,
+    bool onlyIfNext = false,
   }) {
     final now = _now();
     return _database.write((writer) async {
@@ -358,6 +387,17 @@ final class WorkoutService {
             orElse: () => there.last,
           ),
         );
+      }
+      if (onlyIfNext) {
+        final workout = await writer.one(Workouts.table, exercise.workoutId);
+        final view = await writer.view(workout!);
+        final next = view.upNext;
+        if (next?.exercise.id != workoutExerciseId ||
+            next!.next.place != place ||
+            !next.next.numbers.isSameAs(entry.done) ||
+            view.isLeftBehind(now)) {
+          return const NotNextAnyMore();
+        }
       }
       _check(entry, exercise.kind);
       final id = newId();
@@ -454,11 +494,7 @@ final class WorkoutService {
     ))!;
     final workout = (await writer.one(Workouts.table, exercise.workoutId))!;
     if (workout.deletion != null) {
-      final kept = [
-        for (final it in await writer.exercisesOf(workout.id))
-          ...(await writer.setsOf(it.id)).where((it) => it.deletion == null),
-      ];
-      if (kept.length == 1) {
+      if ((await writer.keptSetsOf(workout.id)).length == 1) {
         await writer.change(Workouts.table, workout.id, [
           Workouts.deletion(null),
         ]);

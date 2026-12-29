@@ -11,6 +11,7 @@ import 'package:jolokilo/data/workouts/workout_service.dart';
 import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
+import 'package:jolokilo/domain/workout/effort_rules.dart';
 import 'package:jolokilo/domain/workout/times.dart';
 import 'package:jolokilo/domain/workout/warmups.dart';
 import 'package:jolokilo/domain/workout/workout_view.dart';
@@ -107,7 +108,7 @@ void main() {
       expect(planned.target.weightGrams, 80000);
       expect(planned.target.reps, 8);
       expect(planned.restSeconds, 120);
-      expect(planned.weightChanged, utc('2026-10-01T12:00:00'));
+      expect(planned.numbersChanged, utc('2026-10-01T12:00:00'));
       expect(view.open, same(bench));
       expect(view.setsPlanned, 7);
     });
@@ -136,7 +137,7 @@ void main() {
           PlanExercises.target(kilos(200, 1)),
           PlanExercises.restSeconds(1),
           PlanExercises.position(7),
-          PlanExercises.weightChanged(utc('2026-12-24T18:00:00')),
+          PlanExercises.numbersChanged(utc('2026-12-24T18:00:00')),
         ]);
         await it.erase(PlanExercises.table, 'push dips');
         await it.change(Exercises.table, 'own', [
@@ -170,6 +171,7 @@ void main() {
 
     test('never starts a second one, also not from two sides', () async {
       final view = await service.begin('push');
+      await service.next(0, kilos(80, 8));
       final again = await service.start('chest', nameOf: nameOf);
       expect((again as AlreadyRunning).workoutId, view.workout.id);
       final beside = await WorkoutService.beside(
@@ -178,6 +180,69 @@ void main() {
       );
       expect(beside, isA<AlreadyRunning>());
       expect(await database.read.all(Workouts.table), hasLength(1));
+    });
+
+    test('drops one without a set, and has the plan and day of now', () async {
+      final old = await service.begin('push');
+      // One that was taken back is no set, either.
+      final set = await service.next(0, kilos(80, 8));
+      await service.removeSet(set.id);
+      await service.addExercise(old.workout.id, 'own', nameOf: nameOf);
+      await database.write(
+        (it) => it.change(PlanExercises.table, 'push bench_press', [
+          PlanExercises.target(kilos(85, 5)),
+          PlanExercises.numbersChanged(clock.now.utc),
+        ]),
+      );
+      clock.forward(days: 3);
+      final view = await service.begin('push');
+      expect(view.workout.id, isNot(old.workout.id));
+      expect(view.workout.started, clock.now);
+      expect(view.exercises, hasLength(3));
+      expect(view.open!.exercise.planned!.target.reps, 5);
+      expect(view.rest, isNull);
+      expect(await service.past(), isEmpty);
+      // The set that was taken back is still in the bin.
+      expect(
+        (await service.workout(old.workout.id))!.workout.deletion,
+        isNotNull,
+      );
+    });
+
+    test('finishes the old one first if the user says so', () async {
+      final old = await service.begin('push');
+      final last = await service.next(0, kilos(80, 8));
+      final before = await all(old.workout.id);
+      clock.forward(days: 3);
+      expect(
+        await service.start('push', nameOf: nameOf),
+        isA<AlreadyRunning>(),
+      );
+      expect(await all(old.workout.id), before);
+      expect(
+        await service.start('no plan', nameOf: nameOf, finishRunning: true),
+        isA<NothingToStart>(),
+      );
+      expect((await now()).workout.id, old.workout.id);
+
+      await service.start('push', nameOf: nameOf, finishRunning: true);
+      final finished = (await service.workout(old.workout.id))!;
+      expect(finished.workout.ended, last.logged);
+      expect(finished.setsDone, 1);
+      expect((await now()).workout.started, clock.now);
+      expect((await now()).isEmpty, isTrue);
+    });
+
+    test('knows a workout that was left behind', () async {
+      await service.begin('push');
+      clock.forward(hours: 7);
+      await service.next(0, kilos(80, 8));
+      // Past midnight, but the user is still training.
+      clock.forward(minutes: 50);
+      expect((await now()).workout.started.day, isNot(clock.now.day));
+      expect((await now()).isLeftBehind(clock.now), isFalse);
+      clock.forward(minutes: 20);
+      expect((await now()).isLeftBehind(clock.now), isTrue);
     });
 
     test('not without exercises and not from the bin', () async {
@@ -428,9 +493,27 @@ void main() {
   });
 
   group('last time', () {
-    test('is the newest earlier one, whichever plan it was in', () async {
-      await train('push', [kilos(80, 8)]);
+    test('is that of the same plan, also if another one is newer', () async {
+      final heavy = await train('push', [kilos(100, 5)]);
       clock.forward(days: 2);
+      final light = await train('chest', [kilos(50, 15)]);
+      clock.forward(days: 2);
+      for (final (plan, then, numbers) in [
+        ('push', heavy, kilos(100, 5)),
+        ('chest', light, kilos(50, 15)),
+      ]) {
+        final bench = (await service.begin(plan)).exercises.first;
+        expect(bench.lastTime!.workout.id, then);
+        expect(bench.next.numbers.isSameAs(numbers), isTrue);
+        final set = await service.next(0, numbers);
+        expect(set.countsAsWarmup, isFalse);
+        expect((await now()).betterThanLastTime, 0);
+        await service.finish((await now()).workout.id);
+        clock.forward(days: 1);
+      }
+    });
+
+    test('is that of any other plan the first time in this one', () async {
       final chest = await train('chest', [
         kilos(40, 10),
         kilos(60, 15),
@@ -564,7 +647,7 @@ void main() {
             sets: 2,
             target: kilos(50, 20),
             restSeconds: 60,
-            weightChanged: utc('2026-10-01T12:00:00'),
+            numbersChanged: utc('2026-10-01T12:00:00'),
           ),
         );
       });
@@ -605,13 +688,40 @@ void main() {
       expect(bench.next.numbers.weightGrams, 100000);
     });
 
+    test(
+      'new repetitions in the plan keep a weight it does not have',
+      () async {
+        Future<void> plan(Effort target) => database.write(
+          (it) => it.change(PlanExercises.table, 'push bench_press', [
+            PlanExercises.target(target),
+            PlanExercises.numbersChanged(clock.now.utc),
+          ]),
+        );
+        await plan(const Effort(reps: 10));
+        clock.forward(days: 1);
+        await train('push', [kilos(60, 10), kilos(65, 8)]);
+        clock.forward(days: 1);
+        await plan(const Effort(reps: 5));
+        clock.forward(days: 1);
+        // Another plan in between changes nothing.
+        await train('chest', [kilos(40, 15)]);
+        clock.forward(days: 1);
+        var next = (await service.begin('push')).exercises.first.next;
+        expect(next.from, NumbersFrom.changedPlan);
+        expect(next.numbers.isSameAs(kilos(60, 5)), isTrue);
+        await service.next(0, next.numbers);
+        next = (await now()).exercises.first.next;
+        expect(next.numbers.isSameAs(kilos(65, 5)), isTrue);
+      },
+    );
+
     test('follows a weight changed in the plan since then', () async {
       await train('push', [kilos(82.5, 8)]);
       clock.forward(days: 1);
       await database.write(
         (it) => it.change(PlanExercises.table, 'push bench_press', [
           PlanExercises.target(kilos(85, 6)),
-          PlanExercises.weightChanged(clock.now.utc),
+          PlanExercises.numbersChanged(clock.now.utc),
         ]),
       );
       clock.forward(days: 1);
@@ -622,7 +732,7 @@ void main() {
       await database.write(
         (it) => it.change(PlanExercises.table, 'push bench_press', [
           PlanExercises.target(kilos(100, 6)),
-          PlanExercises.weightChanged(clock.now.utc),
+          PlanExercises.numbersChanged(clock.now.utc),
         ]),
       );
       next = (await now()).exercises.first.next;

@@ -90,8 +90,10 @@ class _NumberStepperState extends State<NumberStepper> {
   void didUpdateWidget(NumberStepper old) {
     super.didUpdateWidget(old);
     // While typing "82," the text stays as it is; it already means 82. So does
-    // a number that is too small and counts as none.
-    if (!_focus.hasFocus || _meant(_controller.text) != widget.value) {
+    // an empty field or a number that is too small, whatever else on the page
+    // changes: only a new number from the page replaces it.
+    if (!_focus.hasFocus ||
+        widget.value != old.value && _meant(_controller.text) != widget.value) {
       _setText(_shown);
     }
   }

@@ -32,14 +32,14 @@ Warm-ups are shown apart. They are not counted as sets and not in "last time".
 
 ## Last time
 
-The newest finished workout that started earlier and has at least one set of the same exercise that counts, whichever plan it was in. Workouts and sets in the bin don't count. If an exercise comes twice in a workout, the second time is compared with the newest second time; if it was never done, there is no last time and the plan applies.
+The newest finished workout **of the same plan** that started earlier and has at least one set of the same exercise that counts. Only if there is none, the newest one of any other plan, or without a plan. So a light day in another plan does not change what this plan offers. "Better than last time" is compared with the same workout. Workouts and sets in the bin don't count. If an exercise comes twice in a workout, the second time is compared with the newest second time; if it was never done, there is no last time and the plan applies.
 
 ## The numbers on "Same again"
 
 The first of these that applies:
 
 1. **Today's previous set, if the user changed the weight today:** any set that counts today had another weight than rules 2 to 5 said for it, or they said nothing. Other repetitions alone don't count.
-2. **The plan, if its weight was changed after last time,** which means after the last set of that day.
+2. **The plan, if its weight, repetitions or seconds were changed after last time,** which means after the last set of that day. All its numbers are offered then; what the plan leaves open, such as the weight, comes from the same set last time.
 3. **The same set last time:** the first that counts today gets the numbers of the first that counted then, and so on. If there were fewer sets then, the last one of them.
 4. **The plan,** as it was when the workout started.
 5. **Nothing:** the user enters the numbers.
@@ -64,7 +64,7 @@ This guarantees two things, whatever is marked as a warm-up: the same workout ag
 
 - "Set 3" counts sets without warm-ups. The place in the database counts every set ever logged there, also removed ones, and is never used twice. The screen gives the place back when it logs: whoever comes second with the same place, button or notification, stores nothing and gets the set that is there. The screen then has to read again and show it.
 - After an exercise comes the next one with sets left, then those that were skipped, in the order of the plan. Every other order is possible; the app remembers which exercise is open.
-- An exercise that isn't in the plan is done after one set. "One more set" is always possible.
+- An exercise that isn't in the plan has no number of sets: it goes on, also after a rest, until the user taps "Next". Its first set is enough for the workout to be complete.
 
 ## Words for sets
 
@@ -76,7 +76,7 @@ This guarantees two things, whatever is marked as a warm-up: the same workout ag
 - With "Start the rest timer by itself" switched off, no rest starts with a set, and the workout has a button for it. The next set ends an old rest all the same.
 - After the very last set there is no rest. An exercise that isn't in the plan can always go on, so it keeps its rest.
 - What comes after the rest is the next set of the open exercise, or the first one of the next exercise. Page and notification say the same.
-- "Done, same again" on the notification logs exactly what the notification says, at the place it had then. If that set is there already, nothing is stored. "+ 30 s" only changes the rest it belongs to.
+- "Done, same again" on the notification logs exactly what the notification says, and only while that is still what comes next: same exercise, same set, same numbers, and the workout is not one left behind on another day. Otherwise nothing is stored, and the notification says so and asks to open the app; a tap on it does that. (Android does not let the button itself open the app.) "+ 30 s" only changes the rest it belongs to.
 - "+ 30 s" is added to what is left; after the end it starts again with 30 seconds. "− 30 s" goes down to zero.
 - If somebody turns the clock back to before its start, the rest is over instead of standing still. A clock turned forward ends it early.
 - A mistaken tap costs no rest: if the newest set is removed, the rest that ran before it runs on, also with its added seconds. If the set comes back, so does its own rest.
@@ -98,7 +98,15 @@ Which plan the first page offers ([`next_plan.dart`](../lib/domain/plans/next_pl
 - A plan without exercises is left out as long as there is another one.
 - Without a current folder: the newest plan, with the others of its folder below it (or those in no folder).
 
-A workout that was not finished comes before all that. One without any set does not: nothing would be lost, and starting another plan closes it.
+A workout that was not finished comes before all that. One without any set does not: nothing would be lost.
+
+## Starting while another workout is open
+
+- **An open workout without a set is dropped,** also one of the same plan. The new one has today's date and the plan as it is now.
+- **One with sets, of another plan or from another day,** is never continued without a word: the app names it, and the day, and asks "Go on with it" or "Finish it and start new". Leaving the question changes nothing.
+- One of the same plan from today simply goes on.
+- **Left behind:** if the app comes back to a workout that started on another day and in which nothing has happened for more than an hour, no set and no running rest, it shows the first page, where the same choice is. Training past midnight goes on undisturbed.
+- "Go on later" in "Finish now?" leaves a workout open and leads to the first page, for example to change a setting.
 
 ## How long a workout was
 

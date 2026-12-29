@@ -4,6 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
+import '../../app/services.dart';
 import '../../app/stored.dart';
 import '../../app/tabs_page.dart';
 import '../../app/theme.dart';
@@ -111,7 +112,11 @@ class PlansPage extends StatelessWidget {
           for (final folder in library.others)
             AppRow(
               title: folder.name,
-              sub: texts.commonPlans(library.plansIn(folder.id).length),
+              sub:
+                  library.plansIn(folder.id).isEmpty &&
+                      library.archivedFrom(folder.id) > 0
+                  ? texts.plansFolderArchived
+                  : texts.commonPlans(library.plansIn(folder.id).length),
               icon: AppIcons.folder,
               height: 68,
               onTap: () => openPlanPage<void>(context, FolderPage(folder.id)),
@@ -120,7 +125,10 @@ class PlansPage extends StatelessWidget {
           if (library.oldestYear case final year?)
             AppRow(
               title: texts.plansArchive,
-              sub: texts.plansOldPlansSince(library.archive.length, '$year'),
+              // "The oldest from" this year says nothing.
+              sub: year == DateTime.parse(context.services.now().day).year
+                  ? texts.plansOldPlans(library.archive.length)
+                  : texts.plansOldPlansSince(library.archive.length, '$year'),
               icon: AppIcons.archive,
               height: 68,
               last: true,
@@ -189,7 +197,12 @@ class _CurrentFolder extends StatelessWidget {
           ),
         ),
         if (plans.isEmpty)
-          Text(texts.plansNoneInFolder, style: context.text.bodyMuted),
+          Text(
+            library.archivedFrom(folder.id) > 0
+                ? texts.plansFolderArchived
+                : texts.plansNoneInFolder,
+            style: context.text.bodyMuted,
+          ),
         for (final (index, line) in plans.indexed)
           Padding(
             padding: EdgeInsets.only(top: index == 0 ? 0 : 4),

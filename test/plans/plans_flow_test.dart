@@ -277,4 +277,15 @@ void main() {
     expect(find.textContaining('They are still there.'), findsOneWidget);
     expect(find.text('You have no plans yet.'), findsNothing);
   });
+
+  testWidgets('a folder with only archived plans says so', (tester) async {
+    await start(tester);
+    final store = PlanStore(services.database);
+    for (final it in (await store.read()).plansIn('ppl')) {
+      await store.archivePlan(it.plan.id);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('All its plans are in the archive.'), findsWidgets);
+    expect(find.text('No plans in it yet'), findsNothing);
+  });
 }

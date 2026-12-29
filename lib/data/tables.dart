@@ -190,7 +190,12 @@ abstract final class PlanExercises {
   static const target = EffortField('weight_g', 'reps', 'duration_s');
   static const restSeconds = Field<int>('rest_s');
   static const weightInAllPlans = FlagField<bool>('weight_in_all_plans');
-  static const weightChanged = InstantField<DateTime?>('weight_changed_utc_ms');
+
+  /// The name in the file is older than what it holds: also a change of the
+  /// repetitions or seconds alone.
+  static const numbersChanged = InstantField<DateTime?>(
+    'weight_changed_utc_ms',
+  );
 
   static final table = RecordTable<PlanExercise>(
     'plan_exercise',
@@ -203,7 +208,7 @@ abstract final class PlanExercises {
       target: row.effort(target),
       restSeconds: row.value(restSeconds),
       weightInAllPlans: row.flag(weightInAllPlans),
-      weightChanged: row.instant(weightChanged),
+      numbersChanged: row.instant(numbersChanged),
     ),
     write: (it) => [
       id(it.id),
@@ -214,7 +219,7 @@ abstract final class PlanExercises {
       target(it.target),
       restSeconds(it.restSeconds),
       weightInAllPlans(it.weightInAllPlans),
-      weightChanged(it.weightChanged),
+      numbersChanged(it.numbersChanged),
     ],
   );
 }
@@ -287,7 +292,7 @@ final class PlannedField {
     ..._sets(value?.sets),
     ..._rest(value?.restSeconds),
     ..._target(value?.target ?? const Effort()),
-    ..._changed(value?.weightChanged),
+    ..._changed(value?.numbersChanged),
   };
 
   PlannedCopy? read(Row row) => switch (row.value(_sets)) {
@@ -296,7 +301,7 @@ final class PlannedField {
       sets: sets,
       target: row.effort(_target),
       restSeconds: row.value(_rest)!,
-      weightChanged: row.instant(_changed),
+      numbersChanged: row.instant(_changed),
     ),
   };
 }

@@ -94,7 +94,7 @@ ExerciseView _view(
             sets: sets,
             target: plan,
             restSeconds: 120,
-            weightChanged: planChanged,
+            numbersChanged: planChanged,
           ),
   );
   List<LoggedSet> stored(
@@ -321,7 +321,7 @@ void main() {
       );
     });
 
-    test('2: the plan, if its weight was changed after last time', () {
+    test('2: the plan, if its numbers were changed after last time', () {
       final after = _before.add(const Duration(days: 1));
       final changed = _effort('85x5');
       expectNext(
@@ -372,7 +372,7 @@ void main() {
         '80000 8',
         NumbersFrom.lastTime,
       );
-      // The weight was taken out of the plan.
+      // The weight was taken out of the plan: it only says the repetitions.
       expectNext(
         _view(
           [],
@@ -380,8 +380,8 @@ void main() {
           plan: const Effort(reps: 5),
           planChanged: after,
         ),
-        '80000 8',
-        NumbersFrom.lastTime,
+        '80000 5',
+        NumbersFrom.changedPlan,
       );
     });
 

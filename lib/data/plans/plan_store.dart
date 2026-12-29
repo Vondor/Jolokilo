@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
 import '../../domain/plans/plan_library.dart';
 import '../../domain/plans/starter_plans.dart';
@@ -18,9 +19,10 @@ typedef Undo = Future<void> Function();
 ///
 /// Make one where it is needed: `PlanStore(context.services.database)`.
 final class PlanStore {
-  const PlanStore(this._database);
+  const PlanStore(this._database, {this._now = Moment.now});
 
   final JolokiloDatabase _database;
+  final Moment Function() _now;
 
   Future<PlanLibrary> read() => _database.readTogether(
     (reader) async => PlanLibrary(
@@ -111,7 +113,7 @@ final class PlanStore {
       // Not if the user has put something else into it.
       final withFolder =
           made != null && inFolder.every((it) => ids.containsValue(it.id));
-      final now = DateTime.now();
+      final now = _now().utc;
       for (final id in ids.values) {
         await writer.change(Plans.table, id, [
           Plans.deletion(
@@ -181,7 +183,7 @@ final class PlanStore {
   /// archive stay there: they are "never gone".
   Future<Undo> binFolder(String id) => _database.write((writer) async {
     final wasCurrent = (await _current(writer))?.id == id;
-    final now = DateTime.now();
+    final now = _now().utc;
     await writer.change(Folders.table, id, [
       Folders.isCurrent(false),
       Folders.deletion(Deletion(now)),
@@ -213,7 +215,7 @@ final class PlanStore {
 
   Future<Undo> binPlan(String id) => _changePlan(
     id,
-    to: (_) => Plans.deletion(Deletion(DateTime.now())),
+    to: (_) => Plans.deletion(Deletion(_now().utc)),
     back: (old) => Plans.deletion(old.deletion),
   );
 
@@ -230,7 +232,7 @@ final class PlanStore {
 
   Future<Undo> archivePlan(String id) => _changePlan(
     id,
-    to: (_) => Plans.archived(DateTime.now()),
+    to: (_) => Plans.archived(_now().utc),
     back: (old) => Plans.archived(old.archived),
   );
 
@@ -285,7 +287,7 @@ final class PlanStore {
           name: name,
           position: plan.position + 1,
           timesPerWeek: plan.timesPerWeek,
-          created: DateTime.now(),
+          created: _now().utc,
         ),
       );
       for (final it in await writer.all(
@@ -303,7 +305,7 @@ final class PlanStore {
             target: it.target,
             restSeconds: it.restSeconds,
             weightInAllPlans: it.weightInAllPlans,
-            weightChanged: it.weightChanged,
+            numbersChanged: it.numbersChanged,
           ),
         );
       }
@@ -335,7 +337,7 @@ final class PlanStore {
 
   static void _ignore(Undo _) {}
 
-  static Future<void> _addPlan(
+  Future<void> _addPlan(
     Writer writer, {
     required String id,
     required String name,
@@ -347,7 +349,7 @@ final class PlanStore {
       folderId: folderId,
       name: name,
       position: await _endOfPlans(writer, folderId),
-      created: DateTime.now(),
+      created: _now().utc,
     ),
   );
 

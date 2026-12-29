@@ -70,6 +70,20 @@ RestNotice? restNoticeOf(
   );
 }
 
+extension OldNotice on RestNotice {
+  /// In place of this notice, whose "Done" was tapped when what it said was no
+  /// longer true. Without that button; a tap on the notice opens the app.
+  RestNotice notSaved(AppLocalizations texts) => RestNotice(
+    workoutId: workoutId,
+    setId: setId,
+    started: started,
+    ends: ends,
+    vibrates: vibrates,
+    language: language,
+    words: {...words, RestWord.overText: texts.restNothingSaved},
+  );
+}
+
 /// "+ 30 s" and "− 30 s", on the page and in the notification.
 const restStep = Duration(seconds: 30);
 

@@ -29,7 +29,7 @@ Widget plansNotRead(BuildContext context) => AppPage(
 );
 
 extension PlanStoreOfApp on BuildContext {
-  PlanStore get plans => PlanStore(services.database);
+  PlanStore get plans => PlanStore(services.database, now: services.now);
 }
 
 /// Opens a page that no other part of the app needs, so it is not in

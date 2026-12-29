@@ -72,7 +72,7 @@ What the values mean in detail is in [`DATA_FORMAT.md`](DATA_FORMAT.md); the nam
 
 ### `plan_exercises`
 
-What a plan asks for: `id`, `plan_id`, `exercise_id`, `position`, `sets`, `weight_g`, `reps` or `duration_s`, `rest_s`, `weight_in_all_plans`, `weight_changed_at`.
+What a plan asks for: `id`, `plan_id`, `exercise_id`, `position`, `sets`, `weight_g`, `reps` or `duration_s`, `rest_s`, `weight_in_all_plans`, `weight_changed_at` (the last change of weight, repetitions or seconds).
 
 ### `workouts`
 

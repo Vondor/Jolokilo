@@ -79,7 +79,7 @@ Future<void> fillPlans(Writer writer, {bool longNames = false}) async {
           target: Effort(weightGrams: 2500 * (index + 1), reps: 8 + index),
           restSeconds: 60 + index,
           weightInAllPlans: index.isOdd,
-          weightChanged: index == 0 ? noonOn('2026-12-01') : null,
+          numbersChanged: index == 0 ? noonOn('2026-12-01') : null,
         ),
       );
     }

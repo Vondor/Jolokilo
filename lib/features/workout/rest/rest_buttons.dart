@@ -12,6 +12,7 @@ import '../../../data/database_opener.dart';
 import '../../../data/workouts/workout_service.dart';
 import '../../../domain/model/choices.dart';
 import '../../../domain/model/moment.dart';
+import '../../../domain/workout/effort_rules.dart';
 import '../../../domain/workout/times.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../platform/rest/rest_notice.dart';
@@ -48,9 +49,11 @@ Future<void> restButtons() async {
 /// "Done, same again" stores the set of [notice] and "+ 30 s" adds time. Then
 /// shows the rest that runs now, or nothing.
 ///
-/// Whatever happened since the notification came stays as it is: a set that
-/// was already stored is not stored again, a finished workout stays finished,
-/// and only the rest that was shown gets longer.
+/// Whatever happened since the notification came stays as it is: a finished
+/// workout stays finished, and only the rest that was shown gets longer. "Done"
+/// stores exactly the set in the text, and only if that one still comes next.
+/// If not, nothing is stored and the notification says to open the app; Android
+/// does not let a button open it by itself afterwards.
 Future<void> pressRestButton(
   String kind,
   RestNotice notice, {
@@ -58,27 +61,34 @@ Future<void> pressRestButton(
   required RestSignal signal,
   Moment Function() now = Moment.now,
 }) async {
-  final view = await WorkoutService.beside(opener, (workouts) async {
+  final (view, isSaved) = await WorkoutService.beside(opener, (workouts) async {
+    var isSaved = true;
     if (kind == 'done') {
       final done = notice.done!;
-      await workouts.log(
+      final outcome = await workouts.log(
         done.workoutExerciseId,
         place: done.place,
         entry: SetEntry(done.effort),
         from: LoggedFrom.notification,
+        onlyIfNext: true,
       );
+      isSaved = switch (outcome) {
+        SetStored() => true,
+        // The same set from a second tap, or from the app at the same time.
+        SetWasThere(:final stored) =>
+          stored.deletion == null && stored.done.isSameAs(done.effort),
+        WorkoutIsOver() || NotNextAnyMore() => false,
+      };
     } else if ((await workouts.running())?.rest?.setId == notice.setId) {
       await workouts.changeRest(notice.workoutId, restStep);
     }
-    return workouts.running();
+    return (await workouts.running(), isSaved);
   }, now: now);
+  final texts = lookupAppLocalizations(Locale(notice.language));
+  if (!isSaved) return signal.show(notice.notSaved(texts));
   final next = view == null
       ? null
-      : restNoticeOf(
-          view,
-          lookupAppLocalizations(Locale(notice.language)),
-          vibrates: notice.vibrates,
-        );
+      : restNoticeOf(view, texts, vibrates: notice.vibrates);
   if (next == null || view!.rest!.isOver(now().utc)) {
     await signal.clear();
   } else {

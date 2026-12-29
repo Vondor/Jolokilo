@@ -9,13 +9,16 @@ library;
 import 'dart:math';
 
 import '../model/choices.dart';
+import '../model/moment.dart';
 import '../model/records.dart';
 import 'duration.dart';
 import 'effort_rules.dart';
 import 'pairs.dart';
+import 'times.dart';
 import 'warmups.dart';
 
-/// The newest earlier workout with the same exercise, whichever plan it had.
+/// The newest earlier workout of the same plan with this exercise; if there is
+/// none, that of any other plan.
 final class LastTime {
   LastTime(this.workout, this.exercise, this.allSets)
     : sets = [...allSets.where((it) => !it.countsAsWarmup)],
@@ -37,7 +40,7 @@ enum NumbersFrom {
   /// The set before, because the user chose another weight today.
   today,
 
-  /// The plan, because its weight was changed after last time.
+  /// The plan, because its numbers were changed after last time.
   changedPlan,
   lastTime,
   plan,
@@ -230,12 +233,29 @@ final class WorkoutView {
       minutesBetween(workout.started.utc, workout.ended?.utc ?? now);
 
   /// The exercise whose set comes after a rest: the open one, or if that is
-  /// done the next one. One that isn't in the plan can always go on. Null if
-  /// there is nothing to rest for.
+  /// done the next one. One that isn't in the plan goes on until the user moves
+  /// on: nobody else knows how many sets it gets. Null if there is nothing to
+  /// rest for.
   ExerciseView? get upNext {
     final open = this.open;
-    if (open == null || !open.isDone) return open;
-    return after(open) ?? (open.setsPlanned == null ? open : null);
+    return open == null || !open.isDone || open.setsPlanned == null
+        ? open
+        : after(open);
+  }
+
+  /// Whether this unfinished workout is one the user forgot: started on another
+  /// day, and nothing has happened in it for a while. Nobody means to go on
+  /// with it without a word. Training past midnight is no such thing.
+  bool isLeftBehind(Moment now) {
+    final last = [
+      workout.started.utc,
+      for (final it in exercises)
+        for (final SetView(:set) in it.sets) set.logged.utc,
+      ?rest?.ends,
+    ].reduce((a, b) => b.isAfter(a) ? b : a);
+    return workout.ended == null &&
+        workout.started.day != now.day &&
+        now.utc.difference(last) > leftBehindAfter;
   }
 
   /// What "Next: ..." offers after [current]: the next exercise with sets
@@ -289,12 +309,11 @@ final class _Proposal {
         : without(today: today.length);
   }
 
-  /// The target of the plan, if its weight was changed after last time.
+  /// The target of the plan, if it was changed after last time.
   Effort? get changedPlan {
     final target = planned?.target.onlyFor(kind);
-    final changed = planned?.weightChanged;
-    return target?.weightGrams != null &&
-            changed != null &&
+    final changed = planned?.numbersChanged;
+    return changed != null &&
             lastTime != null &&
             changed.isAfter(lastTime!.sets.last.logged.utc)
         ? target
@@ -319,11 +338,19 @@ final class _Proposal {
           ? (const Effort(), NumbersFrom.user)
           : (target, NumbersFrom.plan);
     }
-    if (changedPlan case final target?) {
-      return (target, NumbersFrom.changedPlan);
-    }
     // More sets than last time: go on like its last one.
-    final same = before[min(today, before.length - 1)];
-    return (same.done, NumbersFrom.lastTime);
+    final same = before[min(today, before.length - 1)].done;
+    if (changedPlan case final target?) {
+      // A plan without a weight says nothing about it.
+      return (
+        Effort(
+          weightGrams: target.weightGrams ?? same.weightGrams,
+          reps: target.reps ?? same.reps,
+          seconds: target.seconds ?? same.seconds,
+        ),
+        NumbersFrom.changedPlan,
+      );
+    }
+    return (same, NumbersFrom.lastTime);
   }
 }

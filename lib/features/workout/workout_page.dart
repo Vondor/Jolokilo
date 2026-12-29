@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/routes.dart';
 import '../../app/services.dart';
 import '../../app/stored.dart';
+import '../../app/tabs_page.dart';
 import '../../app/theme.dart';
 import '../../data/workouts/workout_service.dart';
 import '../../domain/model/records.dart';
@@ -45,6 +46,9 @@ class WorkoutPage extends StatefulWidget {
   State<WorkoutPage> createState() => _WorkoutPageState();
 }
 
+/// What the user wants with an unfinished workout; null is to keep training.
+enum _End { finish, later }
+
 class _WorkoutPageState extends State<WorkoutPage> {
   late final AppServices _services = context.services;
   late final StreamSubscription<void> _changes;
@@ -70,7 +74,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
     super.initState();
     _changes = _services.database.changes.listen((_) => unawaited(_read()));
     // The notification may have saved a set meanwhile.
-    _phone = AppLifecycleListener(onResume: () => unawaited(_read()));
+    _phone = AppLifecycleListener(onResume: () => unawaited(_comeBack()));
   }
 
   @override
@@ -87,6 +91,20 @@ class _WorkoutPageState extends State<WorkoutPage> {
     _phone.dispose();
     _entry?.dispose();
     super.dispose();
+  }
+
+  /// Android can keep this page for days. A workout of another day is not gone
+  /// on with here: the first page says which it is and offers both ways.
+  Future<void> _comeBack() async {
+    await _read();
+    if (!mounted || _left) return;
+    if (_view?.isLeftBehind(_services.now()) ?? false) _goHome();
+  }
+
+  /// Leaves the workout open. The first page offers to go on with it.
+  void _goHome() {
+    _left = true;
+    TabsPage.show(context, 0);
   }
 
   Future<void> _read() async {
@@ -149,9 +167,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
     }
   }
 
-  /// Whether the buttons are for one more set, not for what comes after it.
+  /// Whether the buttons are for one more set, not for what comes after it. An
+  /// exercise that isn't in the plan goes on until the user moves on.
   bool _showsNext(ExerciseView open) =>
-      !open.isDone || _oneMoreFor == open.exercise.id;
+      !open.isDone ||
+      open.setsPlanned == null ||
+      _oneMoreFor == open.exercise.id;
 
   /// Does one thing at a time. What is tapped meanwhile is dropped.
   Future<void> _do(Future<void> Function() action) async {
@@ -197,6 +218,8 @@ class _WorkoutPageState extends State<WorkoutPage> {
         );
       case WorkoutIsOver():
         showNotice(context, texts.workoutIsOver);
+      case NotNextAnyMore():
+        showNotice(context, texts.workoutChanged);
     }
   }
 
@@ -208,9 +231,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
 
   /// The cross and the phone's own back button.
   Future<void> _end(WorkoutView view) async {
-    if (!view.isEmpty && (!view.isDone || _showsNext(view.open!))) {
+    if (!view.isEmpty &&
+        (!view.isDone || _oneMoreFor == view.open!.exercise.id)) {
       final texts = AppLocalizations.of(context);
-      final yes = await showAppSheet<bool>(
+      final end = await showAppSheet<_End>(
         context,
         title: texts.workoutFinishNow,
         children: (context) => [
@@ -222,15 +246,20 @@ class _WorkoutPageState extends State<WorkoutPage> {
           ),
           AppButton.primary(
             texts.workoutFinish,
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(context, _End.finish),
           ),
           AppButton.secondary(
             texts.workoutKeepTraining,
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(context),
+          ),
+          AppButton.quiet(
+            texts.workoutLater,
+            onPressed: () => Navigator.pop(context, _End.later),
           ),
         ],
       );
-      if (yes != true) return;
+      if (!mounted || _left || end == null) return;
+      if (end == _End.later) return _goHome();
     }
     await _finish();
   }
@@ -418,16 +447,16 @@ class _WorkoutPageState extends State<WorkoutPage> {
           onPressed: () => _do(action),
         );
 
+    final after = view.after(open);
+    final (goOn, moveOn) = after == null
+        ? (texts.workoutFinish, _finish)
+        : (
+            texts.workoutNext(after.exercise.exerciseName),
+            () => _goTo(after.exercise.id),
+          );
     if (!showsNext) {
-      final next = view.after(open);
       return [
-        if (next == null)
-          main(texts.workoutFinish, _finish)
-        else
-          main(
-            texts.workoutNext(next.exercise.exerciseName),
-            () => _goTo(next.exercise.id),
-          ),
+        main(goOn, moveOn),
         AppButton.secondary(
           texts.workoutOneMoreSet,
           onPressed: () => _do(() async {
@@ -458,6 +487,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
         },
       ];
     }
+    final canMoveOn = open.setsPlanned == null && open.isDone;
     final next = open.next;
     final numbers = texts.effortUnbroken(next.numbers);
     return [
@@ -472,6 +502,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
         onPressed: () =>
             _do(() async => _logged(await enterSet(context, open))),
       ),
+      if (canMoveOn) AppButton.quiet(goOn, onPressed: () => _do(moveOn)),
     ];
   }
 }

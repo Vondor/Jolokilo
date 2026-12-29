@@ -96,7 +96,12 @@ class _FolderPageState extends State<FolderPage> {
       ],
       children: [
         if (plans.isEmpty)
-          Text(texts.plansNoneInFolder, style: context.text.bodyMuted),
+          Text(
+            library.archivedFrom(id) > 0
+                ? texts.plansFolderArchived
+                : texts.plansNoneInFolder,
+            style: context.text.bodyMuted,
+          ),
         for (final (index, line) in plans.indexed)
           PlanRow(line, icon: AppIcons.train, last: index == plans.length - 1),
       ],
