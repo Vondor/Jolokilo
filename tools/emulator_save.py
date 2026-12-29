@@ -9,16 +9,13 @@ no room left. Every time it looks at the file, or that there is none. Runs after
 DatabaseCheck, which has made adb root.
 """
 
-import base64
 import json
 import re
 import sqlite3
-import struct
 import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ElementTree
-import zlib
 
 DOWNLOADS = "/data/media/0/Download"
 # The button of Android's window.
@@ -93,6 +90,7 @@ class SaveCheck:
         """The button does nothing while the window is still moving. `then` is
         the answer to Android's question whether to replace a file."""
         for _ in range(5):
+            self.close_keyboard()
             self.tap(SAVE)
             time.sleep(4)
             if then:
@@ -105,32 +103,17 @@ class SaveCheck:
             if not any(re.search(SAVE, words) for words, _, _ in nodes):
                 return
         self.picture("failed")
-        print("\n".join(f"{middle} {is_on} {words}" for words, middle, is_on in self.nodes()))
-        print(self.shell("dumpsys input_method | grep -E 'mInputShown|mShowRequested'; true"))
-        print(self.shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|InputMethod'; true"))
-        print(self.small_picture())
+        print("\n".join(words for words, _, _ in self.nodes() if words))
         print(self.shell("ls -ld /sdcard/ /sdcard/Download 2>&1; df -k /sdcard/ 2>&1; true"))
         print("\n".join(self.shell("logcat -d *:W").splitlines()[-60:]))
         sys.exit("FAILED  Android's window does not save")
 
-    def small_picture(self):
-        """The screen in grey, a quarter as wide, as text for the log."""
-        raw = self.adb("exec-out", "screencap", text=False)
-        width, height = struct.unpack("<II", raw[:8])
-        pixels = raw[len(raw) - width * height * 4 :]
-        rows = b"".join(
-            b"\0" + pixels[y * width * 4 : (y + 1) * width * 4][1::16] for y in range(0, height, 4)
-        )
-        columns = len(range(1, width * 4, 16))
-
-        def part(kind, content):
-            body = kind + content
-            return struct.pack(">I", len(content)) + body + struct.pack(">I", zlib.crc32(body))
-
-        head = struct.pack(">IIBBBBB", columns, len(range(0, height, 4)), 8, 0, 0, 0, 0)
-        png = b"\x89PNG\r\n\x1a\n" + part(b"IHDR", head)
-        png += part(b"IDAT", zlib.compress(rows, 9)) + part(b"IEND", b"")
-        return f"PICTURE {base64.b64encode(png).decode()}"
+    def close_keyboard(self):
+        """On Android 7 it sometimes opens by itself and lies over the button,
+        which is still listed as if it could be tapped."""
+        if "mInputShown=true" in self.shell("dumpsys input_method"):
+            self.shell("input keyevent KEYCODE_BACK")
+            time.sleep(1)
 
     def picture(self, name):
         file = self.pictures.with_name(f"{self.pictures.name}-save-{name}.png")
