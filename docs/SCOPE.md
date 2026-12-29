@@ -9,7 +9,7 @@ This is the draft product description. It waits for the maintainer's approval; p
 - Any number of plans, sorted into folders. Old plans go into an archive and can come back years later.
 - A higher weight in one plan can go into all plans. The user switches this on or off.
 - Every plan shows which muscles it trains and how often, on a body picture (counting: Q-007).
-- Deleting is kept apart from harmless actions and can be undone.
+- Deleting is kept apart from harmless actions. Deleted things go to a bin, which empties itself after 4 weeks (D-017).
 
 ## Muscle balance
 
@@ -37,7 +37,8 @@ People differ, so the app compares users with themselves, not with an average. I
 
 - A workout shows one exercise at a time (D-015). Last time's values are filled in, one tap logs the same again, and the rest timer then starts by itself.
 - It shows the exercise, its picture, the sets and, next to each, last time's weight and repetitions, all clearly labelled.
-- A rest timer runs between sets. A smartwatch shows the timer and the current set. Watches with an open source library are supported (D-011).
+- A rest timer runs between sets. A phone notification shows the current set and says when the rest is over; a watch that repeats phone notifications shows it too (D-020). Real watch apps with a countdown come later, first where an open source library exists (D-011).
+- Every set is saved at once. Past workouts stay as they were when a plan changes.
 - Weights and machines are logged as kilos and repetitions, bodyweight exercises as repetitions or seconds. Cardio is one simple entry with time and distance. More for cardio may come later in this same app ([#2](https://github.com/Vondor/Jolokilo/issues/2)).
 
 ## Exercises and pictures
@@ -56,15 +57,20 @@ People differ, so the app compares users with themselves, not with an average. I
 
 ## The user's own AI
 
-- Any AI that speaks MCP can connect, including one running on the user's own computer.
+- **One button:** "Ask an AI about my training" offers ready questions and hands question and data to the AI app the user already has.
+- **Paste the answer:** if the AI suggests plan changes, the user copies the answer and taps "Paste AI answer". The app shows each change with yes or no.
+- **For experts:** an AI program on the user's own computer that speaks MCP can connect over the home network while the user has it switched on.
 - It can say where the user trains too much or too little, what works, where they are stuck, and what might strain them. These are hints, not medical advice.
 - It can suggest changes to plans. Nothing changes until the user confirms.
 - Three yes/no switches, all off at first: see and change my plans, see my workouts, see my body data.
-- AI services that connect from the internet can't reach a phone directly. They need a small optional helper program on the user's own server or computer. The app works fully without it.
+- The project runs no server for this. AI features stay hidden until the user turns AI on.
 
 ## Backup and the calorie app
 
-- Backup to Google Drive or Nextcloud, off until the user turns it on.
+- Backup to Google Drive, Nextcloud or a folder on the phone, off until the user turns it on (D-018). It runs after each workout and keeps the last 10.
+- The files lie in a visible folder of their own; the app has no access to other files. A password is optional; if it is lost, nobody can open the backup.
+- The app says so when no backup has worked for a week. Restoring asks before it replaces anything. It is a backup, not a sync between phones.
+- Everything can be exported to a file other programs can read.
 - Data exchange with a planned separate calorie app. What is shared is decided together with that app.
 
 ## What it does not do
