@@ -44,7 +44,7 @@ The steps and criteria of M2 and the later milestones M3 to M9 are in [`BUILD_PL
 
 - M2.8 Make, show and change a plan; starter plans. Status: open. PR: -
 
-- M2.9 Workout rules without screens ([`WORKOUT_RULES.md`](WORKOUT_RULES.md)). Status: in review. PR: -
+- M2.9 Workout rules without screens ([`WORKOUT_RULES.md`](WORKOUT_RULES.md)). Status: in review. PR: #32
 
 - M2.10 Workout screens. Status: open. PR: -
 
