@@ -220,7 +220,7 @@ class RestCheck:
         if not self.is_covered():
             self.fail("there is no lock screen")
         for where in ["on the lock screen", "in the list above the lock screen"]:
-            for _ in range(4):
+            for attempt in range(4):
                 nodes = self.ui.nodes()
                 for words, middle, is_on in nodes:
                     if is_on and re.search(pattern, words):
@@ -228,7 +228,10 @@ class RestCheck:
                         return middle
                 expand = [middle for words, middle, _ in nodes if words.startswith("Expand")]
                 if expand:
-                    self.shell("input tap {} {}".format(*expand[0]))
+                    # On the lock screen of Android 7 only pulling opens it.
+                    x, y = expand[0]
+                    pull = f"input swipe {x} {y} {x} {y + 700} 400"
+                    self.shell(pull if attempt % 2 else f"input tap {x} {y}")
                 time.sleep(2)
             print(f"{where} without the button: {[words for words, _, _ in nodes if words]}")
             self.shell("cmd statusbar expand-notifications || service call statusbar 1")
