@@ -30,7 +30,23 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | D-021 | Decided | **Yardstick for every screen:** a gym-goer with no interest in technology understands it within seconds. What fails is simplified or moves to "For experts". Decided by Vondor (2026-12-29). | |
 | D-022 | Decided | **Full scope and building order:** everything in [`SCOPE.md`](SCOPE.md) is built, in this order: training, backup and bin, muscles, progress, AI button, first release; then the AI connection for experts, the watch apps and the link to the calorie app. Decided by Vondor (2026-12-29). | [`ROADMAP.md`](ROADMAP.md) |
 | D-023 | Decided | **Dark mode:** every screen has a light and a dark version from the first step on, not only the four drawn examples. Decided by Vondor (2026-12-29). | [`BUILD_PLAN.md`](BUILD_PLAN.md) |
-| D-024 | Reserved | spare number | |
+| D-024 | Reserved | for M2.1 | |
+| D-025 | Reserved | for M2.2 | |
+| D-026 | Reserved | for M2.3 | |
+| D-027 | Reserved | for M2.4 | |
+| D-028 | Reserved | for M2.5 | |
+| D-029 | Reserved | for M2.6 | |
+| D-030 | Reserved | for M2.7 | |
+| D-031 | Reserved | for M2.8 | |
+| D-032 | Reserved | for M2.9 | |
+| D-033 | Reserved | for M2.10 | |
+| D-034 | Reserved | for M2.11 | |
+| D-035 | Reserved | for M2.12 | |
+| D-036 | Reserved | for M2.13 | |
+| D-037 | Reserved | for M2.14 | |
+| D-038 | Reserved | spare, for fixes | |
+| D-039 | Reserved | spare, for fixes | |
+| D-040 | Reserved | spare, for fixes | |
 
 # Open questions
 
@@ -48,4 +64,10 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | Q-010 | Claude | Add a permission for Apple's App Store to the licence? | R: yes, before the first outside contribution. Apple's store terms are [seen as incompatible with the GPL](https://signal.org/blog/license-update/); with an added permission the app may be shipped there, and later every contributor would have to agree | Answered by D-012: yes |
 | Q-011 | Claude | Are the database's muscle entries used as they are? | R: no; about 30 basic movements are judged by the maintainer and checked against studies, variations take over their values marked "guess", the rest stays marked "not checked yet" ([`RESEARCH.md`](RESEARCH.md)) | |
 | Q-012 | Claude | How sure is a sports claim? | R: the labels solid, likely and guess in [`RESEARCH.md`](RESEARCH.md); only solid and likely claims lead to a hint in the app | |
-| Q-013 | Reserved | spare number | | |
+| Q-013 | Claude | What is the app's id (application id) on Android? It cannot be changed after the first store release | R: `io.github.vondor.jolokilo`, because it belongs to the GitHub account and needs no domain; or one built from a domain the maintainer owns. It is set in one place, `android/app/build.gradle.kts`, and used from M2.1 on until this is answered | |
+| Q-014 | Reserved | spare number | | |
+| Q-015 | Reserved | spare number | | |
+| Q-016 | Reserved | spare number | | |
+| Q-017 | Reserved | spare number | | |
+| Q-018 | Reserved | spare number | | |
+| Q-019 | Reserved | spare number | | |

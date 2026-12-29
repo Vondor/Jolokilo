@@ -4,14 +4,15 @@
 |---|---|---|---|
 | M0 | Project setup: rules, docs, CI, repository settings | Alpha | in progress |
 | M1 | Product description approved, open questions answered, two sample pictures | Alpha | in progress |
+| M2 | Train: plan, train, log and rest with the app in the gym; save everything as a file | Alpha | in progress |
 
-The milestones M2 to M9 for building the app, with their steps and criteria, are in [`BUILD_PLAN.md`](BUILD_PLAN.md). M2 (Train) is next.
+The steps and criteria of M2 and the later milestones M3 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
 ## M0: project setup
 
 - M0.1 Rules and docs filled from the template (`AGENTS.md`, `docs/`). Status: done. PR: #1
 
-- M0.2 CI runs the product's formatter, linter and tests; the first source file also brings `LICENSES/GPL-3.0-or-later.txt` (REUSE rejects an unused licence text). Status: waits for Q-003. PR: -
+- M0.2 CI runs the product's formatter, linter and tests; the first source file also brings `LICENSES/GPL-3.0-or-later.txt` (REUSE rejects an unused licence text). Status: done with M2.1. PR: #27
 
 - M0.3 Repository settings, labels and the `Protect main` ruleset applied (maintainer). Status: open. PR: -
 
@@ -24,5 +25,35 @@ The milestones M2 to M9 for building the app, with their steps and criteria, are
 - M1.3 Pictures of two sample exercises (bench press and squat) in the pictogram style. Status: drawn, waits for approval. PR: -
 
 - M1.4 Prototype pictures of every screen, showing all features, approved by the maintainer before any code (D-013). Status: done, 56 pictures approved on 2026-12-29; details may still change. PR: #11
+
+## M2: train
+
+- M2.1 App skeleton, CI, first test on an emulator. Status: in review. PR: #27
+
+- M2.2 Database, migrations, copy before each one. Status: open. PR: -
+
+- M2.3 Theme, shared parts, four tabs, languages, settings page. Status: open. PR: -
+
+- M2.4 Body picture and movement pictures as reusable parts. Status: open. PR: -
+
+- M2.5 Exercise list as data, with muscles and three languages. Status: open. PR: -
+
+- M2.6 Pick, add and explain exercises. Status: open. PR: -
+
+- M2.7 Folders, plan list, archive, plan menu. Status: open. PR: -
+
+- M2.8 Make, show and change a plan; starter plans. Status: open. PR: -
+
+- M2.9 Workout rules without screens. Status: open. PR: -
+
+- M2.10 Workout screens. Status: open. PR: -
+
+- M2.11 Rest timer and notification. Status: open. PR: -
+
+- M2.12 First start, home, cardio, past workouts. Status: open. PR: -
+
+- M2.13 Save everything as a file. Status: open. PR: -
+
+- M2.14 Test build for a phone, tester round 1. Status: open. PR: -
 
 <!-- One line per step with a blank line between items, so parallel steps setting their own status never touch neighbouring lines. -->

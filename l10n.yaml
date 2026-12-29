@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Jolokilo contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Texts live in lib/l10n/*.arb. `flutter pub get` writes the Dart code for them
+# to lib/l10n/generated/, which is not committed.
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-dir: lib/l10n/generated
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false
+# A phone in any other language gets English.
+preferred-supported-locales: [en]

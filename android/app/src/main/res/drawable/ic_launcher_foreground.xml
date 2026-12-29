@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Jolokilo contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- Stand-in icon, a plain barbell drawn for this project. The real one comes
+     with M7.3. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#B5E655"
+        android:pathData="M26,51h56v6h-56z M36,38h7v32h-7z M65,38h7v32h-7z M29,44h5v20h-5z M74,44h5v20h-5z" />
+</vector>

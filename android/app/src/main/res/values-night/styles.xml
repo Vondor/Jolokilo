@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Jolokilo contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Started from the template of `flutter create` (The Flutter Authors, BSD-3-Clause).
+-->
+<resources>
+    <!-- What Android shows while the app opens. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <!-- Behind Flutter once the app runs. -->
+    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
