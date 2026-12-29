@@ -528,14 +528,25 @@ void main() {
     expect(text('Squat'), findsOneWidget);
     await tap(tester, 'Same again: 100 kg × 8');
     await startApp(tester, services: services);
-    await begin(tester, 'push');
-    expect(text('Squat'), findsOneWidget);
+    // Two quick taps ask once.
+    final tabs = tester.element(find.byType(TabsPage));
+    startWorkout(tabs, 'push').ignore();
+    startWorkout(tabs, 'push').ignore();
+    await tester.pumpAndSettle();
+    expect(text('You are still in a workout'), findsOneWidget);
     expect(
       text(
         '“Legs” isn’t finished yet. Finish it first, then start the new one.',
       ),
       findsOneWidget,
     );
+    await tap(tester, 'Cancel');
+    expect(find.byType(WorkoutPage), findsNothing);
+    expect((await running()).workout.planName, 'Legs');
+    await begin(tester, 'push');
+    await tap(tester, 'Go to that workout');
+    expect(text('Squat'), findsOneWidget);
+    expect((await running()).workout.planName, 'Legs');
     await tap(tester, find.byTooltip('End workout'));
     await tap(tester, 'Finish workout');
     await tap(tester, 'Done');

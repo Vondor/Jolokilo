@@ -5,8 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/routes.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/plans/plan_store.dart';
+import 'package:jolokilo/data/tables.dart';
+import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/domain/plans/plan_library.dart';
+import 'package:jolokilo/features/plans/change_plan_page.dart';
+import 'package:jolokilo/features/plans/plan_exercise_page.dart';
 import 'package:jolokilo/features/plans/plans_page.dart';
+import 'package:jolokilo/widgets/app_row.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -50,6 +55,15 @@ void main() {
     await wait(tester);
   }
 
+  /// Until the slow steps are over, also those that read the pages again.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    slow.pause = const Duration(milliseconds: 10);
+    await wait(tester);
+  }
+
   /// Taps, and goes back before anything is stored.
   Future<void> tapAndLeave(WidgetTester tester, String text) async {
     await tester.ensureVisible(find.text(text).last);
@@ -58,10 +72,7 @@ void main() {
     await tester.tap(find.text(text).last);
     await tester.pump();
     await tester.tap(find.byTooltip('Back').last);
-    for (var i = 0; i < 40; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    slow.pause = const Duration(milliseconds: 10);
+    await settle(tester);
   }
 
   Future<PlanLibrary> library() async {
@@ -133,5 +144,64 @@ void main() {
     expect(find.text('“My first plan” is back in “Holiday”'), findsOneWidget);
     await tap(tester, 'Undo');
     expect(await plansIn('holiday'), ['Hotel room']);
+  });
+
+  testWidgets('starter plans, then back: only one page closes', (tester) async {
+    await start(tester);
+    await tapIcon(tester, 'New plan or folder');
+    await tap(tester, 'New plan');
+    await tapAndLeave(tester, 'Full body');
+    expect(find.byType(PlansPage), findsOneWidget);
+    expect(find.text('You’re now training “Full body”'), findsOneWidget);
+    expect((await library()).current!.name, 'Full body');
+    await tap(tester, 'Undo');
+    expect((await library()).current!.id, 'ppl');
+  });
+
+  Future<List<PlanExercise>> push() async {
+    slow.pause = Duration.zero;
+    return services.database.read.all(
+      PlanExercises.table,
+      where: [PlanExercises.planId('push')],
+      orderBy: 'position',
+    );
+  }
+
+  Future<void> openFirst(WidgetTester tester) async {
+    await start(tester);
+    await tap(tester, 'Push');
+    await tap(tester, 'Change plan');
+    await tester.tap(find.byType(AppRow).hitTestable().first);
+    await wait(tester);
+    expect(find.byType(PlanExercisePage), findsOneWidget);
+  }
+
+  testWidgets('an exercise out of a plan, then back', (tester) async {
+    await openFirst(tester);
+    slow.pause = const Duration(milliseconds: 200);
+    await tester.tap(find.byTooltip('Remove from plan'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Back').last);
+    await settle(tester);
+    expect(find.byType(ChangePlanPage), findsOneWidget);
+    expect(await push(), hasLength(4));
+    await tap(tester, 'Undo');
+    expect(await push(), hasLength(5));
+  });
+
+  testWidgets('other numbers, then back twice', (tester) async {
+    await openFirst(tester);
+    await tester.tap(find.bySemanticsLabel('Sets: more'));
+    await wait(tester);
+    slow.pause = const Duration(milliseconds: 200);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip('Back').last);
+      await tester.pump();
+    }
+    await settle(tester);
+    expect(find.byType(ChangePlanPage), findsOneWidget);
+    expect((await push()).first.sets, 5);
+    await tap(tester, 'Undo');
+    expect((await push()).first.sets, 4);
   });
 }

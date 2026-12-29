@@ -7,16 +7,18 @@ import '../../app/routes.dart';
 import '../../app/services.dart';
 import '../../app/stored.dart';
 import '../../data/workouts/workout_service.dart';
+import '../../domain/model/records.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_messages.dart';
 
-/// "Start workout": starts this plan and opens the workout. If another one is
-/// not finished, that one is opened instead and a message says why. The
-/// future ends when the user is back.
+/// "Start workout": starts this plan and opens the workout. If one with another
+/// plan is not finished, it asks whether to go on with that one. The future
+/// ends when the user is back.
 Future<void> startWorkout(BuildContext context, String planId) async {
   final services = context.services;
   final texts = AppLocalizations.of(context);
-  String? message;
+  // The unfinished workout with another plan, if there is one.
+  Workout? other;
   String workoutId;
   try {
     final list = await services.exerciseList;
@@ -35,7 +37,7 @@ Future<void> startWorkout(BuildContext context, String planId) async {
           await services.workouts.finish(running.workout.id);
           outcome = await start();
         } else {
-          message = texts.workoutStillRunning(running.workout.planName ?? '');
+          other = running.workout;
         }
       }
     }
@@ -54,7 +56,17 @@ Future<void> startWorkout(BuildContext context, String planId) async {
   }
   // A second quick tap must not open the workout twice.
   if (!context.mounted || ModalRoute.isCurrentOf(context) == false) return;
-  final closed = AppRoute.workout.open<void>(context, argument: workoutId);
-  if (message != null) showNotice(context, message);
-  await closed;
+  if (other != null) {
+    final goOn = await askFirst(
+      context,
+      title: texts.plansStillTraining,
+      text: switch (other.planName) {
+        final plan? => texts.workoutStillRunning(plan),
+        null => texts.plansStillTrainingText,
+      },
+      yes: texts.plansGoOn,
+    );
+    if (!goOn || !context.mounted) return;
+  }
+  await AppRoute.workout.open<void>(context, argument: workoutId);
 }

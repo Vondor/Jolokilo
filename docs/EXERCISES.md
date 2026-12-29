@@ -95,7 +95,7 @@ Only the squat is checked; it also uses the back thighs lightly.
 
 Not filled in by us, because that needs sources (M4.4). A plan made of these movements will show gaps that may not be real:
 
-- **Side abs:** no basic movement trains them, not even the plank, so a starter plan may use one other exercise for them (M2.8). The source has a single belly area. 22 other exercises get them by their name, for example Oblique Crunches and Side Bridge.
+- **Side abs:** no basic movement trains them, not even the plank, so the starter plans use one other exercise for them, the Russian twist (M2.8). The source has a single belly area. 22 other exercises get them by their name, for example Oblique Crunches and Side Bridge.
 - **Inner thighs:** of the basic movements only the squat, where we checked. The source names them for neither leg press, lunge nor deadlift. Thigh Adductor and Cable Hip Adduction train them.
 - **Side shoulders:** only side raise and upright row, and only by our rule. The overhead press gets the front alone.
 - **Forearms:** missing for hammer curl, rows and pull-ups, though the source has them for the biceps curl.
