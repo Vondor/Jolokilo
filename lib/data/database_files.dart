@@ -1,0 +1,191 @@
+// SPDX-FileCopyrightText: 2026 Jolokilo contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import 'dart:io';
+import 'dart:typed_data';
+
+/// The database file, the copies made before updates, and putting one back.
+///
+/// Every step can be cut off by the phone going off. A finished copy gets its
+/// name only when all of it is on the disk, and putting a copy back is
+/// finished at the next start if it was cut off.
+///
+/// The database is copied for an update only while no connection is open:
+/// anything else could catch it in the middle of a write.
+final class DatabaseFiles {
+  DatabaseFiles(String folder)
+    : database = File('$folder/jolokilo.db'),
+      copies = Directory('$folder/copies-before-update');
+
+  static const kept = 3;
+
+  final File database;
+  final Directory copies;
+
+  /// What a copy on its way back is called. As long as it exists, it is the
+  /// truth and the file under the database's name is not.
+  late final _puttingBack = File('${database.path}.putting-back');
+
+  bool get isPuttingBack => _puttingBack.existsSync();
+
+  /// Finished copies, the oldest first. The number in front counts up; the
+  /// clock of the phone is not trusted for that.
+  List<File> finishedCopies() {
+    if (!copies.existsSync()) return [];
+    final found = <int, File>{
+      for (final file in copies.listSync().whereType<File>())
+        ?_number(file): file,
+    };
+    return [for (final number in found.keys.toList()..sort()) found[number]!];
+  }
+
+  static int? _number(File file) =>
+      switch (RegExp(r'^(\d{6})-version-\d+\.db$')
+          .firstMatch(file.uri.pathSegments.last)) {
+        null => null,
+        final match => int.parse(match[1]!),
+      };
+
+  /// Copies the closed database and returns the copy, byte for byte the same.
+  Future<File> makeCopy(int version) async {
+    final earlier = finishedCopies();
+    // The last try was cut off after its copy: use that one, so that a phone
+    // that goes off again and again doesn't push out older copies.
+    if (earlier.isNotEmpty && await _same(database, earlier.last)) {
+      return earlier.last;
+    }
+    await copies.create(recursive: true);
+    final unfinished = File('${copies.path}/unfinished');
+    try {
+      await _copy(database, unfinished);
+      if (!await _same(database, unfinished)) {
+        throw FileSystemException('The copy differs', unfinished.path);
+      }
+      final number = (earlier.isEmpty ? 0 : _number(earlier.last)!) + 1;
+      return await unfinished.rename(
+        '${copies.path}/${'$number'.padLeft(6, '0')}-version-$version.db',
+      );
+    } catch (_) {
+      try {
+        await _delete(unfinished);
+      } on FileSystemException {
+        // The first error counts. The next copy writes over it.
+      }
+      rethrow;
+    }
+  }
+
+  /// Keeps the newest [kept] copies.
+  Future<void> dropOldCopies() async {
+    final all = finishedCopies();
+    for (final copy in all.take(all.length > kept ? all.length - kept : 0)) {
+      await _delete(copy);
+    }
+  }
+
+  /// Puts [copy] in the place of the database. Needs no room on the phone.
+  Future<void> putBack(File copy) async {
+    await copy.rename(_puttingBack.path);
+    await finishPuttingBack();
+  }
+
+  /// Goes on where [putBack] was cut off, if it was.
+  Future<void> finishPuttingBack() async {
+    if (!isPuttingBack) return;
+    // First the notes SQLite left beside the old file: beside another file
+    // they would destroy it.
+    await deleteNotes(database);
+    await _puttingBack.rename(database.path);
+  }
+
+  /// Copies the database with SQLite's notes beside it, so that SQLite can
+  /// put the copy in order without touching the original. [who] keeps two
+  /// parts of the app that look at the same time apart.
+  Future<File> copyForLooking(String who) async {
+    await deleteLooking(who);
+    final looking = _looking(who);
+    await _copy(database, looking);
+    for (final suffix in ['-journal', '-wal']) {
+      final note = File('${database.path}$suffix');
+      if (note.existsSync()) await _copy(note, File('${looking.path}$suffix'));
+    }
+    return looking;
+  }
+
+  Future<void> deleteLooking(String who) async {
+    await deleteNotes(_looking(who));
+    await _delete(_looking(who));
+  }
+
+  File _looking(String who) => File('${database.path}.looking-$who');
+
+  /// Whether SQLite has put everything into the one file.
+  bool get isInOnePiece {
+    final wal = File('${database.path}-wal');
+    return !wal.existsSync() || wal.lengthSync() == 0;
+  }
+
+  /// Deletes what SQLite left beside [file].
+  static Future<void> deleteNotes(File file) async {
+    for (final suffix in ['-journal', '-wal', '-shm']) {
+      await _delete(File('${file.path}$suffix'));
+    }
+  }
+
+  static Future<void> _delete(File file) async {
+    try {
+      await file.delete();
+    } on PathNotFoundException {
+      // Already gone.
+    }
+  }
+
+  static Future<void> _copy(File from, File to) async {
+    final source = await from.open();
+    try {
+      final target = await to.open(mode: FileMode.write);
+      try {
+        while (true) {
+          final part = await source.read(_partSize);
+          if (part.isEmpty) break;
+          await target.writeFrom(part);
+        }
+        // Onto the disk, not only into the phone's memory.
+        await target.flush();
+      } finally {
+        await target.close();
+      }
+    } finally {
+      await source.close();
+    }
+  }
+
+  static const _partSize = 1 << 20;
+
+  static Future<bool> _same(File one, File other) async {
+    if (await one.length() != await other.length()) return false;
+    final a = await one.open();
+    try {
+      final b = await other.open();
+      try {
+        while (true) {
+          final part = await a.read(_partSize);
+          if (!_equal(part, await b.read(_partSize))) return false;
+          if (part.isEmpty) return true;
+        }
+      } finally {
+        await b.close();
+      }
+    } finally {
+      await a.close();
+    }
+  }
+
+  static bool _equal(Uint8List one, Uint8List other) {
+    if (one.length != other.length) return false;
+    for (var i = 0; i < one.length; i++) {
+      if (one[i] != other[i]) return false;
+    }
+    return true;
+  }
+}

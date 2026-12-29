@@ -8,8 +8,9 @@
 Checks: the app installs, shows its start page, fills the screen in the light
 and the dark background colour when the phone says so, never flashes in the
 other one while opening, goes away with the back button, and logs no crash.
-Android before 10 has no dark mode, so there only light is checked. Uses only
-adb; it clears the emulator's log and changes its dark mode setting.
+Android before 10 has no dark mode, so there only light is checked. Then the
+database, see emulator_database.py. Uses only adb; it clears the emulator's log,
+changes its dark mode setting and restarts adb as root.
 """
 
 import re
@@ -19,6 +20,8 @@ import sys
 import time
 from collections import Counter
 from pathlib import Path
+
+from emulator_database import DatabaseCheck
 
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "android/app/src/main/res"
@@ -124,6 +127,7 @@ def main():
 
     log = shell("logcat -d")
     (pictures / f"api{api}-log.txt").write_text(log)
+    # Before the database check, which clears the log.
     crashes = [
         line
         for line in log.splitlines()
@@ -133,6 +137,14 @@ def main():
     if crashes:
         print("\n".join(crashes[:20]))
         sys.exit("FAILED  the log shows a crash or an error")
+
+    def start():
+        shell(f"monkey -p {app_id} -c android.intent.category.LAUNCHER 1")
+        wait_for("the app starts", lambda: is_shown(app_id))
+        # Flutter's first frame and the database.
+        time.sleep(8)
+
+    DatabaseCheck(adb, app_id, start).run()
     print("PASSED")
 
 
