@@ -20,7 +20,7 @@ The code: [`lib/data/layout_v1.dart`](../lib/data/layout_v1.dart) creates the ta
 
 - **Moment:** three columns with the same beginning, for example `started_utc_ms`, `started_offset_min` and `started_day`. The day is the one at the place where it happened and does not change when the phone travels. What only the app itself compares, such as when a plan was made, has the `_utc_ms` column alone.
 - **Yes or no** is 1 or 0. **Fixed choices** are stored by name; a stored name never changes.
-- **Bin:** the columns `deleted_utc_ms` (since when; empty: not in the bin) and `deleted_with` (id of the thing it was deleted together with, for example the folder of a plan; empty: deleted by itself). Rows in the bin count nowhere. Parts that have no such columns, such as the sets of a workout in the bin, are hidden with their owner.
+- **Bin:** the columns `deleted_utc_ms` (since when; empty: not in the bin) and `deleted_with` (id of the thing it was deleted together with, for example the folder of a plan; empty: deleted by itself). Rows in the bin count nowhere. Parts that have no such columns, such as the sets of a workout in the bin, are hidden with their owner. How long they stay: "[The bin](#the-bin)" below.
 - **Nothing is counted in advance.** Sums, trends and "last time" are always computed from the sets.
 - **No passwords and no tokens** in this file.
 - `position` is the order in a list, starting at 0 (sets: at 1).
@@ -236,6 +236,8 @@ A question the app asked, about an exercise or a muscle.
 
 `exercise_list_version` is not a setting of the user either; it says which exercise list was stored last.
 
+`bin_time` is the time things have been in the bin, see "[The bin](#the-bin)". It is there only while something is in the bin.
+
 ### `backup_run`
 
 | Column | Meaning |
@@ -244,6 +246,31 @@ A question the app asked, about an exercise or a muscle.
 | `place` | where to |
 | `finished_*` | moment |
 | `failure` | short name of the reason; empty if it worked |
+
+## The bin
+
+[`lib/data/bin/bin_store.dart`](../lib/data/bin/bin_store.dart) is the only place that erases what the user deleted, always in one transaction. It looks at every start of the app and whenever the app comes back to the front.
+
+**How the four weeks are counted.** Nothing on the phone can tell a long holiday from a clock that jumped, so the bin does not compare dates. It adds up the time from one look to the next, for each thing by itself, in `bin_time`: `last_look_utc_ms`, and in `things` for each one `deleted_utc_ms` and the milliseconds counted so far.
+
+1. A thing starts at zero when the bin first sees it. What the clock said when it was deleted is not believed.
+2. A look adds the time since the last one, but at most **3 days**.
+3. If the clock went back, all it went back is taken away, down to zero.
+4. A thing is erased at **34 days** counted: the 28 promised and 6 more, because a wrong clock can add 3 when it is set right after it was behind, and 3 when it is ahead.
+
+So a clock that is wrong by any amount, forward or back, also while something is deleted, never erases a thing before it was in the bin for 28 real days. The page spreads the 6 days over the four weeks, so "gone in 5 days" never promises too much.
+
+The limits:
+
+- Things often stay longer. Whoever opens the app at least every third day keeps them for 34 days; whoever opens it once a week, for 12 weeks. After a clock was set back they may begin anew. Too long is the safe side.
+- Whoever sets the clock ahead several times, further each time and never back, and opens the app after each, adds 3 days each time. From the second time on this can make the 28 days shorter.
+- If `bin_time` can't be read, everything starts at zero.
+
+**What waits.** An own exercise does not go, and its time does not run, while a plan outside the bin has it. If only plans in the bin have it, it goes with the last of them. A workout does not go before the sets that were removed from it on their own. Body parts and measurements are not erased yet; that comes with their page (M5.3).
+
+**What stays of an erased plan or exercise.** Workouts have their own copies of names, numbers and muscles, but "last time" and the next plan need to know that two workouts had the same plan or exercise. So as long as a workout leads to it, an empty row stays: the id, `-` as name, `erased` in `deleted_with`, and for a plan its folder and place. Its exercises, muscles, tests and answers are gone. The row is on no page and not in "Save as a file", and goes when the last such workout is erased.
+
+A copy made before an update, in `copies-before-update/`, can still hold what was erased since.
 
 ## Changing the layout
 

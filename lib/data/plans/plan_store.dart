@@ -15,7 +15,7 @@ import 'plan_editor.dart';
 typedef Undo = Future<void> Function();
 
 /// Folders, plans and the archive. Nothing here erases anything: what is
-/// deleted goes to the bin.
+/// deleted goes to the bin, and `BinStore` does the rest.
 ///
 /// Make one where it is needed: `PlanStore(context.services.database)`.
 final class PlanStore {
@@ -115,6 +115,7 @@ final class PlanStore {
           made != null && inFolder.every((it) => ids.containsValue(it.id));
       final now = _now().utc;
       for (final id in ids.values) {
+        await _notErased(writer, id);
         await writer.change(Plans.table, id, [
           Plans.deletion(
             Deletion(now, withId: withFolder ? newFolderId : null),
@@ -225,7 +226,7 @@ final class PlanStore {
         final old = (await writer.one(Plans.table, id))!;
         await writer.change(Plans.table, id, [
           Plans.folderId(folderId),
-          Plans.position(await _endOfPlans(writer, folderId)),
+          Plans.position(await endOfPlans(writer, folderId)),
         ]);
         return () => _putBack(old);
       });
@@ -250,7 +251,7 @@ final class PlanStore {
           Plans.archived(null),
           if (!isThere) ...[
             Plans.folderId(null),
-            Plans.position(await _endOfPlans(writer, null)),
+            Plans.position(await endOfPlans(writer, null)),
           ],
         ]);
         return (undo: () => _putBack(old), folder: isThere ? folder : null);
@@ -319,12 +320,22 @@ final class PlanStore {
     required Columns Function(Plan old) to,
     required Columns Function(Plan old) back,
   }) => _database.write((writer) async {
-    final old = (await writer.one(Plans.table, id))!;
+    final old = await _notErased(writer, id);
     await writer.change(Plans.table, id, [to(old)]);
-    return () => _database.write(
-      (writer) => writer.change(Plans.table, id, [back(old)]),
-    );
+    return () => _database.write((writer) async {
+      await _notErased(writer, id);
+      await writer.change(Plans.table, id, [back(old)]);
+    });
   });
+
+  /// Throws if the plan was erased for good: an "Undo" can come too late.
+  static Future<Plan> _notErased(Writer writer, String id) async {
+    final plan = await writer.one(Plans.table, id);
+    if (plan == null || (plan.deletion?.isErased ?? false)) {
+      throw StateError('The plan "$id" was erased');
+    }
+    return plan;
+  }
 
   /// To the folder, the place and the archive it was in.
   Future<void> _putBack(Plan old) => _database.write(
@@ -348,7 +359,7 @@ final class PlanStore {
       id: id,
       folderId: folderId,
       name: name,
-      position: await _endOfPlans(writer, folderId),
+      position: await endOfPlans(writer, folderId),
       created: _now().utc,
     ),
   );
@@ -401,7 +412,7 @@ ORDER BY position, created_utc_ms, id'''))
       ),
   ];
 
-  static Future<int> _endOfPlans(Reader reader, String? folderId) =>
+  static Future<int> endOfPlans(Reader reader, String? folderId) =>
       _endOf(reader, 'plan', "coalesce(folder_id, '') = ?", [folderId ?? '']);
 
   /// The place after the last one. Also counts what is in the bin or in the

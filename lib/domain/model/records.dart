@@ -19,6 +19,13 @@ final class Deletion {
       );
   final DateTime time;
   final String? withId;
+
+  /// The [withId] of an exercise or plan that was erased for good while past
+  /// workouts still have it. Nothing of it is left but its id, by which they
+  /// know that they belong together, for "last time".
+  static const erased = 'erased';
+
+  bool get isErased => withId == erased;
 }
 
 /// Weight and repetitions or seconds, planned or lifted. Which of them are set

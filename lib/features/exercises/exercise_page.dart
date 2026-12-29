@@ -25,6 +25,7 @@ import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
 import 'exercise_texts.dart';
 import 'message_page.dart';
+import 'own_exercise_page.dart';
 
 /// Given to the page instead of the id while the user is choosing exercises.
 /// The page then answers true to take the exercise and false to leave it out.
@@ -105,6 +106,15 @@ class _ExercisePageState extends State<ExercisePage> {
     }
   }
 
+  Future<void> _change(KnownExercise exercise) async {
+    final answer = await AppRoute.ownExercise.open<String>(
+      context,
+      argument: exercise.id,
+    );
+    // There is nothing to explain or to take any more.
+    if (answer == OwnExercisePage.movedToBin && mounted) Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) => switch (_state) {
     _State.loading => const AppPage(title: '', children: []),
@@ -137,10 +147,7 @@ class _ExercisePageState extends State<ExercisePage> {
         if (exercise.isOwn)
           AppButton.secondary(
             texts.exercisesChange,
-            onPressed: () => AppRoute.ownExercise.open<String>(
-              context,
-              argument: exercise.id,
-            ),
+            onPressed: () => _change(exercise),
           ),
       ],
       children: [

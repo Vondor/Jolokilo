@@ -40,11 +40,11 @@ extension ExerciseLibrary on JolokiloDatabase {
   }
 
   /// One exercise, also from the bin or no longer in the app's list, because a
-  /// plan or a workout may still have it.
+  /// plan or a workout may still have it. Null if it was erased for good.
   Future<KnownExercise?> knownExercise(String id, ExerciseList list) =>
       readTogether((reader) async {
         final stored = await reader.one(Exercises.table, id);
-        if (stored == null) return null;
+        if (stored == null || (stored.deletion?.isErased ?? false)) return null;
         final uses = await reader.all(MuscleUses.ofExercises, where: [_of(id)]);
         return _known(stored, list, _byOwner(uses)[id]);
       });
@@ -105,6 +105,23 @@ extension ExerciseLibrary on JolokiloDatabase {
     ]);
     await writer.erase(MuscleUses.ofExercises, id);
     await _addMuscles(writer, id, muscles);
+  });
+
+  /// Moves one of the user's own to the bin. Plans that have it keep it.
+  Future<void> binOwnExercise(String id, {required DateTime now}) =>
+      _setDeletion(id, Deletion(now));
+
+  /// The undo of [binOwnExercise].
+  Future<void> restoreOwnExercise(String id) => _setDeletion(id, null);
+
+  Future<void> _setDeletion(String id, Deletion? deletion) => write((
+    writer,
+  ) async {
+    final old = await writer.one(Exercises.table, id);
+    if (old == null || !old.isOwn || (old.deletion?.isErased ?? false)) {
+      throw StateError('"$id" is no own exercise');
+    }
+    await writer.change(Exercises.table, id, [Exercises.deletion(deletion)]);
   });
 }
 

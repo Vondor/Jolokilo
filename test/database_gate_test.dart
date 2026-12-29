@@ -9,9 +9,12 @@ import 'package:jolokilo/app/database_gate.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/app/tabs_page.dart';
 import 'package:jolokilo/app/theme.dart';
+import 'package:jolokilo/data/bin/bin_store.dart';
 import 'package:jolokilo/data/database_opener.dart';
 import 'package:jolokilo/data/database_problem.dart';
+import 'package:jolokilo/data/plans/plan_store.dart';
 import 'package:jolokilo/data/tables.dart';
+import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/l10n/generated/app_localizations.dart';
 import 'package:jolokilo/widgets/app_button.dart';
@@ -254,6 +257,75 @@ void main() {
       await tester.tap(find.text('Use this copy'));
       await waitForHome(tester);
       expect(pageColour(tester), AppColors.dark.background);
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+    });
+
+    testWidgets('at the start and back in front the bin is looked at, and a '
+        'bin that can not be read stops nobody', (tester) async {
+      setPhone(tester);
+      var now = Moment(DateTime.utc(2026, 12, 1, 9), offsetMinutes: 60);
+      await tester.runAsync(() async {
+        await makeSomething(openerFor(folder));
+        final database = await openerFor(folder).open();
+        await PlanStore(database).addFolder('Winter');
+        final winter = (await database.read.all(Folders.table)).last;
+        expect(winter.name, 'Winter');
+        await PlanStore(database, now: () => now).binFolder(winter.id);
+        await database.close();
+      });
+      late AppServices services;
+      await start(
+        tester,
+        open: () async => services = await servicesIn(folder, now: () => now),
+      );
+      await waitForHome(tester);
+
+      Future<Object?> time() => stored(tester, binSetting);
+      Future<void> waitForLook(Moment at) async {
+        for (var i = 0; i < 200; i++) {
+          if (await time() case {'last_look_utc_ms': final int look}
+              when look == at.utc.millisecondsSinceEpoch) {
+            return;
+          }
+          await tester.pump(const Duration(milliseconds: 1));
+        }
+        fail('No look at ${at.utc}: ${await time()}');
+      }
+
+      Future<void> comeBack() async {
+        for (final state in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        await tester.pump();
+      }
+
+      await waitForLook(now);
+      now = Moment(DateTime.utc(2026, 12, 3, 9), offsetMinutes: 60);
+      await comeBack();
+      await waitForLook(now);
+
+      await tester.runAsync(
+        () => services.database.write(
+          (writer) => writer.run('DROP TABLE cardio_entry'),
+        ),
+      );
+      now = Moment(DateTime.utc(2026, 12, 5, 9), offsetMinutes: 60);
+      await comeBack();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(TabsPage), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),

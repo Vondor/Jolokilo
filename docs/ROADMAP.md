@@ -5,8 +5,9 @@
 | M0 | Project setup: rules, docs, CI, repository settings | Alpha | in progress |
 | M1 | Product description approved, open questions answered, two sample pictures | Alpha | in progress |
 | M2 | Train: plan, train, log and rest with the app in the gym; save everything as a file | Alpha | in progress |
+| M3 | Safe: automatic backup, restore, bin | Alpha | in progress |
 
-The steps and criteria of M2 and the later milestones M3 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
+The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
 ## M0: project setup
 
@@ -55,5 +56,9 @@ The steps and criteria of M2 and the later milestones M3 to M9 are in [`BUILD_PL
 - M2.13 Save everything as a file. Status: done. PR: #34
 
 - M2.14 Test build for a phone, tester round 1 ([`TEST_BUILD.md`](TEST_BUILD.md)). Status: in review; tester round 1 is done, its findings are fixed in #44. PR: #43
+
+## M3: safe
+
+- M3.1 The bin. Status: in review; "Removed sets", the question before emptying and "Move to the bin" of an own exercise have no approved picture and wait for the maintainer's judgement. PR: #47
 
 <!-- One line per step with a blank line between items, so parallel steps setting their own status never touch neighbouring lines. -->

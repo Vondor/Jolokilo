@@ -7,13 +7,16 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/data/columns.dart';
+import 'package:jolokilo/data/bin/bin_store.dart';
 import 'package:jolokilo/data/database.dart';
+import 'package:jolokilo/data/plans/plan_store.dart';
 import 'package:jolokilo/data/exercises/exercise_list.dart';
 import 'package:jolokilo/data/export/export_file.dart';
 import 'package:jolokilo/data/export/export_lists.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/domain/model/records.dart';
 
+import '../bin/support.dart';
 import '../support.dart';
 
 typedef Json = Map<String, Object?>;
@@ -269,6 +272,27 @@ void main() {
     );
     await write();
     expect(list(read(), 'sets').single['logged_from'], 'smart_ring');
+  });
+
+  test('of what the bin erased nothing is in the file, and the time in the bin '
+      'is no setting', () async {
+    await addTraining(database);
+    final clock = Clock(today);
+    final bin = BinStore(database, now: clock.call);
+    await PlanStore(database, now: clock.call).binPlan('arms');
+    await bin.empty(await bin.read());
+    await PlanStore(database, now: clock.call).binPlan('push');
+    await bin.look();
+    await write();
+    final export = read();
+    final inBin = export['bin']! as Json;
+    expect([for (final it in list(export, 'plans')) it['id']], ['chest']);
+    expect([for (final it in list(inBin, 'plans')) it['id']], ['push']);
+    expect(export['settings'], isEmpty);
+    // The workouts still say what they were.
+    expect([
+      for (final it in list(export, 'workouts')) it['plan_name'],
+    ], containsAll(['Push', 'Chest', 'Arms']));
   });
 
   test('without any training the file is still whole', () async {

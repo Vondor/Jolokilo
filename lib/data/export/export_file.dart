@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../bin/bin_store.dart';
 import '../columns.dart';
 import '../database.dart';
 import '../exercises/exercise_list.dart';
@@ -134,7 +135,10 @@ Future<ExportCounts> _counts(Reader reader, Map<String, int> lists) async =>
 
 Future<Map<String, Object?>> _settings(Reader reader) async => {
   for (final Row(:columns) in await reader.sql(
-    'SELECT key, value_json FROM setting ORDER BY key',
+    // How long things have been in the bin is no setting of the user, and the
+    // bin stands apart.
+    'SELECT key, value_json FROM setting WHERE key <> ? ORDER BY key',
+    [binSetting],
   ))
     columns['key']! as String: _decoded(columns['value_json']! as String),
 };
@@ -184,6 +188,7 @@ final class _Writer {
       final rows = await reader.sql(
         'SELECT t.rowid AS _row, t.*${list.more} FROM ${list.table} t '
         'WHERE t.rowid > ? AND ${inBin ? '' : 'NOT '}${list.hidden ?? '0'} '
+        'AND NOT ${list.leftOut} '
         'ORDER BY t.rowid LIMIT $_rowsAtOnce',
         [after],
       );

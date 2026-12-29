@@ -127,9 +127,7 @@ void main() {
     await tapIcon(tester, 'More for this folder');
     expect(
       find.text(
-        'Its plan goes with it. You can undo this right after. '
-        'Everything stays stored, but the bin can only be opened in a later '
-        'version. '
+        'Its plan goes with it. You can bring them back for 4 weeks. '
         'Its old plans stay in the archive. Your past workouts stay.',
       ),
       findsOneWidget,

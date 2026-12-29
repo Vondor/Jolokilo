@@ -4,6 +4,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
+import '../../app/stored.dart';
+import '../../data/bin/bin_store.dart';
+import '../../domain/bin/bin_content.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_page.dart';
@@ -29,6 +32,12 @@ class MorePage extends StatelessWidget {
           height: 62,
           onTap: () => AppRoute.export.open<void>(context),
         ),
+        Stored(
+          read: (services) =>
+              BinStore(services.database, now: services.now).read(),
+          onError: (context) => _bin(context, null),
+          builder: _bin,
+        ),
         AppRow(
           title: texts.settingsTitle,
           icon: AppIcons.gear,
@@ -37,6 +46,18 @@ class MorePage extends StatelessWidget {
           last: true,
         ),
       ],
+    );
+  }
+
+  /// As in the picture, with how many things are in it.
+  Widget _bin(BuildContext context, BinContent? content) {
+    final texts = AppLocalizations.of(context);
+    return AppRow(
+      title: texts.binTitle,
+      sub: content == null ? null : texts.binThings(content.size),
+      icon: AppIcons.bin,
+      height: 62,
+      onTap: () => AppRoute.bin.open<void>(context),
     );
   }
 }

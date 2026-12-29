@@ -69,7 +69,7 @@ class AppRow extends StatelessWidget {
             children: [
               // A name the user typed can have a very long word.
               FitText(title, style: context.text.rowTitle),
-              if (sub != null) Text(sub, style: context.text.sub),
+              if (sub != null) FitText(sub, style: context.text.sub),
               if (value != null && largeText) value,
             ],
           ),

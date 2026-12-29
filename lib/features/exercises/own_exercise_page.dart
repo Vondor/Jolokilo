@@ -20,6 +20,7 @@ import '../../pictures/muscle.dart';
 import '../../pictures/trained_marks.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_choices.dart';
+import '../../widgets/app_icon.dart';
 import '../../widgets/app_messages.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_text_field.dart';
@@ -35,9 +36,12 @@ final class NewOwnExercise {
 }
 
 /// Picture 1.10. Needs a [NewOwnExercise], or the id of an own exercise to
-/// change it. Answers with the id once it is saved.
+/// change it. Answers with the id once it is saved, or [movedToBin].
 class OwnExercisePage extends StatefulWidget {
   const OwnExercisePage({super.key});
+
+  /// No id looks like this.
+  static const movedToBin = 'moved to the bin';
 
   @override
   State<OwnExercisePage> createState() => _OwnExercisePageState();
@@ -215,6 +219,40 @@ class _OwnExercisePageState extends State<OwnExercisePage> {
     }
   }
 
+  Future<void> _moveToBin() async {
+    if (_saving) return;
+    final app = Navigator.of(context).context;
+    final texts = AppLocalizations.of(context);
+    final services = context.services;
+    final id = _id!;
+    setState(() => _saving = true);
+    try {
+      await services.database.binOwnExercise(id, now: services.now().utc);
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        Navigator.pop(context, OwnExercisePage.movedToBin);
+      }
+      if (!app.mounted) return;
+      showNotice(
+        app,
+        texts.plansInBin(_before.name),
+        onUndo: () => unawaited(
+          services.database.restoreOwnExercise(id).onError<Object>((
+            error,
+            trace,
+          ) {
+            _report(error, trace);
+            if (app.mounted) showNotice(app, texts.exercisesNotSaved);
+          }),
+        ),
+      );
+    } catch (error, trace) {
+      _report(error, trace);
+      if (app.mounted) showNotice(app, texts.exercisesNotSaved);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => switch (_state) {
     _State.failed => const ExerciseMessagePage.cantLoad(),
@@ -297,6 +335,20 @@ class _OwnExercisePageState extends State<OwnExercisePage> {
         ),
         if (_kindIsFixed)
           Text(texts.exercisesKindFixed, style: context.text.sub),
+        if (_id != null && _state == _State.ready) ...[
+          const SizedBox(height: 16),
+          AppButton.secondary(
+            texts.plansToBin,
+            icon: AppIcons.bin,
+            danger: true,
+            onPressed: _saving ? null : _moveToBin,
+          ),
+          Text(
+            texts.exercisesBinNote,
+            textAlign: TextAlign.center,
+            style: context.text.sub,
+          ),
+        ],
       ],
     );
   }
