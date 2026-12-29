@@ -11,7 +11,6 @@ import '../../app/stored.dart';
 import '../../app/theme.dart';
 import '../../data/workouts/workout_service.dart';
 import '../../domain/model/records.dart';
-import '../../domain/workout/effort_rules.dart';
 import '../../domain/workout/warmups.dart';
 import '../../domain/workout/workout_view.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -268,7 +267,6 @@ class _WorkoutPageState extends State<WorkoutPage> {
     final enters =
         showsNext &&
         (!open.next.isReady || lastTime == null && open.sets.isEmpty);
-    final rest = view.rest;
     final notes = [
       for (final set in lastTime?.allSets ?? const <LoggedSet>[])
         if (set.note case final note?)
@@ -297,7 +295,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
         ),
       ],
       footer: [
-        if (rest != null) RunningRestLine(rest, key: ValueKey(rest.setId)),
+        if (RestLine.isFor(context, view)) RestLine(view),
         ..._buttons(context, view, open, showsNext: showsNext, enters: enters),
         // Then the buttons scroll, and the message with "Undo" lies on the end
         // of the page.
@@ -462,13 +460,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
     }
     final next = open.next;
     final numbers = texts.effortUnbroken(next.numbers);
-    // What the plan says is only "the same again" if it was just done.
-    final isSame =
-        next.from == NumbersFrom.lastTime ||
-        open.sets.any((it) => it.set.done.isSameAs(next.numbers));
     return [
       main(
-        isSame
+        open.isSameAgain
             ? texts.workoutSameAgain(numbers)
             : texts.workoutSaveThis(numbers),
         () => _log(open, next.numbers),

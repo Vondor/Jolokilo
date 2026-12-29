@@ -41,10 +41,10 @@ extension HistoryTexts on AppLocalizations {
   }
 
   String contentOf(PastEntry entry, Formats formats) => switch (entry) {
-    PastTraining(:final sets, :final minutes) => historyContent(
-      sets == 0 ? historyOnlyWarmup : commonSets(sets),
-      minutes,
-    ),
+    PastTraining(:final sets, :final minutes) => () {
+      final done = sets == 0 ? historyOnlyWarmup : commonSets(sets);
+      return minutes == null ? done : historyContent(done, minutes);
+    }(),
     PastCardio(:final entry) => cardioContent(entry, formats),
   };
 }

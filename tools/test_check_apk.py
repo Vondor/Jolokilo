@@ -10,6 +10,7 @@ GOOD = """package: name='org.example.app' versionCode='1' versionName='0.1.0'
 minSdkVersion:'24'
 targetSdkVersion:'36'
 uses-permission: name='org.example.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+uses-permission: name='android.permission.VIBRATE'
 """
 NO_BACKUP = "A: http://schemas.android.com/apk/res/android:allowBackup(0x01010280)=false"
 

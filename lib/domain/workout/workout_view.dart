@@ -165,6 +165,12 @@ final class ExerciseView {
   bool get isBetter =>
       sets.any((it) => it.isBetter) && !sets.any((it) => it.isWorse);
 
+  /// Whether the numbers for the next set are the ones of last time or of a
+  /// set of today. What only the plan says is not "the same again".
+  bool get isSameAgain =>
+      next.from == NumbersFrom.lastTime ||
+      sets.any((it) => it.set.done.isSameAs(next.numbers));
+
   /// The set that shows it: "82.5 kg × 8, last time 80 kg × 8".
   SetView? get betterSet =>
       isBetter ? sets.firstWhere((it) => it.isBetter) : null;
@@ -220,8 +226,17 @@ final class WorkoutView {
   bool get isDone => exercises.every((it) => it.isDone);
 
   /// Whole minutes until the end, or until [now] while it runs.
-  int minutes(DateTime now) =>
+  int? minutes(DateTime now) =>
       minutesBetween(workout.started.utc, workout.ended?.utc ?? now);
+
+  /// The exercise whose set comes after a rest: the open one, or if that is
+  /// done the next one. One that isn't in the plan can always go on. Null if
+  /// there is nothing to rest for.
+  ExerciseView? get upNext {
+    final open = this.open;
+    if (open == null || !open.isDone) return open;
+    return after(open) ?? (open.setsPlanned == null ? open : null);
+  }
 
   /// What "Next: ..." offers after [current]: the next exercise with sets
   /// left, and after the last one those that were skipped. Null when all are

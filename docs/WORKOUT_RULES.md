@@ -73,6 +73,10 @@ This guarantees two things, whatever is marked as a warm-up: the same workout ag
 ## Rest
 
 - It starts with the logged set and is stored as its end, a point in time. The next logged set replaces it. An exercise that isn't in the plan has 2 minutes (our own choice).
+- With "Start the rest timer by itself" switched off, no rest starts with a set, and the workout has a button for it. The next set ends an old rest all the same.
+- After the very last set there is no rest. An exercise that isn't in the plan can always go on, so it keeps its rest.
+- What comes after the rest is the next set of the open exercise, or the first one of the next exercise. Page and notification say the same.
+- "Done, same again" on the notification logs exactly what the notification says, at the place it had then. If that set is there already, nothing is stored. "+ 30 s" only changes the rest it belongs to.
 - "+ 30 s" is added to what is left; after the end it starts again with 30 seconds. "− 30 s" goes down to zero.
 - If somebody turns the clock back to before its start, the rest is over instead of standing still. A clock turned forward ends it early.
 - A mistaken tap costs no rest: if the newest set is removed, the rest that ran before it runs on, also with its added seconds. If the set comes back, so does its own rest.
@@ -95,6 +99,10 @@ Which plan the first page offers ([`next_plan.dart`](../lib/domain/plans/next_pl
 - Without a current folder: the newest plan, with the others of its folder below it (or those in no folder).
 
 A workout that was not finished comes before all that. One without any set does not: nothing would be lost, and starting another plan closes it.
+
+## How long a workout was
+
+From its start to its end, in whole minutes. Above 6 hours no page says a time: somebody forgot to finish it and did so later.
 
 ## About how long
 

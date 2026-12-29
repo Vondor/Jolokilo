@@ -15,7 +15,7 @@ A Flutter app (D-016) with one database on the phone. [`SCOPE.md`](SCOPE.md) des
 | Backup | Copies to Google Drive, Nextcloud or a folder | Database |
 | AI hand-over | Shares question and data, reads a pasted answer, shows the changes | Database |
 | Expert connection | MCP over the home network, off by default | Database |
-| Android part | Notifications, later the links to watch apps | App |
+| Android part | The signal of a rest, saving a file, later the links to watch apps | App |
 
 ## Folders
 
@@ -31,7 +31,7 @@ A Flutter app (D-016) with one database on the phone. [`SCOPE.md`](SCOPE.md) des
 | `lib/domain/plans/` | Folders and plans as the pages show them, the ready-made plans, and which plan comes next |
 | `lib/data/home/`, `history/`, `cardio/` | What the first page and the list of past workouts ask; `CardioStore`, the one way to change a cardio entry |
 | `lib/data/` | The database: layout, opening, updating, reading and writing. No rules, no Flutter. `export/` writes everything into one file for other programs ([`EXPORT_FORMAT.md`](EXPORT_FORMAT.md)) |
-| `lib/platform/` | What needs Android itself, one folder per part, each with a small Kotlin half in `android/`. `files/`: Android's window for saving a file |
+| `lib/platform/` | What needs Android itself, one folder per part, each with a small Kotlin half in `android/`. `files/`: Android's window for saving a file. `rest/`: the signal at the end of a rest |
 | `assets/exercises/` | The app's exercise list with its names, written by `tools/convert_exercises.py` ([`EXERCISES.md`](EXERCISES.md)); never edit it by hand |
 | `lib/pictures/` | Body picture, its key and the movement pictures (D-027). `picture_colours.dart` holds the colours only they have and takes the others from the theme. `drawings.g.dart` is written by `tools/convert_pictures.py`; change the drawing in `tools/pictures/`, never that file |
 | `assets/fonts/` | IBM Plex Sans, see [`THIRD_PARTY.md`](THIRD_PARTY.md) |
@@ -64,7 +64,7 @@ The language and light or dark follow the phone until the user chooses. Android 
 
 ## Checks
 
-GitHub Actions (`.github/workflows/ci.yml`) runs format, analysis, tests and the licence check, builds the release APK and looks into it: only listed permissions, no internet, no backup or transfer by Android. The same APK is then started and closed on an emulator with the lowest and the target Android version, where it also has to save its data as a file (`tools/emulator_save.py`). Pull requests that change only documentation skip these.
+GitHub Actions (`.github/workflows/ci.yml`) runs format, analysis, tests and the licence check, builds the release APK and looks into it: only listed permissions, no internet, no backup or transfer by Android. The same APK is then started and closed on an emulator with the lowest and the target Android version, where it also has to save its data as a file (`tools/emulator_save.py`) and give the signal at the end of a rest on time (`tools/emulator_rest.py`). Pull requests that change only documentation skip these.
 
 ## Data storage
 
@@ -76,6 +76,8 @@ How to use it:
 - The exercises of the app are rows like the user's own, but without a name: names come from `ExerciseList` (`lib/data/exercises/`), loaded from the asset. At the start, `openWithExercises` brings the rows up to date, only if the list has changed.
 - Queries and writes for one part of the app go into a folder of that part, for example `lib/data/workouts/`; rules into `lib/domain/`.
 - A part that runs beside the app, such as the buttons of a notification, uses `DatabaseOpener.openBeside()` and closes it at once. When the app comes back to the front it calls `noticeOutsideChanges()`.
+- The signal of a rest needs nothing that runs: `RestKeeper` gives Android the end and the texts after every change, Android counts down and wakes `RestReceiver` with an alarm. The rest is kept in a small file of the app (`shared_prefs/rest.xml`), only for the time until it ends or is cleared, and set again after a restart or a changed clock.
+- A button of the notification starts `restButtons()` in a Flutter engine without a screen, so that the rules of a workout exist only once, in Dart. The app that may be open hears of it and reads again.
 - sqflite runs every connection of the app on one thread. So waiting for the other connection happens in Dart (`lib/data/patience.dart`), and what runs inside `write` can run a second time.
 
 ## Saving as a file

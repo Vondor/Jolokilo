@@ -11,10 +11,28 @@ import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
     private val saveWindow by lazy { SaveWindow(this) }
+    private val restQuestions by lazy { RestQuestions(this) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        saveWindow.listenTo(flutterEngine.dartExecutor.binaryMessenger)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        saveWindow.listenTo(messenger)
+        restQuestions.listenTo(messenger)
+        RestButtons.app = RestSignal(this).listenTo(messenger)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        RestButtons.app = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        restQuestions.onPermissionAnswer(requestCode)
     }
 
     override fun onResume() {
@@ -28,7 +46,9 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (!saveWindow.onAnswer(requestCode, resultCode, data)) {
+        if (!saveWindow.onAnswer(requestCode, resultCode, data) &&
+            !restQuestions.onAnswer(requestCode)
+        ) {
             super.onActivityResult(requestCode, resultCode, data)
         }
     }

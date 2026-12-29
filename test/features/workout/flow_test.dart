@@ -17,6 +17,7 @@ import 'package:jolokilo/features/workout/workout_done_page.dart';
 import 'package:jolokilo/features/workout/workout_page.dart';
 import 'package:jolokilo/widgets/app_button.dart';
 import 'package:jolokilo/widgets/app_icon.dart';
+import 'package:jolokilo/widgets/app_messages.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -60,6 +61,7 @@ void main() {
     await tester.pumpAndSettle();
     clock.forward(seconds: 2);
     await tester.pump(const Duration(milliseconds: 1100));
+    await leaveRest(tester);
   }
 
   Future<void> type(WidgetTester tester, Finder field, String text) async {
@@ -157,6 +159,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     await tester.pumpAndSettle();
+    await leaveRest(tester);
     expect(find.byType(WorkoutPage), findsOneWidget);
     expect(find.byType(ChangeSetPage), findsNothing);
     expect((await running()).setsDone, 1);
@@ -536,6 +539,20 @@ void main() {
       text('This plan has no exercises yet. Add one first.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a very long word in the question stays whole', (tester) async {
+    setPhone(tester, size: smallPhone, language: 'de', textScale: 2);
+    (services, clock) = await openWorkouts(tester);
+    await startApp(tester, services: services);
+    askFirst(
+      tester.element(find.byType(TabsPage)),
+      title: 'Du bist noch in einem Training',
+      text: '„Oberschenkelrückseitenkräftigungen“ ist noch nicht fertig.',
+      yes: 'Zu dem Training',
+    ).ignore();
+    await lookAt(tester);
+    expectNothingCutOff(tester);
   });
 
   testWidgets('a set that can’t be stored is said so, and nothing moves on', (

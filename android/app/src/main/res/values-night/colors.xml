@@ -7,4 +7,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <!-- The dark background of lib/app/theme.dart, so that nothing flashes
          while the app opens. A test compares the two. -->
     <color name="app_background">#161C22</color>
+    <!-- Icon and buttons of a notification: the accent colour of the theme. -->
+    <color name="notification">#B5E655</color>
 </resources>

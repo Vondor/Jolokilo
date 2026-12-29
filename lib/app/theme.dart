@@ -109,7 +109,8 @@ class AppColors extends ThemeExtension<AppColors> {
     noticeAction: _green,
   );
 
-  /// The green page of the rest timer (2.3), the same in light and dark.
+  /// The green page of the rest timer (2.3) in the light look. The dark look
+  /// has no green page.
   /// [line] is the part of the ring that is over, [accent] what is left.
   static const timer = AppColors._(
     background: _green,
@@ -213,6 +214,12 @@ class AppText {
 
   /// The number between minus and plus.
   TextStyle get number => _style(58, FontWeight.w700);
+
+  /// The time that is left of a rest, inside its ring.
+  TextStyle get countdown => _style(
+    86,
+    FontWeight.w700,
+  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
   TextStyle get unit => _style(20, FontWeight.w500, _colors.muted);
 
   /// "100 kg × 8" above a chart.
@@ -263,7 +270,7 @@ abstract final class AppTheme {
   static final light = _build(Brightness.light, AppColors.light);
   static final dark = _build(Brightness.dark, AppColors.dark);
 
-  /// For the rest timer only: `Theme(data: AppTheme.timer, child: ...)`.
+  /// For the rest timer in the light look only.
   static final timer = _build(Brightness.dark, AppColors.timer);
 
   /// For the content of a box in the colour of the main button.

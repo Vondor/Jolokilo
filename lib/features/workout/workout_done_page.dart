@@ -46,7 +46,7 @@ class WorkoutDonePage extends StatelessWidget {
     final minutes = view.minutes(context.services.now().utc);
     final better = [...view.exercises.where((it) => it.isBetter)];
     final boxes = [
-      _Number(minutes, texts.workoutMinutesLabel(minutes)),
+      if (minutes != null) _Number(minutes, texts.workoutMinutesLabel(minutes)),
       _Number(view.setsDone, texts.workoutSetsLabel(view.setsDone)),
       // Nothing to compare the first time.
       if (view.exercises.any((it) => it.setsDone > 0 && it.lastTime != null))

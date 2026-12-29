@@ -19,7 +19,15 @@ from pathlib import Path
 # Only the step that adds the first connection may allow INTERNET here.
 # DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION comes from androidx.core. The app
 # grants it to itself, it gives access to nothing and no user is asked.
-ALLOWED_PERMISSIONS = {"{id}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
+# The others are for the signal at the end of a rest (D-034). None of them gives
+# access to data or to the internet.
+ALLOWED_PERMISSIONS = {
+    "{id}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.SCHEDULE_EXACT_ALARM",
+    "android.permission.VIBRATE",
+}
 MIN_SDK = "24"
 TARGET_SDK = "36"
 DOMAINS = {
