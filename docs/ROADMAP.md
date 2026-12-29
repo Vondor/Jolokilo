@@ -23,6 +23,6 @@ Milestones for building the app are added only after the maintainer has approved
 
 - M1.3 Pictures of two sample exercises (bench press and squat) in the pictogram style. Status: drawn, waits for approval. PR: -
 
-- M1.4 Prototype pictures of every screen, showing all features, approved by the maintainer before any code (D-013). Status: open, after M1.1 and M1.2. PR: -
+- M1.4 Prototype pictures of every screen, showing all features, approved by the maintainer before any code (D-013). Status: 56 pictures drawn, wait for approval; no app code before that. PR: -
 
 <!-- One line per step with a blank line between items, so parallel steps setting their own status never touch neighbouring lines. -->
