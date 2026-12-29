@@ -20,7 +20,8 @@ import sys
 import time
 from pathlib import Path
 
-from check_on_emulator import adb, is_shown, print_app_log, shell, wait_for
+import check_on_emulator
+from check_on_emulator import is_shown, print_app_log, wait_for
 from emulator_database import become_root
 from emulator_save import SaveCheck
 
@@ -29,6 +30,24 @@ SHOWN = "/data/media/0/Documents"
 ROOTS = r"(?i)^show roots$"
 USE = r"(?i)^(select|use this folder|allow access to .*)$"
 ALLOW = r"(?i)^allow$"
+
+
+def adb(*arguments, **options):
+    """Again if the way to the phone broke off, as it does for a moment after
+    `adb root` and a restart: then adb itself ends with 255."""
+    for attempt in range(5):
+        try:
+            return check_on_emulator.adb(*arguments, **options)
+        except subprocess.CalledProcessError as error:
+            if error.returncode != 255 or attempt == 4:
+                print(f"{error}: {error.stderr}")
+                raise
+            print(f"adb once more: {error.stderr}")
+            time.sleep(3)
+
+
+def shell(command, **options):
+    return adb("shell", command, **options)
 
 
 def fail(text):
@@ -325,7 +344,7 @@ class FolderCheck:
     def big_file(self):
         answer = self.write_and_look("big.zip", 80_000_000)
         print(f"    80 MB in {answer['ms']} ms, longest pause {answer['longest_pause_ms']} ms")
-        if answer["ms"] < 1000 or answer["longest_pause_ms"] > 500:
+        if answer["ms"] < 300 or answer["longest_pause_ms"] > 250:
             fail("the screen waited, or the file was too quick to say so")
         self.expect_value("deleted", None, "delete", name="big.zip")
 
@@ -334,7 +353,7 @@ class FolderCheck:
         folder = shlex.quote(f"{SHOWN}/{FOLDER}")
         # Ends the app as soon as the first bytes are there.
         catch = (
-            f"cd {folder}; i=0; while [ $i -lt 3000 ]; do i=$((i + 1)); "
+            f"cd {folder}; end=$((SECONDS + 60)); while [ $SECONDS -lt $end ]; do "
             "for f in *.part; do if [ -s \"$f\" ]; then "
             f"kill -9 $(pidof {self.app_id}); echo caught; exit; fi; done; done; echo missed"
         )
@@ -407,9 +426,57 @@ class FolderCheck:
         self.make(f"{SHOWN}/{FOLDER}/not ours.txt", "1234567")
         self.expect_value("made again", {"not ours.txt": 7}, "list")
 
+    def memory_card(self):
+        """The volume and the id of the card, if one is in the phone."""
+        for line in shell("sm list-volumes public").splitlines():
+            volume, state, card = (line.split() + ["", "", ""])[:3]
+            if state == "mounted":
+                return volume, card
+        return None
+
     def card(self):
         """A memory card that is taken out and comes back."""
+        if not self.memory_card():
+            print("no memory card, making one")
+            shell("sm set-virtual-disk true")
+            wait_for("a disk", lambda: shell("sm list-disks").strip(), 30)
+            for disk in shell("sm list-disks").split():
+                shell(f"sm partition {disk} public")
+            wait_for("a memory card", self.memory_card, 60)
         print(shell("sm list-disks; sm list-volumes all"))
+        volume, card = self.memory_card()
+        title = r"(?i)\b(sd ?card|virtual)\b"
+        shell(f"mkdir -p '/mnt/media_rw/{card}/On the card'")
+
+        if self.api < 30:
+            # Later versions don't give the whole storage away.
+            number = self.send("choose")
+            self.pick([title])
+            expect("whole card chosen", self.answer(number)["value"], "chosen")
+            name = self.ask("name")["value"]
+            if not name or card in name:
+                fail(f"the whole card is called {name!r}")
+            print(f"ok  the whole card is called {name!r}")
+
+        number = self.send("choose")
+        self.pick([title, r"^On the card$"])
+        expect("folder on the card chosen", self.answer(number)["value"], "chosen")
+        expect("only this right", len(self.rights()), 1)
+        source = self.source(1_000_000)
+        self.expect_value("written on the card", None, "write", name="a.zip", path=source)
+        expect("whole", self.sum(f"/mnt/media_rw/{card}/On the card/a.zip"), self.sum(source))
+        shell(f"sm unmount {volume}")
+        time.sleep(3)
+        self.expect_gone("card taken out")
+        self.expect_value("its name is still known", "On the card", "name")
+        shell(f"sm mount {volume}")
+        time.sleep(3)
+        self.expect_value("card is back", {"a.zip": 1_000_000}, "list")
+        self.expect_value("deleted", None, "delete", name="a.zip")
+
+        number = self.send("choose")
+        self.pick(self.way_to(FOLDER))
+        expect("the first folder again", self.answer(number)["value"], "chosen")
 
     def another_folder(self):
         self.make(f"{SHOWN}/Second")
@@ -444,6 +511,8 @@ class FolderCheck:
 
 
 def main():
+    # So that the lines are in the right order beside those of a failure.
+    sys.stdout.reconfigure(line_buffering=True)
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     apk, pictures = sys.argv[1], Path(sys.argv[2])
