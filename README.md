@@ -16,4 +16,4 @@ Read [`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md). Security
 
 ## Licence
 
-GPL-3.0-or-later. Documentation is CC-BY-SA-4.0, small configuration files CC0-1.0; see `REUSE.toml` and `LICENSES/`.
+GPL-3.0-or-later, with an [additional permission for Apple's App Store](LICENSE-EXCEPTION.md). Documentation is CC-BY-SA-4.0, small configuration files CC0-1.0; see `REUSE.toml` and `LICENSES/`.
