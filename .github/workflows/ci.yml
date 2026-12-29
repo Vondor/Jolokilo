@@ -122,14 +122,16 @@ jobs:
         include:
           - api: 24
             image: system-images;android-24;default;x86_64
+            memory: 2048
           - api: 36
             image: system-images;android-36;google_apis;x86_64
+            memory: 4096
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: apk-for-the-emulator-only
-      - run: sh tools/ci-start-emulator.sh "${{ matrix.image }}"
+      - run: sh tools/ci-start-emulator.sh "${{ matrix.image }}" ${{ matrix.memory }}
       - name: Start the app in light and dark and close it
         run: python3 tools/check_on_emulator.py app-release.apk "$RUNNER_TEMP/screens"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
