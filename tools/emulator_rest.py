@@ -120,13 +120,17 @@ class RestCheck:
             self.shell("cmd statusbar collapse || service call statusbar 2")
             self.shell("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
             time.sleep(2)
-            focus = re.search(r"mCurrentFocus=.*", self.shell("dumpsys window")).group()
-            if not re.search(r"StatusBar|NotificationShade|Keyguard|=null", focus):
+            if not self.is_covered():
                 return
             # Off and on again: then the list is closed for sure.
             self.shell("input keyevent KEYCODE_SLEEP")
             time.sleep(2)
-        self.fail(f"the lock screen stays: {focus}")
+        self.fail("the lock screen stays")
+
+    def is_covered(self):
+        """Whether the lock screen or the list of notifications is in front."""
+        focus = re.search(r"mCurrentFocus=.*", self.shell("dumpsys window")).group()
+        return bool(re.search(r"StatusBar|NotificationShade|Keyguard|=null", focus))
 
     def begin(self, seconds):
         """Ends the app, stores a rest and opens the app. Returns the end."""
@@ -208,28 +212,25 @@ class RestCheck:
         self.end_sleep()
 
     def find_button(self, pattern):
-        """On the lock screen, or in the list of notifications."""
+        """On the lock screen, or in the list of notifications above it."""
         self.shell("input keyevent KEYCODE_WAKEUP")
-        for step in [
-            "true",
-            "cmd statusbar expand-notifications || service call statusbar 1",
-        ]:
-            self.shell(step)
-            time.sleep(3)
+        time.sleep(2)
+        if not self.is_covered():
+            self.fail("there is no lock screen")
+        for where in ["on the lock screen", "in the list above the lock screen"]:
             for _ in range(4):
                 nodes = self.ui.nodes()
                 for words, middle, is_on in nodes:
                     if is_on and re.search(pattern, words):
-                        where = "lock screen" if step == "true" else "list"
-                        print(f"button {pattern}: on the {where}")
+                        print(f"button {pattern}: {where}")
                         return middle
-                expand = [middle for words, middle, _ in nodes if words == "Expand"]
+                expand = [middle for words, middle, _ in nodes if words.startswith("Expand")]
                 if expand:
                     self.shell("input tap {} {}".format(*expand[0]))
                 time.sleep(2)
-            if step == "true":
-                self.ui.picture("rest-lock-screen")
-                print(f"on the lock screen: {[words for words, _, _ in nodes if words]}")
+            print(f"{where} without the button: {[words for words, _, _ in nodes if words]}")
+            self.shell("cmd statusbar expand-notifications || service call statusbar 1")
+            time.sleep(3)
         self.ui.wait_for(pattern, 5)  # Says what is there, and ends.
 
     def check_done(self):
@@ -251,9 +252,11 @@ class RestCheck:
             self.fail(f"no new rest after the set: {rest}")
         self.expect_shown([COUNTDOWN], "Done, same again: one set, and the next rest")
         self.expect_app_closed()
+        if not self.is_covered():
+            self.fail("the button has unlocked the phone")
 
     def check_more(self):
-        x, y = self.find_button(r"^\+ 30 s")
+        x, y = self.find_button(r"(?i)^\+ 30 s")
         now = self.now()
         self.shell(f"input tap {x} {y}")
         self.expect_shown([COUNTDOWN], "+ 30 s after the end", 40)
@@ -332,6 +335,8 @@ class RestCheck:
 
     def run(self):
         self.keep_processor_on()
+        # The emulator for Android 7 has none otherwise.
+        print(self.shell("locksettings set-disabled false").strip())
         if self.api >= 33:
             self.shell(f"pm grant {self.app_id} android.permission.POST_NOTIFICATIONS")
         if self.api >= 31:
