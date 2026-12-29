@@ -339,6 +339,44 @@ void main() {
     expect(find.byType(WorkoutDonePage), findsOneWidget);
   });
 
+  testWidgets('with an extra exercise open, a finished plan asks, too', (
+    tester,
+  ) async {
+    await start(tester, 'home', past: false);
+    await services.workouts.next(0, kilos(40, 8));
+    await services.workouts.next(0, kilos(40, 8));
+    await services.workouts.next(1, const Effort(reps: 10));
+    await services.workouts.next(1, const Effort(reps: 10));
+    await services.workouts.next(2, const Effort(seconds: 45));
+    final id = (await running()).workout.id;
+    await services.workouts.addExercise(
+      id,
+      'side_raise',
+      nameOf: (_) => 'Side raise',
+    );
+    await services.workouts.next(3, kilos(10, 12));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(text('Finish now?'), findsOneWidget);
+    expect((await running()).workout.id, id);
+    await tap(tester, 'Keep training');
+    expect(text('Same again: 10 kg × 12'), findsOneWidget);
+    // The button says what it does, so it does not ask.
+    await tap(tester, 'Finish workout');
+    expect(find.byType(WorkoutDonePage), findsOneWidget);
+  });
+
+  testWidgets('first time in this plan, but not in another one', (
+    tester,
+  ) async {
+    await start(tester, 'home');
+    expect(text('First time in this plan'), findsOneWidget);
+    expect(find.textContaining('Last time'), findsNothing);
+    // The plan has no weight: that of the other plan is filled in.
+    expect(text('Save set: 80 kg × 8'), findsOneWidget);
+  });
+
   testWidgets('leaving early asks once and keeps the sets', (tester) async {
     await start(tester, 'push');
     await tap(tester, 'Same again: 80 kg × 8');

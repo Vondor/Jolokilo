@@ -263,6 +263,7 @@
   "workoutWarmupText": "{sets}. Lżejsze serie przed pierwszą ciężką się nie liczą.",
   "workoutAnd": "{some} i {last}",
   "workoutFirstTime": "Pierwszy raz",
+  "workoutFirstTimeInPlan": "Pierwszy raz w tym planie",
   "workoutNextTimeYouSee": "Następnym razem zobaczysz tu dzisiejsze liczby.",
   "workoutTapToCorrect": "Dotknij zapisanej serii, żeby ją poprawić.",
   "workoutNotesLastTime": "Twoje notatki z ostatniego razu",

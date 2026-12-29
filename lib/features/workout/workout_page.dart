@@ -11,6 +11,7 @@ import '../../app/stored.dart';
 import '../../app/tabs_page.dart';
 import '../../app/theme.dart';
 import '../../data/workouts/workout_service.dart';
+import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
 import '../../domain/workout/warmups.dart';
 import '../../domain/workout/workout_view.dart';
@@ -55,6 +56,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
   late final AppLifecycleListener _phone;
   String? _id;
 
+  /// Opening the page is the choice to go on with this workout.
+  late final Moment _opened;
+
   WorkoutView? _view;
   var _failed = false;
   var _asked = 0;
@@ -72,6 +76,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
   @override
   void initState() {
     super.initState();
+    _opened = _services.now();
     _changes = _services.database.changes.listen((_) => unawaited(_read()));
     // The notification may have saved a set meanwhile.
     _phone = AppLifecycleListener(onResume: () => unawaited(_comeBack()));
@@ -94,11 +99,14 @@ class _WorkoutPageState extends State<WorkoutPage> {
   }
 
   /// Android can keep this page for days. A workout of another day is not gone
-  /// on with here: the first page says which it is and offers both ways.
+  /// on with here: the first page says which it is and offers both ways. Not
+  /// again on the day the user has chosen to go on; typed numbers stay, too.
   Future<void> _comeBack() async {
     await _read();
     if (!mounted || _left) return;
-    if (_view?.isLeftBehind(_services.now()) ?? false) _goHome();
+    final isLeftBehind =
+        _view?.isLeftBehind(_services.now(), opened: _opened) ?? false;
+    if (isLeftBehind) _goHome();
   }
 
   /// Leaves the workout open. The first page offers to go on with it.
@@ -231,8 +239,8 @@ class _WorkoutPageState extends State<WorkoutPage> {
 
   /// The cross and the phone's own back button.
   Future<void> _end(WorkoutView view) async {
-    if (!view.isEmpty &&
-        (!view.isDone || _oneMoreFor == view.open!.exercise.id)) {
+    // As long as the page offers another set, the user may want it.
+    if (!view.isEmpty && (!view.isDone || _showsNext(view.open!))) {
       final texts = AppLocalizations.of(context);
       final end = await showAppSheet<_End>(
         context,
@@ -417,7 +425,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
         ),
         FitText(
           lastTime == null
-              ? texts.workoutFirstTime
+              ? open.isFirstInPlan
+                    ? texts.workoutFirstTimeInPlan
+                    : texts.workoutFirstTime
               : texts.exercisesLatest(
                   dayOf(
                     context,

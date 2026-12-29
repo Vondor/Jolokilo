@@ -374,6 +374,8 @@
   "@workoutAnd": {"description": "The end of a list: some is one thing or several with commas.", "placeholders": {"some": {"type": "String"}, "last": {"type": "String"}}},
   "workoutFirstTime": "First time",
   "@workoutFirstTime": {"description": "The exercise was never done before."},
+  "workoutFirstTimeInPlan": "First time in this plan",
+  "@workoutFirstTimeInPlan": {"description": "The exercise was done before, but only with other plans."},
   "workoutNextTimeYouSee": "Next time you’ll see today’s numbers here.",
   "workoutTapToCorrect": "Tap a saved set to correct it.",
   "workoutNotesLastTime": "Your notes from last time",

@@ -77,6 +77,32 @@ def wait_for(what, condition, seconds=60):
     raise SystemExit(f"FAILED  {what} (waited {seconds} s)")
 
 
+def app_lines(log, app_id):
+    """What the app's processes wrote, also those that are gone, and what
+    Android says about the app. `log` is that of `logcat -v threadtime`."""
+    started = rf"Start proc (\d+):{re.escape(app_id)}/"
+    processes = set(re.findall(started, log))
+    found = []
+    for line in log.splitlines():
+        # Date, time, process, thread, level, tag and text.
+        columns = line.split(None, 3)
+        if app_id in line or (len(columns) == 4 and columns[2] in processes):
+            found.append(line)
+    return found
+
+
+def print_app_log(app_id):
+    """After a failure: did the app crash, and what did it do last?"""
+    try:
+        print("--- crash log of the phone")
+        print("\n".join(shell("logcat -b crash -d -v threadtime").splitlines()[-100:]))
+        print(f"--- the last lines about {app_id}")
+        lines = app_lines(shell("logcat -d -v threadtime"), app_id)
+        print("\n".join(lines[-200:]))
+    except (subprocess.SubprocessError, UnicodeDecodeError) as error:
+        print(f"no log: {error}")
+
+
 def main():
     long_rest = sys.argv[3:] == ["--long-rest"]
     if len(sys.argv) != 3 + long_rest:
@@ -93,7 +119,15 @@ def main():
     app_id = installed.pop().removeprefix("package:")
     print(f"installed {app_id} on API {api}")
     shell("logcat -c")
+    try:
+        check(app_id, api, pictures, long_rest)
+    except BaseException:
+        print_app_log(app_id)
+        raise
+    print("PASSED")
 
+
+def check(app_id, api, pictures, long_rest):
     def start():
         shell(f"monkey -p {app_id} -c android.intent.category.LAUNCHER 1")
         wait_for("the app starts", lambda: is_shown(app_id))
@@ -108,7 +142,6 @@ def main():
         start()
         database.pull("good.db")
         rest.run(long_rest=True)
-        print("PASSED")
         return
 
     colours = {"light": background("values"), "dark": background("values-night")}
@@ -164,7 +197,6 @@ def main():
     database.run()
     save.run()
     rest.run(long_rest=False)
-    print("PASSED")
 
 
 if __name__ == "__main__":

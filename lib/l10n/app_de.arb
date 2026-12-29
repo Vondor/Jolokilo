@@ -263,6 +263,7 @@
   "workoutWarmupText": "{sets}. Leichtere Sätze vor dem ersten schweren zählen nicht.",
   "workoutAnd": "{some} und {last}",
   "workoutFirstTime": "Zum ersten Mal",
+  "workoutFirstTimeInPlan": "Zum ersten Mal in diesem Plan",
   "workoutNextTimeYouSee": "Nächstes Mal siehst du hier die Zahlen von heute.",
   "workoutTapToCorrect": "Tippe auf einen Satz, um ihn zu ändern.",
   "workoutNotesLastTime": "Deine Notizen vom letzten Mal",

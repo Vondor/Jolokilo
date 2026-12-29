@@ -118,6 +118,39 @@ void main() {
     expect((await running()).workout.id, old);
   });
 
+  for (final way in ['Go on with it', 'Continue']) {
+    testWidgets('after "$way" the phone can be locked and unlocked', (
+      tester,
+    ) async {
+      await open(tester);
+      await start(tester, 'push');
+      await tap(tester, 'Same again: 80 kg × 8');
+      await comeBack(tester, days: 1);
+      if (way == 'Continue') {
+        await tap(tester, way);
+      } else {
+        await start(tester, 'push');
+        await tap(tester, way);
+      }
+      // Another exercise, never done: its numbers are typed on the page.
+      await tap(tester, 'Next exercise');
+      await tap(tester, 'Incline press');
+      await tester.enterText(find.byType(EditableText).first, '62.5');
+      await tester.pumpAndSettle();
+      for (final minutes in [2, 90]) {
+        clock.forward(minutes: minutes);
+        await wakeUp(tester);
+        expect(find.byType(WorkoutPage), findsOneWidget);
+        expect(text('Save set: 62.5 kg × 10'), findsOneWidget);
+      }
+      // Forgotten once more: asked once more.
+      clock.forward(days: 1);
+      await wakeUp(tester);
+      expect(find.byType(WorkoutPage), findsNothing);
+      expect(text('Not finished yet'), findsOneWidget);
+    });
+  }
+
   testWidgets('without a set nothing is asked, and it has today’s date', (
     tester,
   ) async {

@@ -15,7 +15,7 @@ Three cases need more than that:
 
 | Case | Rule |
 |---|---|
-| **Warming up**, nothing heavy yet | If there is a last time, the app expects its heaviest set, or the changed weight of the plan. Until a set is heavy compared with that, all sets are shown as warm-ups and the next one is still set 1. |
+| **Warming up**, nothing heavy yet | If there is a last time, the app expects its heaviest set, or the changed weight of the plan. The first time in a plan it expects the weight of the plan, or without one the heaviest set of the other plan. Until a set is heavy compared with that, all sets are shown as warm-ups and the next one is still set 1. |
 | **A light day** | The sets count without a heavy one as soon as the user shows that nothing heavy follows: says that one was no warm-up; does the same or a lighter weight again; or has done three sets. Below half of the expected weight only the same or a lighter weight three times in a row does, because the empty bar twice is still warming up. In a finished workout one set from half of the expected weight on is enough; if all were lighter, the user left while warming up, and none counts. |
 | **Rising sets**, such as 60, 70, 80 | When a workout is finished and an exercise has exactly as many sets as planned, three or more, each heavier than the one before and none below half of the last, all of them count. From the next time on they count at once, as last time. |
 
@@ -32,16 +32,20 @@ Warm-ups are shown apart. They are not counted as sets and not in "last time".
 
 ## Last time
 
-The newest finished workout **of the same plan** that started earlier and has at least one set of the same exercise that counts. Only if there is none, the newest one of any other plan, or without a plan. So a light day in another plan does not change what this plan offers. "Better than last time" is compared with the same workout. Workouts and sets in the bin don't count. If an exercise comes twice in a workout, the second time is compared with the newest second time; if it was never done, there is no last time and the plan applies.
+The newest finished workout **of the same plan** that started earlier and has at least one set of the same exercise that counts. "Better than last time" is compared with the same workout.
+
+**The first time in a plan** there is no last time, even if the exercise was done with another plan: the page says "First time in this plan" and compares nothing, because a light plan and a heavy one are not the same. The numbers come from this plan. The newest workout with another plan only fills in what this plan leaves open, such as the weight, or everything for an exercise that isn't in the plan.
+
+Workouts and sets in the bin don't count. If an exercise comes twice in a workout, the second time is compared with the newest second time; if it was never done, there is no last time and the plan applies.
 
 ## The numbers on "Same again"
 
 The first of these that applies:
 
 1. **Today's previous set, if the user changed the weight today:** any set that counts today had another weight than rules 2 to 5 said for it, or they said nothing. Other repetitions alone don't count.
-2. **The plan, if its weight, repetitions or seconds were changed after last time,** which means after the last set of that day. All its numbers are offered then; what the plan leaves open, such as the weight, comes from the same set last time.
+2. **The plan, if its weight, repetitions or seconds were changed since last time,** which means after that workout began, during it or later, also if more sets followed that day. The running workout keeps the plan it started with. All its numbers are offered then; what the plan leaves open, such as the weight, comes from the same set last time.
 3. **The same set last time:** the first that counts today gets the numbers of the first that counted then, and so on. If there were fewer sets then, the last one of them.
-4. **The plan,** as it was when the workout started.
+4. **The plan,** as it was when the workout started. What it leaves open comes from the same set of the newest workout with another plan.
 5. **Nothing:** the user enters the numbers.
 
 If a number is missing, for example a plan without a weight, there is no "Same again" and the user enters it.
@@ -106,6 +110,8 @@ A workout that was not finished comes before all that. One without any set does 
 - **One with sets, of another plan or from another day,** is never continued without a word: the app names it, and the day, and asks "Go on with it" or "Finish it and start new". Leaving the question changes nothing.
 - One of the same plan from today simply goes on.
 - **Left behind:** if the app comes back to a workout that started on another day and in which nothing has happened for more than an hour, no set and no running rest, it shows the first page, where the same choice is. Training past midnight goes on undisturbed.
+- **Once the user has chosen to go on,** the page stays for the rest of that day, with the numbers typed so far, however often the phone is locked. On a later day, after an hour without anything, the first page comes again.
+- The cross and "back" ask "Finish now?" as long as the page offers another set, also of an exercise that isn't in the plan.
 - "Go on later" in "Finish now?" leaves a workout open and leads to the first page, for example to change a setting.
 
 ## How long a workout was

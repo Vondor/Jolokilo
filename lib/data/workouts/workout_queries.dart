@@ -124,9 +124,10 @@ extension WorkoutQueries on Reader {
     );
     if (found.isEmpty) return null;
     final then = WorkoutExercises.table.recordOf(found.single);
-    return LastTime((await one(Workouts.table, then.workoutId))!, then, [
+    final before = (await one(Workouts.table, then.workoutId))!;
+    return LastTime(before, then, [
       ...(await setsOf(then.id)).where((it) => it.deletion == null),
-    ]);
+    ], isElsewhere: before.planId != workout.planId);
   }
 
   /// Newest first. A workout whose sets were all removed is left out.
