@@ -51,6 +51,9 @@ The language and light or dark follow the phone until the user chooses. Android 
 - **Texts:** each area has its block in the three `.arb` files, between `@@x-plans` and `@@x-plans-end`; the name of a text starts with its area (`plansTitle`).
 - **Numbers and dates:** `Formats.of(context)`. Whole numbers in the smallest unit go in, text comes out.
 - **Tests:** `testLooks('plans', page: () => const PlansPage())` from `test/support/looks.dart` checks a screen in light and dark, contrast, size and names of buttons, and the largest text in all three languages and both looks. `flutter test --update-goldens test/<file>` draws its pictures into `test/screens/`; look at them beside the approved ones before committing.
+- **Stored data:** `Stored(read: ..., builder: ...)` from `lib/app/stored.dart` reads again after every change.
+- **Plans:** all reading and writing of folders and plans is in `PlanStore` (`context.plans`). A step that can be taken back returns an `Undo`; `changePlans` and `showUndo` in `features/plans/list/plan_actions.dart` store it, tell the user if that fails, and offer "Undo". `AppRoute.plan` gets the id of the plan, `AppRoute.newPlan` the id of the folder or null.
+- **Tabs on a page above them:** put `AppTabs(chosen: 0)` below the page, as in `PlansPage`.
 - **Settings:** `context.settings`. `AppSettings` reads and writes through `SettingsStore`: in the app that is the database, in most tests a store in memory. `DatabaseGate` reads the settings before the app shows anything. Only while the database is being opened, and on the page that says it can't be, language and look are those of the phone, because the choice is in the database.
 
 ## Checks
