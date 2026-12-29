@@ -50,6 +50,8 @@ The first of these that applies:
 
 If a number is missing, for example a plan without a weight, there is no "Same again" and the user enters it.
 
+The button says "Same again" only for numbers done last time in this plan, or today. Others, from the plan or from a workout with another plan, read "Save set".
+
 ## Better than last time
 
 A **set** is better if it has more weight with at least as many repetitions, or more repetitions with at least the same weight. Seconds count like repetitions. More weight with fewer repetitions is neither better nor worse.
@@ -110,7 +112,7 @@ A workout that was not finished comes before all that. One without any set does 
 - **One with sets, of another plan or from another day,** is never continued without a word: the app names it, and the day, and asks "Go on with it" or "Finish it and start new". Leaving the question changes nothing.
 - One of the same plan from today simply goes on.
 - **Left behind:** if the app comes back to a workout that started on another day and in which nothing has happened for more than an hour, no set and no running rest, it shows the first page, where the same choice is. Training past midnight goes on undisturbed.
-- **Once the user has chosen to go on,** the page stays for the rest of that day, with the numbers typed so far, however often the phone is locked. On a later day, after an hour without anything, the first page comes again.
+- **Once the user has chosen to go on,** the page stays for the rest of that day, with the numbers typed so far, however often the phone is locked. On a later day, after an hour without anything, the first page comes again. Numbers typed for the next set but not saved are there again when the user goes on, as long as Android has not ended the app.
 - The cross and "back" ask "Finish now?" as long as the page offers another set, also of an exercise that isn't in the plan.
 - "Go on later" in "Finish now?" leaves a workout open and leads to the first page, for example to change a setting.
 

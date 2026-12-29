@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/app.dart';
+import 'package:jolokilo/app/routes.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/app/tabs_page.dart';
 import 'package:jolokilo/data/workouts/workout_service.dart';
@@ -12,6 +13,7 @@ import 'package:jolokilo/features/workout/rest/rest_page.dart';
 import 'package:jolokilo/features/workout/start_workout.dart';
 import 'package:jolokilo/features/workout/workout_page.dart';
 import 'package:jolokilo/platform/rest/rest_notice.dart';
+import 'package:jolokilo/widgets/app_button.dart';
 
 import '../../support/looks.dart';
 import '../workout/samples.dart';
@@ -123,6 +125,51 @@ void main() {
     await tap(tester, 'Start the next set');
     expect(text('Push, exercise 2 of 5'), findsOneWidget);
   });
+
+  for (final (bars, padding) in [
+    ('no bars', FakeViewPadding.zero),
+    ('bars', const FakeViewPadding(top: 24, bottom: 48)),
+  ]) {
+    for (final (what, language) in [
+      for (final what in ['same', 'next', 'extra'])
+        for (final language in languages) (what, language),
+    ]) {
+      testWidgets('smallest phone, $bars, $language, $what exercise: '
+          'the next numbers are in sight', (tester) async {
+        setPhone(tester, size: const Size(320, 568), language: language);
+        tester.view
+          ..padding = padding
+          ..viewPadding = padding;
+        (services, clock) = await openWorkouts(tester);
+        await startApp(tester, services: services);
+        final view = await startPlan(services, 'push');
+        if (what == 'extra') {
+          final id = await services.workouts.addExercise(
+            view.workout.id,
+            'squat',
+            nameOf: (_) => 'Squat',
+          );
+          expect(id, isNotNull);
+          await services.workouts.next(5, kilos(100, 8));
+        } else {
+          for (var i = 0; i < (what == 'next' ? 4 : 1); i++) {
+            await services.workouts.next(0, kilos(80, 8));
+          }
+        }
+        final page = tester.element(find.byType(TabsPage));
+        AppRoute.rest.open<void>(page, argument: view.workout.id).ignore();
+        await lookAt(tester);
+        final numbers = find.textContaining('kg');
+        final buttons = find.byType(AppButton);
+        expect(numbers, findsOneWidget);
+        expect(
+          tester.getBottomLeft(numbers).dy,
+          lessThanOrEqualTo(tester.getTopLeft(buttons.first).dy),
+        );
+        expectNothingCutOff(tester);
+      });
+    }
+  }
 
   testWidgets('a set from the notification is seen at once', (tester) async {
     await start(tester, PretendedSignal());

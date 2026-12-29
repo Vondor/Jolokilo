@@ -415,6 +415,12 @@ void main() {
       // Not in the plan at all.
       expectNext(first([]), '100000 5', NumbersFrom.lastTime);
       expect(first([]).lastTime, isNull);
+      // Nor is that "the same again": only what was done today is.
+      expect(first([]).isSameAgain, isFalse);
+      final third = first(['100x5', '100x5']);
+      expectNext(third, '100000 4', NumbersFrom.lastTime);
+      expect(third.isSameAgain, isFalse);
+      expect(first(['100x5']).isSameAgain, isTrue);
     });
 
     test('3: the same set last time, warm-ups left out', () {

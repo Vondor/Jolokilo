@@ -148,8 +148,44 @@ void main() {
       await wakeUp(tester);
       expect(find.byType(WorkoutPage), findsNothing);
       expect(text('Not finished yet'), findsOneWidget);
+      // The numbers are still there when the user goes on after all.
+      await tap(tester, 'Continue');
+      await tap(tester, 'Save set: 62.5 kg × 10');
+      final sets = (await running()).open!.sets;
+      expect(sets.single.set.done.weightGrams, 62500);
     });
   }
+
+  testWidgets('numbers typed on the page for a set are kept, too', (
+    tester,
+  ) async {
+    await open(tester);
+    await start(tester, 'push');
+    await tap(tester, 'Same again: 80 kg × 8');
+    await leaveRest(tester);
+    Future<void> type(String kilos) async {
+      await tap(tester, 'Change the numbers');
+      await tester.enterText(find.byType(EditableText).first, kilos);
+      await tester.pumpAndSettle();
+    }
+
+    // Going back on purpose drops them, as ever.
+    await type('90');
+    await tester.binding.handlePopRoute();
+    await lookAt(tester);
+    expect(text('Same again: 80 kg × 8'), findsOneWidget);
+    await type('85');
+    clock.forward(days: 1);
+    await wakeUp(tester);
+    expect(find.byType(WorkoutPage), findsNothing);
+    await tap(tester, 'Continue');
+    expect((await running()).setsDone, 1);
+    await tap(tester, 'Save set: 85 kg × 8');
+    await leaveRest(tester);
+    expect((await running()).setsDone, 2);
+    // Only for that one set.
+    expect(text('Same again: 85 kg × 8'), findsOneWidget);
+  });
 
   testWidgets('without a set nothing is asked, and it has today’s date', (
     tester,

@@ -123,6 +123,22 @@ class _SetFormState extends State<_SetForm> {
   bool get _isWarmup => _warmupByUser ?? _wasWarmup;
 
   @override
+  void initState() {
+    super.initState();
+    // If the app leaves this page by itself, they are not lost.
+    if (widget.request case _Next(:final exercise)) {
+      final services = context.services;
+      _entry.addListener(
+        () => services.typedNumbers = (
+          exercise.exercise.id,
+          exercise.next.place,
+          _entry.numbers,
+        ),
+      );
+    }
+  }
+
+  @override
   void dispose() {
     _entry.dispose();
     super.dispose();
