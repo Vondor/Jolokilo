@@ -9,20 +9,30 @@ library;
 import 'dart:math';
 
 import '../model/choices.dart';
+import '../model/moment.dart';
 import '../model/records.dart';
 import 'duration.dart';
 import 'effort_rules.dart';
 import 'pairs.dart';
+import 'times.dart';
 import 'warmups.dart';
 
-/// The newest earlier workout with the same exercise, whichever plan it had.
+/// The newest earlier workout of the same plan with this exercise; if there is
+/// none, that of any other plan, which then only fills gaps.
 final class LastTime {
-  LastTime(this.workout, this.exercise, this.allSets)
-    : sets = [...allSets.where((it) => !it.countsAsWarmup)],
-      warmups = [...allSets.where((it) => it.countsAsWarmup)];
+  LastTime(
+    this.workout,
+    this.exercise,
+    this.allSets, {
+    this.isElsewhere = false,
+  }) : sets = [...allSets.where((it) => !it.countsAsWarmup)],
+       warmups = [...allSets.where((it) => it.countsAsWarmup)];
 
   final Workout workout;
   final WorkoutExercise exercise;
+
+  /// Done with another plan, so it is not "last time" for this one.
+  final bool isElsewhere;
 
   /// In their order, warm-ups included.
   final List<LoggedSet> allSets;
@@ -37,7 +47,7 @@ enum NumbersFrom {
   /// The set before, because the user chose another weight today.
   today,
 
-  /// The plan, because its weight was changed after last time.
+  /// The plan, because its numbers were changed since last time began.
   changedPlan,
   lastTime,
   plan,
@@ -101,10 +111,12 @@ final class ExerciseView {
     required this.muscles,
     required this.sets,
     required this.lastTime,
+    required this.isFirstInPlan,
     required this.next,
   });
 
-  /// [allSets] in their order, with those in the bin.
+  /// [allSets] in their order, with those in the bin. [lastTime] may be from
+  /// another plan.
   factory ExerciseView(
     WorkoutExercise exercise, {
     required List<MuscleUse> muscles,
@@ -112,7 +124,9 @@ final class ExerciseView {
     required LastTime? lastTime,
   }) {
     final sets = [...allSets.where((it) => it.deletion == null)];
-    final pairs = pairWithLastTime(sets, lastTime?.allSets ?? const []);
+    final isElsewhere = lastTime?.isElsewhere ?? false;
+    final shown = isElsewhere ? null : lastTime;
+    final pairs = pairWithLastTime(sets, shown?.allSets ?? const []);
     var number = 0;
     final views = [
       for (final (index, set) in sets.indexed)
@@ -130,7 +144,8 @@ final class ExerciseView {
       exercise: exercise,
       muscles: muscles,
       sets: views,
-      lastTime: lastTime,
+      lastTime: shown,
+      isFirstInPlan: isElsewhere,
       next: NextSet(
         // Never a place that was used before, also not that of a removed set:
         // so a removed set can always come back to where it was.
@@ -149,8 +164,11 @@ final class ExerciseView {
   /// Today's sets in their order, warm-ups included.
   final List<SetView> sets;
 
-  /// Null the first time.
+  /// Null the first time, also if it is only the first time in this plan.
   final LastTime? lastTime;
+
+  /// Whether it was done before, but only with other plans.
+  final bool isFirstInPlan;
   final NextSet next;
 
   /// Without warm-ups.
@@ -230,12 +248,32 @@ final class WorkoutView {
       minutesBetween(workout.started.utc, workout.ended?.utc ?? now);
 
   /// The exercise whose set comes after a rest: the open one, or if that is
-  /// done the next one. One that isn't in the plan can always go on. Null if
-  /// there is nothing to rest for.
+  /// done the next one. One that isn't in the plan goes on until the user moves
+  /// on: nobody else knows how many sets it gets. Null if there is nothing to
+  /// rest for.
   ExerciseView? get upNext {
     final open = this.open;
-    if (open == null || !open.isDone) return open;
-    return after(open) ?? (open.setsPlanned == null ? open : null);
+    return open == null || !open.isDone || open.setsPlanned == null
+        ? open
+        : after(open);
+  }
+
+  /// Whether this unfinished workout is one the user forgot: started on another
+  /// day, and nothing has happened in it for a while. Nobody means to go on
+  /// with it without a word. Training past midnight is no such thing, nor is
+  /// one the user chose to go on with today, at [opened].
+  bool isLeftBehind(Moment now, {Moment? opened}) {
+    final last = [
+      workout.started.utc,
+      ?opened?.utc,
+      for (final it in exercises)
+        for (final SetView(:set) in it.sets) set.logged.utc,
+      ?rest?.ends,
+    ].reduce((a, b) => b.isAfter(a) ? b : a);
+    return workout.ended == null &&
+        workout.started.day != now.day &&
+        opened?.day != now.day &&
+        now.utc.difference(last) > leftBehindAfter;
   }
 
   /// What "Next: ..." offers after [current]: the next exercise with sets
@@ -289,21 +327,22 @@ final class _Proposal {
         : without(today: today.length);
   }
 
-  /// The target of the plan, if its weight was changed after last time.
-  Effort? get changedPlan {
-    final target = planned?.target.onlyFor(kind);
-    final changed = planned?.weightChanged;
-    return target?.weightGrams != null &&
-            changed != null &&
-            lastTime != null &&
-            changed.isAfter(lastTime!.sets.last.logged.utc)
-        ? target
-        : null;
+  /// The target of the plan, if it goes before last time: it was changed since
+  /// that workout began, or that was with another plan.
+  Effort? get planFirst {
+    final changed = planned?.numbersChanged;
+    return switch (lastTime) {
+      LastTime(isElsewhere: true) => planned?.target.onlyFor(kind),
+      LastTime(:final workout)
+          when changed != null && changed.isAfter(workout.started.utc) =>
+        planned?.target.onlyFor(kind),
+      _ => null,
+    };
   }
 
   /// The heaviest weight to expect today. Null without a last time.
   int? get expectedGrams =>
-      changedPlan?.weightGrams ??
+      planFirst?.weightGrams ??
       lastTime?.sets
           .map((it) => it.done.weightGrams)
           .nonNulls
@@ -319,11 +358,19 @@ final class _Proposal {
           ? (const Effort(), NumbersFrom.user)
           : (target, NumbersFrom.plan);
     }
-    if (changedPlan case final target?) {
-      return (target, NumbersFrom.changedPlan);
-    }
     // More sets than last time: go on like its last one.
-    final same = before[min(today, before.length - 1)];
-    return (same.done, NumbersFrom.lastTime);
+    final same = before[min(today, before.length - 1)].done;
+    if (planFirst case final target?) {
+      // A plan without a weight says nothing about it.
+      return (
+        Effort(
+          weightGrams: target.weightGrams ?? same.weightGrams,
+          reps: target.reps ?? same.reps,
+          seconds: target.seconds ?? same.seconds,
+        ),
+        lastTime!.isElsewhere ? NumbersFrom.plan : NumbersFrom.changedPlan,
+      );
+    }
+    return (same, NumbersFrom.lastTime);
   }
 }

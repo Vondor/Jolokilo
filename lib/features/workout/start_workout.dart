@@ -6,67 +6,118 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/routes.dart';
 import '../../app/services.dart';
 import '../../app/stored.dart';
+import '../../app/theme.dart';
 import '../../data/workouts/workout_service.dart';
 import '../../domain/model/records.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../widgets/app_button.dart';
 import '../../widgets/app_messages.dart';
+import '../../widgets/fit_text.dart';
+import '../history/history_texts.dart';
 
-/// "Start workout": starts this plan and opens the workout. If one with another
-/// plan is not finished, it asks whether to go on with that one. The future
-/// ends when the user is back.
+/// Between the tap and the workout page a second tap must do nothing: it would
+/// drop the workout that the first one has just begun.
+final _starting = Expando<bool>();
+
+/// "Start workout": starts this plan and opens the workout. One with sets that
+/// is not finished is only gone on with silently if it has the same plan and
+/// was started today; otherwise the user is asked. The future ends when the
+/// user is back.
 Future<void> startWorkout(BuildContext context, String planId) async {
   final services = context.services;
-  final texts = AppLocalizations.of(context);
-  // The unfinished workout with another plan, if there is one.
-  Workout? other;
-  String workoutId;
+  if (_starting[services] ?? false) return;
+  _starting[services] = true;
+  final String? workoutId;
   try {
-    final list = await services.exerciseList;
-    Future<StartOutcome> start() => services.workouts.start(
-      planId,
-      nameOf: (exercise) =>
-          list.byKey[exercise.id]?.nameIn(texts.localeName) ??
-          exercise.id.replaceAll('_', ' '),
-    );
-    var outcome = await start();
-    if (outcome is AlreadyRunning) {
-      final running = await services.workouts.running();
-      if (running != null && running.workout.planId != planId) {
-        if (running.isEmpty) {
-          // Opened by mistake and never used: nothing to finish first.
-          await services.workouts.finish(running.workout.id);
-          outcome = await start();
-        } else {
-          other = running.workout;
-        }
-      }
-    }
-    switch (outcome) {
-      case WorkoutStarted(workoutId: final id):
-      case AlreadyRunning(workoutId: final id):
-        workoutId = id;
-      case NothingToStart():
-        if (context.mounted) showNotice(context, texts.workoutPlanEmpty);
-        return;
-    }
+    workoutId = await _start(context, planId);
   } catch (error, trace) {
     reportToConsole(error, trace);
-    if (context.mounted) showNotice(context, texts.workoutNotSaved);
+    if (context.mounted) {
+      showNotice(context, AppLocalizations.of(context).workoutNotSaved);
+    }
+    return;
+  } finally {
+    _starting[services] = false;
+  }
+  // The user may have gone somewhere else meanwhile.
+  if (workoutId == null ||
+      !context.mounted ||
+      ModalRoute.isCurrentOf(context) == false) {
     return;
   }
-  // A second quick tap must not open the workout twice.
-  if (!context.mounted || ModalRoute.isCurrentOf(context) == false) return;
-  if (other != null) {
-    final goOn = await askFirst(
-      context,
-      title: texts.plansStillTraining,
-      text: switch (other.planName) {
-        final plan? => texts.workoutStillRunning(plan),
-        null => texts.plansStillTrainingText,
-      },
-      yes: texts.plansGoOn,
-    );
-    if (!goOn || !context.mounted) return;
-  }
   await AppRoute.workout.open<void>(context, argument: workoutId);
+}
+
+/// The id of the workout to open, or null if there is none.
+Future<String?> _start(BuildContext context, String planId) async {
+  final services = context.services;
+  final texts = AppLocalizations.of(context);
+  final list = await services.exerciseList;
+  Future<StartOutcome> start({bool finishRunning = false}) =>
+      services.workouts.start(
+        planId,
+        finishRunning: finishRunning,
+        nameOf: (exercise) =>
+            list.byKey[exercise.id]?.nameIn(texts.localeName) ??
+            exercise.id.replaceAll('_', ' '),
+      );
+  var outcome = await start();
+  if (outcome is AlreadyRunning) {
+    final running = (await services.workouts.workout(outcome.workoutId))!
+        .workout;
+    final isToday = running.started.day == services.now().day;
+    if (running.planId != planId || !isToday) {
+      if (!context.mounted || ModalRoute.isCurrentOf(context) == false) {
+        return null;
+      }
+      final goOn = await _ask(context, running, isToday: isToday);
+      if (goOn == null) return null;
+      if (!goOn) outcome = await start(finishRunning: true);
+    }
+  }
+  switch (outcome) {
+    case WorkoutStarted(:final workoutId) || AlreadyRunning(:final workoutId):
+      return workoutId;
+    case NothingToStart():
+      if (context.mounted) showNotice(context, texts.workoutPlanEmpty);
+      return null;
+  }
+}
+
+/// True to go on with [running], false to finish it first, null for neither.
+Future<bool?> _ask(
+  BuildContext context,
+  Workout running, {
+  required bool isToday,
+}) {
+  final texts = AppLocalizations.of(context);
+  final plan = running.planName ?? texts.tabsTrain;
+  return showAppSheet<bool>(
+    context,
+    title: texts.plansStillTraining,
+    children: (context) => [
+      FitText(
+        isToday
+            ? texts.workoutStillRunning(plan)
+            : texts.workoutStillRunningSince(
+                plan,
+                dayWords(
+                  context,
+                  running.started.day,
+                  now: context.services.now(),
+                  on: true,
+                ),
+              ),
+        style: context.text.bodyMuted,
+      ),
+      AppButton.primary(
+        texts.plansGoOn,
+        onPressed: () => Navigator.pop(context, true),
+      ),
+      AppButton.secondary(
+        texts.plansFinishAndStart,
+        onPressed: () => Navigator.pop(context, false),
+      ),
+    ],
+  );
 }

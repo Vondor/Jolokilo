@@ -27,7 +27,7 @@ Separate agents build and test. The first milestone is planned in detail; each l
 4. **Dark mode from the start, on every screen (D-023).** Each step builds and tests its screens in light and dark together; a screen that works in only one of them is not done. The pictures show four dark examples (8.1 to 8.4); every other screen follows from the same theme colours. This also covers the body and movement pictures, charts, dialogs, notifications and the start screen Android shows while the app opens. No colour is written directly into a screen; CI checks that.
 5. **A screen or state without an approved picture** waits for one (D-013); section 9 lists them.
 6. **Every text exists in German, English and Polish** from the first commit; the CI fails on a missing one.
-7. **Definition of done:** `AGENTS.md` §7.10. Nothing unfinished is visible: a row in "More" or "Settings" appears only when its function works.
+7. **Definition of done:** `AGENTS.md` §7.10. Nothing unfinished is visible: a row in "More" or "Settings" appears only when its function works. One exception: in the test builds the tabs Muscles and Progress stay and say "still being built", so that the bar at the bottom keeps its places until M4 and M5 fill them (D-038).
 8. **Testers are never the coder** and check only against the criteria. A failed criterion goes back; a new wish becomes an issue.
 9. **Later Apple version:** everything that needs Android itself sits in `android/` behind a small Dart interface in `lib/platform/`. No Android type leaks into a screen or rule.
 

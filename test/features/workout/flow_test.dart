@@ -121,7 +121,7 @@ void main() {
     // All done: no question any more.
     await tap(tester, 'Finish workout');
     expect(find.byType(WorkoutDonePage), findsOneWidget);
-    expect(text('Home is done'), findsOneWidget);
+    expect(text('Done: Home'), findsOneWidget);
     expect(text('5'), findsOneWidget);
     expect(text('better than last time'), findsNothing);
     await tap(tester, 'Done');
@@ -304,7 +304,8 @@ void main() {
     tester.testTextInput.enterText('9');
     await tester.pumpAndSettle();
     await tap(tester, 'Save set: 14 kg × 9');
-    expect(text('One more set'), findsOneWidget);
+    // Nobody planned how many: it goes on until the user moves on.
+    await tap(tester, 'Same again: 14 kg × 9');
 
     // Back to the one that was left.
     await tap(tester, 'Next: Bench press');
@@ -313,6 +314,7 @@ void main() {
       '80.0 × 8',
       '80.0 × 8',
       for (var i = 0; i < 4; i++) '10.0 × 12',
+      '14.0 × 9',
       '14.0 × 9',
     ]);
   });
@@ -335,6 +337,44 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, 'Finish workout');
     expect(find.byType(WorkoutDonePage), findsOneWidget);
+  });
+
+  testWidgets('with an extra exercise open, a finished plan asks, too', (
+    tester,
+  ) async {
+    await start(tester, 'home', past: false);
+    await services.workouts.next(0, kilos(40, 8));
+    await services.workouts.next(0, kilos(40, 8));
+    await services.workouts.next(1, const Effort(reps: 10));
+    await services.workouts.next(1, const Effort(reps: 10));
+    await services.workouts.next(2, const Effort(seconds: 45));
+    final id = (await running()).workout.id;
+    await services.workouts.addExercise(
+      id,
+      'side_raise',
+      nameOf: (_) => 'Side raise',
+    );
+    await services.workouts.next(3, kilos(10, 12));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(text('Finish now?'), findsOneWidget);
+    expect((await running()).workout.id, id);
+    await tap(tester, 'Keep training');
+    expect(text('Same again: 10 kg × 12'), findsOneWidget);
+    // The button says what it does, so it does not ask.
+    await tap(tester, 'Finish workout');
+    expect(find.byType(WorkoutDonePage), findsOneWidget);
+  });
+
+  testWidgets('first time in this plan, but not in another one', (
+    tester,
+  ) async {
+    await start(tester, 'home');
+    expect(text('First time in this plan'), findsOneWidget);
+    expect(find.textContaining('Last time'), findsNothing);
+    // The plan has no weight: that of the other plan is filled in.
+    expect(text('Save set: 80 kg × 8'), findsOneWidget);
   });
 
   testWidgets('leaving early asks once and keeps the sets', (tester) async {
@@ -397,7 +437,7 @@ void main() {
     clock.forward(minutes: 42, seconds: 50);
     await tap(tester, find.byTooltip('End workout'));
     await tap(tester, 'Finish workout');
-    expect(text('Legs is done'), findsOneWidget);
+    expect(text('Done: Legs'), findsOneWidget);
     expect(text('42'), findsOneWidget);
     expect(text('2'), findsOneWidget);
     expect(text('1'), findsOneWidget);
@@ -518,16 +558,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(text('You are still in a workout'), findsOneWidget);
     expect(
-      text(
-        '“Legs” isn’t finished yet. Finish it first, then start the new one.',
-      ),
+      text('“Legs” isn’t finished yet. Its sets are saved either way.'),
       findsOneWidget,
     );
-    await tap(tester, 'Cancel');
+    await tester.tapAt(const Offset(200, 20));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 1100));
     expect(find.byType(WorkoutPage), findsNothing);
     expect((await running()).workout.planName, 'Legs');
     await begin(tester, 'push');
-    await tap(tester, 'Go to that workout');
+    await tap(tester, 'Go on with it');
     expect(text('Squat'), findsOneWidget);
     expect((await running()).workout.planName, 'Legs');
     await tap(tester, find.byTooltip('End workout'));

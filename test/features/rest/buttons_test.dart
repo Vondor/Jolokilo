@@ -192,15 +192,72 @@ void main() {
     },
   );
 
+  test('"Done" stores only what the text says, for what was done', () async {
+    final view = await app.begin('push');
+    await app.next(0, kilos(80, 8));
+    // The rack is taken: chin-ups instead of it.
+    await app.addExercise(view.workout.id, 'own', nameOf: nameOf);
+    final own = await app.next(3, kilos(20, 12));
+    final shown = await notice();
+    expect(
+      shown.words[RestWord.overText],
+      'Curl on the red machine, set 2: 20 kg × 12',
+    );
+    await press('done', shown);
+    expect((await sets()).last.workoutExerciseId, own.workoutExerciseId);
+    expect((await sets()).last.done.isSameAs(kilos(20, 12)), isTrue);
+    expect(await sets(), hasLength(3));
+    expect(signal.shown!.words[RestWord.overText], contains('set 3'));
+
+    // The user moved on: then it is the next exercise that is shown.
+    await app.openExercise(view.exercises.first.exercise.id);
+    expect((await notice()).words[RestWord.overText], contains('bench_press'));
+  });
+
+  test('"Done" stores nothing if its text is no longer true', () async {
+    final view = await app.begin('push');
+    await app.next(0, kilos(80, 8));
+    final shown = await notice();
+    Future<void> expectNothing() async {
+      final before = [for (final it in await sets()) it.id];
+      signal.news;
+      await press('done', shown);
+      expect([for (final it in await sets()) it.id], before);
+      expect(
+        signal.shown!.words[RestWord.overText],
+        'Nothing was saved. Please open the app.',
+      );
+      expect(signal.shown!.done, isNull);
+    }
+
+    // Another exercise is open.
+    await app.openExercise(view.exercises[1].exercise.id);
+    await expectNothing();
+    // The set before was corrected, so other numbers come next.
+    await app.openExercise(view.exercises.first.exercise.id);
+    final set = (await sets()).single;
+    await app.change(set.id, SetEntry(kilos(85, 8)));
+    await expectNothing();
+    // Other numbers were logged at its place.
+    await app.next(0, kilos(85, 8));
+    await expectNothing();
+    await app.removeSet((await sets()).last.id);
+    await expectNothing();
+    // Three days later.
+    await app.change(set.id, SetEntry(kilos(80, 8)));
+    clock.forward(days: 3);
+    await expectNothing();
+  });
+
   test('after the end of the workout a button only cleans up', () async {
     final view = await app.begin('push');
     await app.next(0, kilos(80, 8));
     final shown = await notice();
     await app.finish(view.workout.id);
-    for (final kind in ['done', 'more']) {
-      await press(kind, shown);
-      expect(signal.news, ['clear']);
-    }
+    await press('done', shown);
+    expect(signal.shown!.done, isNull);
+    await press('more', shown);
+    expect(signal.news.last, 'clear');
     expect((await app.workout(view.workout.id))!.setsDone, 1);
   });
 

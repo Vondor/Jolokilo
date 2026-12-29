@@ -131,7 +131,7 @@ class _ExportPageState extends State<ExportPage> {
           children: [
             Semantics(
               header: true,
-              child: Text(
+              child: FitText(
                 texts.dataHeadline,
                 style: context.text.tabTitle.copyWith(height: 1.15),
               ),

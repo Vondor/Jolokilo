@@ -12,6 +12,7 @@ import 'package:jolokilo/data/plans/plan_store.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/data/workouts/workout_service.dart';
 import 'package:jolokilo/domain/model/choices.dart';
+import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/domain/plans/plan_content.dart';
 import 'package:jolokilo/domain/plans/starter_plans.dart';
@@ -228,7 +229,24 @@ void main() {
       await change('push_bench_press', grams: 90000);
       expect(await grams('push_bench_press'), 90000);
       expect(await grams('full_bench_press'), 70000);
-      expect((await row('full_bench_press')).weightChanged, isNull);
+      expect((await row('full_bench_press')).numbersChanged, isNull);
+    });
+
+    test('the time of new repetitions is kept, by the given clock', () async {
+      final then = DateTime.utc(2031, 5, 6, 7);
+      editor = PlanEditor(database, now: () => Moment(then, offsetMinutes: 60));
+      final before = (await row('push_bench_press')).numbersChanged;
+      await change('push_bench_press');
+      expect((await row('push_bench_press')).numbersChanged, before);
+      await change('push_bench_press', reps: 5);
+      expect((await row('push_bench_press')).numbersChanged, then);
+    });
+
+    test('a new plan gets the time of the given clock', () async {
+      final then = DateTime.utc(2031, 5, 6, 7);
+      store = PlanStore(database, now: () => Moment(then, offsetMinutes: 60));
+      final id = await store.addPlan('New');
+      expect((await database.read.one(Plans.table, id))!.created, then);
     });
 
     test('names the other plans, but none in the archive', () async {
@@ -245,7 +263,7 @@ void main() {
       expect(await grams('full_bench_press'), 80000);
       expect((await row('full_bench_press')).weightInAllPlans, isTrue);
       expect((await row('full_bench_press')).target.reps, 10);
-      expect((await row('full_bench_press')).weightChanged, isNotNull);
+      expect((await row('full_bench_press')).numbersChanged, isNotNull);
 
       // It works from the other plan too.
       await change('full_bench_press', grams: 82500);

@@ -97,7 +97,7 @@ class EffortEntry extends ChangeNotifier {
 /// that nobody knows yet is a place to tap.
 List<Widget> effortFields(EffortEntry entry) => [
   for (final part in EffortPart.of(entry.kind))
-    _EffortField(entry, part, key: ObjectKey((entry, part))),
+    _EffortField(entry, part, key: ValueKey((entry, part))),
 ];
 
 class _EffortField extends StatelessWidget {

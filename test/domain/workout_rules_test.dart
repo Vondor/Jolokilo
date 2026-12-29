@@ -80,6 +80,7 @@ ExerciseView _view(
   ExerciseKind kind = ExerciseKind.weightAndReps,
   String id = 'we',
   bool isFinished = false,
+  bool isElsewhere = false,
 }) {
   final exercise = WorkoutExercise(
     id: id,
@@ -94,7 +95,7 @@ ExerciseView _view(
             sets: sets,
             target: plan,
             restSeconds: 120,
-            weightChanged: planChanged,
+            numbersChanged: planChanged,
           ),
   );
   List<LoggedSet> stored(
@@ -118,6 +119,7 @@ ExerciseView _view(
           _workout(_before),
           exercise,
           stored(lastTime, _before, null, isFinished: true),
+          isElsewhere: isElsewhere,
         );
   return ExerciseView(
     exercise,
@@ -321,7 +323,7 @@ void main() {
       );
     });
 
-    test('2: the plan, if its weight was changed after last time', () {
+    test('2: the plan, if its numbers were changed after last time', () {
       final after = _before.add(const Duration(days: 1));
       final changed = _effort('85x5');
       expectNext(
@@ -361,7 +363,7 @@ void main() {
         '85000 5',
         NumbersFrom.changedPlan,
       );
-      // Changed between two sets: the later one is newer than the change.
+      // Changed between two sets.
       expectNext(
         _view(
           [],
@@ -369,10 +371,10 @@ void main() {
           plan: changed,
           planChanged: _before.add(const Duration(minutes: 1)),
         ),
-        '80000 8',
-        NumbersFrom.lastTime,
+        '85000 5',
+        NumbersFrom.changedPlan,
       );
-      // The weight was taken out of the plan.
+      // The weight was taken out of the plan: it only says the repetitions.
       expectNext(
         _view(
           [],
@@ -380,9 +382,39 @@ void main() {
           plan: const Effort(reps: 5),
           planChanged: after,
         ),
-        '80000 8',
-        NumbersFrom.lastTime,
+        '80000 5',
+        NumbersFrom.changedPlan,
       );
+    });
+
+    test('first time in this plan: its numbers, others only for gaps', () {
+      ExerciseView first(
+        List<String> today, {
+        Effort? plan,
+        List<String> elsewhere = const ['100x5', '100x5', '100x4'],
+      }) => _view(today, lastTime: elsewhere, plan: plan, isElsewhere: true);
+      final light = _effort('60x15');
+      expectNext(first([], plan: light), '60000 15', NumbersFrom.plan);
+      expect(first([], plan: light).isSameAgain, isFalse);
+      // Counts at once: 60 kg is what this plan is about.
+      final second = first(['60x15'], plan: light);
+      expectNext(second, '60000 15', NumbersFrom.plan);
+      expect((second.setsDone, second.isSameAgain), (1, true));
+      // The other day is not "last time".
+      expect((second.lastTime, second.isFirstInPlan), (null, true));
+      expect(first(['105x5'], plan: light).isBetter, isFalse);
+      const noWeight = Effort(reps: 12);
+      expectNext(first([], plan: noWeight), '100000 12', NumbersFrom.plan);
+      expect(first(['40x12'], plan: noWeight).setsDone, 0);
+      const rising = ['60x12', '70x10', '80x8'];
+      expectNext(
+        first(['60x12'], plan: noWeight, elsewhere: rising),
+        '70000 12',
+        NumbersFrom.plan,
+      );
+      // Not in the plan at all.
+      expectNext(first([]), '100000 5', NumbersFrom.lastTime);
+      expect(first([]).lastTime, isNull);
     });
 
     test('3: the same set last time, warm-ups left out', () {

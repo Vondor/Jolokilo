@@ -119,7 +119,7 @@ Map<RecordTable<Object?>, List<Object?>> sampleRecords() => {
       target: const Effort(weightGrams: 82500, reps: 8),
       restSeconds: 120,
       weightInAllPlans: true,
-      weightChanged: utc('2026-12-24T17:00:00'),
+      numbersChanged: utc('2026-12-24T17:00:00'),
     ),
     const PlanExercise(
       id: 'pe2',
@@ -164,7 +164,7 @@ Map<RecordTable<Object?>, List<Object?>> sampleRecords() => {
         sets: 4,
         target: const Effort(weightGrams: 80000, reps: 8),
         restSeconds: 120,
-        weightChanged: utc('2026-12-01T17:00:00'),
+        numbersChanged: utc('2026-12-01T17:00:00'),
       ),
       note: 'Bench on step 3',
     ),

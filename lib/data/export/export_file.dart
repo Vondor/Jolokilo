@@ -24,9 +24,11 @@ final class ExportCounts {
   });
 
   final int plans;
+
+  /// With cardio, as in the list of past workouts. In the file they are apart.
   final int workouts;
 
-  /// `2023-03-14`, or null without a workout.
+  /// `2023-03-14`, or null without a workout and cardio.
   final String? firstWorkoutDay;
   final int measurements;
 }
@@ -118,10 +120,12 @@ Future<Map<String, int>> _countLists(Reader reader) async => {
 Future<ExportCounts> _counts(Reader reader, Map<String, int> lists) async =>
     ExportCounts(
       plans: lists['plans']!,
-      workouts: lists['workouts']!,
+      workouts: lists['workouts']! + lists['cardio']!,
       firstWorkoutDay:
           (await reader.sql(
-                'SELECT min(started_day) AS day FROM workout '
+                'SELECT min(day) AS day FROM ('
+                'SELECT started_day AS day, deleted_utc_ms FROM workout '
+                'UNION ALL SELECT done_day, deleted_utc_ms FROM cardio_entry) '
                 'WHERE deleted_utc_ms IS NULL',
               )).single.columns['day']
               as String?,

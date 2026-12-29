@@ -112,7 +112,7 @@ final class PlanExercise {
     required this.target,
     required this.restSeconds,
     this.weightInAllPlans = false,
-    this.weightChanged,
+    this.numbersChanged,
   });
   final String id;
   final String planId;
@@ -123,8 +123,8 @@ final class PlanExercise {
   final int restSeconds;
   final bool weightInAllPlans;
 
-  /// When the user last changed the weight in the plan.
-  final DateTime? weightChanged;
+  /// When the user last changed weight, repetitions or seconds in the plan.
+  final DateTime? numbersChanged;
 }
 
 final class Workout {
@@ -163,12 +163,12 @@ final class PlannedCopy {
     required this.sets,
     required this.target,
     required this.restSeconds,
-    this.weightChanged,
+    this.numbersChanged,
   });
   final int sets;
   final Effort target;
   final int restSeconds;
-  final DateTime? weightChanged;
+  final DateTime? numbersChanged;
 }
 
 final class WorkoutExercise {

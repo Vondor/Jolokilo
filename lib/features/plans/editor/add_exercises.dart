@@ -10,7 +10,7 @@ import '../../exercises/pick_exercise_page.dart';
 import '../list/plan_actions.dart';
 
 extension PlanEditorOfApp on BuildContext {
-  PlanEditor get planEditor => PlanEditor(services.database);
+  PlanEditor get planEditor => PlanEditor(services.database, now: services.now);
 }
 
 /// Opens the list of exercises. Each choice is in the plan at once, so nothing

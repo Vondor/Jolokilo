@@ -83,7 +83,7 @@ Future<void> addPlans(JolokiloDatabase database) => database.write((it) async {
         sets: sets,
         target: target,
         restSeconds: rest,
-        weightChanged: exercise == 'bench_press'
+        numbersChanged: exercise == 'bench_press'
             ? utc('2026-10-01T12:00:00')
             : null,
       ),
@@ -96,11 +96,17 @@ final class Clock {
   Clock(this.now);
   Moment now;
   Moment call() => now;
-  void forward({int days = 0, int minutes = 0, int seconds = 0}) =>
-      now = Moment(
-        now.utc.add(Duration(days: days, minutes: minutes, seconds: seconds)),
-        offsetMinutes: now.offsetMinutes,
-      );
+  void forward({
+    int days = 0,
+    int hours = 0,
+    int minutes = 0,
+    int seconds = 0,
+  }) => now = Moment(
+    now.utc.add(
+      Duration(days: days, hours: hours, minutes: minutes, seconds: seconds),
+    ),
+    offsetMinutes: now.offsetMinutes,
+  );
 }
 
 extension Short on WorkoutService {

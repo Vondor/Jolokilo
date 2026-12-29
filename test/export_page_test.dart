@@ -372,6 +372,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('16'), findsOneWidget);
   });
+
+  testWidgets('cardio is one of the workouts', (tester) async {
+    await open(tester, answering(SaveOutcome.saved));
+    final database = _of(tester).database;
+    await tester.runAsync(
+      () => database.write(
+        (writer) => writer.add(
+          CardioEntries.table,
+          CardioEntry(
+            id: 'run',
+            activity: 'running',
+            when: Moment(DateTime.utc(2023, 2, 3, 9), offsetMinutes: 60),
+            durationSeconds: 1800,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('413, since February 2023'), findsOneWidget);
+  });
+
+  for (final language in languages) {
+    testWidgets('no broken word on the smallest phone, $language', (
+      tester,
+    ) async {
+      setPhone(
+        tester,
+        size: const Size(320, 568),
+        language: language,
+        textScale: 2,
+      );
+      await startApp(
+        tester,
+        services: await _services(tester, answering(SaveOutcome.saved)),
+      );
+      await openPage(tester, const ExportPage());
+      expectNothingCutOff(tester);
+    });
+  }
 }
 
 /// Its file lies on a disk that is always full.

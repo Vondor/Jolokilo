@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import '../../domain/exercises/known_exercise.dart';
+import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
 import '../../domain/plans/plan_content.dart';
 import '../../domain/plans/starter_plans.dart';
+import '../../domain/workout/effort_rules.dart';
 import '../columns.dart';
 import '../database.dart';
 import '../exercises/exercise_library.dart';
@@ -16,9 +18,10 @@ import 'plan_store.dart';
 /// The exercises inside a plan. Workouts have their own copies, so nothing here
 /// touches one, not even the one that is running.
 final class PlanEditor {
-  const PlanEditor(this._database);
+  const PlanEditor(this._database, {this._now = Moment.now});
 
   final JolokiloDatabase _database;
+  final Moment Function() _now;
 
   /// Null if there is no such plan or it is in the bin.
   Future<PlanContent?> read(String planId, ExerciseList list) async {
@@ -133,7 +136,7 @@ final class PlanEditor {
     PlanExercise wanted, {
     List<PlanExercise> startFrom = const [],
   }) {
-    final now = DateTime.now();
+    final now = _now().utc;
     return _database.write((writer) async {
       await _putBack(writer, startFrom);
       final old = await writer.one(PlanExercises.table, wanted.id);
@@ -148,7 +151,8 @@ final class PlanEditor {
         PlanExercises.sets(wanted.sets),
         PlanExercises.target(wanted.target),
         PlanExercises.restSeconds(wanted.restSeconds),
-        if (weight != oldWeight) PlanExercises.weightChanged(now),
+        if (!wanted.target.isSameAs(old.target))
+          PlanExercises.numbersChanged(now),
       ]);
 
       final others = await _others(writer, old);
@@ -175,7 +179,7 @@ final class PlanEditor {
               seconds: row.target.seconds,
             ),
           ),
-          PlanExercises.weightChanged(now),
+          PlanExercises.numbersChanged(now),
         ]);
       }
       await _switchAll(writer, old.exerciseId, on: inAll);
@@ -208,7 +212,7 @@ final class PlanEditor {
         PlanExercises.sets(row.sets),
         PlanExercises.target(row.target),
         PlanExercises.restSeconds(row.restSeconds),
-        PlanExercises.weightChanged(row.weightChanged),
+        PlanExercises.numbersChanged(row.numbersChanged),
       ]);
       await _switchAll(writer, row.exerciseId, on: row.weightInAllPlans);
     }

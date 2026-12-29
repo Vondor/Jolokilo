@@ -202,7 +202,7 @@ class _ExercisePageState extends State<ExercisePage> {
       sub: [
         texts.exercisesBest(texts.effort(results.best)),
         texts.exercisesLatest(
-          day.year == DateTime.now().year
+          day.year == DateTime.parse(context.services.now().day).year
               ? formats.day(day)
               : formats.dayAndYear(day),
           texts.effort(results.latest),

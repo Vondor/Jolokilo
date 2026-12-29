@@ -114,9 +114,14 @@ void main() {
     final export = read();
     expect(counts.plans, 1);
     expect(counts.plans, list(export, 'plans').length);
-    expect(counts.workouts, list(export, 'workouts').length);
+    expect(
+      counts.workouts,
+      list(export, 'workouts').length + list(export, 'cardio').length,
+    );
+    expect(list(export, 'cardio'), isNotEmpty);
     expect(counts.measurements, list(export, 'measurements').length);
-    expect(counts.firstWorkoutDay, '2026-12-28');
+    // The day of the cardio.
+    expect(counts.firstWorkoutDay, '2026-12-26');
     expect(before.plans, counts.plans);
     expect(before.workouts, counts.workouts);
     expect(before.measurements, counts.measurements);

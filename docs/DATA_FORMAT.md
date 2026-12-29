@@ -85,7 +85,7 @@ Exercises of the app, filled from its exercise list, and the user's own. **Bin**
 | `reps`, `duration_s` | at most one of the two |
 | `rest_s` | rest after each set |
 | `weight_in_all_plans` | "Use this weight in all my plans"; it belongs to the exercise, so the app keeps it the same in every row of an exercise, also twice in a plan, in the archive and in the bin |
-| `weight_changed_utc_ms` | when the user last changed the weight here |
+| `weight_changed_utc_ms` | when the user last changed the weight, the repetitions or the seconds here (the name is older than the rule) |
 
 ### `workout`
 

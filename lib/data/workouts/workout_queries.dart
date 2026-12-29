@@ -38,6 +38,12 @@ extension WorkoutQueries on Reader {
     bin: Bin.included,
   );
 
+  /// Every set of the workout that is not in the bin.
+  Future<List<LoggedSet>> keptSetsOf(String workoutId) async => [
+    for (final it in await exercisesOf(workoutId))
+      ...(await setsOf(it.id)).where((it) => it.deletion == null),
+  ];
+
   Future<List<WorkoutExercise>> exercisesOf(String workoutId) => all(
     WorkoutExercises.table,
     where: [WorkoutExercises.workoutId(workoutId)],
@@ -81,9 +87,10 @@ extension WorkoutQueries on Reader {
     );
   }
 
-  /// The newest workout before [workout] in which this exercise has a set that
-  /// counts. If it comes twice today, the second time asks for the second time
-  /// then; there may be none.
+  /// The newest workout before [workout] with the same plan in which this
+  /// exercise has a set that counts; if there is none, the newest with any
+  /// other plan. If it comes twice today, the second time asks for the second
+  /// time then; there may be none.
   Future<LastTime?> lastTimeOf(
     WorkoutExercise exercise,
     Workout workout,
@@ -106,19 +113,21 @@ extension WorkoutQueries on Reader {
       'WHERE b.workout_id = e.workout_id AND b.exercise_id = e.exercise_id '
       'AND (b.position < e.position '
       'OR (b.position = e.position AND b.rowid < e.rowid))) = ? '
-      'ORDER BY w.started_utc_ms DESC LIMIT 1',
+      'ORDER BY coalesce(w.plan_id = ?, 0) DESC, w.started_utc_ms DESC LIMIT 1',
       [
         exerciseId,
         exercise.kind.stored,
         workout.started.utc.millisecondsSinceEpoch,
         sameToday.indexOf(exercise.id),
+        workout.planId,
       ],
     );
     if (found.isEmpty) return null;
     final then = WorkoutExercises.table.recordOf(found.single);
-    return LastTime((await one(Workouts.table, then.workoutId))!, then, [
+    final before = (await one(Workouts.table, then.workoutId))!;
+    return LastTime(before, then, [
       ...(await setsOf(then.id)).where((it) => it.deletion == null),
-    ]);
+    ], isElsewhere: before.planId != workout.planId);
   }
 
   /// Newest first. A workout whose sets were all removed is left out.
