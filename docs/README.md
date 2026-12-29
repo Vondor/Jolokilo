@@ -18,6 +18,7 @@ Start here instead of reading the big files in full. Each file below has one lin
 | [`WORKOUT_RULES.md`](WORKOUT_RULES.md) | Warm-ups, last time, "Same again", better, next set, rest: every rule of a workout in words. |
 | [`EXPORT_FORMAT.md`](EXPORT_FORMAT.md) | The file of "Save as a file", for people who want to read it with another program. |
 | [`EXERCISES.md`](EXERCISES.md) | Where the exercise list comes from, how its muscles were converted, and what is not checked yet. |
+| [`TEST_BUILD.md`](TEST_BUILD.md) | How a test build gets onto a phone, how to update it, what to try first, and the test key. |
 | [`GLOSSARY.md`](GLOSSARY.md) | The plain words users see, and the internal terms behind them. |
 | [`THIRD_PARTY.md`](THIRD_PARTY.md) | Every dependency with its licence, and the licence allowlist. |
 | [`THREAT_MODEL.md`](THREAT_MODEL.md) | What we protect, from whom, and what stops each threat. |

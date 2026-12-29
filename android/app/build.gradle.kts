@@ -37,7 +37,8 @@ android {
         release {
             // Signed with the debug key of whoever builds, so that the build
             // can be installed on an emulator. Never hand such a build out:
-            // the fixed test key comes with M2.14.
+            // those for phones are signed again with the test key in
+            // .github/workflows/test-build.yml (D-037).
             signingConfig = signingConfigs.getByName("debug")
         }
     }

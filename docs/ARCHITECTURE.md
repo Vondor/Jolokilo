@@ -64,7 +64,7 @@ The language and light or dark follow the phone until the user chooses. Android 
 
 ## Checks
 
-GitHub Actions (`.github/workflows/ci.yml`) runs format, analysis, tests and the licence check, builds the release APK and looks into it: only listed permissions, no internet, no backup or transfer by Android. The same APK is then started and closed on an emulator with the lowest and the target Android version, where it also has to save its data as a file (`tools/emulator_save.py`). Pull requests that change only documentation skip these.
+GitHub Actions (`.github/workflows/ci.yml`) runs format, analysis, tests and the licence check, builds the release APK and looks into it: only listed permissions, no internet, no backup or transfer by Android. The same APK is then started and closed on an emulator with the lowest and the target Android version, where it also has to save its data as a file (`tools/emulator_save.py`). Pull requests that change only documentation skip these. After a merge, `test-build.yml` makes the build for phones ([`TEST_BUILD.md`](TEST_BUILD.md)).
 
 ## Data storage
 
