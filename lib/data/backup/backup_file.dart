@@ -237,12 +237,12 @@ final class _Checksum {
 
   static int _entry(int value) {
     for (var bit = 0; bit < 8; bit++) {
-      value = value.isOdd ? 0xEDB88320 ^ (value >> 1) : value >> 1;
+      value = value.isOdd ? 0xEDB8_8320 ^ (value >> 1) : value >> 1;
     }
     return value;
   }
 
-  var _value = 0xFFFFFFFF;
+  var _value = 0xFFFF_FFFF;
 
   void add(List<int> bytes) {
     final table = _table;
@@ -254,6 +254,6 @@ final class _Checksum {
   }
 
   List<int> get line => ascii.encode(
-    '${(_value ^ 0xFFFFFFFF).toRadixString(16).padLeft(8, '0')}\n',
+    '${(_value ^ 0xFFFF_FFFF).toRadixString(16).padLeft(8, '0')}\n',
   );
 }
