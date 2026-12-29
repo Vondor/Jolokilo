@@ -10,4 +10,5 @@ the user was choosing a place. All other texts are in lib/l10n/.
     <string name="file_saved">The file is saved.</string>
     <string name="file_not_checked">The file was written, but could not be checked. Please open it once.</string>
     <string name="file_not_saved">The file was not saved. Please try again.</string>
+    <string name="file_older_lost">The file was not saved, and the older file with this name was lost. Please save again at another place.</string>
 </resources>

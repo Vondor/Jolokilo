@@ -22,11 +22,15 @@ void main() {
   runApp(
     DatabaseGate(
       open: _openServices,
+      takeCopy: () async => (await _opener()).takeNewestCopy(),
       app: (services, settings) =>
           JolokiloApp(services: services, settings: settings),
     ),
   );
 }
+
+Future<DatabaseOpener> _opener() async =>
+    DatabaseOpener(databaseFactory, await getDatabasesPath());
 
 /// Pages get this as `context.services`. A page needs something new from here
 /// only if it is a part of Android; everything else hangs on the database.
@@ -34,7 +38,7 @@ Future<AppServices> _openServices() async {
   Future<String> loadList() => rootBundle.loadString(ExerciseList.asset);
   return AppServices(
     database: await openWithExercises(
-      DatabaseOpener(databaseFactory, await getDatabasesPath()),
+      await _opener(),
       loadList: loadList,
       onListProblem: (error, trace) => FlutterError.reportError(
         FlutterErrorDetails(exception: error, stack: trace),

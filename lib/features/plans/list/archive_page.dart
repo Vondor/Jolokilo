@@ -21,11 +21,9 @@ class ArchivePage extends StatelessWidget {
 
   Future<void> _bringBack(BuildContext context, Plan plan) async {
     final texts = AppLocalizations.of(context);
-    await changePlans(context, (store) async {
+    await changePlansWithUndo(context, (store) async {
       final (:undo, :folder) = await store.bringBack(plan.id);
-      if (!context.mounted) return;
-      showUndo(
-        context,
+      return (
         folder == null
             ? texts.plansBack(plan.name)
             : texts.plansBackIn(plan.name, folder.name),

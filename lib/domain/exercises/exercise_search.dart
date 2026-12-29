@@ -37,8 +37,14 @@ List<String> plainWords(String text) => [
 ];
 
 /// Whether two names are the same for a person: "Hip thrust" and "hip-thrust".
-bool isSameName(String one, String other) =>
-    plainWords(one).join(' ') == plainWords(other).join(' ');
+///
+/// Names without a letter or digit are only the same if every sign is.
+bool isSameName(String one, String other) {
+  final words = plainWords(one).join(' ');
+  return words.isEmpty
+      ? one.trim() == other.trim()
+      : words == plainWords(other).join(' ');
+}
 
 /// "ä" typed as "ae", as on a keyboard without it.
 String _spelledOut(String text) => text
@@ -167,6 +173,11 @@ final class ExerciseSearch {
         costs[index] = costs[index]! + _sameName;
       }
     }
+    final meant = _meantBy(whole);
+    // An own exercise with the word in its name stays in front of them.
+    int place(int index) => exercises[index].isOwn && costs[index]! <= 1
+        ? -1
+        : meant[exercises[index].id] ?? meant.length;
     // Among equals first what most people mean: their own, the basic
     // movements, then plain names such as "Pushups".
     int length(int index) {
@@ -176,12 +187,45 @@ final class ExerciseSearch {
 
     final found = costs.keys.toList()
       ..sort((a, b) {
+        final byPlace = place(a).compareTo(place(b));
+        if (byPlace != 0) return byPlace;
         final byCost = costs[a]!.compareTo(costs[b]!);
         if (byCost != 0) return byCost;
         final byLength = length(a).compareTo(length(b));
         return byLength != 0 ? byLength : a.compareTo(b);
       });
     return [for (final index in found) exercises[index]];
+  }
+
+  static final _general = {
+    for (final MapEntry(:key, :value) in firstForGeneralWords.entries)
+      for (final phrase in key.split(','))
+        for (final form in {
+          plainWords(phrase).join(),
+          plainWords(_spelledOut(phrase)).join(),
+        })
+          form: {for (final (place, id) in value.indexed) id: place},
+  };
+
+  /// Those that can be meant before they are typed to the end. The beginning of
+  /// a phrase is a general word of its own: "przysiady".
+  static final _generalWords = {
+    for (final key in firstForGeneralWords.keys)
+      for (final phrase in key.split(','))
+        if (plainWords(phrase).length == 1) ..._forms(phrase),
+  };
+
+  /// The exercises most people mean by [whole], with their places; none if it
+  /// is not a general word or the beginning of one.
+  static Map<String, int> _meantBy(String whole) {
+    var word = whole;
+    if (whole.length >= 4 && !_general.containsKey(whole)) {
+      word = _generalWords.firstWhere(
+        (it) => it.startsWith(whole),
+        orElse: () => whole,
+      );
+    }
+    return _general[word] ?? const {};
   }
 
   /// First the words as typed, then two of them written as one ("lat zug"), and long ones

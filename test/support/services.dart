@@ -52,12 +52,13 @@ Future<AppServices> openServices(
   WidgetTester tester, {
   Future<void> Function(Writer writer)? fill,
   SaveWindow saveWindow = const SaveWindow(),
+  DatabaseFactory? factory,
 }) async {
   final folder = Directory.systemTemp.createTempSync('jolokilo');
   final services = (await tester.runAsync(() async {
     final services = await servicesIn(
       folder,
-      factory: databaseFactoryFfiNoIsolate,
+      factory: factory ?? databaseFactoryFfiNoIsolate,
       saveWindow: saveWindow,
     );
     if (fill != null) await services.database.write(fill);

@@ -47,12 +47,12 @@ extension ExerciseTexts on AppLocalizations {
     return name[0].toLowerCase() + name.substring(1);
   }
 
-  /// The tag beside the name; null for an exercise that was checked.
+  /// The tag beside the name. Few exercises are checked yet, so those say it
+  /// and not all the others; one line above the list explains it.
   String? exerciseTag(CheckState? checkState) => switch (checkState) {
     null => exercisesOwn,
-    CheckState.notChecked => exercisesNotChecked,
-    CheckState.guess => exercisesGuess,
-    CheckState.checked => null,
+    CheckState.checked => exercisesChecked,
+    CheckState.notChecked || CheckState.guess => null,
   };
 
   String bodyPart(BodyPartGroup group) => switch (group) {

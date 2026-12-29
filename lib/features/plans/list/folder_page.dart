@@ -31,12 +31,13 @@ class FolderPage extends StatelessWidget {
 
   Future<void> _trainNow(BuildContext context, Folder folder) async {
     final text = AppLocalizations.of(context).plansNowTraining(folder.name);
-    await changePlans(context, (store) async {
-      final undo = await store.trainNow(id);
-      if (!context.mounted) return;
-      showUndo(context, text, undo);
+    final isDone = await changePlansWithUndo(
+      context,
+      (store) async => (text, await store.trainNow(id)),
+    );
+    if (isDone && context.mounted && isStillOpen(context)) {
       Navigator.pop(context);
-    });
+    }
   }
 
   @override

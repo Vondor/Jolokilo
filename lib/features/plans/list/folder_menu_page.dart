@@ -52,13 +52,12 @@ class _FolderMenuPageState extends State<FolderMenuPage> {
     if (_busy) return;
     _busy = true;
     final text = AppLocalizations.of(context).plansInBin(folder.name);
-    await changePlans(context, (store) async {
-      final undo = await store.binFolder(folder.id);
-      if (!mounted) return;
-      showUndo(context, text, undo);
-      Navigator.pop(context, true);
-    });
+    final isDone = await changePlansWithUndo(
+      context,
+      (store) async => (text, await store.binFolder(folder.id)),
+    );
     _busy = false;
+    if (isDone && mounted && isStillOpen(context)) Navigator.pop(context, true);
   }
 
   @override

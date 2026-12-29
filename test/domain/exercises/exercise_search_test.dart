@@ -109,6 +109,95 @@ void main() {
     }
   }
 
+  // Only a general word: the basic movement most people mean comes first, not
+  // an exercise that happens to have the word in its name.
+  const general = {
+    'de': {
+      'Brust': 'bench_press',
+      'Brus': 'bench_press',
+      'Rücken': 'lat_pulldown',
+      'Beine': 'squat',
+      'Schulter': 'overhead_press',
+      'Schultern': 'overhead_press',
+      'Arme': 'biceps_curl',
+      'Bauch': 'crunch',
+      'Po': 'hip_thrust',
+      'Gesäß': 'hip_thrust',
+      'Trizeps': 'triceps_pushdown',
+      'Waden': 'calf_raise',
+      'Nacken': 'shrug',
+      'Drücken': 'bench_press',
+      'Langhantel': 'squat',
+      'Adduktoren': 'thigh_adductor',
+      'Abduktoren': 'thigh_abductor',
+      'Hüftheben': 'hip_thrust',
+      'Hueftheben': 'hip_thrust',
+      'Hüftstoß': 'hip_thrust',
+      'Hackenschmidt': 'hack_squat',
+      'Hackenschmidt Kniebeuge': 'hack_squat',
+      'Bulgarische Kniebeuge': 'split_squat_with_dumbbells',
+      'Pec Deck': 'butterfly',
+    },
+    'en': {
+      'chest': 'bench_press',
+      'back': 'lat_pulldown',
+      'legs': 'squat',
+      'shoulders': 'overhead_press',
+      'arms': 'biceps_curl',
+      'abs': 'crunch',
+      'belly': 'crunch',
+      'glutes': 'hip_thrust',
+      'bicep': 'biceps_curl',
+      'tricep': 'triceps_pushdown',
+      'hamstrings': 'romanian_deadlift',
+      'press': 'bench_press',
+      'pressups': 'pushups',
+      'pec deck': 'butterfly',
+      'bulgarian split squat': 'split_squat_with_dumbbells',
+    },
+    'pl': {
+      'klatka': 'bench_press',
+      'klatka piersiowa': 'bench_press',
+      'plecy': 'lat_pulldown',
+      'nogi': 'squat',
+      'barki': 'overhead_press',
+      'ramiona': 'biceps_curl',
+      'brzuch': 'crunch',
+      'pośladki': 'hip_thrust',
+      'łydki': 'calf_raise',
+      'wyciskanie': 'bench_press',
+      'wyciskanie żołnierskie': 'overhead_press',
+      'wypychanie bioder': 'hip_thrust',
+      'przywodziciele': 'thigh_adductor',
+      'przysiad bułgarski': 'split_squat_with_dumbbells',
+    },
+  };
+  test('a general word gives the basic movement first', () {
+    for (final MapEntry(key: language, value: cases) in general.entries) {
+      for (final MapEntry(key: typed, value: id) in cases.entries) {
+        expect(find(language, typed).firstOrNull, id, reason: typed);
+      }
+    }
+  });
+
+  test('a general word finds every exercise that is named for it', () {
+    final missing = [
+      for (final MapEntry(:key, value: ids) in firstForGeneralWords.entries)
+        for (final typed in key.split(','))
+          for (final id in ids)
+            if (!find('de', typed).take(ids.length).contains(id)) '$typed: $id',
+    ];
+    expect(missing, isEmpty);
+  });
+
+  test('names of signs are only the same if they are the same signs', () {
+    expect(isSameName('!!!', '🏋'), isFalse);
+    expect(isSameName('!!!', '!!'), isFalse);
+    expect(isSameName(' 🏋 ', '🏋'), isTrue);
+    expect(isSameName('!!!', 'Squat'), isFalse);
+    expect(isSameName('Squat!', 'squat'), isTrue);
+  });
+
   test('words of the own language find exercises that only have an English '
       'name', () {
     for (final (language, typed) in [

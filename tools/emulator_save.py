@@ -86,11 +86,15 @@ class SaveCheck:
         x, y = self.wait_for(pattern)
         self.shell(f"input tap {x} {y}")
 
-    def tap_save(self):
-        """The button does nothing while the window is still moving."""
+    def tap_save(self, then=None):
+        """The button does nothing while the window is still moving. `then` is
+        the answer to Android's question whether to replace a file."""
         for _ in range(5):
             self.tap(SAVE)
             time.sleep(4)
+            if then:
+                self.tap(then)
+                time.sleep(4)
             nodes = self.nodes()
             while not nodes:
                 time.sleep(1)
@@ -206,6 +210,18 @@ class SaveCheck:
             sys.exit(f"FAILED  after Android ended the app: expected one new file, found {second}")
         self.expect_whole(*second, database)
         print("saved although Android had ended the app behind the window")
+
+        # The one with the number has a name that is nowhere else on the screen.
+        (older,) = second
+        self.shell(f"head -c 3000000 /dev/zero | tr '\\0' 'x' >> '{older}'")
+        self.open_window()
+        self.tap(r"\(1\)")
+        self.tap_save(then=r"^(OK|Ok|Overwrite|OVERWRITE|Replace|REPLACE)$")
+        self.wait_for(r"\bSaved\b")
+        self.picture("replaced")
+        self.expect_no_new(first | second, "replacing an older file")
+        self.expect_whole(older, database)
+        print("a longer older file was replaced, and nothing of it is left")
 
         # A small disk in the place of Downloads: room for the empty file of the
         # window, not for the 15 MB that go in.

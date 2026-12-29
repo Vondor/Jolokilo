@@ -23,6 +23,8 @@ void main() {
     DatabaseProblemKind.copyFailed,
     DatabaseProblemKind.updateFailed,
     DatabaseProblemKind.damaged,
+    DatabaseProblemKind.missing,
+    DatabaseProblemKind.busy,
   };
 
   Future<void> showProblem(
@@ -65,6 +67,16 @@ void main() {
     'database_problem',
     page: () =>
         DatabaseProblemPage(DatabaseProblemKind.damaged, onTryAgain: () {}),
+  );
+
+  testLooks(
+    'database_missing',
+    page: () => DatabaseProblemPage(
+      DatabaseProblemKind.missing,
+      copyMade: DateTime(2026, 12, 12),
+      onTryAgain: () {},
+      onTakeCopy: () {},
+    ),
   );
 
   testWidgets('the problem page follows the look of the phone', (tester) async {
@@ -179,6 +191,37 @@ void main() {
       await tester.tap(find.text('Try again'));
       await waitForText(tester, 'More');
       expect(tries, 2);
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+    });
+
+    testWidgets('a missing file: the copy is offered and opens', (
+      tester,
+    ) async {
+      setPhone(tester);
+      final opener = openerFor(folder);
+      await tester.runAsync(() async {
+        final database = await opener.open();
+        await database.write((it) => it.setSetting('look', 'dark'));
+        await database.close();
+        await opener.files.makeCopy(1);
+        await opener.files.database.delete();
+      });
+      await tester.pumpWidget(
+        DatabaseGate(
+          open: () => servicesIn(folder),
+          takeCopy: opener.takeNewestCopy,
+          app: (services, settings) =>
+              JolokiloApp(services: services, settings: settings),
+        ),
+      );
+      await waitForText(tester, 'Your training is missing');
+      expect(opener.files.database.existsSync(), isFalse);
+      await tester.tap(find.text('Use this copy'));
+      await waitForText(tester, 'More');
+      expect(pageColour(tester), AppColors.dark.background);
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),

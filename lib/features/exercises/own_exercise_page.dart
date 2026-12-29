@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/services.dart';
@@ -45,6 +48,7 @@ enum _State { loading, failed, gone, ready }
 class _OwnExercisePageState extends State<OwnExercisePage> {
   final _name = TextEditingController();
   final _nameFocus = FocusNode();
+  static const _maxLetters = 60;
   final _musclesKey = GlobalKey();
 
   /// Null for a new exercise.
@@ -56,6 +60,13 @@ class _OwnExercisePageState extends State<OwnExercisePage> {
   Map<TrainedMuscle, MuscleRole> _muscles = {};
   var _kind = ExerciseKind.weightAndReps;
   bool _kindIsFixed = false;
+
+  /// What was there before the user did anything.
+  var _before = (
+    name: '',
+    muscles: const <TrainedMuscle, MuscleRole>{},
+    kind: ExerciseKind.weightAndReps,
+  );
 
   bool _nameMissing = false;
   bool _muscleMissing = false;
@@ -69,7 +80,8 @@ class _OwnExercisePageState extends State<OwnExercisePage> {
       case final String id:
         _id = id;
       case NewOwnExercise(:final name):
-        _name.text = name;
+        // The search has no limit, and a formatter only sees what is typed.
+        _name.text = name.characters.take(_maxLetters).string.trim();
     }
     _load();
   }
@@ -102,6 +114,7 @@ class _OwnExercisePageState extends State<OwnExercisePage> {
           _kind = old.kind;
           _kindIsFixed = fixed;
         }
+        _before = (name: _name.text, muscles: Map.of(_muscles), kind: _kind);
         _state = id != null && old == null ? _State.gone : _State.ready;
       });
     } catch (error, trace) {
@@ -127,6 +140,25 @@ class _OwnExercisePageState extends State<OwnExercisePage> {
   });
 
   bool get _hasMain => _muscles.containsValue(MuscleRole.main);
+
+  bool get _isChanged =>
+      _state == _State.ready &&
+      (_name.text.trim() != _before.name.trim() ||
+          !mapEquals(_muscles, _before.muscles) ||
+          _kind != _before.kind);
+
+  Future<void> _leave() async {
+    final texts = AppLocalizations.of(context);
+    final isSure = await askFirst(
+      context,
+      title: texts.exercisesLeaveTitle,
+      text: texts.exercisesLeaveText,
+      yes: texts.exercisesLeaveYes,
+      no: texts.exercisesLeaveNo,
+      danger: true,
+    );
+    if (isSure && mounted) Navigator.pop(context);
+  }
 
   Future<void> _save() async {
     final texts = AppLocalizations.of(context);
@@ -187,7 +219,17 @@ class _OwnExercisePageState extends State<OwnExercisePage> {
   Widget build(BuildContext context) => switch (_state) {
     _State.failed => const ExerciseMessagePage.cantLoad(),
     _State.gone => const ExerciseMessagePage.gone(),
-    _State.loading || _State.ready => _page(context),
+    _State.loading || _State.ready => ListenableBuilder(
+      listenable: _name,
+      builder: (context, page) => PopScope<Object?>(
+        canPop: !_isChanged,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) unawaited(_leave());
+        },
+        child: page!,
+      ),
+      child: _page(context),
+    ),
   };
 
   Widget _page(BuildContext context) {
@@ -206,7 +248,7 @@ class _OwnExercisePageState extends State<OwnExercisePage> {
           label: texts.exercisesName,
           controller: _name,
           focusNode: _nameFocus,
-          maxLength: 60,
+          maxLength: _maxLetters,
           textInputAction: TextInputAction.done,
           error: _nameMissing ? texts.exercisesNameMissing : null,
           onChanged: (_) {

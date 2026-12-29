@@ -248,9 +248,7 @@ class _PickExercisePageState extends State<PickExercisePage> {
                   ),
                   _filters(texts),
                   if (largeText) ...buttons,
-                  if (_shown.any(
-                    (it) => it.checkState == CheckState.notChecked,
-                  ))
+                  if (_shown.any((it) => !it.isOwn))
                     Text(texts.exercisesTagExplained, style: context.text.sub),
                 ],
               ),

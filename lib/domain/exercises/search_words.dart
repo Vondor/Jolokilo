@@ -17,7 +17,8 @@ const wordsForNames = {
   'lunge lunges': 'Ausfallschritt wykroki zakroki',
   'deadlift deadlifts': 'Kreuzheben martwy ciąg',
   'romaniandeadlift': 'RDL',
-  'militarypress overheadpress': 'OHP military Schulterdrücken barki',
+  'militarypress overheadpress':
+      'OHP military Schulterdrücken barki żołnierskie',
   'press presses': 'drücken Presse wyciskanie',
   'benchpress': 'Bankdrücken wyciskanie leżąc',
   'inclinepress': 'Bank ławce leżąc',
@@ -28,13 +29,16 @@ const wordsForNames = {
   'curl curls': 'Curls beugen uginanie',
   'extension extensions': 'strecken Strecker prostowanie',
   'raise raises': 'heben unoszenie wznosy',
-  'pushup pushups': 'Liegestütz pompki press-up',
+  'pushup pushups': 'Liegestütz pompki press-up pressup',
   'pullup pullups chinup chin chins': 'Klimmzug podciąganie drążek',
   'pulldown pulldowns': 'Latzug Latziehen ściąganie drążka',
   'situp situps': 'Bauchaufzug brzuszki',
   'crunch crunches': 'Bauchpresse brzuszki spięcia',
   'fly flye flyes': 'Flys Fliegende Butterfly rozpiętki',
-  'butterfly': 'Fliegende rozpiętki',
+  'butterfly': 'Fliegende rozpiętki pec deck',
+  'hipthrust': 'Hüftheben Hüftstoß wypychanie bioder',
+  'hack': 'Hackenschmidt',
+  'splitsquat splitsquats': 'Bulgarian Bulgarische bułgarski bułgarskie',
   'lateral laterals': 'Seitheben seitlich bokiem',
   'shrug shrugs': 'Nackenheben Schulterheben szrugsy wzruszanie',
   'dip dips': 'Barrenstütz poręcze',
@@ -119,11 +123,11 @@ const wordsForMuscles = {
   TrainedMuscle.frontShoulders: 'front shoulders delts Schulter vorn barki',
   TrainedMuscle.sideShoulders: 'side shoulders delts Schulter seitlich barki',
   TrainedMuscle.rearShoulders: 'rear shoulders delts Schulter hinten barki tył',
-  TrainedMuscle.chest: 'chest pecs Brust klatka piersiowa',
+  TrainedMuscle.chest: 'chest pecs Brust Brustmuskel klatka piersiowa',
   TrainedMuscle.biceps: 'biceps arms Bizeps Arme ramiona',
   TrainedMuscle.triceps: 'triceps arms Trizeps Arme ramiona',
   TrainedMuscle.forearms: 'forearms Unterarme przedramiona',
-  TrainedMuscle.abs: 'abs core Bauch brzuch',
+  TrainedMuscle.abs: 'abs core belly stomach Bauch brzuch',
   TrainedMuscle.sideAbs:
       'side abs obliques core seitlicher Bauch boki skośne '
       'brzuch',
@@ -133,7 +137,7 @@ const wordsForMuscles = {
       'Quadrizeps Beine uda nogi czworogłowy',
   TrainedMuscle.backThighs:
       'back thighs hamstrings legs Oberschenkel hinten '
-      'Beine uda nogi dwugłowy',
+      'Beinbizeps Beine uda nogi dwugłowy',
   TrainedMuscle.innerThighs:
       'inner thighs adductors legs Oberschenkel innen '
       'Adduktoren Beine uda nogi przywodziciele',
@@ -142,6 +146,81 @@ const wordsForMuscles = {
   TrainedMuscle.outerHips:
       'outer hips abductors Hüfte außen Abduktoren biodra '
       'odwodziciele',
+};
+
+/// What most people mean when they type only a general word: these come first,
+/// in this order, before others that merely have the word in their name. A key
+/// has one or more words or phrases, separated by commas.
+const firstForGeneralWords = {
+  // Muscles
+  'chest, pecs, Brust, Brustmuskel, klatka, klatka piersiowa': [
+    'bench_press',
+    'incline_press',
+    'dips',
+    'fly',
+  ],
+  'back, Rücken, plecy': ['lat_pulldown', 'pull_up', 'row', 'back_extension'],
+  'legs, Beine, nogi, thighs, Oberschenkel, uda': [
+    'squat',
+    'leg_press',
+    'lunge',
+    'deadlift',
+  ],
+  'shoulders, delts, Schulter, Schultern, barki': [
+    'overhead_press',
+    'side_raise',
+    'reverse_fly',
+  ],
+  'arms, Arme, ramiona': [
+    'biceps_curl',
+    'triceps_pushdown',
+    'hammer_curl',
+    'overhead_triceps_extension',
+  ],
+  'biceps, bicep, Bizeps': ['biceps_curl', 'hammer_curl'],
+  'triceps, tricep, Trizeps': [
+    'triceps_pushdown',
+    'overhead_triceps_extension',
+  ],
+  'forearms, Unterarme, Unterarm, przedramiona': ['wrist_curl'],
+  'abs, core, belly, stomach, Bauch, brzuch': ['crunch', 'leg_raise', 'plank'],
+  'glutes, butt, Po, Gesäß, pośladki': ['hip_thrust', 'squat', 'deadlift'],
+  'hamstrings, Beinbizeps, dwugłowy uda': [
+    'romanian_deadlift',
+    'leg_curl',
+    'deadlift',
+  ],
+  'calves, calf, Waden, Wade, łydki': ['calf_raise'],
+  'lats, Latissimus': ['lat_pulldown', 'pull_up'],
+  'traps, Nacken, kaptur': ['shrug'],
+  'neck, Hals, kark, szyja': ['isometric_neck_exercise_sides'],
+  'adductors, inner thighs, Adduktoren, przywodziciele': [
+    'thigh_adductor',
+    'cable_hip_adduction',
+  ],
+  'Adduktorenmaschine': ['thigh_adductor'],
+  'abductors, Abduktoren, Abduktorenmaschine, odwodziciele': ['thigh_abductor'],
+  // Movements and equipment
+  'press, drücken, wyciskanie': [
+    'bench_press',
+    'incline_press',
+    'overhead_press',
+    'leg_press',
+  ],
+  'curl, curls': ['biceps_curl', 'hammer_curl', 'leg_curl'],
+  'barbell, Langhantel, sztanga': ['squat', 'bench_press', 'deadlift'],
+  'dumbbell, dumbbells, Kurzhantel, Kurzhanteln, hantle': [
+    'side_raise',
+    'lunge',
+    'fly',
+  ],
+  'cable, Kabelzug, Seilzug, wyciąg': ['triceps_pushdown', 'lat_pulldown'],
+  'machine, Maschine, maszyna': ['leg_press', 'leg_curl', 'leg_extension'],
+  'bulgarian split squat, bulgarian squat, Bulgarische Kniebeuge, '
+      'Bulgarische Kniebeugen, przysiad bułgarski, przysiady bułgarskie': [
+    // The one with the back foot on a bench.
+    'split_squat_with_dumbbells',
+  ],
 };
 
 /// Words that say nothing about an exercise. Left out of what is typed, unless
