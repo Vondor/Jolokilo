@@ -48,7 +48,7 @@ The steps and criteria of M2 and the later milestones M3 to M9 are in [`BUILD_PL
 
 - M2.10 Workout screens. Status: in review; the screens N9 to N14 wait for the maintainer's judgement. PR: #39
 
-- M2.11 Rest timer and notification. Status: in review; the screens N15 and N16 wait for the maintainer's judgement. PR: #NNN
+- M2.11 Rest timer and notification. Status: in review; the screens N15 and N16 wait for the maintainer's judgement. PR: #42
 
 - M2.12 First start, home, cardio, past workouts. Status: open. PR: -
 
