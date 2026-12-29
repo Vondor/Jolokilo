@@ -44,6 +44,14 @@ Sources behind the colours of the body picture and the progress check (Q-007, Q-
 - An estimated maximum is shown only from sets of up to 10 repetitions.
 - Lighter sets before the first heavy one are a warm-up and do not count. Lighter sets after it do count.
 
+## Not checked yet
+
+These parts of the plan are our own choice until a source is found:
+
+- the 6-week trend and the 4-week test in the progress check;
+- lighter sets before a heavy one do not count as training;
+- suggesting a lighter week when performance falls.
+
 ## Limits of this evidence
 
 - Most people studied were young men; one meta-analysis counts 79 % men [2]. Women, older people and beginners are studied less.

@@ -15,7 +15,8 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | D-006 | Decided | **Movement pictures are pictograms:** a plain silhouette in two steps, drawn by this project; muscles are shown on a separate body picture with different colours for primary, secondary and lightly used. Two sample exercises first, more only once the style is approved; decided by Vondor (2026-12-29). | |
 | D-007 | Decided | **Colours of SerpentSoftware** for the app and its pictures: slate `#2B3440`, green `#1F7A50`, lime `#B5E655`, orange `#E4572E`. The app has its own icon; the publisher's logo is only a small 'made by' mark; decided by Vondor (2026-12-29). | |
 | D-008 | Decided | **Two views of muscle balance on the same body picture.** Planned: the folder the user is training now counts as one split, and the picture shows whether it is balanced. Really trained: every logged set of the last 7 or 14 days, whichever plan or folder it came from; decided by Vondor (2026-12-29). | [`SCOPE.md`](SCOPE.md) |
-| D-009 | Reserved | spare number | |
+| D-009 | Decided | **Sports claims are fact-checked, app design is not up for debate.** Agents check every claim about training against published studies, also the maintainer's own, and record it in `RESEARCH.md`; on app design the maintainer decides; decided by Vondor (2026-12-29). | AGENTS.md §5 |
+| D-010 | Reserved | spare number | |
 
 # Open questions
 
