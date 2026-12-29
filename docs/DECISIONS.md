@@ -16,7 +16,8 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | D-007 | Decided | **Colours of SerpentSoftware** for the app and its pictures: slate `#2B3440`, green `#1F7A50`, lime `#B5E655`, orange `#E4572E`. The app has its own icon; the publisher's logo is only a small 'made by' mark; decided by Vondor (2026-12-29). | |
 | D-008 | Decided | **Two views of muscle balance on the same body picture.** Planned: the folder the user is training now counts as one split, and the picture shows whether it is balanced. Really trained: every logged set of the last 7 or 14 days, whichever plan or folder it came from; decided by Vondor (2026-12-29). | [`SCOPE.md`](SCOPE.md) |
 | D-009 | Decided | **Sports claims are fact-checked, app design is not up for debate.** Agents check every claim about training against published studies, also the maintainer's own, and record it in `RESEARCH.md`; on app design the maintainer decides; decided by Vondor (2026-12-29). | AGENTS.md §5 |
-| D-010 | Reserved | spare number | |
+| D-010 | Decided | **Everyday words, scientific data:** users see the training types Muscle building, Balanced and Cardio; the rules behind them come from published studies (D-009). Decided by Vondor (2026-12-29). | |
+| D-011 | Reserved | spare number | |
 
 # Open questions
 
@@ -30,5 +31,5 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | Q-006 | Claude | Languages of the first version | R: German and English | |
 | Q-007 | Claude | How do muscles count in a plan summary? | R: a set counts fully for a primary muscle and half for a secondary one ([`RESEARCH.md`](RESEARCH.md)) | |
 | Q-008 | Claude | When does the body picture say "a little", "enough", "a lot" and "maybe too much"? | R: under 10, 10 to 20, over 20 sets a week; "maybe too much" only if the user's own performance also falls ([`RESEARCH.md`](RESEARCH.md)) | Partly answered by Vondor (2026-12-29): averages are not enough, because people differ; the app checks each user's own progress with statistics, without AI. The starting numbers are still open |
-| Q-009 | Claude | Which training types does the app know? | R: heavy, medium and light by repetitions, instead of goals such as "muscle" or "endurance", because the studies do not support those borders ([`RESEARCH.md`](RESEARCH.md)) | |
+| Q-009 | Claude | What does each training type (D-010) do in the app? | R: the table in [`RESEARCH.md`](RESEARCH.md): Muscle building by sets, Balanced as muscle plus strength, Cardio by short breaks; chosen once per plan | |
 | Q-010 | Reserved | spare number | | |

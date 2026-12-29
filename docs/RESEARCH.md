@@ -35,13 +35,18 @@ Sources behind the colours of the body picture and the progress check (Q-007, Q-
 | Dropping the weight after a set (drop set) counts less | **Not for growth.** Drop sets and normal sets gave similar muscle growth, and drop sets can take less time. | [12] |
 | A maximum can be calculated from any set | **Only from short sets.** The estimate gets worse above about 10 repetitions. | [13] |
 
-## What follows for the training types (proposed, Q-009)
+## What follows for the training types (D-010, details Q-009)
 
-- The app names what it can see, not a goal: **heavy** (1 to 5 repetitions), **medium** (6 to 14) and **light** (15 or more). The studies support the edge at 5; the one at 15 is a convention.
-- Heavy sets are judged by weight. Medium and light sets are judged by more weight or more repetitions.
-- Heavy, medium and light sets all count the same for muscle balance.
-- The app does not call light training safe for the joints, and does not call it cardio.
-- An estimated maximum is shown only from sets of up to 10 repetitions.
+Users see everyday words (D-010); what the app does behind each word follows the studies. The user picks the word, because repetitions alone do not show a goal. The meaning of each word below is proposed (Q-009).
+
+| Users see | What the app does | Why |
+|---|---|---|
+| Muscle building | Accepts any number of repetitions. Looks at enough sets per muscle; progress is more weight or more repetitions. | Muscle grows with a wide range of loads if the sets are hard [8], [9] |
+| Balanced | Muscle and strength: some heavy sets (1 to 5 repetitions), judged by weight, next to the others. | Heavy loads are best for maximum strength [8], [9] |
+| Cardio | Looks at the breaks: exercises back to back. Progress is the same work with shorter breaks, or more work in the same time (our choice). With long breaks, the app says that this trains the heart and lungs less. | Circuit training raised endurance fitness; many repetitions alone are not shown to [11] |
+
+- Sets count the same for muscle balance under all three words.
+- The app does not call light training safe for the joints.
 - Lighter sets before the first heavy one are a warm-up and do not count. Lighter sets after it do count.
 
 ## Progress check: how long, warm-ups and lighter weeks
