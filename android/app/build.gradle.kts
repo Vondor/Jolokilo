@@ -24,7 +24,8 @@ android {
     defaultConfig {
         // The one place that sets the app's id. It is final from the first
         // store release on (docs/DECISIONS.md, Q-013); the checks in tools/
-        // read it from the finished APK.
+        // read it from the finished APK. The test build for phones adds
+        // ".test" (tools/test-build/, D-037).
         applicationId = "io.github.vondor.jolokilo"
         minSdk = 24 // Android 7.0
         targetSdk = 36
@@ -37,7 +38,8 @@ android {
         release {
             // Signed with the debug key of whoever builds, so that the build
             // can be installed on an emulator. Never hand such a build out:
-            // the fixed test key comes with M2.14.
+            // those for phones are signed again with the test key in
+            // .github/workflows/test-build.yml (D-037).
             signingConfig = signingConfigs.getByName("debug")
         }
     }

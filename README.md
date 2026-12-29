@@ -8,7 +8,7 @@ Release stage: **Alpha**. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Install
 
-There is nothing to install yet. The app has only an empty start page so far; [`docs/SCOPE.md`](docs/SCOPE.md) describes what it will do.
+There is no release yet. [`docs/TEST_BUILD.md`](docs/TEST_BUILD.md) says how testers get the newest test build onto a phone; [`docs/SCOPE.md`](docs/SCOPE.md) describes what the finished app will do.
 
 ## Build and test
 
@@ -34,7 +34,7 @@ python3 tools/check_apk.py build/app/outputs/flutter-apk/app-release.apk
 python3 tools/check_on_emulator.py build/app/outputs/flutter-apk/app-release.apk screens/
 ```
 
-`flutter run` starts a development build. A release build made this way is signed with your own debug key and only meant for trying out.
+`flutter run` starts a development build. A release build made this way is signed with your own debug key and only meant for trying out; it can't update a test build.
 
 ## Contributing
 

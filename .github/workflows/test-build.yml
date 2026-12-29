@@ -1,0 +1,183 @@
+# Makes the app for a phone, signed with the test key (docs/TEST_BUILD.md,
+# D-037). Runs only for what is on main: after a merge that changes the app, and
+# by hand ("Run workflow", branch main). Never for a pull request, so the key
+# never meets code that is not merged. Only the job "Sign" gets the key; it
+# builds nothing and runs no code of the app or its packages.
+name: Test build
+on:
+  push:
+    branches: [main]
+    # The files that can't change the app; compare tools/ci-app-changed.sh.
+    paths-ignore: ["docs/**", "**.md", ".github/ISSUE_TEMPLATE/**", "CODEOWNERS"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  version:
+    name: Version
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      new: ${{ steps.version.outputs.new }}
+      new_code: ${{ steps.version.outputs.new_code }}
+      before: ${{ steps.version.outputs.before }}
+      before_code: ${{ steps.version.outputs.before_code }}
+      before_commit: ${{ steps.version.outputs.before_commit }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: This build, and main as it was one merge earlier
+        id: version
+        run: |
+          git worktree add -q --detach "$RUNNER_TEMP/before" HEAD^1
+          new=$(sh tools/build-version.sh)
+          before=$(sh "$RUNNER_TEMP/before/tools/build-version.sh")
+          new_code=$(sh tools/version-code.sh "$new")
+          before_code=$(sh tools/version-code.sh "$before")
+          {
+            echo "new=$new"
+            echo "new_code=$new_code"
+            echo "before=$before"
+            echo "before_code=$before_code"
+            echo "before_commit=$(git rev-parse HEAD^1)"
+          } | tee -a "$GITHUB_OUTPUT"
+  build:
+    name: Build (${{ matrix.which }})
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - which: new
+            commit: ${{ github.sha }}
+            version: ${{ needs.version.outputs.new }}
+            code: ${{ needs.version.outputs.new_code }}
+          - which: before
+            commit: ${{ needs.version.outputs.before_commit }}
+            version: ${{ needs.version.outputs.before }}
+            code: ${{ needs.version.outputs.before_code }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ matrix.commit }}
+          persist-credentials: false
+      # From the commit of this run, not from the one that is built, so that
+      # both builds get the same id and name.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: this-run
+          sparse-checkout: tools/test-build
+          persist-credentials: false
+      - name: Switch on the id and the name of the test build
+        run: |
+          init="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init"
+          mv this-run/tools/test-build/* "$init"
+          rm -rf this-run
+      - run: sh tools/ci-install-flutter.sh
+      - run: flutter pub get --enforce-lockfile
+      - name: Build the APK
+        env:
+          VERSION: ${{ matrix.version }}
+          CODE: ${{ matrix.code }}
+          WHICH: ${{ matrix.which }}
+        run: |
+          flutter build apk --release --build-name "$VERSION-test" --build-number "$CODE"
+          mv build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/$WHICH.apk"
+      - name: Licences of the packages and Android libraries in the APK
+        if: matrix.which == 'new'
+        run: |
+          python3 tools/check_licences.py
+          (cd android && ./gradlew -q -I ../tools/list-android-libraries.gradle.kts \
+            :app:listAndroidLibraries -Plibraries="$RUNNER_TEMP/libraries.txt")
+          python3 tools/check_licences.py --android "$RUNNER_TEMP/libraries.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: not-for-phones-built-${{ matrix.which }}
+          path: ${{ runner.temp }}/${{ matrix.which }}.apk
+          retention-days: 1
+  sign:
+    name: Sign
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      key: ${{ steps.sign.outputs.key }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: not-for-phones-built-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/apks
+      - name: Sign with the test key, or with a throwaway key if there is none
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.JOLOKILO_TEST_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.JOLOKILO_TEST_KEYSTORE_PASSWORD }}
+        run: |
+          result=$(sh tools/ci-sign-test-build.sh \
+            "$RUNNER_TEMP/apks/new.apk" "$RUNNER_TEMP/apks/before.apk")
+          echo "$result" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: not-for-phones-unchecked
+          path: ${{ runner.temp }}/apks
+          retention-days: 1
+  check:
+    name: Check, and update on an emulator
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: not-for-phones-unchecked
+          path: apks
+      - name: No internet, no Android backup, right Android versions
+        run: python3 tools/check_apk.py apks/new.apk
+      - name: Right key, no debug key, own id and name, higher version code
+        run: python3 tools/check_test_build.py apks/new.apk apks/before.apk apks/certificate.sha256
+      - run: sh tools/ci-start-emulator.sh "system-images;android-36;google_apis;x86_64" 4096
+      - name: The new build goes over the one before, and a stored workout stays
+        run: python3 tools/check_update.py apks/before.apk apks/new.apk
+  offer:
+    name: Test build for phones
+    needs: [version, sign, check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      VERSION: ${{ needs.version.outputs.new }}
+    steps:
+      - name: No test key yet
+        if: needs.sign.outputs.key != 'test'
+        run: |
+          echo "::notice title=No test key yet::Everything was checked with a throwaway key, but there is no build for phones."
+          echo "**No test key yet.** Everything was checked with a throwaway key, but there is no build for phones. docs/TEST_BUILD.md says how to store the key." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.sign.outputs.key == 'test'
+        with:
+          name: not-for-phones-unchecked
+          path: apks
+      - name: Name the file
+        if: needs.sign.outputs.key == 'test'
+        run: |
+          mv apks/new.apk "jolokilo-test-$VERSION.apk"
+          echo "**jolokilo-test-$VERSION.apk** is ready for 14 days. docs/TEST_BUILD.md says how it gets onto a phone." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.sign.outputs.key == 'test'
+        with:
+          name: jolokilo-test-build
+          path: jolokilo-test-*.apk
+          if-no-files-found: error
+          retention-days: 14

@@ -54,6 +54,6 @@ The steps and criteria of M2 and the later milestones M3 to M9 are in [`BUILD_PL
 
 - M2.13 Save everything as a file. Status: done. PR: #34
 
-- M2.14 Test build for a phone, tester round 1. Status: open. PR: -
+- M2.14 Test build for a phone, tester round 1 ([`TEST_BUILD.md`](TEST_BUILD.md)). Status: in review; the test key is stored, tester round 1 follows. PR: #43
 
 <!-- One line per step with a blank line between items, so parallel steps setting their own status never touch neighbouring lines. -->
