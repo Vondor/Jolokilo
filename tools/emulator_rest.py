@@ -8,7 +8,7 @@ signal comes at most 2 seconds late after 1, 3 and 10 minutes, its buttons work
 without opening the app, and a double tap stores one set. Then the clock is
 changed during a rest, the workout is finished, and the phone restarts during a
 rest. Runs after DatabaseCheck, which has made adb root. It changes the battery
-state, the clock and the sleep of the emulator, and puts them back.
+state, the clock and the sleep of the emulator.
 """
 
 import re
@@ -135,14 +135,26 @@ class RestCheck:
         self.expect_shown([COUNTDOWN], f"a rest of {seconds} s starts")
         return ends
 
-    def sleep(self):
-        """Deepest sleep, before the rest begins. A phone with an alarm in the
-        next hour no longer falls into it by itself, but one that sleeps
-        already has to wake up for it: that is the harder case."""
-        self.shell("dumpsys battery unplug; dumpsys deviceidle enable")
-        self.shell("input keyevent KEYCODE_HOME; input keyevent KEYCODE_SLEEP")
+    def allow_sleep(self):
+        """A phone with an alarm in the next hour does not fall into deep sleep
+        by itself. Here it does until one second before, the hardest case. The
+        processor stays on: without it adb gets no answer."""
+        self.shell("echo jolokilo > /sys/power/wake_lock; dumpsys battery unplug")
+        self.shell("dumpsys deviceidle enable")
+        self.shell("settings put global device_idle_constants min_time_to_alarm=1000")
+        if self.api >= 31:
+            self.shell("device_config put device_idle min_time_to_alarm 1000")
         time.sleep(2)
-        print(f"sleep: {self.shell('dumpsys deviceidle force-idle').strip()}")
+
+    def fall_asleep(self):
+        said = self.shell("dumpsys deviceidle force-idle").strip()
+        self.expect_asleep(said)
+
+    def expect_asleep(self, said=""):
+        state = self.shell("dumpsys deviceidle get deep").strip()
+        if state != "IDLE":
+            print(self.shell("dumpsys deviceidle | grep -iE 'min_time|mState|mScreen|mCharg'; true"))
+            self.fail(f"the phone does not sleep: {state}. {said}")
 
     def leave(self):
         """The screen goes off, and Android ends the app."""
@@ -155,18 +167,19 @@ class RestCheck:
 
     def end_sleep(self):
         self.shell("dumpsys deviceidle unforce; dumpsys battery reset")
+        self.shell("echo jolokilo > /sys/power/wake_unlock")
 
     def wait_until(self, moment):
         while self.now() < moment:
             time.sleep(min(20, max(0.5, (moment - self.now()) / 1000)))
 
     def check_time(self, minutes):
-        self.sleep()
-        ends = self.begin(minutes * 60 + 15)
+        self.allow_sleep()
+        ends = self.begin(minutes * 60 + 20)
         self.leave()
-        asleep = self.shell("dumpsys deviceidle get deep").strip()
-        if not asleep.startswith("IDLE"):
-            self.fail(f"the phone does not sleep: {asleep}")
+        self.fall_asleep()
+        self.wait_until(ends - 6000)
+        self.expect_asleep()
         self.wait_until(ends + 4000)
         self.expect_shown([OVER], f"after {minutes} min, screen off, asleep, app ended")
         late = self.late(ends)
