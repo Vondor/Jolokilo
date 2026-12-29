@@ -29,7 +29,9 @@ People differ, so the app compares users with themselves, not with an average. I
 - **Pain:** the user names the body part. The app then stops suggesting more weight or sets for exercises that load it, and says that it is no doctor.
 - Questions come after a workout, never between sets, and one at a time. The app never asks how hard a set was; it uses only what the user logs.
 - Nothing in a plan changes until the user confirms it.
-- Sets with many repetitions are compared directly with last time, because a maximum estimated from them is unreliable.
+- No way of training is called wrong. Heavy sets (few repetitions) are judged by weight, medium and light sets by weight or repetitions, and suggestions stay within the user's own way of training (Q-009).
+- Lighter sets before the first heavy one are a warm-up and don't count. Lighter sets after it do count. The user can correct this with a tap.
+- An estimated maximum is used only for sets of up to 10 repetitions; longer sets are compared directly with last time.
 
 ## Training
 

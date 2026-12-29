@@ -29,4 +29,5 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | Q-006 | Claude | Languages of the first version | R: German and English | |
 | Q-007 | Claude | How do muscles count in a plan summary? | R: a set counts fully for a primary muscle and half for a secondary one ([`RESEARCH.md`](RESEARCH.md)) | |
 | Q-008 | Claude | When does the body picture say "a little", "enough", "a lot" and "maybe too much"? | R: under 10, 10 to 20, over 20 sets a week; "maybe too much" only if the user's own performance also falls ([`RESEARCH.md`](RESEARCH.md)) | Partly answered by Vondor (2026-12-29): averages are not enough, because people differ; the app checks each user's own progress with statistics, without AI. The starting numbers are still open |
-| Q-009 | Reserved | spare number | | |
+| Q-009 | Claude | Which training types does the app know? | R: heavy, medium and light by repetitions, instead of goals such as "muscle" or "endurance", because the studies do not support those borders ([`RESEARCH.md`](RESEARCH.md)) | |
+| Q-010 | Reserved | spare number | | |

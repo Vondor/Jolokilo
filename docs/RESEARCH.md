@@ -1,8 +1,8 @@
-# Research: how much training is too little or too much
+# Research: training amount and training types
 
-Sources behind the colours of the body picture (Q-007, Q-008). Read on 2026-12-29 by Claude (claude-opus-5-6). A **counted set** below means: a set counts 1 for a main muscle and 0.5 for a helping muscle.
+Sources behind the colours of the body picture and the progress check (Q-007, Q-008, Q-009). Read on 2026-12-29 by Claude (claude-opus-5-6). A **counted set** below means: a set counts 1 for a main muscle and 0.5 for a helping muscle.
 
-## What the studies say
+## How much is too little or too much
 
 | Question | Finding | Source |
 |---|---|---|
@@ -23,11 +23,33 @@ Sources behind the colours of the body picture (Q-007, Q-008). Read on 2026-12-2
 - Both hints mention sleep, food, illness and stress, and suggest a lighter week. They never say "overtrained": that is a medical diagnosis.
 - The user can change the limits.
 
+## Training types: few or many repetitions
+
+| Common belief | Finding | Source |
+|---|---|---|
+| Few repetitions with high weight are for maximum strength | **Supported.** Heavy loads, about 1 to 5 repetitions, give the largest gains in maximum strength. Light loads still make people stronger, but less. | [8], [9] |
+| Medium repetitions are for muscle growth | **Not supported as a rule.** Muscle grows about equally with a wide range of loads, from roughly 30 % of the maximum upwards. Light sets must be hard, close to the point where no more repetition is possible. | [8], [9] |
+| Many repetitions are for muscular endurance | **Weak evidence,** somewhat better for the legs. | [8] |
+| Many repetitions spare the joints | **Partly.** Heavy loads combined with many sets put more stress on joints [8]. But in 377 people with knee arthritis, heavy and light training did not differ clearly in knee pain or knee forces after 18 months [10]. | [8], [10] |
+| Many sets and repetitions are cardio | **Only with very short breaks.** Circuit training, with exercises back to back, raised endurance fitness (VO2max) by about 6 %. | [11] |
+| Dropping the weight after a set (drop set) counts less | **Not for growth.** Drop sets and normal sets gave similar muscle growth, and drop sets can take less time. | [12] |
+| A maximum can be calculated from any set | **Only from short sets.** The estimate gets worse above about 10 repetitions. | [13] |
+
+## What follows for the training types (proposed, Q-009)
+
+- The app names what it can see, not a goal: **heavy** (1 to 5 repetitions), **medium** (6 to 14) and **light** (15 or more). The studies support the edge at 5; the one at 15 is a convention.
+- Heavy sets are judged by weight. Medium and light sets are judged by more weight or more repetitions.
+- Heavy, medium and light sets all count the same for muscle balance.
+- The app does not call light training safe for the joints, and does not call it cardio.
+- An estimated maximum is shown only from sets of up to 10 repetitions.
+- Lighter sets before the first heavy one are a warm-up and do not count. Lighter sets after it do count.
+
 ## Limits of this evidence
 
 - Most people studied were young men; one meta-analysis counts 79 % men [2]. Women, older people and beginners are studied less.
 - The studies measure muscle growth and strength, not joints, tendons or injuries.
 - Not read yet, because the pages could not be opened: Bell et al., [Overreaching and overtraining in strength sports and resistance training: A scoping review](https://www.tandfonline.com/doi/abs/10.1080/02640414.2020.1763077), Journal of Sports Sciences 2020, and the journal version of [7].
+- The app cannot see how hard a light set was, because it does not ask. Easy light sets are therefore counted too generously.
 
 ## Sources
 
@@ -38,3 +60,9 @@ Sources behind the colours of the body picture (Q-007, Q-008). Read on 2026-12-2
 5. Grandou C, Wallace L, Impellizzeri FM, Allen NG, Coutts AJ: Overtraining in Resistance Exercise: An Exploratory Systematic Review and Methodological Appraisal of the Literature. Sports Medicine, 2020, 50:815-828. [doi:10.1007/s40279-019-01242-2](https://doi.org/10.1007/s40279-019-01242-2). 22 studies; abstract and overview read, not the full text.
 6. Meeusen R, Duclos M, Foster C, et al.: Prevention, Diagnosis, and Treatment of the Overtraining Syndrome: Joint Consensus Statement of the European College of Sport Science and the American College of Sports Medicine. Medicine & Science in Sports & Exercise, 2013, 45(1):186 ff. [doi:10.1249/MSS.0b013e318279a10a](https://doi.org/10.1249/MSS.0b013e318279a10a). About all sports, not only strength training.
 7. Remmert JF et al.: [Is There Too Much of a Good Thing? Meta-Regressions of the Effect of Per-Session Volume on Hypertrophy and Strength](https://www.researchgate.net/publication/390450237_Is_There_Too_Much_of_a_Good_Thing_Meta-Regressions_of_the_Effect_of_Per-Session_Volume_on_Hypertrophy_and_Strength). Preprint read; [published in Sports Medicine](https://link.springer.com/article/10.1007/s40279-026-02590-6).
+8. Schoenfeld BJ, Grgic J, Van Every DW, Plotkin DL: Loading Recommendations for Muscle Strength, Hypertrophy, and Local Endurance: A Re-Examination of the Repetition Continuum. Sports, 2021, 9(2):32. [doi:10.3390/sports9020032](https://doi.org/10.3390/sports9020032).
+9. Currier BS, Mcleod JC, Banfield L, et al.: Resistance training prescription for muscle strength and hypertrophy in healthy adults: a systematic review and Bayesian network meta-analysis. British Journal of Sports Medicine, 2023, 57(18):1211-1220. [doi:10.1136/bjsports-2023-106807](https://doi.org/10.1136/bjsports-2023-106807). 192 articles. "Heavy" there means 80 % of the maximum or more.
+10. Messier SP, Mihalko SL, Beavers DP, et al.: Effect of High-Intensity Strength Training on Knee Pain and Knee Joint Compressive Forces Among Adults With Knee Osteoarthritis: The START Randomized Clinical Trial. JAMA, 2021, 325(7):646-657. [doi:10.1001/jama.2021.0411](https://doi.org/10.1001/jama.2021.0411). People aged 50 or older.
+11. Ramos-Campo DJ, Caravaca LA, Martínez-Rodríguez A, Rubio-Arias JÁ: Effects of Resistance Circuit-Based Training on Body Composition, Strength and Cardiorespiratory Fitness: A Systematic Review and Meta-Analysis. Biology, 2021, 10(5):377. [doi:10.3390/biology10050377](https://doi.org/10.3390/biology10050377). 45 studies.
+12. Sødal LK, Kristiansen E, Larsen S, van den Tillaar R: Effects of Drop Sets on Skeletal Muscle Hypertrophy: A Systematic Review and Meta-analysis. Sports Medicine - Open, 2023, 9:66. [doi:10.1186/s40798-023-00620-5](https://doi.org/10.1186/s40798-023-00620-5). 6 studies.
+13. Reynolds JM, Gordon TJ, Robergs RA: [Prediction of one repetition maximum strength from multiple repetition maximum testing and anthropometry](https://pubmed.ncbi.nlm.nih.gov/16937972/). Journal of Strength and Conditioning Research, 2006. Not read directly; its result is taken from the literature part of a [preprint by a fitness app company](https://arxiv.org/pdf/2603.17495).
