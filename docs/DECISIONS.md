@@ -52,7 +52,7 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | D-043 | Reserved | spare | |
 | D-044 | Reserved | for M3.2b | |
 | D-045 | Reserved | spare | |
-| D-046 | Reserved | for M4.1 | |
+| D-046 | Decided | **How sets are counted for each muscle,** in [`MUSCLE_RULES.md`](MUSCLE_RULES.md), which says for every rule whether a study or our own choice stands behind it; decided by Claude (claude-opus-5-6), 2026-12-29, all easy to change. It builds on the recommendations of Q-007 and Q-008; the starting numbers 10 and 20 stay open there and stand in one place in the code. (1) Nothing is rounded: an average of 14 days can read 20.25, which is "a lot". (2) The running workout counts. (3) The last 7 days end today, and so do the 8 weeks of one muscle, instead of weeks from Monday to Sunday, so that both always show the same number. (4) A lightly used muscle counts as "not trained". (5) A past workout whose copied muscles differ from those of today is named as "not checked", also if the exercise has been checked since. (6) A muscle's own limits win over those for all and stay when those change. | [`MUSCLE_RULES.md`](MUSCLE_RULES.md) |
 | D-047 | Reserved | spare | |
 | D-048 | Reserved | for M3.2c | |
 | D-049 | Reserved | spare | |
