@@ -6,7 +6,7 @@
 name: Test build
 on:
   push:
-    branches: [main]
+    branches: [claude/m2-14-test-build]
     # The files that can't change the app; compare tools/ci-app-changed.sh.
     paths-ignore: ["docs/**", "**.md", ".github/ISSUE_TEMPLATE/**", "CODEOWNERS"]
   workflow_dispatch:
@@ -15,7 +15,6 @@ permissions:
 jobs:
   version:
     name: Version
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -32,7 +31,7 @@ jobs:
       - name: This build, and main as it was one merge earlier
         id: version
         run: |
-          git worktree add -q --detach "$RUNNER_TEMP/before" HEAD^1
+          git worktree add -q --detach "$RUNNER_TEMP/before" origin/main
           new=$(sh tools/build-version.sh)
           before=$(sh "$RUNNER_TEMP/before/tools/build-version.sh")
           new_code=$(sh tools/version-code.sh "$new")
@@ -42,7 +41,7 @@ jobs:
             echo "new_code=$new_code"
             echo "before=$before"
             echo "before_code=$before_code"
-            echo "before_commit=$(git rev-parse HEAD^1)"
+            echo "before_commit=$(git rev-parse origin/main)"
           } | tee -a "$GITHUB_OUTPUT"
   build:
     name: Build (${{ matrix.which }})
@@ -103,7 +102,6 @@ jobs:
   sign:
     name: Sign
     needs: build
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -119,10 +117,11 @@ jobs:
           path: ${{ runner.temp }}/apks
       - name: Sign with the test key, or with a throwaway key if there is none
         id: sign
-        env:
-          KEYSTORE_BASE64: ${{ secrets.JOLOKILO_TEST_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.JOLOKILO_TEST_KEYSTORE_PASSWORD }}
         run: |
+          KEYSTORE_PASSWORD=$(openssl rand -hex 12); export KEYSTORE_PASSWORD
+          keytool -genkeypair -keystore /tmp/t.p12 -storetype PKCS12 -alias jolokilo-test \
+            -storepass:env KEYSTORE_PASSWORD -keyalg RSA -dname CN=Trial
+          KEYSTORE_BASE64=$(base64 /tmp/t.p12); export KEYSTORE_BASE64
           result=$(sh tools/ci-sign-test-build.sh \
             "$RUNNER_TEMP/apks/new.apk" "$RUNNER_TEMP/apks/before.apk")
           echo "$result" >> "$GITHUB_OUTPUT"
@@ -135,7 +134,7 @@ jobs:
     name: Check, and update on an emulator
     needs: sign
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -151,6 +150,10 @@ jobs:
       - run: sh tools/ci-start-emulator.sh "system-images;android-36;google_apis;x86_64" 4096
       - name: The new build goes over the one before, and a stored workout stays
         run: python3 tools/check_update.py apks/before.apk apks/new.apk
+      - name: Trial, the checks of saving and resting with the id of the test build
+        run: |
+          adb uninstall io.github.vondor.jolokilo.test
+          python3 tools/check_on_emulator.py apks/new.apk "$RUNNER_TEMP/screens"
   offer:
     name: Test build for phones
     needs: [version, sign, check]
