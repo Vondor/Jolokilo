@@ -19,6 +19,8 @@ import xml.etree.ElementTree as ElementTree
 
 DOWNLOADS = "/data/media/0"
 FILL = "/data/local/tmp/fill"
+# The button of Android's window.
+SAVE = r"^(SAVE|Save)$"
 
 TEN_YEARS = [
     # 2,000 workouts of 6 exercises with 4 sets each; the last one is running.
@@ -95,14 +97,24 @@ class SaveCheck:
         return {line for line in listed.splitlines() if line}
 
     def open_window(self):
+        self.shell(f"am force-stop {self.app_id}")
         self.start()
         self.tap(r"^More\b")
         self.tap(r"^My data")
         self.tap(r"^Save as a file$")
         started = time.monotonic()
-        # Android's window; its button is SAVE or Save.
-        self.wait_for(r"^(SAVE|Save)$")
-        return time.monotonic() - started
+        self.wait_for(r"^Jolokilo-.*\.json$")
+        seconds = time.monotonic() - started
+        time.sleep(2)
+        if not self.can_save():
+            # Android 7 starts with "Recent", where nothing can be saved.
+            self.tap(r"^Show roots$")
+            self.tap(r"^Downloads$")
+        self.wait_for(SAVE)
+        return seconds
+
+    def can_save(self):
+        return any(is_on and re.search(SAVE, words) for words, _, is_on in self.nodes())
 
     def expect_whole(self, path, database):
         text = self.adb("exec-out", f"cat '{path}'", text=False)
@@ -142,7 +154,7 @@ class SaveCheck:
         seconds = self.open_window()
         print(f"ten years: the window was there after {seconds:.0f} s")
         self.picture("window")
-        self.tap(r"^(SAVE|Save)$")
+        self.tap(SAVE)
         self.wait_for(r"\bSaved\b")
         self.picture("saved")
         first = self.saved()
@@ -165,7 +177,7 @@ class SaveCheck:
         self.open_window()
         self.shell(f"kill -9 $(pidof {self.app_id})")
         time.sleep(2)
-        self.tap(r"^(SAVE|Save)$")
+        self.tap(SAVE)
         time.sleep(3)
         self.picture("ended")
         end = time.monotonic() + 40
@@ -188,7 +200,7 @@ class SaveCheck:
                 timeout=300,
             )
             print(f"filled {free} MB, left: {self.shell('df -k /data | tail -n 1').strip()}")
-            self.tap(r"^(SAVE|Save)$")
+            self.tap(SAVE)
             self.wait_for("Not saved")
             self.picture("full")
             self.expect_no_new(both, "no room left")
