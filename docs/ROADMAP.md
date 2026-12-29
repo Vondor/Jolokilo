@@ -40,7 +40,7 @@ The steps and criteria of M2 and the later milestones M3 to M9 are in [`BUILD_PL
 
 - M2.6 Pick, add and explain exercises. Status: open. PR: -
 
-- M2.7 Folders, plan list, archive, plan menu. Status: in review; the screens N1 to N8 wait for the maintainer's judgement. PR: -
+- M2.7 Folders, plan list, archive, plan menu. Status: in review; the screens N1 to N8 wait for the maintainer's judgement. PR: #33
 
 - M2.8 Make, show and change a plan; starter plans. Status: open. PR: -
 
