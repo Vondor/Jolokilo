@@ -141,7 +141,10 @@ class _SetFormState extends State<_SetForm> {
     _saving = true;
     try {
       final answer = await action(context.services.workouts);
-      if (mounted) Navigator.pop(context, answer);
+      // The user may have gone back meanwhile.
+      if (mounted && ModalRoute.isCurrentOf(context) != false) {
+        Navigator.pop(context, answer);
+      }
     } catch (error, trace) {
       reportToConsole(error, trace);
       _saving = false;
@@ -177,6 +180,7 @@ class _SetFormState extends State<_SetForm> {
   );
 
   Future<void> _writeNote() async {
+    if (_saving) return;
     final note = await showAppSheet<String>(
       context,
       title: AppLocalizations.of(context).workoutNote,

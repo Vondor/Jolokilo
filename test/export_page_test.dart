@@ -339,6 +339,10 @@ void main() {
       'still there, unchanged',
     ),
     (const SaveResult(SaveOutcome.full, olderFile: OlderFile.lost), 'was lost'),
+    (
+      const SaveResult(SaveOutcome.failed, olderFile: OlderFile.notChecked),
+      'open it once',
+    ),
   ]) {
     testWidgets('saving over an older file: $text', (tester) async {
       await open(tester, _Window((_) => result));

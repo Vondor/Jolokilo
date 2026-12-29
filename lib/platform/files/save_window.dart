@@ -31,7 +31,13 @@ enum SaveOutcome {
 }
 
 /// What became of the file that was there before, after a failure.
-enum OlderFile { kept, lost }
+enum OlderFile {
+  kept,
+  lost,
+
+  /// The place does not let the app look whether it is there and whole.
+  notChecked,
+}
 
 final class SaveResult {
   const SaveResult(

@@ -344,7 +344,7 @@ class _PickExercisePageState extends State<PickExercisePage> {
               label: texts.exercisesChosen,
               child: AppIcon(AppIcons.check, color: context.colors.accent),
             )
-          : null,
+          : AppIcon(AppIcons.next, size: 20, color: context.colors.muted),
       last: index == _shown.length - 1,
       onTap: () => _open(exercise),
     );

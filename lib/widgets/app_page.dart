@@ -9,6 +9,7 @@ import '../l10n/generated/app_localizations.dart';
 import 'app_button.dart';
 import 'app_icon.dart';
 import 'fit_text.dart';
+import 'tap_guard.dart';
 
 /// The frame of every screen: title on top, content that scrolls, buttons at
 /// the bottom.
@@ -207,10 +208,12 @@ class _Header extends StatelessWidget {
           spacing: 2,
           children: [
             if (hasBack)
-              AppIconButton(
-                AppIcons.back,
-                label: AppLocalizations.of(context).commonBack,
-                onPressed: () => Navigator.maybePop(context),
+              BackTap(
+                child: AppIconButton(
+                  AppIcons.back,
+                  label: AppLocalizations.of(context).commonBack,
+                  onPressed: () => Navigator.maybePop(context),
+                ),
               ),
             Expanded(
               child: Column(

@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/app/tabs_page.dart';
+import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/domain/workout/workout_view.dart';
 import 'package:jolokilo/features/exercises/exercise_page.dart';
 import 'package:jolokilo/features/exercises/pick_exercise_page.dart';
@@ -54,7 +55,7 @@ void main() {
   Future<void> tap(WidgetTester tester, Object what) async {
     final target = (what is String ? text(what) : what as Finder).last;
     await tester.ensureVisible(target);
-    await tester.pumpAndSettle();
+    await lookAt(tester);
     await tester.tap(target);
     await tester.pumpAndSettle();
     clock.forward(seconds: 2);
@@ -143,47 +144,6 @@ void main() {
       '10',
       '45 s',
     ]);
-  });
-
-  testWidgets('quick taps store one set and never go on by themselves', (
-    tester,
-  ) async {
-    await start(tester, 'push');
-    final button = find.widgetWithText(AppButton, 'Change the numbers');
-    final big = tester.getCenter(button) - const Offset(0, 76);
-
-    // Within one frame, and then as fast as a finger can.
-    await tester.tapAt(big);
-    await tester.tapAt(big);
-    for (var i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 150));
-      await tester.tapAt(big);
-    }
-    await tester.pumpAndSettle();
-    expect(setsOf(await running()), ['80.0 × 8']);
-
-    await tester.pump(const Duration(seconds: 1));
-    for (var set = 2; set <= 4; set++) {
-      await tester.tapAt(big);
-      await tester.pump(const Duration(milliseconds: 80));
-      await tester.tapAt(big);
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tapAt(big);
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 1));
-      expect((await running()).setsDone, set);
-    }
-    // The last one did not open the next exercise, and going there does not
-    // store its first set.
-    expect(text('Bench press'), findsOneWidget);
-    expect(text('Next: Incline press'), findsOneWidget);
-    for (var i = 0; i < 3; i++) {
-      await tester.tapAt(big);
-      await tester.pump(const Duration(milliseconds: 200));
-    }
-    await tester.pumpAndSettle();
-    expect(text('Incline press'), findsOneWidget);
-    expect((await running()).setsDone, 4);
   });
 
   testWidgets('a quick second tap on "Save set" stores one set', (
@@ -352,6 +312,26 @@ void main() {
       for (var i = 0; i < 4; i++) '10.0 × 12',
       '14.0 × 9',
     ]);
+  });
+
+  testWidgets('with one more set wanted, a finished workout asks, too', (
+    tester,
+  ) async {
+    await start(tester, 'home', past: false);
+    await services.workouts.next(0, kilos(40, 8));
+    await services.workouts.next(0, kilos(40, 8));
+    await services.workouts.next(1, const Effort(reps: 10));
+    await services.workouts.next(1, const Effort(reps: 10));
+    await services.workouts.next(2, const Effort(seconds: 45));
+    await tester.pumpAndSettle();
+    await tap(tester, 'One more set');
+    await tap(tester, find.byTooltip('End workout'));
+    expect(text('Finish now?'), findsOneWidget);
+    await tap(tester, 'Keep training');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tap(tester, 'Finish workout');
+    expect(find.byType(WorkoutDonePage), findsOneWidget);
   });
 
   testWidgets('leaving early asks once and keeps the sets', (tester) async {

@@ -33,7 +33,7 @@ void _looks(
     prepare: (tester) async {
       final page = tester.element(find.byType(Scaffold).first);
       startWorkout(page, plan).ignore();
-      await tester.pumpAndSettle();
+      await lookAt(tester);
       expect(find.byType(WorkoutPage), findsOneWidget);
       await after?.call(tester);
     },

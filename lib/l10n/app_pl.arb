@@ -370,6 +370,7 @@
   "dataTakenText": "Jest tam już plik o tej nazwie, a Jolokilo nie może go bezpiecznie zastąpić. Nie został zmieniony. Zapisz jeszcze raz pod nową nazwą.",
   "dataOlderKept": "Starszy plik o tej nazwie nadal tam jest, bez zmian.",
   "dataOlderLost": "Starszy plik o tej nazwie przepadł. Zapisz jeszcze raz w innym miejscu.",
+  "dataOlderNotChecked": "Jeśli był tam już plik o tej nazwie, otwórz go raz: Jolokilo nie mogło sprawdzić, czy nadal jest cały.",
   "@@x-data-end": "",
 
   "@@x-bin": "bin: M3.1",
