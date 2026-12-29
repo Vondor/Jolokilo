@@ -9,7 +9,7 @@ Separate agents build and test. The first milestone is planned in detail; each l
 | Milestone | Goal | Steps |
 |---|---|---|
 | M2 Train | Plan, train, log and rest with the app in the gym; save everything as a file | 14 |
-| M3 Safe | Automatic backup, restore, bin | 6 |
+| M3 Safe | Automatic backup, restore, bin | 8 |
 | M4 Muscles | Planned and really trained muscles; the 30 basic movements with pictures | 7 |
 | M5 Progress | Charts, body data, progress check | 6 |
 | M6 Ask an AI | Hand over question and data, paste the answer | 3 |
@@ -17,7 +17,7 @@ Separate agents build and test. The first milestone is planned in detail; each l
 | M8 Experts and watches | AI program over the home network, Pebble, Bangle.js | 5 |
 | M9 Calorie app link | Exchange with the calorie app, once that app exists | 2 |
 
-48 steps in total. M0 and M1 are the setup and product description already in [`ROADMAP.md`](ROADMAP.md). All milestones are Alpha work until the maintainer moves the stage. M8 may be built while the closed store test of M7 is waiting; the store release itself does not wait for it.
+50 steps in total. M0 and M1 are the setup and product description already in [`ROADMAP.md`](ROADMAP.md). All milestones are Alpha work until the maintainer moves the stage. M8 may be built while the closed store test of M7 is waiting; the store release itself does not wait for it.
 
 ## 2. Rules for every step
 
@@ -54,11 +54,13 @@ Separate agents build and test. The first milestone is planned in detail; each l
 | **M2.13** | Save everything as a file | 6.7 | M2.2, M2.3 | standard | - |
 | **M2.14** | Test build for a phone, tester round 1 | - | all of M2 | standard | S, R |
 | **M3.1** | The bin | 6.6 | M2 | strong, deletes data for good | - |
-| **M3.2** | Backup file, folder on the phone, restore | 6.1, 6.2, 6.4 | M3.1 | strong | - |
-| **M3.3** | Backup password | 6.3 | M3.2 | strong, encryption | D, S |
-| **M3.4** | Nextcloud | 6.1, 6.2 (adds a place) | M3.2 | standard | D, S |
-| **M3.5** | Google Drive | 6.1, 6.2 (adds a place) | M3.2 | strong, sign-in | D, S |
-| **M3.6** | "No backup for a week", backup line on the home screen | 6.5 | M3.2 | standard, medium | - |
+| **M3.2a** | Backup file: make it, check it, keep the last ten, restore it | - | M3.1 | strong, all the user's data | - |
+| **M3.2b** | A folder on the phone as a place for backups | - | M2 | strong, Android's file access | - |
+| **M3.2c** | Pages: choose the place, backup after each workout, restore | 6.1, 6.2, 6.4 | M3.2a, M3.2b | strong | - |
+| **M3.3** | Backup password | 6.3 | M3.2c | strong, encryption | D, S |
+| **M3.4** | Nextcloud | 6.1, 6.2 (adds a place) | M3.2c | standard | D, S |
+| **M3.5** | Google Drive | 6.1, 6.2 (adds a place) | M3.2c | strong, sign-in | D, S |
+| **M3.6** | "No backup for a week", backup line on the home screen | 6.5 | M3.2c | standard, medium | - |
 | **M4.1** | Counting rules for muscles | - | M2 | strong, wrong-number risk | - |
 | **M4.2** | Planned balance of the current folder | 3.1, 3.2, 8.3 | M4.1 | standard | - |
 | **M4.3** | Really trained, one muscle, limits | 3.3, 3.4, 3.5 | M4.1 | standard | - |
@@ -111,7 +113,16 @@ Separate agents build and test. The first milestone is planned in detail; each l
 | `.github/workflows/` | M2.1, then M2.14 |
 | `DECISIONS.md`, `ROADMAP.md` | Own reserved row and own item only. M2.1 writes the rows |
 
-**Later milestones.** M3: M3.3, M3.4 and M3.5 follow M3.2; M3.6 can run beside any of them. M4: M4.2 and M4.3 side by side; M4.4 beside M4.1; the picture batches beside everything. M5: M5.1 → M5.2, then M5.3 beside M5.4; M5.5 and M5.6 in line. M6 in line. M7.3 beside M7.2. M8: M8.1, M8.2 beside M8.3 to M8.5. M5.1 and M6.1 need nothing from M4 and may start early.
+**From M3 on: small pull requests side by side.** Steps that touch different files are open at the same time; steps that touch the same files follow each other. Each one is tested and merged as soon as it is green, without waiting for the others.
+
+| Wave | Side by side | Why they don't collide |
+|---|---|---|
+| 8 | M3.2a, M3.2b, M4.1, small fixes of the bin | `lib/data/backup` / `lib/platform/backup`, Android code / `lib/domain/muscles` / `lib/data/bin`, `lib/features/bin` |
+| 9 | M3.2c, M4.2, M5.1, M4.4 | `lib/features/backup` / `lib/features/muscles` / `lib/domain/progress` / `assets/exercises`, `docs/RESEARCH.md` |
+
+A step writes its decision into its own reserved row. Git sees two changed lines next to each other as a conflict, so steps that are open together get rows that are not neighbours, and the items in `ROADMAP.md` have an empty line between them.
+
+**Later milestones.** M3: M3.3, M3.4 and M3.5 follow M3.2c; M3.6 can run beside any of them. M4: M4.2 and M4.3 side by side; M4.4 beside M4.1; the picture batches beside everything. M5: M5.1 → M5.2, then M5.3 beside M5.4; M5.5 and M5.6 in line. M6 in line. M7.3 beside M7.2. M8: M8.1, M8.2 beside M8.3 to M8.5. M5.1 and M6.1 need nothing from M4 and may start early.
 
 ## 5. Tester rounds
 
