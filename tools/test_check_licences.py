@@ -30,6 +30,14 @@ class Licences(unittest.TestCase):
         self.assertEqual(c.name_licence(text), "BSD-3-Clause")
         self.assertIsNone(c.name_licence(text + "\nNot for commercial use."))
 
+    def test_the_licences_of_the_database_packages_are_told_apart(self):
+        config = json.loads((c.ROOT / ".dart_tool/package_config.json").read_text())
+        folders = {p["name"]: Path(unquote(urlparse(p["rootUri"]).path)) for p in config["packages"]}
+        for name, licence in {"sqflite": "BSD-2-Clause", "sqlite3": "MIT", "yaml": "MIT"}.items():
+            text = (folders[name] / "LICENSE").read_text()
+            self.assertEqual(c.name_licence(text), licence)
+            self.assertIsNone(c.name_licence(text + "\nNot for commercial use."))
+
     def test_android_libraries(self):
         found = dict(
             c.android_licences(
