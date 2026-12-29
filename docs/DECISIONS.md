@@ -33,7 +33,7 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | D-024 | Reserved | for M2.1 | |
 | D-025 | Reserved | for M2.2 | |
 | D-026 | Reserved | for M2.3 | |
-| D-027 | Reserved | for M2.4 | |
+| D-027 | Decided | **Pictures are drawn by the app from numbers.** The drawings are lists of points in `tools/pictures/`; `tools/convert_pictures.py` turns them into Dart data, so the app needs no picture files and no package for them. A tap that misses a muscle finds the nearest one within half a fingertip (24 pixels), because many muscles are smaller than a finger. The shins are drawn but not counted: a tap on them does nothing. Decided by Claude (claude-opus-5-6). | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | D-028 | Reserved | for M2.5 | |
 | D-029 | Reserved | for M2.6 | |
 | D-030 | Reserved | for M2.7 | |
