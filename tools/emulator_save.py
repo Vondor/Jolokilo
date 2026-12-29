@@ -98,6 +98,9 @@ class SaveCheck:
             if not any(re.search(SAVE, words) for words, _, _ in nodes):
                 return
         self.picture("failed")
+        print("\n".join(words for words, _, _ in self.nodes() if words))
+        print(self.shell("ls -ld /sdcard/ /sdcard/Download 2>&1; df -k /sdcard/ 2>&1; true"))
+        print("\n".join(self.shell("logcat -d *:W").splitlines()[-60:]))
         sys.exit("FAILED  Android's window does not save")
 
     def picture(self, name):
@@ -162,6 +165,7 @@ class SaveCheck:
             for statement in TEN_YEARS:
                 database.execute(statement)
         self.database.push(file)
+        self.shell("mkdir -p /sdcard/Download")
         self.database.clear_log()
 
         seconds = self.open_window()
@@ -205,9 +209,13 @@ class SaveCheck:
 
         # A small disk in the place of Downloads: room for the empty file of the
         # window, not for the 15 MB that go in.
-        self.shell(
-            "mount -t tmpfs -o size=2m,uid=1023,gid=1023,mode=0777,"
-            f"context=u:object_r:media_rw_data_file:s0 tmpfs {DOWNLOADS}"
+        print(
+            self.shell(
+                f"(mount -t tmpfs -o size=2m tmpfs {DOWNLOADS} && "
+                f"chown 1023:1023 {DOWNLOADS} && chmod 777 {DOWNLOADS} && "
+                f"chcon u:object_r:media_rw_data_file:s0 {DOWNLOADS} && "
+                f"ls -ldZ {DOWNLOADS} && id && getenforce) 2>&1; true"
+            )
         )
         try:
             print(f"small disk: {self.shell('df -k /sdcard/Download | tail -n 1').strip()}")
