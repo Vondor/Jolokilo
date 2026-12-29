@@ -27,7 +27,6 @@ A Flutter app (D-016) with one database on the phone. [`SCOPE.md`](SCOPE.md) des
 | `lib/domain/model/` | What the app stores as plain Dart records, units and fixed choices; no SQL, no Flutter |
 | `lib/domain/workout/` | The rules of a workout, in words in [`WORKOUT_RULES.md`](WORKOUT_RULES.md); no SQL, no Flutter |
 | `lib/domain/exercises/` | Rules about exercises: the search, with the other words people type (`search_words.dart`), the tap order of a muscle, best and latest result |
-| `lib/data/` | The database: layout, opening, updating, reading and writing. No rules, no Flutter |
 | `lib/data/workouts/` | `WorkoutService`, the one way to read and change a workout for screens, notification and watch |
 | `lib/data/` | The database: layout, opening, updating, reading and writing. No rules, no Flutter. `export/` writes everything into one file for other programs ([`EXPORT_FORMAT.md`](EXPORT_FORMAT.md)) |
 | `lib/platform/` | What needs Android itself, one folder per part, each with a small Kotlin half in `android/`. `files/`: Android's window for saving a file |
