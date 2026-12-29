@@ -170,6 +170,18 @@ class SaveCheck:
         if after != before:
             sys.exit(f"FAILED  {what}: left {after - before}")
 
+    def replace_older(self, files, older, database):
+        # It has a number in its name, which is nowhere else on the screen.
+        self.shell(f"head -c 3000000 /dev/zero | tr '\\0' 'x' >> '{older}'")
+        self.open_window()
+        self.tap(r"\(1\)")
+        self.tap_save(then=r"^(OK|Ok|Overwrite|OVERWRITE|Replace|REPLACE)$")
+        self.wait_for(r"\bSaved\b")
+        self.picture("replaced")
+        self.expect_no_new(files, "replacing an older file")
+        self.expect_whole(older, database)
+        print("a longer older file was replaced, and nothing of it is left")
+
     def run(self):
         file = self.database.pull("years.db")
         database = sqlite3.connect(file)
@@ -219,17 +231,9 @@ class SaveCheck:
         self.expect_whole(*second, database)
         print("saved although Android had ended the app behind the window")
 
-        # The one with the number has a name that is nowhere else on the screen.
-        (older,) = second
-        self.shell(f"head -c 3000000 /dev/zero | tr '\\0' 'x' >> '{older}'")
-        self.open_window()
-        self.tap(r"\(1\)")
-        self.tap_save(then=r"^(OK|Ok|Overwrite|OVERWRITE|Replace|REPLACE)$")
-        self.wait_for(r"\bSaved\b")
-        self.picture("replaced")
-        self.expect_no_new(first | second, "replacing an older file")
-        self.expect_whole(older, database)
-        print("a longer older file was replaced, and nothing of it is left")
+        # Android 7 never replaces a file in Downloads: it makes one more.
+        if int(self.shell("getprop ro.build.version.sdk")) > 24:
+            self.replace_older(first | second, *second, database)
 
         # A small disk in the place of Downloads: room for the empty file of the
         # window, not for the 15 MB that go in.
