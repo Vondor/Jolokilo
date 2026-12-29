@@ -11,10 +11,11 @@ import 'package:material_ui/material_ui.dart';
 import 'support/looks.dart';
 
 class _Page extends StatefulWidget {
-  const _Page(this.start, {this.canClear = false});
+  const _Page(this.start, {this.canClear = false, this.min = 0});
 
   final int start;
   final bool canClear;
+  final int min;
 
   @override
   State<_Page> createState() => _PageState();
@@ -32,6 +33,7 @@ class _PageState extends State<_Page> {
         unit: 'kg',
         kind: const NumberKind.decimal(3),
         step: 2500,
+        min: widget.min,
         max: 500000,
         value: value,
         onChanged: (next) => setState(() => value = next),
@@ -54,11 +56,12 @@ void main() {
     WidgetTester tester,
     int start, {
     bool canClear = false,
+    int min = 0,
     String language = 'en',
   }) async {
     setPhone(tester, language: language);
     await startApp(tester);
-    await openPage(tester, _Page(start, canClear: canClear));
+    await openPage(tester, _Page(start, canClear: canClear, min: min));
     return () => tester.state<_PageState>(find.byType(_Page)).value;
   }
 
@@ -181,6 +184,21 @@ void main() {
     await tester.tap(plus);
     await tester.pump();
     expect(value(), 2500);
+  });
+
+  testWidgets('a number that is too small counts as none', (tester) async {
+    final value = await open(tester, 35000, canClear: true, min: 5000);
+    await tester.tap(field);
+    await tester.enterText(field, '3');
+    await tester.pump();
+    expect((value(), shown(tester)), (null, '3'), reason: 'still typing');
+    await tester.enterText(field, '30');
+    await tester.pump();
+    expect((value(), shown(tester)), (30000, '30'));
+    await tester.enterText(field, '0');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect((value(), shown(tester)), (null, ''));
   });
 
   testWidgets('the keyboard on a small phone keeps the field open', (

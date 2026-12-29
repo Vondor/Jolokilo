@@ -21,6 +21,13 @@ CI compares every package with this list, direct and indirect, tests included, a
 | flutter_lints | 6.0.0 | BSD-3-Clause | Rules for the code analysis; development only | the maintainer, 2026-12-29 |
 | sqflite_common_ffi | 2.4.8 | BSD-2-Clause | Tests only: the same database on a computer. Brings `sqlite3` (MIT), which downloads a ready-made SQLite (public domain) from its GitHub releases and checks its hash | the maintainer, 2026-12-29 |
 
+### Looked at and not used
+
+For the signal at the end of a rest (M2.11), the maintainer had approved `flutter_local_notifications`, `timezone` and, under GPL-2.0 with the Classpath exception, Google's `desugar_jdk_libs`, which the first one needs (2026-12-29). The app has none of them: a small part of our own in Kotlin does the same with what Android brings along (D-034). What was found, in case a later step needs one of them:
+
+- **`desugar_jdk_libs` could be shipped.** Its `LICENSE` has the Classpath exception, but the exception only counts for a file whose own header names it. In the source of 2.1.4 and 2.1.5 (tags in [google/desugar_jdk_libs](https://github.com/google/desugar_jdk_libs)), GPL files outside the tests without it are the annotation `java/util/concurrent/annotation/LazyInit.java` and files that only build the library, such as `tools/build_maven_artifact.py`. About 390 more are tests. **None of them is in the finished library:** each of the 579 top-level classes in the published `desugar_jdk_libs-2.1.5.jar` was matched with its source. 565 come from files with the exception, 6 from Apache-2.0 files, and 8 are made by the project's own tool from classes whose files have the exception. Checked by Claude on 2026-12-29 by reading headers with a script; to be repeated for any other version.
+- `flutter_local_notifications` (BSD-3-Clause, 23.2.0) and `timezone` (BSD-2-Clause, 0.11.2) have no licence problem. `timezone` brings `http`, which the app has no use for.
+
 ## Font
 
 | Name | Version | Licence | Why | Approved (Q-n / D-n) |

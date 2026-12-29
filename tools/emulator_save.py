@@ -9,6 +9,7 @@ no room left. Every time it looks at the file, or that there is none. Runs after
 DatabaseCheck, which has made adb root.
 """
 
+import hashlib
 import json
 import re
 import sqlite3
@@ -144,8 +145,20 @@ class SaveCheck:
     def can_save(self):
         return any(is_on and re.search(SAVE, words) for words, _, is_on in self.nodes())
 
+    def read(self, path):
+        """The file as it is on the phone. A long answer of adb once came with
+        a part missing, on Android 7; the phone's own sum tells whose fault a
+        broken file is."""
+        on_phone = self.shell(f"md5sum '{path}'").split()[0]
+        for _ in range(3):
+            content = self.adb("exec-out", f"cat '{path}'", text=False)
+            if hashlib.md5(content).hexdigest() == on_phone:
+                return content
+            print(f"adb gave {len(content)} bytes that are not those of the phone, again")
+        sys.exit(f"FAILED  adb does not give {path} as it is on the phone")
+
     def expect_whole(self, path, database):
-        text = self.adb("exec-out", f"cat '{path}'", text=False)
+        text = self.read(path)
         content = json.loads(text)
 
         def value(sql):

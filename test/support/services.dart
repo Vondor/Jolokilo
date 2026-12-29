@@ -10,6 +10,7 @@ import 'package:jolokilo/data/exercises/exercise_list.dart';
 import 'package:jolokilo/data/exercises/exercise_store.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/platform/files/save_window.dart';
+import 'package:jolokilo/platform/rest/rest_signal.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../data/support.dart';
@@ -23,6 +24,7 @@ Future<AppServices> servicesIn(
   Directory folder, {
   DatabaseFactory? factory,
   SaveWindow saveWindow = const SaveWindow(),
+  RestSignal? restSignal,
   Moment Function() now = Moment.now,
 }) async {
   Future<String> loadList() async =>
@@ -35,6 +37,7 @@ Future<AppServices> servicesIn(
     ),
     loadExerciseList: loadList,
     saveWindow: saveWindow,
+    restSignal: restSignal,
     now: now,
   );
 }
@@ -55,6 +58,7 @@ Future<AppServices> openServices(
   WidgetTester tester, {
   Future<void> Function(Writer writer)? fill,
   SaveWindow saveWindow = const SaveWindow(),
+  RestSignal? restSignal,
   Moment Function() now = Moment.now,
   DatabaseFactory? factory,
 }) async {
@@ -64,6 +68,7 @@ Future<AppServices> openServices(
       folder,
       factory: factory ?? databaseFactoryFfiNoIsolate,
       saveWindow: saveWindow,
+      restSignal: restSignal,
       now: now,
     );
     if (fill != null) await services.database.write(fill);
@@ -80,6 +85,7 @@ Future<AppServices> openServices(
 AppServices noServices() => AppServices(
   database: JolokiloDatabase(_NoDatabase()),
   loadExerciseList: () => throw StateError(_noServices),
+  restSignal: null,
 );
 
 const _noServices = 'This test has no services: use openServices';

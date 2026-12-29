@@ -12,6 +12,7 @@ import '../../app/theme.dart';
 import '../../data/home/home_queries.dart';
 import '../../data/workouts/workout_service.dart';
 import '../../domain/model/moment.dart';
+import '../../domain/model/records.dart';
 import '../../domain/plans/plan_library.dart';
 import '../../domain/workout/workout_view.dart';
 import '../../l10n/formats.dart';
@@ -360,12 +361,12 @@ class _NoPlan extends StatelessWidget {
     return AppBox(
       gap: AppSizes.gap,
       children: [
-        FitText(
-          folder == null
-              ? texts.homeNoPlan
-              : texts.homeFolderEmpty(folder.name),
-          style: context.text.boxTitle,
-        ),
+        FitText(switch (folder) {
+          null => texts.homeNoPlan,
+          Folder(:final id, :final name) when library.archivedFrom(id) > 0 =>
+            texts.homeFolderArchived(name),
+          Folder(:final name) => texts.homeFolderEmpty(name),
+        }, style: context.text.boxTitle),
         AppButton.primary(
           folder == null ? texts.plansNewPlan : texts.plansAddPlan,
           onPressed: () =>

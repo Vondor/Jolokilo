@@ -10,6 +10,7 @@ import 'package:jolokilo/data/workouts/workout_service.dart';
 import 'package:jolokilo/domain/cardio/cardio_activity.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
+import 'package:jolokilo/platform/rest/rest_signal.dart';
 
 import '../../support/services.dart';
 import '../workout/samples.dart';
@@ -122,12 +123,14 @@ Future<(AppServices, Clock)> openSplit(
   WidgetTester tester, {
   bool past = true,
   String folder = 'Push Pull Legs',
+  RestSignal? restSignal,
 }) async {
   final clock = Clock(evening(29));
   final services = await openServices(
     tester,
     fill: (writer) => addSplit(writer, folder: folder),
     now: clock.call,
+    restSignal: restSignal,
   );
   if (past) {
     for (final (month, day, plan, minutes) in [

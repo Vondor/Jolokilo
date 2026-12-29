@@ -58,6 +58,17 @@ void main() {
     },
   );
   testLooks(
+    'home_folder_archived',
+    services: (tester) async {
+      final services = await openServices(tester, fill: addSplit);
+      final plans = PlanStore(services.database);
+      for (final id in ['push', 'pull', 'legs']) {
+        await plans.archivePlan(id);
+      }
+      return services;
+    },
+  );
+  testLooks(
     'cardio',
     page: () => const CardioPage(),
     services: (tester) async => (await openSplit(tester)).$1,

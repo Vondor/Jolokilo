@@ -9,10 +9,18 @@ import 'dart:math';
 
 import '../model/records.dart';
 
-/// Whole minutes between two points in time, never below zero. The clocks of
-/// the places don't matter, so summer time and journeys change nothing.
-int minutesBetween(DateTime start, DateTime end) =>
-    max(0, end.difference(start).inMinutes);
+/// Longer than any workout. Whoever forgets to finish one and does it the next
+/// day has not trained all night. Our own choice.
+const _longest = Duration(hours: 6);
+
+/// Whole minutes between two points in time, never below zero. Null above six
+/// hours: then nobody knows how long the workout was, and no page says it. The
+/// clocks of the places don't matter, so summer time and journeys change
+/// nothing.
+int? minutesBetween(DateTime start, DateTime end) {
+  final length = end.difference(start);
+  return length > _longest ? null : max(0, length.inMinutes);
+}
 
 /// One past workout of a plan, as far as its length matters.
 final class PastLength {
@@ -34,7 +42,7 @@ final class PastLength {
       sets > 0 &&
       sets * 2 >= planned &&
       length >= const Duration(minutes: 1) &&
-      length <= const Duration(hours: 6);
+      length <= _longest;
 }
 
 /// So many of the newest workouts of a plan are asked.

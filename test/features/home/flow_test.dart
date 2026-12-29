@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/app/tabs_page.dart';
 import 'package:jolokilo/data/history/history_queries.dart';
+import 'package:jolokilo/data/workouts/workout_service.dart';
+import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/features/cardio/cardio_page.dart';
 import 'package:jolokilo/features/history/history_page.dart';
@@ -12,12 +14,14 @@ import 'package:jolokilo/features/history/past_workout_page.dart';
 import 'package:jolokilo/features/home/first_start_page.dart';
 import 'package:jolokilo/features/plans/plan_page.dart';
 import 'package:jolokilo/features/plans/plans_page.dart';
+import 'package:jolokilo/features/workout/rest/rest_page.dart';
 import 'package:jolokilo/features/workout/workout_done_page.dart';
 import 'package:jolokilo/features/workout/workout_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/looks.dart';
 import '../../support/services.dart';
+import '../rest/samples.dart';
 import 'samples.dart';
 
 /// From the first start to the end of a workout and back to it later: only
@@ -46,14 +50,22 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1100));
   }
 
-  Future<void> open(WidgetTester tester, {bool isNew = false}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    bool isNew = false,
+    PretendedSignal? signal,
+  }) async {
     setPhone(tester);
     taps = 0;
     if (isNew) {
       clock = Clock(evening(29));
-      services = await openServices(tester, now: clock.call);
+      services = await openServices(
+        tester,
+        now: clock.call,
+        restSignal: signal,
+      );
     } else {
-      (services, clock) = await openSplit(tester);
+      (services, clock) = await openSplit(tester, restSignal: signal);
     }
     await startApp(tester, services: services);
   }
@@ -79,7 +91,12 @@ void main() {
   testWidgets('first start: few taps to the first set, then a whole workout, '
       'and the next plan is the one after it', (tester) async {
     shown = tester;
-    await open(tester, isNew: true);
+    final signal = PretendedSignal(
+      notifications: false,
+      exact: false,
+      canAsk: true,
+    );
+    await open(tester, isNew: true, signal: signal);
     expect(find.byType(FirstStartPage), findsOneWidget);
     expect(find.byType(TabsPage), findsNothing);
     expect(find.textContaining('backup'), findsNothing);
@@ -98,9 +115,16 @@ void main() {
     expect(view.setsDone, 1);
     expect(taps, 5);
     expect(taps, lessThanOrEqualTo(8));
+    // The first rest asks, and only the first.
+    expect(find.byType(RestPage), findsOneWidget);
+    await tap(tester, 'Yes, tell me');
+    await tap(tester, 'Show me the switch');
 
     for (final (index, it) in view.exercises.indexed) {
       for (var set = index == 0 ? 1 : 0; set < it.setsPlanned!; set++) {
+        // Leads to the next exercise as well.
+        await tap(tester, 'Start the next set');
+        expect(text(it.exercise.exerciseName), findsOneWidget);
         if (set == 0) {
           await tap(tester, 'Enter weight');
           tester.testTextInput.enterText('20');
@@ -111,13 +135,10 @@ void main() {
           find.textContaining(set == 0 ? 'Save set' : 'Same again'),
         );
       }
-      await tap(
-        tester,
-        index + 1 < view.exercises.length
-            ? find.textContaining('Next: ')
-            : text('Finish workout'),
-      );
     }
+    expect(find.byType(RestPage), findsNothing, reason: 'nothing follows');
+    await tap(tester, 'Finish workout');
+    expect(signal.shown, isNull);
     expect(find.byType(WorkoutDonePage), findsOneWidget);
     await tap(tester, 'Done');
     expect(find.byType(TabsPage), findsOneWidget);
@@ -140,8 +161,12 @@ void main() {
     expect(find.byType(WorkoutPage), findsOneWidget);
     expect(text('Incline press'), findsOneWidget);
     await tap(tester, 'Same again: 60 kg × 10');
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+    // Back from the rest, then from the workout.
+    expect(find.byType(RestPage), findsOneWidget);
+    for (var i = 0; i < 2; i++) {
+      await tester.binding.handlePopRoute();
+      await lookAt(tester);
+    }
     await tap(tester, 'Keep training');
     expect(find.byType(WorkoutPage), findsOneWidget);
     // The app is closed and opened again on the next day.
@@ -157,6 +182,55 @@ void main() {
     expect(await services.workouts.running(), isNull);
     expectNext('Next in Push Pull Legs', 'Pull');
     expect(text('Last one: Push, yesterday'), findsOneWidget);
+  });
+
+  testWidgets('an unfinished workout with a running rest: the notification '
+      'stores a set while home is open, continue shows the rest', (
+    tester,
+  ) async {
+    shown = tester;
+    final signal = PretendedSignal();
+    await open(tester, signal: signal);
+    await leaveUnfinished(services, clock);
+    // The rest of the last set is long over; this one still runs.
+    await services.workouts.next(1, kilos(60, 10));
+    // Android has ended the app, and the user taps the notification.
+    await startApp(tester, services: services);
+    expect(find.byType(RestPage), findsNothing);
+    expect(text('7 of 16 sets done, last one at 6:00 PM'), findsOneWidget);
+    expect(signal.shown!.ends, clock.now.utc.add(const Duration(minutes: 2)));
+
+    // "Done, same again", pulled down over the home screen.
+    clock.forward(seconds: 30);
+    final done = signal.shown!.done!;
+    await services.workouts.log(
+      done.workoutExerciseId,
+      place: done.place,
+      entry: SetEntry(kilos(done.weightGrams! ~/ 1000, done.reps!)),
+      from: LoggedFrom.notification,
+    );
+    signal.onChanged!();
+    await tester.pumpAndSettle();
+    expect(text('8 of 16 sets done, last one at 6:00 PM'), findsOneWidget);
+
+    clock.forward(seconds: 20);
+    await tap(tester, 'Continue');
+    expect(find.byType(WorkoutPage), findsOneWidget);
+    clock.forward(seconds: 8);
+    await tester.pump(const Duration(seconds: 1));
+    await tap(tester, '1:30');
+    expect(find.byType(RestPage), findsOneWidget);
+    await tap(tester, 'Start the next set');
+    expect(find.byType(WorkoutPage), findsOneWidget);
+    expect(signal.shown, isNull);
+
+    // Finished from the home screen in the middle of a rest: no signal.
+    await services.workouts.next(2, kilos(45, 8));
+    await startApp(tester, services: services);
+    expect(signal.shown, isNotNull);
+    await tap(tester, 'Finish it here');
+    expect(find.byType(WorkoutDonePage), findsOneWidget);
+    expect(signal.shown, isNull);
   });
 
   testWidgets('a workout without a set is not in the way', (tester) async {
@@ -216,6 +290,86 @@ void main() {
     expect(text('Running, 25 Dec is in the bin'), findsOneWidget);
     await tap(tester, 'Undo');
     expect(text('Running'), findsOneWidget);
+  });
+
+  testWidgets('cardio: without a time nothing can be saved', (tester) async {
+    shown = tester;
+    await open(tester);
+    await tap(tester, 'Cardio');
+    for (final typed in ['', '0']) {
+      await tap(tester, find.byType(TextField).first);
+      tester.testTextInput.enterText(typed);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('35'), findsNothing);
+      await tap(tester, 'Save');
+      expect(find.byType(CardioPage), findsOneWidget);
+    }
+    expect(await services.database.read.history(), hasLength(5));
+    await tap(tester, find.byType(TextField).first);
+    tester.testTextInput.enterText('20');
+    await tester.pumpAndSettle();
+    await tap(tester, 'Save');
+    expect(text('Saved: Running, 5.2 km, 20 min'), findsOneWidget);
+  });
+
+  testWidgets('undoing a correction brings note and warm-up mark back', (
+    tester,
+  ) async {
+    shown = tester;
+    await open(tester);
+    final id = await pushWithNotes(services);
+    Future<List<(int?, int?, bool?, String?)>> sets() async => [
+      for (final it in (await services.workouts.workout(
+        id,
+      ))!.exercises.first.sets)
+        (
+          it.set.done.weightGrams,
+          it.set.done.reps,
+          it.set.warmupByUser,
+          it.set.note,
+        ),
+    ];
+    final before = await sets();
+    expect(before.take(2), [
+      (42500, 12, true, null),
+      (82500, 10, null, 'Elbows in'),
+    ]);
+    await tap(tester, 'Past workouts');
+    await tap(tester, 'Push');
+
+    await tap(tester, find.bySemanticsLabel(RegExp('^Warm-up, 42.5.kg')));
+    await tap(tester, 'This was a warm-up');
+    await tap(tester, 'Save change');
+    expect((await sets()).first.$3, isNot(true));
+    await tap(tester, 'Undo');
+    expect(await sets(), before);
+
+    await tap(tester, find.bySemanticsLabel(RegExp('^Set 1, 82.5.kg')));
+    await tap(tester, 'Change the note');
+    tester.testTextInput.enterText('');
+    await tap(tester, 'Done');
+    await tap(tester, 'Save change');
+    expect((await sets())[1].$4, isNull);
+    await tap(tester, 'Undo');
+    expect(await sets(), before);
+  });
+
+  testWidgets('a workout continued the next day says no time', (tester) async {
+    shown = tester;
+    await open(tester);
+    await leaveUnfinished(services, clock);
+    clock.forward(days: 1);
+    await services.workouts.next(1, kilos(60, 10));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Finish it here');
+    expect(find.byType(WorkoutDonePage), findsOneWidget);
+    expect(find.textContaining('minute'), findsNothing);
+    await tap(tester, 'Done');
+    await tap(tester, 'Past workouts');
+    expect(text('7 sets'), findsOneWidget);
+    await tap(tester, '7 sets');
+    expect(text('Tuesday, 29 Dec'), findsOneWidget);
   });
 
   testWidgets('a past workout: every set can be corrected and removed, and '

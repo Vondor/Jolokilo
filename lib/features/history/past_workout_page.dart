@@ -130,14 +130,16 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     final texts = AppLocalizations.of(context);
     final now = context.services.now();
     final workout = view.workout;
+    final weekday = Formats.of(context)
+        .weekday(DateTime.parse(workout.started.day));
+    final day = dayOf(context, workout.started, now: now);
+    final minutes = view.minutes(now.utc);
     final done = [...view.exercises.where((it) => it.sets.isNotEmpty)];
     return AppPage(
       title: workout.planName ?? texts.tabsTrain,
-      sub: texts.historyDay(
-        Formats.of(context).weekday(DateTime.parse(workout.started.day)),
-        dayOf(context, workout.started, now: now),
-        view.minutes(now.utc),
-      ),
+      sub: minutes == null
+          ? texts.historyDate(weekday, day)
+          : texts.historyDay(weekday, day, minutes),
       gap: 12,
       bottom: [
         AppButton.secondary(

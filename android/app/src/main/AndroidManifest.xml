@@ -6,8 +6,14 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Started from the template of `flutter create` (The Flutter Authors, BSD-3-Clause).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- No permissions: the app works without internet and without an
-         account. tools/check_apk.py checks the finished release build. -->
+    <!-- No internet: the app works without it and without an account.
+         tools/check_apk.py checks the finished release build. All of these
+         are for the signal at the end of a rest. The user is asked for the
+         first two, never before the first rest, and can say no. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- allowBackup turns Android's own backup off (D-018). From Android 12 on
          some phones still copy app data to a new phone; the rules in
@@ -36,6 +42,16 @@ Started from the template of `flutter create` (The Flutter Authors, BSD-3-Clause
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver
+            android:name=".RestReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- Flutter's tools read this; do not remove it. -->
         <meta-data
             android:name="flutterEmbedding"

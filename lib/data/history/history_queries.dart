@@ -25,7 +25,9 @@ final class PastTraining extends PastEntry {
 
   @override
   Moment get when => workout.started;
-  int get minutes => minutesBetween(workout.started.utc, workout.ended!.utc);
+
+  /// Null if it is not known, see [minutesBetween].
+  int? get minutes => minutesBetween(workout.started.utc, workout.ended!.utc);
 }
 
 final class PastCardio extends PastEntry {

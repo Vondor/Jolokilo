@@ -71,6 +71,15 @@ void main() {
     expect(minutesBetween(start, start.subtract(const Duration(hours: 1))), 0);
   });
 
+  test('above six hours nobody knows how long the workout was', () {
+    final start = DateTime.utc(2026, 12, 29, 17);
+    expect(minutesBetween(start, start.add(const Duration(hours: 6))), 360);
+    expect(
+      minutesBetween(start, start.add(const Duration(hours: 6, seconds: 1))),
+      isNull,
+    );
+  });
+
   test('days are counted on the calendar', () {
     expect(daysSince('2026-12-29', today: '2026-12-29'), 0);
     expect(daysSince('2026-12-31', today: '2027-01-01'), 1);

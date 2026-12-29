@@ -14,6 +14,7 @@ Plain-language term map: the word users see, the internal term, and a one-line e
 | Past workouts | history | Everything you trained, by day, with cardio in between |
 | Bin | `deleted_utc_ms` | Deleted things, which can be brought back for 4 weeks |
 | Set | set | One round of an exercise: a weight and how often you lifted it |
+| Rest | running rest | The time between two sets; the app counts it down and gives a signal at the end |
 | Warm-up | warm-up | A lighter set before the first heavy one; not counted |
 | Max strength | training type | Sets of 1 to 6 repetitions with a lot of weight |
 | Muscle building | training type | Sets of 7 to 20 repetitions |

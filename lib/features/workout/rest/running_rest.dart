@@ -5,19 +5,95 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/routes.dart';
 import '../../../app/services.dart';
+import '../../../app/settings.dart';
+import '../../../app/stored.dart';
 import '../../../app/theme.dart';
 import '../../../domain/model/records.dart';
 import '../../../domain/workout/times.dart';
+import '../../../domain/workout/workout_view.dart';
 import '../../../l10n/formats.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/app_button.dart';
+import '../../../widgets/app_messages.dart';
+
+// Android starts this one by its name. Nothing in the app calls it, so without
+// this line it would not be in the finished app.
+export 'rest_buttons.dart' show restButtons;
 
 /// Called once for every rest that starts with a set logged in the app. It is
-/// already stored then.
-///
-/// M2.11 opens the rest page (2.3) and sets the signal here. Until then
-/// [RunningRestLine] in the workout is all there is.
-void onRestStarted(BuildContext context, RunningRest rest) {}
+/// already stored then, and [RestKeeper] takes care of the signal.
+void onRestStarted(BuildContext context, RunningRest rest) =>
+    AppRoute.rest.open<void>(context, argument: rest.workoutId).ignore();
+
+/// The line of the rest in the workout: what is left, a tap opens 2.3. If the
+/// user switched off that the rest starts by itself, a button to start it.
+class RestLine extends StatelessWidget {
+  const RestLine(this.view, {super.key});
+
+  final WorkoutView view;
+
+  /// Whether there is anything to show.
+  static bool isFor(BuildContext context, WorkoutView view) =>
+      view.rest != null ||
+      !context.settings.restStarts && _setBefore(view) != null;
+
+  /// The newest set, if a rest can follow it.
+  static LoggedSet? _setBefore(WorkoutView view) {
+    if (view.upNext == null) return null;
+    LoggedSet? newest;
+    WorkoutExercise? exercise;
+    for (final it in view.exercises) {
+      for (final SetView(:set) in it.sets) {
+        if (newest == null || !set.logged.utc.isBefore(newest.logged.utc)) {
+          newest = set;
+          exercise = it.exercise;
+        }
+      }
+    }
+    return exercise?.planned?.restSeconds == 0 ? null : newest;
+  }
+
+  Future<void> _start(BuildContext context, LoggedSet set) async {
+    try {
+      final rest = await context.services.workouts.startRest(set.id);
+      if (rest != null && context.mounted) onRestStarted(context, rest);
+    } catch (error, trace) {
+      reportToConsole(error, trace);
+      if (!context.mounted) return;
+      showNotice(context, AppLocalizations.of(context).workoutNotSaved);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (view.rest case final rest?) {
+      return Semantics(
+        button: true,
+        child: InkWell(
+          onTap: () => onRestStarted(context, rest),
+          borderRadius: BorderRadius.circular(AppSizes.buttonRadius),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: double.infinity,
+              minHeight: AppSizes.touch,
+            ),
+            child: Center(
+              heightFactor: 1,
+              child: RunningRestLine(rest, key: ValueKey(rest.setId)),
+            ),
+          ),
+        ),
+      );
+    }
+    return AppButton.quiet(
+      AppLocalizations.of(context).restByHand,
+      accent: true,
+      onPressed: () => _start(context, _setBefore(view)!),
+    );
+  }
+}
 
 /// What is left of the rest, second by second, from its stored end.
 class RunningRestLine extends StatefulWidget {

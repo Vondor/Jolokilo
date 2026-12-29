@@ -13,6 +13,9 @@ const openExerciseSetting = 'open_workout_exercise';
 /// the set back brings the rest back, too.
 const replacedRestSetting = 'replaced_rest';
 
+/// Setting of the user, on until it is "false": the rest starts with the set.
+const restStartsSetting = 'rest_starts_by_itself';
+
 /// One finished workout in a list.
 final class PastWorkout {
   const PastWorkout(this.workout, {required this.sets});

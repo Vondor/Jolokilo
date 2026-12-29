@@ -4,9 +4,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/app/tabs_page.dart';
+import 'package:jolokilo/data/workouts/workout_queries.dart';
 import 'package:jolokilo/domain/workout/workout_view.dart';
 import 'package:jolokilo/features/exercises/exercise_page.dart';
 import 'package:jolokilo/features/workout/change_set_page.dart';
+import 'package:jolokilo/features/workout/rest/rest_page.dart';
 import 'package:jolokilo/features/workout/start_workout.dart';
 import 'package:jolokilo/features/workout/workout_page.dart';
 import 'package:jolokilo/widgets/app_button.dart';
@@ -48,9 +50,17 @@ void main() {
     description: 'text "$text"',
   );
 
-  Future<void> start(WidgetTester tester, [String? plan = 'push']) async {
+  /// Without [rests] no rest covers the page of the workout after a set.
+  Future<void> start(
+    WidgetTester tester, {
+    String? plan = 'push',
+    bool rests = false,
+  }) async {
     setPhone(tester);
     (services, _) = await openWorkouts(tester);
+    await services.database.write(
+      (it) => it.setSetting(restStartsSetting, '$rests'),
+    );
     await startApp(tester, services: services);
     if (plan == null) return;
     startWorkout(tester.element(find.byType(TabsPage)), plan).ignore();
@@ -118,7 +128,7 @@ void main() {
       });
 
       testWidgets('"Start workout" stores no set', (tester) async {
-        await start(tester, null);
+        await start(tester, plan: null);
         await openPage(tester, const _Plan());
         await tapAt(tester, tester.getCenter(text('Start workout')), gap);
         expect(find.byType(WorkoutPage), findsOneWidget);
@@ -133,10 +143,24 @@ void main() {
         expect(text('Finish now?'), findsOneWidget);
       });
 
-      testWidgets('"Same again" stores one set', (tester) async {
-        await start(tester);
-        final place = tester.getCenter(text('Same again: 80 kg × 8'));
+      for (final rests in [false, true]) {
+        testWidgets('"Same again" stores one set, '
+            '${rests ? 'then rests' : 'without a rest'}', (tester) async {
+          await start(tester, rests: rests);
+          final place = tester.getCenter(text('Same again: 80 kg × 8'));
+          await tapAt(tester, place, gap);
+          expect((await running()).setsDone, 1);
+          expect(find.byType(RestPage), rests ? findsOneWidget : findsNothing);
+        });
+      }
+
+      testWidgets('"Start the next set" stores no set', (tester) async {
+        await start(tester, rests: true);
+        await tap(tester, 'Same again: 80 kg × 8');
+        final place = tester.getCenter(text('Start the next set'));
         await tapAt(tester, place, gap);
+        expect(find.byType(RestPage), findsNothing);
+        expect(find.byType(WorkoutPage), findsOneWidget);
         expect((await running()).setsDone, 1);
       });
     });
@@ -195,6 +219,42 @@ void main() {
     expect(find.byType(WorkoutPage), findsOneWidget);
   });
 
+  testWidgets('a finger that moves scrolls a page that just opened, and a '
+      'tap in the same moment does nothing', (tester) async {
+    setPhone(tester, size: smallPhone);
+    (services, _) = await openWorkouts(tester);
+    await startApp(tester, services: services);
+    startWorkout(tester.element(find.byType(TabsPage)), 'push').ignore();
+    await tester.pumpAndSettle();
+    await wait(tester, 1100);
+    await tester.ensureVisible(text('Exercise info'));
+    await tester.tap(text('Exercise info'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    ScrollPosition position() => tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(ExercisePage),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position;
+    expect(position().pixels, 0);
+    final middle = tester.getCenter(find.byType(ExercisePage));
+    await tester.tapAt(tester.getCenter(find.byTooltip('Back').last));
+    final finger = await tester.startGesture(middle);
+    for (var i = 0; i < 5; i++) {
+      await finger.moveBy(const Offset(0, -30));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(position().pixels, greaterThan(50));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(ExercisePage), findsOneWidget);
+  });
+
   testWidgets('ignored taps do not make the time longer', (tester) async {
     await start(tester);
     final place = tester.getCenter(text('Same again: 80 kg × 8'));
@@ -213,7 +273,7 @@ void main() {
   testWidgets('the arrow back works again after the short time', (
     tester,
   ) async {
-    await start(tester, null);
+    await start(tester, plan: null);
     await openPage(tester, const _Plan());
     await openPage(tester, const _Plan());
     final arrow = tester.getCenter(find.byTooltip('Back').last);

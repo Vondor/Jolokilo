@@ -208,7 +208,7 @@ Files: `lib/features/plans/list/`.
 - [ ] 1.6: rename, copy, move, archive. "Move to the bin" stands apart, offers "Undo", and leaves past workouts alone.
 - [ ] Deleting a folder says how many plans are in it and moves them to the bin together with it.
 - [ ] The archive opens, shows plans with the date they were last used, and brings one back unchanged. Tested with a plan from 2019.
-- [ ] Until M3.1, deleted plans are only hidden and never erased.
+- [ ] Until M3.1, deleted plans are only hidden and never erased. When the bin page comes, the texts `plansBinNote`, `plansBinNoteFolder`, `historyBinNote` and `historyBinNoteCardio` say "4 weeks" again; until then they say what is true without it.
 
 ### M2.8 Make, show and change a plan
 

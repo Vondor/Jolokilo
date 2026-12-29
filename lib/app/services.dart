@@ -8,6 +8,7 @@ import '../data/exercises/exercise_list.dart';
 import '../data/workouts/workout_service.dart';
 import '../domain/model/moment.dart';
 import '../platform/files/save_window.dart';
+import '../platform/rest/rest_signal.dart';
 import 'export_job.dart';
 
 /// What the pages need from below. There is one of it while the app runs.
@@ -23,12 +24,16 @@ class AppServices {
     required this.database,
     required this._loadExerciseList,
     this._saveWindow = const SaveWindow(),
+    this.restSignal = const RestSignal(),
     this.now = Moment.now,
   });
 
   final JolokiloDatabase database;
   final Future<String> Function() _loadExerciseList;
   final SaveWindow _saveWindow;
+
+  /// Null in tests without Android: then there is no signal and no question.
+  final RestSignal? restSignal;
 
   /// The app's own exercises with their names. Read when first asked for, so
   /// that it does not slow down the start, and then kept.
