@@ -230,6 +230,8 @@ A question the app asked, about an exercise or a muscle.
 | `key` | |
 | `value_json` | the value as JSON. A setting that was never changed has no row |
 
+One row is not a setting of the user: `exercise_list_version` says which exercise list was stored last.
+
 ### `backup_run`
 
 | Column | Meaning |

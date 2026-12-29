@@ -36,7 +36,7 @@ The steps and criteria of M2 and the later milestones M3 to M9 are in [`BUILD_PL
 
 - M2.4 Body picture and movement pictures as reusable parts. Status: in review. PR: #28
 
-- M2.5 Exercise list as data, with muscles and three languages. Status: open. PR: -
+- M2.5 Exercise list as data, with muscles and three languages. Status: in review. PR: -
 
 - M2.6 Pick, add and explain exercises. Status: open. PR: -
 

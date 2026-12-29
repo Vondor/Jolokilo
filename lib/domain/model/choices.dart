@@ -77,6 +77,9 @@ enum TrainedMuscle implements Stored {
   const TrainedMuscle(this.stored);
   @override
   final String stored;
+
+  /// Whether sets for it are counted: only for the areas of the body picture.
+  bool get isCounted => this != neck && this != outerHips;
 }
 
 enum WorkoutState implements Stored {
