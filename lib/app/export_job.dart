@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -19,6 +20,9 @@ enum ExportOutcome {
   failed,
   noWindow,
 
+  /// An older file lies there that can't be replaced safely. Not touched.
+  taken,
+
   /// The phone has no room for making the file.
   phoneFull,
 
@@ -32,6 +36,8 @@ final class ExportResult {
     this.name,
     this.counts,
     this.isLeftBehind = false,
+    this.olderFile,
+    this.isOutdated = false,
   });
 
   final ExportOutcome outcome;
@@ -44,6 +50,25 @@ final class ExportResult {
 
   /// An unfinished file could not be removed.
   final bool isLeftBehind;
+
+  /// What became of a file that was there before, if saving over it failed.
+  final OlderFile? olderFile;
+
+  /// Something was stored after the file was made.
+  final bool isOutdated;
+
+  /// The user has a whole file now, as far as the app knows.
+  bool get isThere =>
+      outcome == ExportOutcome.saved || outcome == ExportOutcome.notChecked;
+
+  ExportResult get outdated => ExportResult(
+    outcome,
+    name: name,
+    counts: counts,
+    isLeftBehind: isLeftBehind,
+    olderFile: olderFile,
+    isOutdated: true,
+  );
 }
 
 /// Makes the file with everything in it and lets the user pick a place for it.
@@ -67,6 +92,8 @@ class ExportJob extends ChangeNotifier {
     _isRunning = true;
     notifyListeners();
     File? file;
+    var isOutdated = false;
+    final changes = _services.database.changes.listen((_) => isOutdated = true);
     try {
       final now = DateTime.now();
       final ExportCounts counts;
@@ -106,12 +133,16 @@ class ExportJob extends ChangeNotifier {
           SaveOutcome.full => ExportOutcome.placeFull,
           SaveOutcome.failed => ExportOutcome.failed,
           SaveOutcome.noWindow => ExportOutcome.noWindow,
+          SaveOutcome.taken => ExportOutcome.taken,
         },
         name: result.name ?? exportFileName(now),
         counts: counts,
         isLeftBehind: result.isLeftBehind,
+        olderFile: result.olderFile,
+        isOutdated: isOutdated,
       );
     } finally {
+      unawaited(changes.cancel());
       _remove(file);
       _isRunning = false;
       notifyListeners();

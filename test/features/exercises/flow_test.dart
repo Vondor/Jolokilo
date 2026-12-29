@@ -18,9 +18,11 @@ import 'package:jolokilo/pictures/trained_marks.dart';
 import 'package:jolokilo/widgets/app_choices.dart';
 import 'package:jolokilo/widgets/app_row.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../support/looks.dart';
 import '../../support/services.dart';
+import '../../support/slow_database.dart';
 import 'samples.dart';
 
 void main() {
@@ -37,6 +39,7 @@ void main() {
   }
 
   Future<void> tap(WidgetTester tester, String text) async {
+    await lookAt(tester);
     await tester.tap(find.text(text).last);
     await tester.pumpAndSettle();
   }
@@ -335,7 +338,8 @@ void main() {
     expect(find.text('Change exercise'), findsNothing);
   });
 
-  testWidgets('every exercise that is not checked says so', (tester) async {
+  testWidgets('only checked exercises have a mark, and one line above the list '
+      'says so', (tester) async {
     final context = await start(tester);
     final list = await services.exerciseList;
     final all = (await tester.runAsync(
@@ -343,17 +347,104 @@ void main() {
     ))!;
     pickExercise(context).ignore();
     await tester.pumpAndSettle();
-    for (final state in [CheckState.notChecked, CheckState.guess]) {
+    for (final state in CheckState.values) {
       final exercise = all.lastWhere((it) => it.checkState == state);
       await type(tester, exercise.nameIn('en'));
-      final tag = state == CheckState.guess ? 'guess' : 'not checked yet';
+      expect(rows(tester).first, exercise.nameIn('en'));
       expect(
         find.descendant(
           of: find.byType(AppRow).first,
-          matching: find.text(tag),
+          matching: find.text('checked'),
         ),
-        findsOneWidget,
+        state == CheckState.checked ? findsOneWidget : findsNothing,
+        reason: state.name,
       );
+      expect(find.textContaining('The others are not checked'), findsOneWidget);
+    }
+  });
+
+  testWidgets('a long name from the search keeps to the limit of the field', (
+    tester,
+  ) async {
+    final context = await start(tester);
+    KnownExercise? answer;
+    pickExercise(context).then((it) => answer = it).ignore();
+    await tester.pumpAndSettle();
+    await type(tester, '🏋' * 200);
+    await tap(tester, 'My exercise is missing');
+    await tapMuscle(tester, Muscle.lats);
+    await tap(tester, 'Save exercise');
+    expect(answer!.nameIn('en'), '🏋' * 60);
+  });
+
+  testWidgets('"Save exercise", then back before it is stored: stored once', (
+    tester,
+  ) async {
+    setPhone(tester);
+    final slow = SlowFactory(databaseFactoryFfiNoIsolate);
+    services = await openServices(tester, fill: addOwn, factory: slow);
+    await startApp(tester, services: services);
+    String? answer;
+    AppRoute.ownExercise
+        .open<String>(
+          tester.element(find.byType(Scaffold).first),
+          argument: const NewOwnExercise(name: 'Xylophone'),
+        )
+        .then((it) => answer = it)
+        .ignore();
+    await tester.pumpAndSettle();
+    await tapMuscle(tester, Muscle.chest);
+    await lookAt(tester);
+    slow.pause = const Duration(milliseconds: 300);
+    await tester.tap(find.text('Save exercise'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.binding.handlePopRoute();
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Leave without saving?'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.byType(OwnExercisePage), findsNothing);
+    expect(answer, isNotNull);
+  });
+
+  testWidgets('leaving asks only if something was entered', (tester) async {
+    final context = await start(tester);
+    void open(Object argument) =>
+        AppRoute.ownExercise.open<String>(context, argument: argument).ignore();
+    Future<void> goBack() async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    final page = find.byType(OwnExercisePage);
+    for (final argument in [
+      const NewOwnExercise(),
+      const NewOwnExercise(name: 'Xylophone'),
+      ownId,
+    ]) {
+      open(argument);
+      await tester.pumpAndSettle();
+      await goBack();
+      expect(page, findsNothing, reason: '$argument');
+    }
+
+    for (final enter in [
+      () => type(tester, 'Something'),
+      () => tapMuscle(tester, Muscle.chest),
+    ]) {
+      open(const NewOwnExercise());
+      await tester.pumpAndSettle();
+      await enter();
+      await goBack();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await tap(tester, 'Keep editing');
+      expect(page, findsOneWidget);
+      await lookAt(tester);
+      await tester.tap(find.byTooltip('Back').last);
+      await tester.pumpAndSettle();
+      await tap(tester, 'Don’t save');
+      expect(page, findsNothing);
     }
   });
 

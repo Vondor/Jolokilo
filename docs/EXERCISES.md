@@ -89,13 +89,13 @@ Only the squat is checked; it also uses the back thighs lightly.
 
 ## How the search finds them
 
-`lib/domain/exercises/exercise_search.dart` looks at the names in all languages, at the names of the basic movement a variation belongs to, at equipment and main muscles, and at `search_words.dart`: a list of our own with other words people type, in German, Polish and English, because most names exist only in English. Capitals, accents, "ue" for "ü", endings, hyphens and joined words ("Kurzhantelrudern") make no difference. Typing mistakes (one from 4 letters, two from 8) only count if nothing else is found. A word that is missing is one line in `search_words.dart`; a test refuses a line that belongs to no name.
+`lib/domain/exercises/exercise_search.dart` looks at the names in all languages, at the names of the basic movement a variation belongs to, at equipment and main muscles, and at `search_words.dart`: a list of our own with other words people type, in German, Polish and English, because most names exist only in English. Capitals, accents, "ue" for "ü", endings, hyphens and joined words ("Kurzhantelrudern") make no difference. Typing mistakes (one from 4 letters, two from 8) only count if nothing else is found. A word that is missing is one line in `search_words.dart`; a test refuses a line that belongs to no name. If only a general word is typed ("chest", "Brust", "wyciskanie"), the exercises most people mean come first: `firstForGeneralWords` in the same file, our own choice.
 
 ## What the source is missing
 
 Not filled in by us, because that needs sources (M4.4). A plan made of these movements will show gaps that may not be real:
 
-- **Side abs:** no basic movement trains them, not even the plank, so a starter plan may use one other exercise for them (M2.8). The source has a single belly area. 22 other exercises get them by their name, for example Oblique Crunches and Side Bridge.
+- **Side abs:** no basic movement trains them, not even the plank, so the starter plans use one other exercise for them, the Russian twist (M2.8). The source has a single belly area. 22 other exercises get them by their name, for example Oblique Crunches and Side Bridge.
 - **Inner thighs:** of the basic movements only the squat, where we checked. The source names them for neither leg press, lunge nor deadlift. Thigh Adductor and Cable Hip Adduction train them.
 - **Side shoulders:** only side raise and upright row, and only by our rule. The overhead press gets the front alone.
 - **Forearms:** missing for hammer curl, rows and pull-ups, though the source has them for the biceps curl.

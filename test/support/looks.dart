@@ -9,6 +9,7 @@ import 'package:jolokilo/app/app.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/app/settings.dart';
 import 'package:jolokilo/app/theme.dart';
+import 'package:jolokilo/widgets/tap_guard.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'services.dart';
@@ -59,7 +60,7 @@ void testLooks(
     await startApp(tester, services: await services?.call(tester));
     if (page != null) await openPage(tester, page(), argument: argument);
     await prepare?.call(tester);
-    await tester.pumpAndSettle();
+    await lookAt(tester);
   }
 
   testWidgets('$name: light, then dark while it is open', (tester) async {
@@ -172,7 +173,14 @@ Future<void> openPage(
         ),
       )
       .ignore();
+  await lookAt(tester);
+}
+
+/// Waits as somebody who looks at the page before the next tap. Quicker taps
+/// can be ignored, see `TapGuard`.
+Future<void> lookAt(WidgetTester tester) async {
   await tester.pumpAndSettle();
+  await tester.pump(TapGuard.samePlace);
 }
 
 /// The colour behind the open page.

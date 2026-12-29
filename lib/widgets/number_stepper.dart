@@ -29,6 +29,7 @@ class NumberStepper extends StatefulWidget {
     this.max = 999999,
     this.unit,
     this.onCleared,
+    this.focusNode,
     super.key,
   }) : assert(min >= 0 && min <= max && step > 0);
 
@@ -51,13 +52,16 @@ class NumberStepper extends StatefulWidget {
   /// Set this if the number may stay empty, such as a distance.
   final VoidCallback? onCleared;
 
+  /// For a page that opens the keyboard itself. The page disposes it.
+  final FocusNode? focusNode;
+
   @override
   State<NumberStepper> createState() => _NumberStepperState();
 }
 
 class _NumberStepperState extends State<NumberStepper> {
   final _controller = TextEditingController();
-  final _focus = FocusNode();
+  late final _focus = widget.focusNode ?? FocusNode();
   Timer? _repeat;
   var _repeats = 0;
 
@@ -155,7 +159,8 @@ class _NumberStepperState extends State<NumberStepper> {
   void dispose() {
     _stop();
     _controller.dispose();
-    _focus.dispose();
+    _focus.removeListener(_onFocus);
+    if (widget.focusNode == null) _focus.dispose();
     super.dispose();
   }
 

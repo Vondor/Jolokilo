@@ -116,6 +116,19 @@ void main() {
     },
   );
   testLooks(
+    'own_exercise_leave',
+    page: OwnExercisePage.new,
+    muscleTaps: true,
+    argument: ownId,
+    services: (tester) => openServices(tester, fill: addOwn),
+    prepare: (tester) async {
+      await tester.enterText(find.byType(EditableText), 'Garage press 2');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+    },
+  );
+  testLooks(
     'exercise_gone',
     page: ExercisePage.new,
     argument: 'nothing',

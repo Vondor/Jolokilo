@@ -7,14 +7,13 @@ import '../../app/routes.dart';
 import '../../app/stored.dart';
 import '../../app/theme.dart';
 import '../../data/plans/plan_store.dart';
-import '../../domain/model/records.dart';
 import '../../domain/plans/plan_library.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
-import 'list/name_page.dart';
+import 'editor/rename_plan.dart';
 import 'list/plan_actions.dart';
 
 /// Picture 1.6. After copying, archiving and deleting it also closes the page
@@ -40,39 +39,23 @@ class _PlanMenuPageState extends State<PlanMenuPage> {
     }
   }
 
-  Future<void> _rename(Plan plan) {
-    final texts = AppLocalizations.of(context);
-    return openPlanPage<void>(
-      context,
-      NamePage(
-        title: texts.plansRenamePlan,
-        button: texts.commonSave,
-        name: plan.name,
-        onSave: (context, name) async {
-          final isDone = await changePlans(
-            context,
-            (store) => store.renamePlan(plan.id, name),
-          );
-          if (isDone && context.mounted) Navigator.pop(context);
-        },
-      ),
-    );
-  }
-
   Future<void> _move(PlanLine line) async {
-    if (await movePlan(context, line) && mounted) Navigator.pop(context);
+    if (await movePlan(context, line) && mounted && isStillOpen(context)) {
+      Navigator.pop(context);
+    }
   }
 
   /// Does [change], says so with the text and the way back it gives, and
   /// returns to the list.
   Future<void> _andLeave(
     Future<(String, Undo)> Function(PlanStore store) change,
-  ) => changePlans(context, (store) async {
-    final (text, undo) = await change(store);
-    if (!mounted) return;
-    showUndo(context, text, undo);
-    leavePlan(context);
-  });
+  ) async {
+    if (await changePlansWithUndo(context, change) &&
+        mounted &&
+        isStillOpen(context)) {
+      leavePlan(context);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Stored(
@@ -125,7 +108,7 @@ class _PlanMenuPageState extends State<PlanMenuPage> {
         ),
       ],
       children: [
-        row(texts.plansRename, () => _rename(plan)),
+        row(texts.plansRename, () => renamePlan(context, plan)),
         row(
           texts.plansCopy,
           () => _andLeave((store) async {

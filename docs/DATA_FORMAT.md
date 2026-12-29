@@ -84,7 +84,7 @@ Exercises of the app, filled from its exercise list, and the user's own. **Bin**
 | `weight_g` | empty if the kind of exercise has none |
 | `reps`, `duration_s` | at most one of the two |
 | `rest_s` | rest after each set |
-| `weight_in_all_plans` | "Use this weight in all my plans" |
+| `weight_in_all_plans` | "Use this weight in all my plans"; it belongs to the exercise, so the app keeps it the same in every row of an exercise, also twice in a plan, in the archive and in the bin |
 | `weight_changed_utc_ms` | when the user last changed the weight here |
 
 ### `workout`
@@ -186,7 +186,7 @@ What can be measured. **Bin**: yes.
 
 ### `progress_test`
 
-One change tried for some weeks.
+One change tried for some weeks. Belongs to its exercise: if an own exercise is erased for good, its progress tests and the answers about it (`progress_answer`) are erased with it.
 
 | Column | Meaning |
 |---|---|
@@ -249,4 +249,4 @@ A question the app asked, about an exercise or a muscle.
 2. Android 7 brings SQLite 3.9: no upsert, no `RETURNING`, no renaming of columns, and `ALTER TABLE` can only add a column or rename a table. To change more, make the new table, copy the rows, drop the old table, rename the new one. Foreign keys are off during a migration and checked at its end.
 3. Add a test that upgrades a filled database of every earlier version ([`test/data/update_test.dart`](../test/data/update_test.dart) shows how), and bring this page up to date.
 
-What happens around it, in [`lib/data/database_opener.dart`](../lib/data/database_opener.dart): the file is checked, closed and copied to `copies-before-update/`, the copy is checked, then all missing migrations run in one transaction. If the copy fails, nothing runs. If a migration fails, the copy goes back into its place. The last three copies are kept. A file with a higher version than the app knows is not touched.
+What happens around it, in [`lib/data/database_opener.dart`](../lib/data/database_opener.dart): the file is checked, closed and copied to `copies-before-update/`, the copy is checked, then all missing migrations run in one transaction. If the copy fails, nothing runs. If a migration fails, the copy goes back into its place. The last three copies are kept. A file with a higher version than the app knows is not touched. If the file is missing or empty although there are copies, the app makes no new one: it says so, names the day of the newest copy that can be read and offers to use it. The copy itself stays.

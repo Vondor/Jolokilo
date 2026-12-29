@@ -34,6 +34,12 @@ import kotlin.concurrent.thread
  *
  * It says "saved" only after it has read the file back from its new place and
  * found every byte. After a failure it removes what was written.
+ *
+ * If the user picks a file that is already there, a copy of it is kept inside
+ * the app until the new one is safe, and goes back after a failure. Without
+ * such a copy the older file is not touched. If the place does not even say
+ * whether there is one, nothing is removed after a failure, and the user is
+ * told to look.
  */
 internal class SaveWindow(private val activity: Activity) {
     private class Request(val size: Long, val result: MethodChannel.Result)
@@ -121,9 +127,11 @@ internal class SaveWindow(private val activity: Activity) {
                 } else {
                     // Android had ended the app and started it again, so the
                     // page that asked is gone. The user still has to know.
-                    val text = when (answer["outcome"]) {
-                        "saved" -> R.string.file_saved
-                        "notChecked" -> R.string.file_not_checked
+                    val text = when {
+                        answer["outcome"] == "saved" -> R.string.file_saved
+                        answer["outcome"] == "notChecked" -> R.string.file_not_checked
+                        answer["olderFile"] == "lost" -> R.string.file_older_lost
+                        answer["olderFile"] == "notChecked" -> R.string.file_older_not_checked
                         else -> R.string.file_not_saved
                     }
                     Toast.makeText(app, text, Toast.LENGTH_LONG).show()
@@ -135,9 +143,17 @@ internal class SaveWindow(private val activity: Activity) {
 
     private fun copy(source: File, size: Long?, target: Uri): Map<String, Any?> {
         val name = nameOf(target)
-        // The window has made an empty file. If the user picked one that was
-        // there before, it keeps its content until the first byte is written.
-        var mayRemove = isEmpty(target)
+        // The window has made an empty file, or the user picked an older one.
+        val olderFile = File(activity.cacheDir, "older_file")
+        val isEmpty = isEmpty(target)
+        var hasWritten = false
+        val older = try {
+            if (isEmpty == false) keep(target, olderFile) else null
+        } catch (_: Exception) {
+            source.delete()
+            olderFile.delete()
+            return mapOf("outcome" to "taken", "name" to name)
+        }
         return try {
             val sent = FileInputStream(source).use { input ->
                 // Still readable here, but gone for everybody else.
@@ -147,7 +163,7 @@ internal class SaveWindow(private val activity: Activity) {
                     throw IOException("The file to be saved is not complete")
                 }
                 openForWriting(target).use { place ->
-                    mayRemove = true
+                    hasWritten = true
                     val output = FileOutputStream(place.fileDescriptor)
                     val sent = digest(input, output::write)
                     output.flush()
@@ -160,10 +176,70 @@ internal class SaveWindow(private val activity: Activity) {
         } catch (error: Exception) {
             // Not only IOException: the place is another app, and what goes
             // wrong there can arrive here as anything.
-            val isLeftBehind = mayRemove && !remove(target)
-            val outcome = if (isFull(error)) "full" else "failed"
-            mapOf("outcome" to outcome, "name" to name, "isLeftBehind" to isLeftBehind)
+            val olderNow = when {
+                older != null -> putBack(olderFile, older, target)
+                isEmpty == null && hasWritten -> "notChecked"
+                else -> null
+            }
+            // What may be an older file stays, even if it may not be whole.
+            val mayRemove = when (olderNow) {
+                null -> isEmpty == true
+                "lost" -> hasWritten
+                else -> false
+            }
+            mapOf(
+                "outcome" to if (isFull(error)) "full" else "failed",
+                "name" to name,
+                "isLeftBehind" to (mayRemove && !remove(target)),
+                "olderFile" to olderNow,
+            )
+        } finally {
+            olderFile.delete()
         }
+    }
+
+    /**
+     * False if an older file would be written over. A place that can't be read
+     * is asked for the size; null if it doesn't say that either.
+     */
+    private fun isEmpty(target: Uri): Boolean? = try {
+        resolver.openInputStream(target)!!.use { it.read() < 0 }
+    } catch (_: Exception) {
+        sizeOf(target)?.let { it <= 0 }
+    }
+
+    /** Copies the older file into the app and returns its digest. */
+    private fun keep(target: Uri, copy: File): ByteArray =
+        FileOutputStream(copy).use { output ->
+            val digest = resolver.openInputStream(target)!!.use { digest(it, output::write) }
+            output.fd.sync()
+            digest
+        }
+
+    /**
+     * "kept" only if the older file is there again, byte for byte. "notChecked"
+     * if it was written back whole, but the place does not let us read it.
+     */
+    private fun putBack(copy: File, older: ByteArray, target: Uri): String = try {
+        // The failure may have come before the first byte was written.
+        if (holds(target, older)) {
+            "kept"
+        } else {
+            openForWriting(target).use { place ->
+                val output = FileOutputStream(place.fileDescriptor)
+                FileInputStream(copy).use { digest(it, output::write) }
+                writeThrough(place)
+            }
+            if (isThere(target, older)) "kept" else "notChecked"
+        }
+    } catch (_: Exception) {
+        "lost"
+    }
+
+    private fun holds(target: Uri, content: ByteArray): Boolean = try {
+        resolver.openInputStream(target)!!.use { digest(it) }.contentEquals(content)
+    } catch (_: Exception) {
+        false
     }
 
     /** "wt" also cuts off what a longer file had before; not every place knows it. */
@@ -220,12 +296,6 @@ internal class SaveWindow(private val activity: Activity) {
         }
     }
 
-    private fun isEmpty(target: Uri): Boolean = try {
-        resolver.openInputStream(target)?.use { it.read() < 0 } ?: false
-    } catch (_: Exception) {
-        false
-    }
-
     private fun remove(target: Uri): Boolean = try {
         DocumentsContract.deleteDocument(resolver, target)
     } catch (_: Exception) {
@@ -235,6 +305,14 @@ internal class SaveWindow(private val activity: Activity) {
     private fun nameOf(target: Uri): String? = try {
         resolver.query(target, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun sizeOf(target: Uri): Long? = try {
+        resolver.query(target, arrayOf(OpenableColumns.SIZE), null, null, null)?.use {
+            if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null
         }
     } catch (_: Exception) {
         null

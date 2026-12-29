@@ -24,10 +24,28 @@ enum SaveOutcome {
 
   /// This Android has no window for choosing a place.
   noWindow,
+
+  /// The user picked a file that is already there, and it can't be kept safe
+  /// while the new one is written. It was not touched.
+  taken,
+}
+
+/// What became of the file that was there before, after a failure.
+enum OlderFile {
+  kept,
+  lost,
+
+  /// The place does not let the app look whether it is there and whole.
+  notChecked,
 }
 
 final class SaveResult {
-  const SaveResult(this.outcome, {this.name, this.isLeftBehind = false});
+  const SaveResult(
+    this.outcome, {
+    this.name,
+    this.isLeftBehind = false,
+    this.olderFile,
+  });
 
   final SaveOutcome outcome;
 
@@ -36,6 +54,9 @@ final class SaveResult {
 
   /// After a failure: an unfinished file could not be removed.
   final bool isLeftBehind;
+
+  /// Null if there was none, or if nothing went wrong.
+  final OlderFile? olderFile;
 }
 
 /// Android's own window for saving a document. The user picks the place; the
@@ -70,6 +91,10 @@ class SaveWindow {
       SaveOutcome.values.byName(answer['outcome']! as String),
       name: answer['name'] as String?,
       isLeftBehind: answer['isLeftBehind'] as bool? ?? false,
+      olderFile: switch (answer['olderFile']) {
+        final String it => OlderFile.values.byName(it),
+        _ => null,
+      },
     );
   }
 }

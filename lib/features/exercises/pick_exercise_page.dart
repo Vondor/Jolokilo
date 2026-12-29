@@ -29,11 +29,23 @@ import 'own_exercise_page.dart';
 /// Lets the user choose exercises, for example for a plan, and gives them in
 /// the order they were chosen; an empty list if there are none.
 ///
+/// [onChoose] hears of every choice at once, so that the caller can store it
+/// before Android ends the app; `chosen` is false when one is taken back.
+///
 /// This and [pickExercise] are the only ways to open the page.
 Future<List<KnownExercise>> pickExercises(
   BuildContext context, {
   String? title,
-}) => _pick(context, _PickRequest(title: title, onlyOne: false));
+  OnChoose? onChoose,
+}) => _pick(
+  context,
+  _PickRequest(title: title, onlyOne: false, onChoose: onChoose),
+);
+
+typedef OnChoose = void Function(
+  KnownExercise exercise, {
+  required bool chosen,
+});
 
 /// Lets the user choose one exercise, for example another one during a
 /// workout. Null if the user went back.
@@ -56,11 +68,16 @@ Future<List<KnownExercise>> _pick(
     const [];
 
 final class _PickRequest {
-  const _PickRequest({required this.title, required this.onlyOne});
+  const _PickRequest({
+    required this.title,
+    required this.onlyOne,
+    this.onChoose,
+  });
 
   /// "Add exercise" if left out.
   final String? title;
   final bool onlyOne;
+  final OnChoose? onChoose;
 }
 
 /// Picture 1.9. Open it with [pickExercises] or [pickExercise].
@@ -193,6 +210,8 @@ class _PickExercisePageState extends State<PickExercisePage> {
       _picked.remove(id);
       if (chosen) _picked.add(id);
     });
+    final exercise = _exercises!.where((it) => it.id == id).firstOrNull;
+    if (exercise != null) _request.onChoose?.call(exercise, chosen: chosen);
     if (chosen && _request.onlyOne) _finish();
   }
 
@@ -248,9 +267,7 @@ class _PickExercisePageState extends State<PickExercisePage> {
                   ),
                   _filters(texts),
                   if (largeText) ...buttons,
-                  if (_shown.any(
-                    (it) => it.checkState == CheckState.notChecked,
-                  ))
+                  if (_shown.any((it) => !it.isOwn))
                     Text(texts.exercisesTagExplained, style: context.text.sub),
                 ],
               ),
@@ -327,7 +344,7 @@ class _PickExercisePageState extends State<PickExercisePage> {
               label: texts.exercisesChosen,
               child: AppIcon(AppIcons.check, color: context.colors.accent),
             )
-          : null,
+          : AppIcon(AppIcons.next, size: 20, color: context.colors.muted),
       last: index == _shown.length - 1,
       onTap: () => _open(exercise),
     );

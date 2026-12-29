@@ -198,6 +198,26 @@ final class WorkoutView {
   /// How many exercises were better than last time.
   int get betterThanLastTime => exercises.where((it) => it.isBetter).length;
 
+  /// What was trained: the muscles of every exercise with a set that counts,
+  /// each with its strongest role.
+  Map<TrainedMuscle, MuscleRole> get muscles {
+    final roles = <TrainedMuscle, MuscleRole>{};
+    for (final exercise in exercises.where((it) => it.setsDone > 0)) {
+      for (final use in exercise.muscles) {
+        final before = roles[use.muscle];
+        if (before == null || use.role.index < before.index) {
+          roles[use.muscle] = use.role;
+        }
+      }
+    }
+    return roles;
+  }
+
+  /// Whether nothing at all was logged, not even a warm-up.
+  bool get isEmpty => exercises.every((it) => it.sets.isEmpty);
+
+  bool get isDone => exercises.every((it) => it.isDone);
+
   /// Whole minutes until the end, or until [now] while it runs.
   int minutes(DateTime now) => max(
     0,

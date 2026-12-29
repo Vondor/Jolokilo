@@ -100,6 +100,22 @@ A second study, squats against hip thrusts, found no clear hamstring growth from
 
 What follows (proposed, Q-011): the database gives the names. The maintainer judges about 30 basic movements and each is checked against studies. Variations of a basic movement take over its values, marked "guess" until checked; exercises that fit none keep the database's entry, marked "not checked yet". Muscle use has three levels (main, helping, light), not percentages, because the evidence does not support that precision. Otherwise the balance view would count half a set for the hamstrings with every squat set and hide that they are undertrained.
 
+## Starter plans
+
+The plans behind "New plan" ([`starter_plans.dart`](../lib/domain/plans/starter_plans.dart)). No study tested these plans; they are **our own choice** (label: guess) within what the studies above support.
+
+| Part | What we took | Why |
+|---|---|---|
+| Exercises | Basic movements, and the Russian twist for the side abs, which no basic movement trains | Together every area of the body picture has an exercise with it as main or helping muscle. The muscles are those of [`EXERCISES.md`](EXERCISES.md), most of them not checked yet |
+| Repetitions | 10 for the large exercises, 12 for the small ones | Inside 7 to 20, a practical range for growing muscle [8]; the exact numbers are our choice |
+| Sets | 3 per exercise; in the full body plan 2 for the small ones, so that nine exercises fit into one workout | Our choice |
+| Rest | 2 minutes, for small exercises 1 minute | Our choice, as in the approved picture |
+| Weight | None; the user enters it. Only where the user has "Use this weight in all my plans" on for an exercise, a starter plan takes over that weight | The app can't know it, only repeat what the user entered |
+
+**What they don't reach:** with every plan once a week, no muscle gets the recommended 10 sets [1]. The full body plan gives each muscle 1 to 3.5 counted sets, upper and lower body 1.5 to 6, push, pull, legs 1.5 to 7.5. The forearms get least. Training a plan several times a week or adding sets brings more. The smallest amount with a detectable effect is about 4 counted sets [2]. The app shows this in the balance view (M4.2) and does not call a starter plan complete or enough.
+
+An exercise the user adds starts with 3 sets of 10 repetitions, or of 30 seconds, and 2 minutes of rest: our own choice, too.
+
 ## Limits of this evidence
 
 - Most people studied were young men; one meta-analysis counts 79 % men [2]. Women, older people and beginners are studied less.

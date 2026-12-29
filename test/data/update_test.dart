@@ -269,6 +269,111 @@ void main() {
     });
   });
 
+  group('a missing file, with a copy from an update:', () {
+    late String later;
+
+    setUp(() async {
+      final database = await openerFor(folder, layout: version2).open();
+      later = await contents(database);
+      await database.close();
+    });
+
+    Future<void> check({DatabaseFactory? factory}) async {
+      final opener = openerFor(folder, layout: version2, factory: factory);
+      final copy = opener.files.finishedCopies().single;
+      final bytes = copy.readAsBytesSync();
+      final there = filesIn(folder);
+      await expectLater(
+        opener.open(),
+        throwsA(
+          isA<DatabaseProblem>()
+              .having((it) => it.kind, 'kind', DatabaseProblemKind.missing)
+              .having((it) => it.copyMade, 'day', copy.lastModifiedSync()),
+        ),
+      );
+      expect(filesIn(folder), there, reason: 'nothing new was made');
+
+      await opener.takeNewestCopy();
+      expect(copy.readAsBytesSync(), bytes);
+      final database = await opener.open();
+      expect(await contents(database), later);
+      await database.close();
+      expect(opener.files.finishedCopies().single.path, copy.path);
+      expect(filesIn(copies), hasLength(1));
+
+      // A second time it leaves what is there alone.
+      final now = file.readAsBytesSync();
+      await opener.takeNewestCopy();
+      expect(file.readAsBytesSync(), now);
+    }
+
+    test('gone', () async {
+      file.deleteSync();
+      await check();
+    });
+    test('empty', () async {
+      file.writeAsBytesSync([]);
+      await check();
+    });
+    test('replaced by an empty database', () async {
+      file.deleteSync();
+      await (await databaseFactoryFfi.openDatabase(file.path)).close();
+      await check(factory: AndroidLikeFactory());
+    });
+
+    test('a newest copy that is damaged is passed over', () async {
+      File('${copies.path}/000002-version-1.db').writeAsStringSync('x' * 9000);
+      file.deleteSync();
+      final opener = openerFor(folder, layout: version2);
+      final good = opener.files.finishedCopies().first
+        ..setLastModifiedSync(DateTime(2026, 3, 4));
+      await expectLater(
+        opener.open(),
+        throwsA(
+          isA<DatabaseProblem>().having(
+            (it) => it.copyMade,
+            'day',
+            good.lastModifiedSync(),
+          ),
+        ),
+      );
+      await opener.takeNewestCopy();
+      final database = await opener.open();
+      expect(await contents(database), later);
+      await database.close();
+    });
+
+    test('no copy can be read', () async {
+      File('${copies.path}/000001-version-1.db').writeAsStringSync('x' * 9000);
+      file.deleteSync();
+      await expectLater(
+        openerFor(folder).takeNewestCopy(),
+        throwsA(
+          isA<DatabaseProblem>().having(
+            (it) => it.kind,
+            'kind',
+            DatabaseProblemKind.damaged,
+          ),
+        ),
+      );
+      expect(file.existsSync(), isFalse);
+    });
+  });
+
+  test('a file that stays locked is not called damaged', () async {
+    final other = await databaseFactoryFfi.openDatabase(
+      file.path,
+      options: OpenDatabaseOptions(singleInstance: false),
+    );
+    await other.execute('BEGIN EXCLUSIVE');
+    for (final layout in [jolokiloLayout, version2]) {
+      await expectProblem(DatabaseProblemKind.busy, layout: layout);
+    }
+    await other.execute('ROLLBACK');
+    await other.close();
+    await expectAsBefore();
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
   group('a part beside the app', () {
     Future<void> expectOpenAppFirst(Layout layout) => expectLater(
       openerFor(folder, layout: layout).openBeside(),

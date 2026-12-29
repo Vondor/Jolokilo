@@ -86,11 +86,16 @@ class SaveCheck:
         x, y = self.wait_for(pattern)
         self.shell(f"input tap {x} {y}")
 
-    def tap_save(self):
-        """The button does nothing while the window is still moving."""
+    def tap_save(self, then=None):
+        """The button does nothing while the window is still moving. `then` is
+        the answer to Android's question whether to replace a file."""
         for _ in range(5):
+            self.close_keyboard()
             self.tap(SAVE)
             time.sleep(4)
+            if then:
+                self.tap(then)
+                time.sleep(4)
             nodes = self.nodes()
             while not nodes:
                 time.sleep(1)
@@ -102,6 +107,13 @@ class SaveCheck:
         print(self.shell("ls -ld /sdcard/ /sdcard/Download 2>&1; df -k /sdcard/ 2>&1; true"))
         print("\n".join(self.shell("logcat -d *:W").splitlines()[-60:]))
         sys.exit("FAILED  Android's window does not save")
+
+    def close_keyboard(self):
+        """On Android 7 it sometimes opens by itself and lies over the button,
+        which is still listed as if it could be tapped."""
+        if "mInputShown=true" in self.shell("dumpsys input_method"):
+            self.shell("input keyevent KEYCODE_BACK")
+            time.sleep(1)
 
     def picture(self, name):
         file = self.pictures.with_name(f"{self.pictures.name}-save-{name}.png")
@@ -158,6 +170,18 @@ class SaveCheck:
         if after != before:
             sys.exit(f"FAILED  {what}: left {after - before}")
 
+    def replace_older(self, files, older, database):
+        # It has a number in its name, which is nowhere else on the screen.
+        self.shell(f"head -c 3000000 /dev/zero | tr '\\0' 'x' >> '{older}'")
+        self.open_window()
+        self.tap(r"\(1\)")
+        self.tap_save(then=r"^(OK|Ok|Overwrite|OVERWRITE|Replace|REPLACE)$")
+        self.wait_for(r"\bSaved\b")
+        self.picture("replaced")
+        self.expect_no_new(files, "replacing an older file")
+        self.expect_whole(older, database)
+        print("a longer older file was replaced, and nothing of it is left")
+
     def run(self):
         file = self.database.pull("years.db")
         database = sqlite3.connect(file)
@@ -206,6 +230,10 @@ class SaveCheck:
             sys.exit(f"FAILED  after Android ended the app: expected one new file, found {second}")
         self.expect_whole(*second, database)
         print("saved although Android had ended the app behind the window")
+
+        # Android 7 never replaces a file in Downloads: it makes one more.
+        if int(self.shell("getprop ro.build.version.sdk")) > 24:
+            self.replace_older(first | second, *second, database)
 
         # A small disk in the place of Downloads: room for the empty file of the
         # window, not for the 15 MB that go in.

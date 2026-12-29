@@ -66,10 +66,10 @@ enum AppRoute {
   /// Needs the id of the exercise.
   exercise(ExercisePage.new),
 
-  /// Needs the id of the workout.
+  /// Needs the id of the workout. `startWorkout` starts one and opens it.
   workout(WorkoutPage.new),
 
-  /// Needs the id of the exercise in the workout.
+  /// Open it with `enterSet` or `correctSet`.
   changeSet(ChangeSetPage.new),
 
   /// Needs the id of the workout.

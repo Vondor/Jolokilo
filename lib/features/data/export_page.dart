@@ -11,6 +11,7 @@ import '../../app/theme.dart';
 import '../../data/export/export_file.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../platform/files/save_window.dart';
 import '../../widgets/app_box.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_messages.dart';
@@ -37,7 +38,12 @@ class _ExportPageState extends State<ExportPage> {
   @override
   void initState() {
     super.initState();
-    _changes = _services.database.changes.listen((_) => unawaited(_count()));
+    _changes = _services.database.changes.listen((_) {
+      if (_result?.isThere ?? false) {
+        setState(() => _result = _result!.outdated);
+      }
+      unawaited(_count());
+    });
     unawaited(_count());
   }
 
@@ -80,9 +86,11 @@ class _ExportPageState extends State<ExportPage> {
     }
     setState(() {
       _result = result;
-      // What the file holds, also if a set was logged since.
+      // What the file holds. If something was stored since, what is there now
+      // comes right after.
       _counts = result.counts ?? _counts;
     });
+    if (result.isOutdated) unawaited(_count());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final box = _resultKey.currentContext;
       if (box != null) unawaited(Scrollable.ensureVisible(box));
@@ -181,9 +189,7 @@ class _ResultBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (title, text) = _words(AppLocalizations.of(context), result);
-    final isThere =
-        result.outcome == ExportOutcome.saved ||
-        result.outcome == ExportOutcome.notChecked;
+    final isThere = result.isThere;
     final isBad = !isThere && result.outcome != ExportOutcome.cancelled;
     return Semantics(
       container: true,
@@ -209,7 +215,10 @@ class _ResultBox extends StatelessWidget {
 
 (String, String) _words(AppLocalizations texts, ExportResult result) {
   final (title, text) = switch (result.outcome) {
-    ExportOutcome.saved => (texts.dataSaved, texts.dataSavedText),
+    ExportOutcome.saved => (
+      texts.dataSaved,
+      result.isOutdated ? texts.dataOutdatedText : texts.dataSavedText,
+    ),
     ExportOutcome.notChecked => (
       texts.dataNotChecked,
       texts.dataNotCheckedText,
@@ -218,8 +227,21 @@ class _ResultBox extends StatelessWidget {
     ExportOutcome.placeFull => (texts.dataNotSaved, texts.dataFullText),
     ExportOutcome.failed => (texts.dataNotSaved, texts.dataFailedText),
     ExportOutcome.noWindow => (texts.dataNotSaved, texts.dataNoWindowText),
+    ExportOutcome.taken => (texts.dataNotSaved, texts.dataTakenText),
     ExportOutcome.phoneFull => (texts.dataNotSaved, texts.dataPhoneFullText),
     ExportOutcome.notMade => (texts.dataNotSaved, texts.dataNotMadeText),
   };
-  return (title, result.isLeftBehind ? '$text ${texts.dataLeftBehind}' : text);
+  return (
+    title,
+    [
+      text,
+      if (result.isLeftBehind) texts.dataLeftBehind,
+      ...switch (result.olderFile) {
+        OlderFile.kept => [texts.dataOlderKept],
+        OlderFile.lost => [texts.dataOlderLost],
+        OlderFile.notChecked => [texts.dataOlderNotChecked],
+        null => const <String>[],
+      },
+    ].join(' '),
+  );
 }

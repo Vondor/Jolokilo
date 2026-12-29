@@ -23,15 +23,29 @@ enum DatabaseProblemKind {
   /// The file can't be read. Not touched.
   damaged,
 
+  /// The file is gone or empty, although copies from before an update show
+  /// that there was one. Nothing new was made in its place.
+  missing,
+
+  /// Another part of the app kept the database busy for too long.
+  busy,
+
   /// Only for a part beside the app, such as a notification: the app itself
   /// has to be opened first.
   openAppFirst,
 }
 
 final class DatabaseProblem implements Exception {
-  const DatabaseProblem(this.kind, [this.cause]);
+  const DatabaseProblem(this.kind, [this.cause]) : copyMade = null;
+
+  const DatabaseProblem.missing(DateTime this.copyMade)
+    : kind = DatabaseProblemKind.missing,
+      cause = null;
 
   final DatabaseProblemKind kind;
+
+  /// Only for [DatabaseProblemKind.missing]: the time of the newest copy.
+  final DateTime? copyMade;
 
   /// Neither shown nor logged, it can hold what the user stored.
   final Object? cause;

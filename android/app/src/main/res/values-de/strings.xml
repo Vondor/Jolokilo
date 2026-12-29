@@ -10,4 +10,6 @@ the user was choosing a place. All other texts are in lib/l10n/.
     <string name="file_saved">Die Datei ist gespeichert.</string>
     <string name="file_not_checked">Die Datei wurde geschrieben, ließ sich aber nicht prüfen. Bitte öffne sie einmal.</string>
     <string name="file_not_saved">Die Datei wurde nicht gespeichert. Bitte versuche es noch einmal.</string>
+    <string name="file_older_lost">Die Datei wurde nicht gespeichert, und die ältere Datei mit diesem Namen ist verloren gegangen. Bitte speichere noch einmal an einem anderen Ort.</string>
+    <string name="file_older_not_checked">Die Datei wurde nicht gespeichert. Falls dort schon eine Datei mit diesem Namen lag, öffne sie einmal: Jolokilo konnte nicht prüfen, ob sie noch ganz ist.</string>
 </resources>
