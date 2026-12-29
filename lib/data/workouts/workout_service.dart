@@ -331,8 +331,9 @@ final class WorkoutService {
   // Sets
 
   /// Stores one set of the running workout and starts the rest after it,
-  /// unless the user switched that off or no set is left. [place] is the one [NextSet.place] had when the numbers
-  /// were shown: whoever comes second with the same place gets [SetWasThere].
+  /// unless the user switched that off or no set is left. [place] is the one
+  /// [NextSet.place] had when the numbers were shown: whoever comes second with
+  /// the same place gets [SetWasThere].
   Future<LogOutcome> log(
     String workoutExerciseId, {
     required int place,

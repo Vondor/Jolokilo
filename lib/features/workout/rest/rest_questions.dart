@@ -12,7 +12,8 @@ import '../../../widgets/app_messages.dart';
 
 /// Pictures N15 and N16, both provisional: asks once in the life of the app
 /// for each of the two permissions, at the first rest that needs it. After a no
-/// everything works on as long as the screen is on; the app says that once.
+/// everything works on as long as the screen is on; the app says that once, in
+/// other words for each: without the first there is no signal at all.
 ///
 /// Returns whether it asked anything.
 Future<bool> askForRestSignal(BuildContext context) async {
@@ -64,7 +65,11 @@ Future<bool> askForRestSignal(BuildContext context) async {
   if (!asked) return false;
   now = await signal.permissions();
   if (context.mounted && !(now.notifications && now.exact)) {
-    showNotice(context, AppLocalizations.of(context).restKeepScreenOn);
+    final texts = AppLocalizations.of(context);
+    showNotice(
+      context,
+      now.notifications ? texts.restKeepScreenOn : texts.restOnlyOnScreen,
+    );
   }
   return true;
 }

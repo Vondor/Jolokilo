@@ -149,10 +149,7 @@ Future<AppSettings> startApp(
   // A second start in one test really starts again: first the old app ends.
   await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(
-    JolokiloApp(
-      services: services ?? noServices(),
-      settings: settings,
-    ),
+    JolokiloApp(services: services ?? noServices(), settings: settings),
   );
   await tester.pumpAndSettle();
   return settings;

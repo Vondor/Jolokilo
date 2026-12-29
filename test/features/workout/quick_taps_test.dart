@@ -219,6 +219,42 @@ void main() {
     expect(find.byType(WorkoutPage), findsOneWidget);
   });
 
+  testWidgets('a finger that moves scrolls a page that just opened, and a '
+      'tap in the same moment does nothing', (tester) async {
+    setPhone(tester, size: smallPhone);
+    (services, _) = await openWorkouts(tester);
+    await startApp(tester, services: services);
+    startWorkout(tester.element(find.byType(TabsPage)), 'push').ignore();
+    await tester.pumpAndSettle();
+    await wait(tester, 1100);
+    await tester.ensureVisible(text('Exercise info'));
+    await tester.tap(text('Exercise info'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    ScrollPosition position() => tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(ExercisePage),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position;
+    expect(position().pixels, 0);
+    final middle = tester.getCenter(find.byType(ExercisePage));
+    await tester.tapAt(tester.getCenter(find.byTooltip('Back').last));
+    final finger = await tester.startGesture(middle);
+    for (var i = 0; i < 5; i++) {
+      await finger.moveBy(const Offset(0, -30));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(position().pixels, greaterThan(50));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(ExercisePage), findsOneWidget);
+  });
+
   testWidgets('ignored taps do not make the time longer', (tester) async {
     await start(tester);
     final place = tester.getCenter(text('Same again: 80 kg × 8'));

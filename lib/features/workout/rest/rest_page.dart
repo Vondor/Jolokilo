@@ -19,7 +19,6 @@ import '../../../widgets/app_button.dart';
 import '../../../widgets/app_messages.dart';
 import '../../../widgets/app_page.dart';
 import '../../../widgets/fit_text.dart';
-import '../../exercises/exercise_texts.dart';
 import '../parts/workout_texts.dart';
 import '../workout_done_page.dart';
 import 'rest_questions.dart';
@@ -218,7 +217,7 @@ class _RestPageState extends State<RestPage> {
           ),
           if (next.next.isReady)
             FitText(
-              texts.effort(next.next.numbers),
+              texts.effortUnbroken(next.next.numbers),
               textAlign: TextAlign.center,
               style: context.text.result,
             ),

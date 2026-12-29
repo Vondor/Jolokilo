@@ -28,6 +28,7 @@ class AppPage extends StatelessWidget {
     this.actions = const [],
     this.bottom = const [],
     this.spread = false,
+    this.spreadFromTop = false,
     this.gap = AppSizes.gap,
     this.padding = const EdgeInsets.fromLTRB(
       AppSizes.page,
@@ -51,6 +52,7 @@ class AppPage extends StatelessWidget {
   }) : children = const [],
        bottom = const [],
        spread = false,
+       spreadFromTop = false,
        gap = 0,
        padding = EdgeInsets.zero;
 
@@ -70,6 +72,9 @@ class AppPage extends StatelessWidget {
   final List<Widget> children;
   final List<Widget> bottom;
   final bool spread;
+
+  /// With [spread]: no free room above the first and below the last of them.
+  final bool spreadFromTop;
   final double gap;
   final EdgeInsets padding;
   final List<Widget>? slivers;
@@ -158,7 +163,9 @@ class AppPage extends StatelessWidget {
           padding: padding,
           child: spread
               ? Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  mainAxisAlignment: spreadFromTop
+                      ? MainAxisAlignment.spaceBetween
+                      : MainAxisAlignment.spaceEvenly,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: gap,
                   children: children,

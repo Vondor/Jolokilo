@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +22,9 @@ import 'package:material_ui/material_ui.dart';
 /// - [everywhere]: nobody can have read the new page yet.
 /// - [samePlace]: a tap where the finger already was is most likely the second
 ///   one of a slow double tap. A tap anywhere else counts again.
+///
+/// Only taps are ignored: a finger that moves scrolls the new page at once, and
+/// one that stays down for half a second means it.
 ///
 /// A screen reader or a keyboard does not tap a place, so nothing it does is
 /// ignored.
@@ -130,12 +134,20 @@ class _RenderArea extends RenderProxyBox {
   _RenderArea(this.guard);
 
   TapGuard guard;
+  final _nothing = _TapOnNothing();
+
+  @override
+  void dispose() {
+    _nothing.dispose();
+    super.dispose();
+  }
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     if (!size.contains(position)) return false;
     if (guard._ignores(position)) {
-      result.add(BoxHitTestEntry(this, position));
+      hitTestChildren(result, position: position);
+      result.add(_Ignored(this, position));
       return true;
     }
     hitTestChildren(result, position: position);
@@ -151,7 +163,9 @@ class _RenderArea extends RenderProxyBox {
 
   @override
   void handleEvent(PointerEvent event, covariant HitTestEntry entry) {
-    if (event is! PointerDownEvent || entry is! _Counts) return;
+    if (event is! PointerDownEvent) return;
+    if (entry is _Ignored) _nothing.addPointer(event);
+    if (entry is! _Counts) return;
     guard
       .._lastTap = entry.localPosition
       .._lastWasBack = entry.isBack;
@@ -163,4 +177,28 @@ class _Counts extends BoxHitTestEntry {
   _Counts(super.target, super.localPosition, {required this.isBack});
 
   final bool isBack;
+}
+
+/// A place whose tap is ignored.
+class _Ignored extends BoxHitTestEntry {
+  _Ignored(super.target, super.localPosition);
+}
+
+/// Takes a tap away from every button below it, by claiming the finger as soon
+/// as it is lifted. Whoever claims it before, because the finger has moved,
+/// keeps it.
+class _TapOnNothing extends OneSequenceGestureRecognizer {
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerUpEvent) {
+      resolvePointer(event.pointer, GestureDisposition.accepted);
+    }
+    stopTrackingIfPointerNoLongerDown(event);
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {}
+
+  @override
+  String get debugDescription => 'tap on nothing';
 }

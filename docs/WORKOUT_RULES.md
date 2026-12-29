@@ -100,6 +100,10 @@ Which plan the first page offers ([`next_plan.dart`](../lib/domain/plans/next_pl
 
 A workout that was not finished comes before all that. One without any set does not: nothing would be lost, and starting another plan closes it.
 
+## How long a workout was
+
+From its start to its end, in whole minutes. Above 6 hours no page says a time: somebody forgot to finish it and did so later.
+
 ## About how long
 
 The minutes on the first page ([`duration.dart`](../lib/domain/workout/duration.dart)), in steps of five. The numbers are our own choice.

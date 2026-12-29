@@ -292,6 +292,86 @@ void main() {
     expect(text('Running'), findsOneWidget);
   });
 
+  testWidgets('cardio: without a time nothing can be saved', (tester) async {
+    shown = tester;
+    await open(tester);
+    await tap(tester, 'Cardio');
+    for (final typed in ['', '0']) {
+      await tap(tester, find.byType(TextField).first);
+      tester.testTextInput.enterText(typed);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('35'), findsNothing);
+      await tap(tester, 'Save');
+      expect(find.byType(CardioPage), findsOneWidget);
+    }
+    expect(await services.database.read.history(), hasLength(5));
+    await tap(tester, find.byType(TextField).first);
+    tester.testTextInput.enterText('20');
+    await tester.pumpAndSettle();
+    await tap(tester, 'Save');
+    expect(text('Saved: Running, 5.2 km, 20 min'), findsOneWidget);
+  });
+
+  testWidgets('undoing a correction brings note and warm-up mark back', (
+    tester,
+  ) async {
+    shown = tester;
+    await open(tester);
+    final id = await pushWithNotes(services);
+    Future<List<(int?, int?, bool?, String?)>> sets() async => [
+      for (final it in (await services.workouts.workout(
+        id,
+      ))!.exercises.first.sets)
+        (
+          it.set.done.weightGrams,
+          it.set.done.reps,
+          it.set.warmupByUser,
+          it.set.note,
+        ),
+    ];
+    final before = await sets();
+    expect(before.take(2), [
+      (42500, 12, true, null),
+      (82500, 10, null, 'Elbows in'),
+    ]);
+    await tap(tester, 'Past workouts');
+    await tap(tester, 'Push');
+
+    await tap(tester, find.bySemanticsLabel(RegExp('^Warm-up, 42.5.kg')));
+    await tap(tester, 'This was a warm-up');
+    await tap(tester, 'Save change');
+    expect((await sets()).first.$3, isNot(true));
+    await tap(tester, 'Undo');
+    expect(await sets(), before);
+
+    await tap(tester, find.bySemanticsLabel(RegExp('^Set 1, 82.5.kg')));
+    await tap(tester, 'Change the note');
+    tester.testTextInput.enterText('');
+    await tap(tester, 'Done');
+    await tap(tester, 'Save change');
+    expect((await sets())[1].$4, isNull);
+    await tap(tester, 'Undo');
+    expect(await sets(), before);
+  });
+
+  testWidgets('a workout continued the next day says no time', (tester) async {
+    shown = tester;
+    await open(tester);
+    await leaveUnfinished(services, clock);
+    clock.forward(days: 1);
+    await services.workouts.next(1, kilos(60, 10));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Finish it here');
+    expect(find.byType(WorkoutDonePage), findsOneWidget);
+    expect(find.textContaining('minute'), findsNothing);
+    await tap(tester, 'Done');
+    await tap(tester, 'Past workouts');
+    expect(text('7 sets'), findsOneWidget);
+    await tap(tester, '7 sets');
+    expect(text('Tuesday, 29 Dec'), findsOneWidget);
+  });
+
   testWidgets('a past workout: every set can be corrected and removed, and '
       'all of it moved to the bin, each with undo', (tester) async {
     shown = tester;

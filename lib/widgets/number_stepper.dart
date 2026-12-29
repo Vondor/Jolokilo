@@ -44,12 +44,13 @@ class NumberStepper extends StatefulWidget {
   /// What one tap adds or takes away.
   final int step;
 
-  /// The buttons stop here. A typed number below or above it is not taken.
+  /// The buttons stop here. A typed number above it is not taken, one below it
+  /// counts as none, see [onCleared].
   final int min;
   final int max;
   final String? unit;
 
-  /// Set this if the number may stay empty, such as a distance.
+  /// Set this if the number may be empty, for good or until the user types one.
   final VoidCallback? onCleared;
 
   /// For a page that opens the keyboard itself. The page disposes it.
@@ -88,9 +89,9 @@ class _NumberStepperState extends State<NumberStepper> {
   @override
   void didUpdateWidget(NumberStepper old) {
     super.didUpdateWidget(old);
-    // While typing "82," the text stays as it is; it already means 82.
-    if (!_focus.hasFocus ||
-        widget.kind.parse(_controller.text) != widget.value) {
+    // While typing "82," the text stays as it is; it already means 82. So does
+    // a number that is too small and counts as none.
+    if (!_focus.hasFocus || _meant(_controller.text) != widget.value) {
       _setText(_shown);
     }
   }
@@ -115,12 +116,19 @@ class _NumberStepperState extends State<NumberStepper> {
     }
   }
 
-  void _typed(String text) {
+  /// The number [text] stands for; null if there is none or it is too small.
+  int? _meant(String text) {
     final value = widget.kind.parse(text);
-    if (value != null && value >= widget.min && value <= widget.max) {
-      if (value != widget.value) widget.onChanged(value);
-    } else if (text.isEmpty && widget.value != null) {
+    return value == null || value < widget.min ? null : value;
+  }
+
+  void _typed(String text) {
+    final value = _meant(text);
+    if (value == widget.value) return;
+    if (value == null) {
       widget.onCleared?.call();
+    } else if (value <= widget.max) {
+      widget.onChanged(value);
     }
   }
 

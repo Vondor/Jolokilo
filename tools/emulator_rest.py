@@ -7,7 +7,8 @@ screen off, the phone in its deepest sleep and the app ended by force: the
 signal comes at most 2 seconds late after 1, 3 and 10 minutes, its buttons work
 without opening the app, and a double tap stores one set. Then the clock is
 changed during a rest, the workout is finished, and the phone restarts during a
-rest. Runs after DatabaseCheck, which has made adb root. It changes the battery
+rest. The 10 minutes run by themselves on a second emulator, beside the others,
+so that nobody waits for both. Runs after DatabaseCheck, which has made adb root. It changes the battery
 state, the clock and the sleep of the emulator.
 """
 
@@ -30,7 +31,7 @@ WORKOUT = [
        VALUES ('w', 'Push', 'running', :now, 0, '2026-12-29')""",
     """INSERT INTO workout_exercise (id, workout_id, exercise_id, exercise_name, kind, position,
        planned_sets, planned_weight_g, planned_reps, planned_rest_s)
-       VALUES ('we', 'w', 'bench_press', 'Bench press', 'weight_reps', 0, 90, 80000, 8, 120)""",
+       VALUES ('we', 'w', 'bench_press', 'Bench press', 'weight_reps', 0, 90, 80000, 8, 45)""",
     """INSERT INTO logged_set (id, workout_exercise_id, position, weight_g, reps, is_warmup,
        logged_from, logged_utc_ms, logged_offset_min, logged_day)
        VALUES ('s', 'we', 1, 80000, 8, 0, 'app', :now, 0, '2026-12-29')""",
@@ -324,7 +325,14 @@ class RestCheck:
         self.database.push(kept)
 
     def check_restart(self):
-        ends = self.begin(360)
+        # Most of the time Android is back after 40 s. If it was so slow that
+        # nothing of the rest was left to see, once more with a longer one.
+        if not self.restart_during(180):
+            self.restart_during(360)
+
+    def restart_during(self, seconds):
+        """Returns whether the rest still ran when Android was back."""
+        ends = self.begin(seconds)
         self.leave()
         self.adb("reboot")
         time.sleep(15)
@@ -348,8 +356,10 @@ class RestCheck:
         self.expect_shown([OVER], "the end after a restart", 120)
         if left > 60 and self.late(ends) > MOST_LATE_MS:
             self.fail(f"after a restart the signal came {self.late(ends)} ms late")
+        return left > 60
 
-    def run(self):
+    def run(self, long_rest):
+        """With `long_rest` only the 10 minutes, otherwise all but those."""
         self.keep_processor_on()
         # The emulator for Android 7 has no lock screen otherwise, and no
         # command for it: the call is setBoolean(name, no, first user).
@@ -372,14 +382,16 @@ class RestCheck:
         self.database.push(fresh)
         self.database.clear_log()
 
-        self.check_time(1)
-        self.check_done()
-        self.check_time(3)
-        self.check_more()
-        self.check_time(10)
-        self.check_clock()
-        self.check_finished()
-        self.check_restart()
+        if long_rest:
+            self.check_time(10)
+        else:
+            self.check_time(1)
+            self.check_done()
+            self.check_time(3)
+            self.check_more()
+            self.check_clock()
+            self.check_finished()
+            self.check_restart()
 
         crashes = [
             line

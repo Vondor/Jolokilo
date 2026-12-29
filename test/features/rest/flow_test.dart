@@ -223,14 +223,27 @@ void main() {
       // The second question would make no sense now.
       expect(text('Should the signal be on time?'), findsNothing);
       expect(
-        text('Keep the screen on, or the signal may be late.'),
+        find.textContaining('Without notifications, you’ll only notice'),
         findsOneWidget,
       );
+      expect(find.textContaining('may be late'), findsNothing);
       expect(signal.news, ['ends 17:02:00']);
       await wait(tester, 121);
       expect(text('Rest is over'), findsOneWidget);
       expect(vibrated, hasLength(1));
       expect(signal.news, isEmpty);
+    });
+
+    testWidgets('after a no to the exact time only that is missing', (
+      tester,
+    ) async {
+      await start(tester, PretendedSignal(exact: false));
+      await tap(tester, 'Same again: 80 kg × 8');
+      await tap(tester, 'No, late is fine');
+      expect(
+        text('Keep the screen on, or the signal may be late.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a rest that is gone meanwhile closes the page after them', (

@@ -3,15 +3,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Starts the finished APK on a running emulator and closes it again.
 
-    python3 tools/check_on_emulator.py app-release.apk screenshots/
+    python3 tools/check_on_emulator.py app-release.apk screenshots/ [--long-rest]
 
 Checks: the app installs, shows its start page, fills the screen in the light
 and the dark background colour when the phone says so, never flashes in the
 other one while opening, goes away with the back button, and logs no crash.
 Android before 10 has no dark mode, so there only light is checked. Then the
 database, see emulator_database.py, saving everything as a file, see
-emulator_save.py, and the end of a rest, see emulator_rest.py. Uses only adb; it clears the emulator's log,
-changes its dark mode setting and restarts adb as root.
+emulator_save.py, and the end of a rest, see emulator_rest.py. With --long-rest only the rest of 10 minutes, which would
+double the time of the others. Uses only adb; it clears the emulator's log, changes its dark mode setting and restarts adb as root.
 """
 
 import re
@@ -22,7 +22,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from emulator_database import DatabaseCheck
+from emulator_database import DatabaseCheck, become_root
 from emulator_rest import RestCheck
 from emulator_save import SaveCheck
 
@@ -78,7 +78,8 @@ def wait_for(what, condition, seconds=60):
 
 
 def main():
-    if len(sys.argv) != 3:
+    long_rest = sys.argv[3:] == ["--long-rest"]
+    if len(sys.argv) != 3 + long_rest:
         sys.exit(__doc__)
     apk, pictures = sys.argv[1], Path(sys.argv[2])
     pictures.mkdir(parents=True, exist_ok=True)
@@ -92,6 +93,23 @@ def main():
     app_id = installed.pop().removeprefix("package:")
     print(f"installed {app_id} on API {api}")
     shell("logcat -c")
+
+    def start():
+        shell(f"monkey -p {app_id} -c android.intent.category.LAUNCHER 1")
+        wait_for("the app starts", lambda: is_shown(app_id))
+        # Flutter's first frame and the database.
+        time.sleep(8)
+
+    database = DatabaseCheck(adb, app_id, start)
+    save = SaveCheck(adb, app_id, start, database, pictures / f"api{api}")
+    rest = RestCheck(adb, app_id, start, database, save)
+    if long_rest:
+        become_root(adb)
+        start()
+        database.pull("good.db")
+        rest.run(long_rest=True)
+        print("PASSED")
+        return
 
     colours = {"light": background("values"), "dark": background("values-night")}
     for mode in ["light", "dark"] if api >= 29 else ["light"]:
@@ -143,17 +161,9 @@ def main():
         print("\n".join(crashes[:20]))
         sys.exit("FAILED  the log shows a crash or an error")
 
-    def start():
-        shell(f"monkey -p {app_id} -c android.intent.category.LAUNCHER 1")
-        wait_for("the app starts", lambda: is_shown(app_id))
-        # Flutter's first frame and the database.
-        time.sleep(8)
-
-    database = DatabaseCheck(adb, app_id, start)
     database.run()
-    save = SaveCheck(adb, app_id, start, database, pictures / f"api{api}")
     save.run()
-    RestCheck(adb, app_id, start, database, save).run()
+    rest.run(long_rest=False)
     print("PASSED")
 
 

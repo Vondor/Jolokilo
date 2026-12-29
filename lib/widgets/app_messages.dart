@@ -35,9 +35,9 @@ Future<bool> askFirst(
             Semantics(
               header: true,
               namesRoute: true,
-              child: Text(title, style: context.text.boxTitle),
+              child: FitText(title, style: context.text.boxTitle),
             ),
-            Text(text, style: context.text.bodyMuted),
+            FitText(text, style: context.text.bodyMuted),
             const SizedBox(height: 4),
             if (danger)
               AppButton.secondary(
@@ -95,7 +95,7 @@ Future<T?> showAppSheet<T>(
         Semantics(
           header: true,
           namesRoute: true,
-          child: Text(title, style: context.text.pageTitle),
+          child: FitText(title, style: context.text.pageTitle),
         ),
         ...children(context),
       ],

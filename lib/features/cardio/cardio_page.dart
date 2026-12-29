@@ -53,7 +53,9 @@ class _CardioPageState extends State<CardioPage> {
   var _busy = false;
 
   var _activity = CardioActivity.running;
-  var _seconds = firstCardioSeconds;
+
+  /// Null while the time is empty; then nothing can be saved.
+  int? _seconds = firstCardioSeconds;
   int? _metres;
 
   /// Whether the numbers are the user's own by now, so that another activity
@@ -149,10 +151,11 @@ class _CardioPageState extends State<CardioPage> {
     final formats = Formats.of(context);
     final name = texts.cardioName(_activity);
     final old = _old;
+    final seconds = _seconds!;
     if (old == null) {
       final id = await _store.add(
         activity: _activity,
-        seconds: _seconds,
+        seconds: seconds,
         metres: _metres,
       );
       final entry = (await _store.read(id))!;
@@ -167,7 +170,7 @@ class _CardioPageState extends State<CardioPage> {
       activity: CardioActivity.of(old.activity) == _activity
           ? old.activity
           : _activity.stored,
-      seconds: _seconds,
+      seconds: seconds,
       metres: _metres,
     );
     if (!isStored) throw StateError('The entry is gone');
@@ -214,10 +217,11 @@ class _CardioPageState extends State<CardioPage> {
               dayOf(context, old.when, now: _services.now()),
             ),
       spread: true,
+      spreadFromTop: true,
       footer: [
         AppButton.primary(
           old == null ? texts.commonSave : texts.workoutSaveChange,
-          onPressed: () => unawaited(_close(_save)),
+          onPressed: _seconds == null ? null : () => unawaited(_close(_save)),
         ),
         if (old != null) ...[
           AppButton.secondary(
@@ -248,11 +252,12 @@ class _CardioPageState extends State<CardioPage> {
         ),
         NumberStepper(
           label: texts.cardioTime,
-          value: _seconds ~/ 60,
+          value: _seconds == null ? null : _seconds! ~/ 60,
           unit: texts.plansMinutes,
           min: 1,
           max: _mostMinutes,
           onChanged: (minutes) => _set(() => _seconds = minutes * 60),
+          onCleared: () => _set(() => _seconds = null),
         ),
         NumberStepper(
           label: texts.cardioDistance,

@@ -226,7 +226,7 @@ final class WorkoutView {
   bool get isDone => exercises.every((it) => it.isDone);
 
   /// Whole minutes until the end, or until [now] while it runs.
-  int minutes(DateTime now) =>
+  int? minutes(DateTime now) =>
       minutesBetween(workout.started.utc, workout.ended?.utc ?? now);
 
   /// The exercise whose set comes after a rest: the open one, or if that is
