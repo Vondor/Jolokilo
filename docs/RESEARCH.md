@@ -35,7 +35,7 @@ Sources behind the colours of the body picture and the progress check (Q-007, Q-
 | Dropping the weight after a set (drop set) counts less | **Not for growth.** Drop sets and normal sets gave similar muscle growth, and drop sets can take less time. | [12] |
 | A maximum can be calculated from any set | **Only from short sets.** The estimate gets worse above about 10 repetitions. | [13] |
 
-## What follows for the training types (D-010, details Q-009)
+## What follows for the training types (D-010)
 
 The app names a set by its repetitions, in everyday words (D-010). The studies behind each range:
 
@@ -43,7 +43,7 @@ The app names a set by its repetitions, in everyday words (D-010). The studies b
 |---|---|---|
 | 1 to 6 | Max strength | **Yes.** 1 to 5 repetitions are best for maximum strength [8], and heavy loads in general [9]. The edge at 6 instead of 5 is our choice. |
 | 7 to 20 | Muscle building | **Yes, as a practical range.** Muscle grows there, but about equally with fewer or more repetitions if the sets are hard, down to about 30 % of the maximum [8]. At 20 % it grew only about half as much [18]. |
-| 21 or more | Endurance or Cardio (open, Q-009) | **Partly.** Of three groups of untrained men, only the one with 20 to 28 repetitions and 1-minute breaks improved in aerobic power and time to exhaustion [19]. That group had 7 people, and its breaks were also the shortest, so repetitions and breaks cannot be told apart. Circuit training points to the breaks [11]. |
+| 21 or more | Endurance | **Partly.** Of three groups of untrained men, only the one with 20 to 28 repetitions and 1-minute breaks improved in aerobic power and time to exhaustion [19]. That group had 7 people, and its breaks were also the shortest, so repetitions and breaks cannot be told apart. Circuit training points to the breaks [11]. |
 
 - Progress: more weight for max strength; more weight or more repetitions for muscle building; more repetitions or shorter breaks for 21 or more (our choice).
 - Hard sets of every range count for muscle balance, because muscle grows in all of them.
