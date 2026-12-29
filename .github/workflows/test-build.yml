@@ -6,7 +6,7 @@
 name: Test build
 on:
   push:
-    branches: [main]
+    branches: [claude/m2-14-test-build]
     # The files that can't change the app; compare tools/ci-app-changed.sh.
     paths-ignore: ["docs/**", "**.md", ".github/ISSUE_TEMPLATE/**", "CODEOWNERS"]
   workflow_dispatch:
@@ -15,7 +15,6 @@ permissions:
 jobs:
   version:
     name: Version
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -90,7 +89,6 @@ jobs:
   sign:
     name: Sign
     needs: build
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -106,10 +104,11 @@ jobs:
           path: ${{ runner.temp }}/apks
       - name: Sign with the test key, or with a throwaway key if there is none
         id: sign
-        env:
-          KEYSTORE_BASE64: ${{ secrets.JOLOKILO_TEST_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.JOLOKILO_TEST_KEYSTORE_PASSWORD }}
         run: |
+          KEYSTORE_PASSWORD=$(openssl rand -hex 12); export KEYSTORE_PASSWORD
+          keytool -genkeypair -keystore /tmp/t.p12 -storetype PKCS12 -alias jolokilo-test \
+            -storepass:env KEYSTORE_PASSWORD -keyalg RSA -dname CN=Trial
+          KEYSTORE_BASE64=$(base64 /tmp/t.p12); export KEYSTORE_BASE64
           result=$(sh tools/ci-sign-test-build.sh \
             "$RUNNER_TEMP/apks/new.apk" "$RUNNER_TEMP/apks/before.apk")
           echo "$result" >> "$GITHUB_OUTPUT"
