@@ -46,7 +46,7 @@ The steps and criteria of M2 and the later milestones M3 to M9 are in [`BUILD_PL
 
 - M2.9 Workout rules without screens ([`WORKOUT_RULES.md`](WORKOUT_RULES.md)). Status: in review. PR: #32
 
-- M2.10 Workout screens. Status: open. PR: -
+- M2.10 Workout screens. Status: in review; the screens N9 to N14 wait for the maintainer's judgement. PR: -
 
 - M2.11 Rest timer and notification. Status: open. PR: -
 
