@@ -29,7 +29,7 @@ People differ, so the app compares users with themselves, not with an average. I
 - **Pain:** the user names the body part. The app then stops suggesting more weight or sets for exercises that load it, and says that it is no doctor.
 - Questions come after a workout, never between sets, and one at a time. The app never asks how hard a set was; it uses only what the user logs.
 - Nothing in a plan changes until the user confirms it.
-- The user picks how they train, in everyday words: **Muscle building**, **Balanced** or **Cardio** (D-010). None is called wrong, and suggestions stay within the chosen one. What each word does follows the studies in [`RESEARCH.md`](RESEARCH.md) (Q-009).
+- The app names each set by its repetitions, in everyday words (D-010): 1 to 6 **Max strength**, 7 to 20 **Muscle building**, 21 or more **Endurance** or **Cardio** (Q-009). None is called wrong, and suggestions stay within the user's range. What each word does follows the studies in [`RESEARCH.md`](RESEARCH.md) (Q-009).
 - Lighter sets before the first heavy one are a warm-up and don't count. Lighter sets after it do count. The user can correct this with a tap.
 - An estimated maximum is used only for sets of up to 10 repetitions; longer sets are compared directly with last time.
 

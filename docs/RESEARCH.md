@@ -37,15 +37,16 @@ Sources behind the colours of the body picture and the progress check (Q-007, Q-
 
 ## What follows for the training types (D-010, details Q-009)
 
-Users see everyday words (D-010); what the app does behind each word follows the studies. The user picks the word, because repetitions alone do not show a goal. The meaning of each word below is proposed (Q-009).
+The app names a set by its repetitions, in everyday words (D-010). The studies behind each range:
 
-| Users see | What the app does | Why |
+| Repetitions | Word | Do studies support it? |
 |---|---|---|
-| Muscle building | Accepts any number of repetitions. Looks at enough sets per muscle; progress is more weight or more repetitions. | Muscle grows with a wide range of loads if the sets are hard [8], [9] |
-| Balanced | Muscle and strength: some heavy sets (1 to 5 repetitions), judged by weight, next to the others. | Heavy loads are best for maximum strength [8], [9] |
-| Cardio | Looks at the breaks: exercises back to back. Progress is the same work with shorter breaks, or more work in the same time (our choice). With long breaks, the app says that this trains the heart and lungs less. | Circuit training raised endurance fitness; many repetitions alone are not shown to [11] |
+| 1 to 6 | Max strength | **Yes.** 1 to 5 repetitions are best for maximum strength [8], and heavy loads in general [9]. The edge at 6 instead of 5 is our choice. |
+| 7 to 20 | Muscle building | **Yes, as a practical range.** Muscle grows there, but about equally with fewer or more repetitions if the sets are hard, down to about 30 % of the maximum [8]. At 20 % it grew only about half as much [18]. |
+| 21 or more | Endurance or Cardio (open, Q-009) | **Partly.** Of three groups of untrained men, only the one with 20 to 28 repetitions and 1-minute breaks improved in aerobic power and time to exhaustion [19]. That group had 7 people, and its breaks were also the shortest, so repetitions and breaks cannot be told apart. Circuit training points to the breaks [11]. |
 
-- Sets count the same for muscle balance under all three words.
+- Progress: more weight for max strength; more weight or more repetitions for muscle building; more repetitions or shorter breaks for 21 or more (our choice).
+- Hard sets of every range count for muscle balance, because muscle grows in all of them.
 - The app does not call light training safe for the joints.
 - An estimated maximum is shown only from sets of up to 10 repetitions.
 - Lighter sets before the first heavy one are a warm-up and do not count. Lighter sets after it do count.
@@ -91,5 +92,7 @@ What follows (proposed, Q-008):
 15. Grgic J, Lazinica B, Schoenfeld BJ, Pedisic Z: Test-Retest Reliability of the One-Repetition Maximum (1RM) Strength Assessment: a Systematic Review. Sports Medicine - Open, 2020, 6:31. [doi:10.1186/s40798-020-00260-z](https://doi.org/10.1186/s40798-020-00260-z). 32 studies.
 16. Robinson ZP, Pelland JC, Remmert JF, et al.: [Exploring the dose-response relationship between estimated resistance training proximity to failure, strength gain, and muscle hypertrophy: a series of meta-regressions](https://rke.abertay.ac.uk/en/publications/exploring-the-dose-response-relationship-between-estimated-resist/). Sports Medicine, 2024, 54(9):2209-2231. Abstract read.
 17. Coleman M, Burke R, Augustin F, et al.: Gaining more from doing less? The effects of a one-week deload period during supervised resistance training on muscular adaptations. PeerJ, 2024, 12:e16777. [doi:10.7717/peerj.16777](https://doi.org/10.7717/peerj.16777). 39 people finished.
+18. Lasevicius T, Ugrinowitsch C, Schoenfeld BJ, et al.: Effects of different intensities of resistance training with equated volume load on muscle strength and hypertrophy. European Journal of Sport Science, 2018, 18(6):772-780. [doi:10.1080/17461391.2018.1450898](https://doi.org/10.1080/17461391.2018.1450898). 30 men. Abstract read.
+19. Campos GE, Luecke TJ, Wendeln HK, et al.: Muscular adaptations in response to three different resistance-training regimens: specificity of repetition maximum training zones. European Journal of Applied Physiology, 2002, 88:50-60. [doi:10.1007/s00421-002-0681-6](https://doi.org/10.1007/s00421-002-0681-6). 32 untrained men, legs only, 8 weeks. Abstract read. In this study the group with 20 to 28 repetitions showed no significant muscle growth, unlike the pooled studies in [8]; it also did fewer sets.
 
 The simulation assumes even progress, 2 to 4.2 % random variation per workout, 10 % false "it worked" and 80 % detection.
