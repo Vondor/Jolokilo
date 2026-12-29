@@ -13,10 +13,12 @@ with adb. Restarts the phone twice. Needs an emulator that allows `adb root`.
 """
 
 import json
+import os
 import re
 import shlex
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -66,6 +68,7 @@ class FolderCheck:
         self.api = api
         self.cache = f"/data/data/{app_id}/cache"
         self.count = 0
+        self.local = Path(tempfile.mkdtemp()) / "source"
         self.screen = SaveCheck(adb, app_id, self.start, None, pictures / f"api{api}-folder")
 
     # The app.
@@ -131,7 +134,9 @@ class FolderCheck:
     def source(self, size):
         """A file of the app with `size` bytes that nothing can guess."""
         path = f"{self.cache}/source"
-        shell(f"head -c {size} /dev/urandom > {path}")
+        # Made here, because Android 7 has no `head -c`.
+        self.local.write_bytes(os.urandom(size))
+        adb("push", str(self.local), path, timeout=300)
         self.hand_over(path)
         return path
 
@@ -199,7 +204,11 @@ class FolderCheck:
 
     def restart_phone(self, before=None):
         self.expect_no_crash()
+        # Android writes a new right down only 10 seconds later. A phone that
+        # goes off before that forgets it, and the app says "gone".
+        time.sleep(15)
         old = shell("cat /proc/sys/kernel/random/boot_id")
+        print(shell("ls -l /data/system/urigrants.xml").strip())
         if before:
             shell(f"am force-stop {self.app_id}")
             shell(before)
@@ -209,8 +218,9 @@ class FolderCheck:
         while time.monotonic() < end:
             time.sleep(3)
             try:
-                new = adb("shell", "cat /proc/sys/kernel/random/boot_id", timeout=10)
-                is_up = adb("shell", "getprop sys.boot_completed", timeout=10).strip() == "1"
+                direct = check_on_emulator.adb
+                new = direct("shell", "cat /proc/sys/kernel/random/boot_id", timeout=10)
+                is_up = direct("shell", "getprop sys.boot_completed", timeout=10).strip() == "1"
             except subprocess.SubprocessError:
                 continue
             if new != old and is_up:
@@ -391,7 +401,7 @@ class FolderCheck:
                 "no room", "full", "write", name="big.zip", path=self.source(15_000_000)
             )
             expect("nothing is left", self.files(), whole)
-            shell(f"head -c 3000000 /dev/zero > {quoted}/filler 2>/dev/null; true")
+            shell(f"dd if=/dev/zero of={quoted}/filler bs=65536 count=64 2>/dev/null; true")
             whole = self.files()
             self.expect_problem(
                 "no room at all", "full", "write", name="small.zip", path=self.source(50_000)
@@ -500,9 +510,6 @@ class FolderCheck:
         number = self.send("choose")
         self.pick(self.way_to(FOLDER))
         expect("chosen again", self.answer(number)["value"], "chosen")
-        # Android writes the rights down a little later.
-        time.sleep(15)
-        shell("ls -l /data/system/urigrants.xml")
         self.restart_phone(before="rm /data/system/urigrants.xml*")
         expect("the right is gone", self.rights(), [])
         self.expect_gone("right taken away")
