@@ -46,7 +46,8 @@ Future<bool> isFirstStart(JolokiloDatabase database) async =>
     (await database.read.sql(
       'SELECT EXISTS (SELECT 1 FROM plan) OR EXISTS (SELECT 1 FROM folder) '
       'OR EXISTS (SELECT 1 FROM workout) '
-      'OR EXISTS (SELECT 1 FROM cardio_entry) AS used',
+      'OR EXISTS (SELECT 1 FROM cardio_entry) '
+      'OR EXISTS (SELECT 1 FROM measurement) AS used',
     )).single.value(const Field<int>('used')) ==
     0;
 
