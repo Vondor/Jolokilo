@@ -183,7 +183,7 @@ Measured with 150 made-up people for each line (for tests up to 600), whose true
 - **The numbers** at the side never cover less than about 15 % of strength (ours), so a tiny change looks tiny.
 - **The dots are the number the trend was seen in.** Without a known direction the logged weight is shown, not an estimated maximum. Workouts without such a number (longer sets) are counted below the chart.
 - **How far back:** 3 months as the trend does, 1 year, or all; offered only if it shows more.
-- **The list** says the same as the page of the exercise. It reads only the last 92 days and one line per exercise: with 23,400 sets in five years it took about 0.05 seconds on a computer.
+- **The list** says the same as the page of the exercise. It reads only the last 92 days and one line per exercise: with 23,400 sets in five years it took less than 0.1 seconds on a computer.
 
 ## Known limits
 

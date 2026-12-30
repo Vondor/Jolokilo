@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/services.dart';
+import 'package:jolokilo/data/columns.dart';
 import 'package:jolokilo/data/progress/progress_queries.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/domain/model/choices.dart';
@@ -167,20 +168,33 @@ void main() {
   });
 
   test('five years with a thousand workouts stay quick', () async {
-    final list = await services.exerciseList;
-    final names = [for (final it in list.exercises.take(30)) it];
     await services.database.write((writer) async {
-      for (final (index, it) in names.indexed) {
-        await train(
-          writer,
-          it.key,
-          [
-            for (var i = 0; i < 260; i++)
-              (1820 - 7 * i - index % 7, 60 + i / 10 + i % 3, 6 + i % 4),
-          ],
-          kind: it.kind,
-          sets: 3,
-        );
+      await train(writer, 'squat', [
+        for (var i = 0; i < 260; i++)
+          (1820 - 7 * i, 60 + i / 10 + i % 3, 6 + i % 4),
+      ], sets: 3);
+      // The same for 29 others, by copying: row by row would take long.
+      final list = await services.exerciseList;
+      final others = list.exercises.skip(1).take(29).map((it) => it.key);
+      const changed = {
+        'id': "?1 || '.' || id",
+        'workout_id': "?1 || '.' || workout_id",
+        'workout_exercise_id': "?1 || '.' || workout_exercise_id",
+        'exercise_id': '?1',
+      };
+      for (final table in ['workout', 'workout_exercise', 'logged_set']) {
+        final columns = [
+          for (final row in await writer.sql('PRAGMA table_info($table)'))
+            row.value(const Field<String>('name')),
+        ];
+        final values = [for (final it in columns) changed[it] ?? it];
+        for (final key in others) {
+          await writer.run(
+            'INSERT INTO $table (${columns.join(', ')}) '
+            "SELECT ${values.join(', ')} FROM $table WHERE id LIKE 'squat.%'",
+            [key],
+          );
+        }
       }
     });
     Future<int> timed(Future<void> Function() action) async {
@@ -190,6 +204,7 @@ void main() {
       return watch.elapsedMilliseconds;
     }
 
+    expect(await all(), hasLength(30));
     final forAll = await timed(all);
     final forOne = await timed(() => one('squat'));
     printOnFailure('all $forAll ms, one $forOne ms');
