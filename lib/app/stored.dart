@@ -80,5 +80,5 @@ class _StoredState<T extends Object> extends State<Stored<T>> {
 
 /// For whoever develops the app. A finished app writes nothing.
 void reportToConsole(Object error, StackTrace trace) {
-  if (kDebugMode) debugPrint('$error\n$trace');
+  debugPrint('DIAG $error\n$trace');
 }
