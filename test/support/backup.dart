@@ -71,14 +71,15 @@ Future<void> waitUntil(
   String? reason,
 }) async {
   // Each step of the app needs a turn of its own, so many short ones.
+  // A busy computer took 19 seconds for one backup, so the limit is far above.
   final waiting = Stopwatch()..start();
-  while (!condition() && waiting.elapsed < const Duration(seconds: 10)) {
+  while (!condition() && waiting.elapsed < const Duration(seconds: 60)) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 1)),
     );
     await tester.pump(const Duration(milliseconds: 1));
   }
-  expect(condition(), isTrue, reason: reason ?? 'waited 10 seconds');
+  expect(condition(), isTrue, reason: reason ?? 'waited 60 seconds');
 }
 
 Future<void> waitForText(WidgetTester tester, String text) => waitUntil(

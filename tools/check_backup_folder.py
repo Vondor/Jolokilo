@@ -191,10 +191,22 @@ class FolderCheck:
     # The folder.
 
     def files(self, folder=FOLDER):
-        """Name and sum of everything in the folder, seen without the app."""
+        """Name and sum of everything in the folder, seen without the app.
+
+        The app may rename a finished backup between the listing and the sum.
+        Then the sum fails, and only a new look says what is there."""
         found = {}
         path = shlex.quote(f"{SHOWN}/{folder}")
-        for line in shell(f"cd {path} && find . -type f -exec md5sum {{}} +").splitlines():
+        look = f"cd {path} && find . -type f -exec md5sum {{}} +"
+        for more in (2, 1, 0):
+            try:
+                seen = shell(look)
+                break
+            except subprocess.CalledProcessError:
+                if not more:
+                    raise
+                time.sleep(1)
+        for line in seen.splitlines():
             total, name = line.split(None, 1)
             found[name.removeprefix("./")] = total
         return found
