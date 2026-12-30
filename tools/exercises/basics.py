@@ -198,6 +198,7 @@ BASICS = {
             "rear_shoulders": HELPING,
             "upper_back": HELPING,
             "forearms": LIGHT,
+            "side_shoulders": LIGHT,
         },
     ),
     "row": movement(
@@ -213,6 +214,7 @@ BASICS = {
             "biceps": HELPING,
             "lower_back": HELPING,
             "rear_shoulders": HELPING,
+            "side_shoulders": HELPING,
             "forearms": LIGHT,
         },
         # The bench holds the chest, so the lower back has nothing to hold.
@@ -274,7 +276,7 @@ BASICS = {
         checked={
             "side_shoulders": MAIN,
             "front_shoulders": HELPING,
-            "rear_shoulders": LIGHT,
+            "rear_shoulders": HELPING,
         },
     ),
     "reverse_fly": movement(
@@ -283,8 +285,8 @@ BASICS = {
         Reverse_Machine_Flyes Sled_Reverse_Flye""",
         checked={
             "rear_shoulders": MAIN,
+            "side_shoulders": MAIN,
             "upper_back": HELPING,
-            "side_shoulders": LIGHT,
         },
     ),
     "upright_row": movement(
@@ -295,9 +297,9 @@ BASICS = {
         checked={
             "side_shoulders": MAIN,
             "front_shoulders": HELPING,
+            "rear_shoulders": HELPING,
             "upper_back": HELPING,
             "biceps": LIGHT,
-            "rear_shoulders": LIGHT,
         },
     ),
     # Arms

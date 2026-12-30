@@ -67,15 +67,15 @@ All but the leg raise were compared with studies; how, and what the studies do n
 | `dips` | Dips | Dips | Dipy | Dips - Chest Version | chest, triceps | front shoulders | - | 4 |
 | `fly` | Fly | Fliegende | Rozpiętki | Dumbbell Flyes | chest | front shoulders | biceps | 6 |
 | `pull_up` | Pull-up | Klimmzüge | Podciąganie na drążku | Pullups | lats | biceps, rear shoulders, upper back | forearms, lower back | 4 |
-| `lat_pulldown` | Lat pulldown | Latzug | Ściąganie drążka | Wide-Grip Lat Pulldown | lats | biceps, rear shoulders, upper back | forearms | 6 |
-| `row` | Row | Rudern | Wiosłowanie | Bent Over Barbell Row | lats, upper back | biceps, lower back, rear shoulders | forearms | 15 |
+| `lat_pulldown` | Lat pulldown | Latzug | Ściąganie drążka | Wide-Grip Lat Pulldown | lats | biceps, rear shoulders, upper back | forearms, side shoulders | 6 |
+| `row` | Row | Rudern | Wiosłowanie | Bent Over Barbell Row | lats, upper back | biceps, lower back, rear shoulders, side shoulders | forearms | 15 |
 | `back_extension` | Back extension | Rückenstrecker | Prostowanie grzbietu | Hyperextensions (Back Extensions) | back thighs, lower back | glutes | - | 2 |
 | `shrug` | Shrug | Shrugs | Szrugsy | Barbell Shrug | upper back | - | forearms | 6 |
 | `pullover` | Pullover | Überzüge | Przenoszenie hantla za głowę | Straight-Arm Dumbbell Pullover | chest | triceps | front shoulders, lats, rear shoulders | 3 |
 | `overhead_press` | Overhead press | Schulterdrücken | Wyciskanie nad głowę | Standing Military Press | front shoulders, side shoulders | triceps | chest, rear shoulders, upper back | 12 |
-| `side_raise` | Side raise | Seitheben | Wznosy bokiem | Side Lateral Raise | side shoulders | front shoulders | rear shoulders | 4 |
-| `reverse_fly` | Reverse fly | Reverse Fly | Odwrotne rozpiętki | Reverse Flyes | rear shoulders | upper back | side shoulders | 5 |
-| `upright_row` | Upright row | Aufrechtes Rudern | Podciąganie sztangi do brody | Upright Barbell Row | side shoulders | front shoulders, upper back | biceps, rear shoulders | 6 |
+| `side_raise` | Side raise | Seitheben | Wznosy bokiem | Side Lateral Raise | side shoulders | front shoulders, rear shoulders | - | 4 |
+| `reverse_fly` | Reverse fly | Reverse Fly | Odwrotne rozpiętki | Reverse Flyes | rear shoulders, side shoulders | upper back | - | 5 |
+| `upright_row` | Upright row | Aufrechtes Rudern | Podciąganie sztangi do brody | Upright Barbell Row | side shoulders | front shoulders, rear shoulders, upper back | biceps | 6 |
 | `biceps_curl` | Biceps curl | Bizepscurls | Uginanie na biceps | Dumbbell Bicep Curl | biceps | forearms | - | 12 |
 | `hammer_curl` | Hammer curl | Hammercurls | Uginanie młotkowe | Hammer Curls | biceps | forearms | - | 5 |
 | `triceps_pushdown` | Triceps pushdown | Trizepsdrücken | Prostowanie ramion na wyciągu | Triceps Pushdown | triceps | - | - | 3 |
