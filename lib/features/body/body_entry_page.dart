@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,7 +12,9 @@ import '../../app/services.dart';
 import '../../app/stored.dart';
 import '../../app/theme.dart';
 import '../../data/body/body_store.dart';
+import '../../data/new_id.dart';
 import '../../domain/body/body_measure.dart';
+import '../../domain/model/choices.dart';
 import '../../domain/model/day.dart';
 import '../../domain/model/records.dart';
 import '../../l10n/formats.dart';
@@ -22,12 +25,14 @@ import '../../widgets/app_messages.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
 import '../../widgets/app_text_field.dart';
+import '../plans/list/name_page.dart';
+import '../plans/list/plan_actions.dart' show openPlanPage;
 import '../workout/parts/workout_texts.dart';
 import 'body_texts.dart';
 
-/// Picture 4.8, so far with the body weight only. With the id of an entry it
-/// corrects that one; this has no picture of its own, and neither has the row
-/// that changes the day.
+/// Picture 4.8: everything that was measured at one time. With the id of an
+/// entry it corrects that one; this has no picture of its own, and neither has
+/// the row that changes the day.
 class BodyEntryPage extends StatefulWidget {
   const BodyEntryPage({super.key});
 
@@ -35,39 +40,60 @@ class BodyEntryPage extends StatefulWidget {
   State<BodyEntryPage> createState() => _BodyEntryPageState();
 }
 
+/// One body part on the page.
+final class _Field {
+  _Field(this.part, {this.last, String text = ''})
+    : text = TextEditingController(text: text) {
+    focus.addListener(() {
+      // Typing replaces the old number.
+      if (focus.hasFocus) {
+        this.text.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: this.text.text.length,
+        );
+      }
+    });
+  }
+
+  final BodyPart part;
+
+  /// The newest value so far. It is only shown and never stored again by
+  /// itself, because nobody measured it today.
+  final int? last;
+  final TextEditingController text;
+  final focus = FocusNode();
+  var isWrong = false;
+
+  bool get isEmpty => text.text.isEmpty;
+
+  void dispose() {
+    text.dispose();
+    focus.dispose();
+  }
+}
+
 class _BodyEntryPageState extends State<BodyEntryPage> {
   late final AppServices _services = context.services;
   late final _store = BodyStore(_services.database, now: _services.now);
 
-  final _weight = TextEditingController();
-  final _focus = FocusNode();
+  final _fields = <_Field>[];
+
+  /// The user's own body parts, also those that have no field now.
+  var _own = <BodyPart>[];
 
   var _started = false;
   var _isRead = false;
   var _failed = false;
-  var _gone = false;
   var _busy = false;
-  var _isWrong = false;
+
+  /// "Save" was tapped with nothing in any field.
+  var _isEmpty = false;
 
   /// The entry that is corrected.
   Measurement? _old;
 
   /// Null for today, also when midnight passes before "Save".
   String? _day;
-
-  @override
-  void initState() {
-    super.initState();
-    _focus.addListener(() {
-      // Typing replaces the old number.
-      if (_focus.hasFocus) {
-        _weight.selection = TextSelection(
-          baseOffset: 0,
-          extentOffset: _weight.text.length,
-        );
-      }
-    });
-  }
 
   @override
   void didChangeDependencies() {
@@ -79,32 +105,95 @@ class _BodyEntryPageState extends State<BodyEntryPage> {
 
   @override
   void dispose() {
-    _weight.dispose();
-    _focus.dispose();
+    for (final it in _fields) {
+      it.dispose();
+    }
     super.dispose();
   }
 
   Future<void> _read(String? id) async {
     try {
-      final entry = id == null
-          ? await _store.newest(BodyMeasure.weight)
-          : await _store.read(id);
-      if (!mounted) return;
-      setState(() {
-        _isRead = true;
-        _gone = id != null && entry == null;
-        if (entry != null) {
-          _weight.text = Formats.of(context).decimal(entry.value, decimals: 3);
-        }
-        if (id != null) {
-          _old = entry;
-          _day = entry?.when.day;
-        }
-      });
+      if (id == null) {
+        final histories = {
+          for (final it in await _store.histories()) it.part.id: it,
+        };
+        final own = await _store.ownParts();
+        if (!mounted) return;
+        setState(() {
+          _isRead = true;
+          _own = own;
+          for (final part in [
+            for (final it in BodyMeasure.values) it.part,
+            for (final it in own)
+              if (histories.containsKey(it.id)) it,
+          ]) {
+            _fields.add(
+              _Field(part, last: histories[part.id]?.entries.first.value),
+            );
+          }
+        });
+      } else {
+        final found = await _store.read(id);
+        if (!mounted) return;
+        setState(() {
+          _isRead = true;
+          if (found case (final part, final entry)) {
+            _old = entry;
+            _day = entry.when.day;
+            _fields.add(
+              _Field(
+                part,
+                text: Formats.of(context)
+                    .decimal(entry.value, decimals: part.unit.decimals),
+              ),
+            );
+          }
+        });
+      }
     } catch (error, trace) {
       reportToConsole(error, trace);
       if (mounted) setState(() => _failed = true);
     }
+  }
+
+  /// "Add another body part". It is stored together with its first entry.
+  Future<void> _addPart() async {
+    final texts = AppLocalizations.of(context);
+    final name = await openPlanPage<String>(
+      context,
+      NamePage(
+        title: texts.bodyAddPart,
+        button: texts.bodyAddPartNow,
+        extra: Text(texts.bodyAddPartText, style: context.text.bodyMuted),
+        onSave: (context, name) async => Navigator.pop(context, name),
+      ),
+    );
+    if (name == null || !mounted) return;
+    bool isIt(BodyPart part) =>
+        texts.bodyPartName(part).toLowerCase() == name.toLowerCase();
+    var field = _fields.where((it) => isIt(it.part)).firstOrNull;
+    if (field == null) {
+      final positions = [
+        BodyMeasure.values.length - 1,
+        for (final it in _own) it.position,
+      ];
+      final known = _own.where(isIt).firstOrNull;
+      final part =
+          known ??
+          BodyPart(
+            id: newId(),
+            ownName: name,
+            unit: BodyUnit.millimetres,
+            position: positions.reduce(max) + 1,
+          );
+      setState(() {
+        if (known == null) _own.add(part);
+        _fields.add(field = _Field(part));
+      });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) field!.focus.requestFocus();
+    });
   }
 
   Future<void> _chooseDay() async {
@@ -176,33 +265,53 @@ class _BodyEntryPageState extends State<BodyEntryPage> {
   }
 
   void _save() {
-    final grams = bodyGramsFrom(_weight.text);
-    setState(() => _isWrong = grams == null);
-    if (grams == null) return;
-    unawaited(_close((texts) => _stored(texts, grams)));
+    final values = <(BodyPart, int)>[];
+    setState(() {
+      for (final it in _fields) {
+        final value = it.part.valueFrom(it.text.text);
+        // When an entry is corrected, its one field can't be left empty.
+        it.isWrong = value == null && (_old != null || !it.isEmpty);
+        if (value != null) values.add((it.part, value));
+      }
+      _isEmpty = _old == null && _fields.every((it) => it.isEmpty);
+    });
+    final wrong = _isEmpty
+        ? _fields.first
+        : _fields.where((it) => it.isWrong).firstOrNull;
+    if (wrong != null) {
+      // Far down on the page it would not be seen.
+      wrong.focus.requestFocus();
+      return;
+    }
+    unawaited(_close((texts) => _stored(texts, values)));
   }
 
   Future<(String, Future<void> Function())> _stored(
     AppLocalizations texts,
-    int grams,
+    List<(BodyPart, int)> values,
   ) async {
     final formats = Formats.of(context);
     final now = _services.now();
     final old = _old;
     final when = measuredOn(_day ?? now.day, now: now, before: old?.when);
+    final (part, value) = values.first;
     if (old == null) {
-      final id = await _store.addWeight(grams, when: when);
+      final ids = await _store.add(values, when: when);
       return (
-        texts.bodySaved(texts.bodyWeightOf(grams, formats)),
-        () => _store.remove(id),
+        texts.bodySaved(
+          values.length == 1
+              ? texts.bodyValueOf(part.unit, value, formats)
+              : texts.dataMeasurements(values.length),
+        ),
+        () => _store.remove(ids),
       );
     }
-    if (!await _store.changeWeight(old.id, grams, when: when)) {
+    if (!await _store.change(old.id, value, when: when)) {
       throw StateError('The entry is gone');
     }
     return (
-      texts.historyChanged(texts.bodyWeight),
-      () => _store.changeWeight(old.id, old.value, when: old.when),
+      texts.historyChanged(texts.bodyPartName(part)),
+      () => _store.change(old.id, old.value, when: old.when),
     );
   }
 
@@ -211,23 +320,27 @@ class _BodyEntryPageState extends State<BodyEntryPage> {
   ) async {
     final old = _old!;
     final text = texts.historyInBin(
-      texts.bodyWeightOf(old.value, Formats.of(context)),
+      texts.bodyValueOf(
+        _fields.single.part.unit,
+        old.value,
+        Formats.of(context),
+      ),
       dayOf(context, old.when, now: _services.now()),
     );
-    await _store.remove(old.id);
-    return (text, () => _store.restore(old.id));
+    await _store.remove([old.id]);
+    return (text, () => _store.restore([old.id]));
   }
 
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final now = _services.now();
-    if (!_isRead || _gone) {
+    if (_fields.isEmpty) {
       return AppPage(
-        title: texts.bodyWeight,
+        title: '',
         children: [
           if (_failed) Text(texts.bodyCantLoad, style: context.text.lead),
-          if (_gone) Text(texts.cardioGone, style: context.text.lead),
+          if (_isRead) Text(texts.cardioGone, style: context.text.lead),
         ],
       );
     }
@@ -260,35 +373,69 @@ class _BodyEntryPageState extends State<BodyEntryPage> {
         ],
       ],
       children: [
-        AppTextField(
-          label: texts.bodyWeightInKilos,
-          controller: _weight,
-          focusNode: _focus,
-          autofocus: old == null,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),
-          ],
-          maxLength: 8,
-          textInputAction: TextInputAction.done,
-          error: _isWrong
-              ? texts.bodyWrongWeight(
-                  leastBodyGrams ~/ 1000,
-                  mostBodyGrams ~/ 1000,
-                  formats.decimal(80500, decimals: 3),
-                )
-              : null,
-          onChanged: (_) {
-            if (_isWrong) setState(() => _isWrong = false);
-          },
-          onSubmitted: (_) => _save(),
-        ),
+        for (final (index, it) in _fields.indexed)
+          AppTextField(
+            key: ValueKey(it.part.id),
+            label: texts.bodyFieldName(it.part),
+            hint: switch (it.last) {
+              null when old != null => null,
+              null => texts.bodyMayBeEmpty,
+              final last => texts.bodyLastTime(
+                formats.decimal(last, decimals: it.part.unit.decimals),
+              ),
+            },
+            controller: it.text,
+            focusNode: it.focus,
+            autofocus: old == null && index == 0,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),
+            ],
+            maxLength: 8,
+            textInputAction: it == _fields.last
+                ? TextInputAction.done
+                : TextInputAction.next,
+            error: it.isWrong
+                ? _wrong(texts, formats, it.part)
+                : _isEmpty && index == 0
+                ? texts.bodyAllEmpty
+                : null,
+            onChanged: (_) {
+              if (it.isWrong || _isEmpty) {
+                setState(() => it.isWrong = _isEmpty = false);
+              }
+            },
+            onSubmitted: it == _fields.last ? (_) => _save() : null,
+          ),
+        if (old == null)
+          AppButton.quiet(
+            texts.bodyAddPart,
+            accent: true,
+            onPressed: () => unawaited(_addPart()),
+          ),
         AppRow(
           title: texts.bodyDay,
           sub: bodyDayOf(context, day, now: now),
           onTap: () => unawaited(_chooseDay()),
         ),
       ],
+    );
+  }
+
+  static String _wrong(AppLocalizations texts, Formats formats, BodyPart part) {
+    final BodyPart(:least, :most, unit: BodyUnit(:one, :decimals)) = part;
+    // Half a kilo, centimetre or percent more shows how a fraction is written.
+    final example = switch (BodyMeasure.of(part.id)) {
+      BodyMeasure.weight => 80,
+      BodyMeasure.bodyFat => 20,
+      BodyMeasure.muscleMass => 35,
+      BodyMeasure.waist => 85,
+      BodyMeasure.upperArm || null => 35,
+    };
+    return texts.bodyWrongNumber(
+      least ~/ one,
+      most ~/ one,
+      formats.decimal(example * one + one ~/ 2, decimals: decimals),
     );
   }
 }

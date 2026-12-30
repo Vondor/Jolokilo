@@ -42,6 +42,12 @@ class Formats {
   String dayAndYear(DateTime date) =>
       _day(language == 'de' ? 'd. MMM y' : 'd MMM y', date);
 
+  /// "October", as it stands after "since".
+  ///
+  /// `MMMM` alone would be read as the name of a format with the other Polish
+  /// form, hence the space.
+  String month(DateTime date) => _day(' MMMM', date).trim();
+
   /// "March 2023", as it stands after "since".
   String monthAndYear(DateTime date) => _day('MMMM y', date);
 
