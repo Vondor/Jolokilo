@@ -65,6 +65,27 @@ final Map<String, Make> _somethingChanges = {
     '1 % a month weaker': (it) => Person(it, strength: _aMonth(-1)),
 };
 
+/// Those who train an exercise seldom, looked at on every day.
+final Map<String, Make> _seldom = {
+  for (final (often, days) in [
+    ('every 10 days', const [10]),
+    ('every 5 to 16 days', const [7, 14, 5, 10, 16, 9]),
+  ])
+    for (final (change, percent) in [
+      ('nothing changes', 0.0),
+      if (_measuresAll) ('1 % a month stronger', 1.0),
+      ('2 % a month stronger', 2.0),
+      if (_measuresAll) ('1 % a month weaker', -1.0),
+    ])
+      for (final scatter in [2.0, if (_measuresAll) 4.2])
+        '$often, $change, scatter $scatter %': (it) => Person(
+          it,
+          strength: _aMonth(percent),
+          daysBetween: days,
+          scatter: scatter,
+        ),
+};
+
 final Map<String, Person Function(int seed, int start)> _tests = {
   'no effect, scatter 2 %': (it, _) =>
       Person(it, strength: _steady, scatter: 2),
@@ -111,6 +132,19 @@ void main() {
       debugPrint('$name: $rates');
       if (name.contains('stronger')) {
         expect(rates.ofLooks[TrendState.falling], lessThan(1), reason: name);
+      }
+    }
+  }, timeout: Timeout.none);
+
+  test('a year of training seldom', () {
+    for (final MapEntry(key: name, value: make) in _seldom.entries) {
+      final rates = YearOfLooks(make, people: _people, everyDay: true);
+      debugPrint('$name: $rates');
+      if (!name.contains('weaker')) {
+        expect(rates.ofLooks[TrendState.falling], lessThan(2), reason: name);
+      }
+      if (name.contains('2 % a month stronger')) {
+        expect(rates.ofLooks[TrendState.flat], lessThan(15), reason: name);
       }
     }
   }, timeout: Timeout.none);

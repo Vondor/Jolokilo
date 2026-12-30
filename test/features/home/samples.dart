@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/cardio/cardio_store.dart';
@@ -10,6 +12,7 @@ import 'package:jolokilo/data/workouts/workout_service.dart';
 import 'package:jolokilo/domain/cardio/cardio_activity.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
+import 'package:jolokilo/platform/backup/backup_folder.dart';
 import 'package:jolokilo/platform/rest/rest_signal.dart';
 
 import '../../support/services.dart';
@@ -124,15 +127,11 @@ Future<(AppServices, Clock)> openSplit(
   bool past = true,
   String folder = 'Push Pull Legs',
   RestSignal? restSignal,
+  BackupFolder? backupFolder,
 }) async {
   final clock = Clock(evening(29));
-  final services = await openServices(
-    tester,
-    fill: (writer) => addSplit(writer, folder: folder),
-    now: clock.call,
-    restSignal: restSignal,
-  );
-  if (past) {
+  Future<void> addPast(AppServices services) async {
+    if (!past) return;
     for (final (month, day, plan, minutes) in [
       (11, 28, 'legs', 63),
       (12, 24, 'push', 58),
@@ -153,8 +152,34 @@ Future<(AppServices, Clock)> openSplit(
     }
     clock.now = evening(29);
   }
+
+  Future<void> addPlans(Writer writer) => addSplit(writer, folder: folder);
+  if (restSignal != null) {
+    // It hears of the past workouts too.
+    final services = await openServices(
+      tester,
+      fill: addPlans,
+      now: clock.call,
+      restSignal: restSignal,
+      backupFolder: backupFolder,
+    );
+    await addPast(services);
+    return (services, clock);
+  }
+  final services = await openServices(
+    tester,
+    from: _splits[(past, folder)] ??= await storedBy(tester, (services) async {
+      await services.database.write(addPlans);
+      await addPast(services);
+    }, now: clock.call),
+    now: clock.call,
+    backupFolder: backupFolder,
+  );
   return (services, clock);
 }
+
+/// Filled once for all tests of a file.
+final _splits = <(bool past, String folder), Uint8List>{};
 
 /// Six sets of Push, the last one at 17:40.
 Future<void> leaveUnfinished(AppServices services, Clock clock) async {

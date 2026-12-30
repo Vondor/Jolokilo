@@ -1,10 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Makes the release build a test build: an app id of its own, ending in
-// ".test", and the name "Jolokilo Test" (AndroidManifest.xml beside this
-// file), so that it can stand on a phone beside the app from the store
-// (docs/TEST_BUILD.md, D-037).
+// Makes every build a test build: an app id of its own and the name "Jolokilo
+// Test" (AndroidManifest.xml beside this file), so that it can stand on a
+// phone beside the app from the store (docs/TEST_BUILD.md, D-037).
+//
+// The id is written out and never changes, whatever the id in the store is: a
+// phone takes a build with another id for another app, without the training
+// that the test build has stored.
 //
 // Only test-build.yml switches it on: it copies both files into Gradle's
 // folder init.d, which Gradle applies to every build on that computer. Kept
@@ -15,7 +18,10 @@ def manifestOfTheTestBuild = new File(initscript.sourceFile.parentFile, 'Android
 
 allprojects {
     plugins.withId('com.android.application') {
-        android.buildTypes.getByName('release').applicationIdSuffix = '.test'
         android.sourceSets.getByName('release').manifest.srcFile(manifestOfTheTestBuild)
+        // After the app's own build file, which sets the id of the store.
+        androidComponents.finalizeDsl({ app ->
+            app.defaultConfig.applicationId = 'io.github.vondor.jolokilo.test'
+        } as Action)
     }
 }

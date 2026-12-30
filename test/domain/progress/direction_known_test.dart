@@ -35,6 +35,27 @@ void main() {
     }
   });
 
+  test('a carried weight that is not logged means not judged', () {
+    for (final id in [
+      'farmers_walk',
+      'yoke_walk',
+      'rickshaw_carry',
+      'conans_wheel',
+      'plate_pinch',
+      'crucifix',
+      'standing_olympic_plate_hand_squeeze',
+    ]) {
+      expect(
+        whyDirectionUnknown(_listed(id, 'other')),
+        DirectionUnknown.loadNotLogged,
+      );
+    }
+    expect(
+      whyDirectionUnknown(_listed('band_pull_apart', 'bands')),
+      DirectionUnknown.bandOrHelp,
+    );
+  });
+
   test('the whole list: nothing with a band or help is judged', () {
     final list = ExerciseList.parse(File(ExerciseList.asset).readAsStringSync())
         .exercises;
@@ -61,6 +82,8 @@ void main() {
         'band_assisted_pull_up',
         'reverse_band_bench_press',
         'monster_walk',
+        'farmers_walk',
+        'standing_olympic_plate_hand_squeeze',
       ]),
     );
     // And no more than those: the basic movements are all judged.

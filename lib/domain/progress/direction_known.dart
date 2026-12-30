@@ -25,13 +25,49 @@ const _loggedInFull = {
 /// Parts of a key that say that a band is used or that something helps.
 const _notLogged = {'band', 'bands', 'assist', 'assisted', 'assistance'};
 
-/// Whether more kilos, repetitions or seconds certainly mean stronger.
-///
-/// With help (a machine that takes weight off, a band under the feet) they can
-/// mean the opposite, so such an exercise is not judged at all. The same for
-/// the user's own exercises, because the app does not know what their number
-/// stands for, and for equipment it does not know.
+/// Exercises that log only seconds although a weight is carried or held.
+/// Heavier for a shorter time is progress there, and the app can't see it.
+const _loadNotLogged = {
+  'farmers_walk',
+  'yoke_walk',
+  'rickshaw_carry',
+  'conans_wheel',
+  'plate_pinch',
+  'crucifix',
+  'standing_olympic_plate_hand_squeeze',
+};
+
+/// Why nobody knows whether a higher number means stronger.
+enum DirectionUnknown {
+  /// One of the user's own: the app does not know what its number stands for.
+  ownExercise,
+
+  /// A band, or a machine that takes weight off: more can mean the opposite.
+  bandOrHelp,
+
+  /// The weight belongs to the exercise, but only the time is logged.
+  loadNotLogged,
+
+  /// Equipment the app does not know.
+  equipment,
+}
+
+/// Null if more kilos, repetitions or seconds certainly mean stronger.
+DirectionUnknown? whyDirectionUnknown(KnownExercise exercise) {
+  if (exercise.isOwn) return DirectionUnknown.ownExercise;
+  if (exercise.equipment == 'bands' ||
+      exercise.id.split('_').any(_notLogged.contains)) {
+    return DirectionUnknown.bandOrHelp;
+  }
+  if (_loadNotLogged.contains(exercise.id)) {
+    return DirectionUnknown.loadNotLogged;
+  }
+  return _loggedInFull.contains(exercise.equipment)
+      ? null
+      : DirectionUnknown.equipment;
+}
+
+/// Whether more kilos, repetitions or seconds certainly mean stronger. An
+/// exercise of which that is not known is not judged at all.
 bool moreMeansStronger(KnownExercise exercise) =>
-    !exercise.isOwn &&
-    _loggedInFull.contains(exercise.equipment) &&
-    !exercise.id.split('_').any(_notLogged.contains);
+    whyDirectionUnknown(exercise) == null;

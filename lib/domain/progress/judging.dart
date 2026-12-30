@@ -31,6 +31,12 @@ const assumedBodyGrams = 60000.0;
 
 enum Direction { up, down, unclear }
 
+/// Whether fewer repetitions or seconds may only mean that weight was added:
+/// a plate on the belt for dips, a vest for a plank. Such exercises log no
+/// kilos, so a fall is never said for them.
+bool loadIsHidden(Iterable<WorkoutValue> values) =>
+    values.any((it) => it.best.weightGrams == null);
+
 /// By estimated maximum if at least half of the workouts, and half of the
 /// newest six, have one, and none was done with 0 kg. Otherwise by weight and
 /// repetitions, or by the one number the exercise has.

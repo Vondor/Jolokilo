@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:sqflite/sqlite_api.dart';
 
+import '../../domain/body/body_measure.dart';
 import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
 import '../../platform/backup/backup_place.dart';
@@ -20,9 +21,11 @@ import '../new_id.dart';
 import '../patience.dart';
 import '../tables.dart';
 import 'backup_file.dart';
+import 'content.dart';
 import 'rebuild.dart';
 
 export 'backup_file.dart' show BackupState;
+export 'content.dart' show BackupContent;
 
 /// Why a backup failed, as stored in `backup_run`. A stored name never
 /// changes.
@@ -63,6 +66,7 @@ final class FoundBackup {
     this.made,
     this.plans,
     this.workouts,
+    this.series,
     this._number = 0,
   });
 
@@ -76,12 +80,21 @@ final class FoundBackup {
   final Moment? made;
   final int? plans;
   final int? workouts;
+
+  /// Of the database it was made from, see [Backups.ownSeries].
+  final String? series;
   final int _number;
 }
 
 /// A copy of what was on the phone before a backup was restored.
 final class EarlierState {
-  const EarlierState._(this._file, this.made, this.plans, this.workouts);
+  const EarlierState._(
+    this._file,
+    this.made,
+    this.plans,
+    this.workouts,
+    this.weights,
+  );
 
   final File _file;
   final DateTime made;
@@ -89,6 +102,7 @@ final class EarlierState {
   /// Null if the copy can't be read.
   final int? plans;
   final int? workouts;
+  final int? weights;
 }
 
 enum RestoreProblemKind {
@@ -131,6 +145,7 @@ final class ReadyRestore {
     required this.made,
     required this.plans,
     required this.workouts,
+    required this.weights,
   });
 
   final Directory _folder;
@@ -139,6 +154,7 @@ final class ReadyRestore {
   /// Counted in the data itself.
   final int plans;
   final int workouts;
+  final int weights;
 }
 
 /// Makes backups at a [BackupPlace], looks at them and restores them.
@@ -167,15 +183,19 @@ final class ReadyRestore {
 /// never push out the backups of what was lost, nor one phone those of
 /// another.
 final class Backups {
+  /// Without a [database] only looking and restoring work: for the page that
+  /// says that the database can't be opened. What is there then is kept, see
+  /// [DatabaseFiles.damaged].
   Backups({
     required this._factory,
     required String folder,
-    required this._database,
+    required JolokiloDatabase? database,
     this._layout = jolokiloLayout,
     this._now = Moment.now,
     this._onProblem,
     this._answerWithin = const Duration(minutes: 2),
-  }) : _opener = DatabaseOpener(_factory, folder, layout: _layout),
+  }) : _inUse = database,
+       _opener = DatabaseOpener(_factory, folder, layout: _layout),
        _work = Directory('$folder/backup'),
        _earlier = DatabaseFiles(
          folder,
@@ -205,10 +225,12 @@ final class Backups {
     'ai',
     'asked_for_rest_signal',
     'asked_for_exact_rest',
+    // Whether and where this phone makes backups, see `BackupJob`.
+    'backup',
   ];
 
   final DatabaseFactory _factory;
-  final JolokiloDatabase _database;
+  final JolokiloDatabase? _inUse;
   final Layout _layout;
   final Moment Function() _now;
 
@@ -221,6 +243,9 @@ final class Backups {
   final DatabaseOpener _opener;
   final Directory _work;
   final DatabaseFiles _earlier;
+
+  JolokiloDatabase get _database =>
+      _inUse ?? (throw StateError('Without a database'));
 
   // Making one
 
@@ -239,70 +264,94 @@ final class Backups {
   /// then deletes good older ones beyond [kept]. Returns what is stored about
   /// it, also if it failed; never throws. In a damaged database nothing is
   /// stored any more. [placeName] is stored: a short name of the kind of
-  /// place, such as `folder`.
-  Future<BackupRun> backUp(BackupPlace place, {required String placeName}) =>
-      _inTurn(() async {
-        final answering = _AnsweringPlace(place, _answerWithin);
-        BackupFailure? failure;
-        // What the place reads or writes too late must not hit the next one.
-        final all = Directory('${_work.path}/making');
-        final folder = Directory('${all.path}/${newId()}');
-        var isWhole = false;
-        var checked = <String>{};
-        try {
-          await _opener.check(_who);
-          isWhole = true;
-          await _makeEmpty(all);
-          await folder.create();
-          await _makeCopyBefore(folder);
-          final made = await _make(folder, answering);
-          checked = {await _put(made, folder, answering)};
-          checked.addAll(await _dropOlder(made.header, folder, answering));
-        } catch (error, trace) {
-          _onProblem?.call(error, trace);
-          failure = _failureOf(error);
-        }
-        await _tidy(all);
+  /// place, such as `folder`. [onGood] hears what a good one holds.
+  Future<BackupRun> backUp(
+    BackupPlace place, {
+    required String placeName,
+    void Function(BackupContent content)? onGood,
+  }) => _inTurn(() async {
+    final answering = _AnsweringPlace(place, _answerWithin);
+    BackupFailure? failure;
+    // What the place reads or writes too late must not hit the next one.
+    final all = _making;
+    final folder = Directory('${all.path}/${newId()}');
+    var isWhole = false;
+    var checked = <String>{};
+    try {
+      await _opener.check(_who);
+      isWhole = true;
+      await _makeEmpty(all);
+      await folder.create();
+      await _makeCopyBefore(folder);
+      final made = await _make(folder, answering);
+      checked = {await _put(made, folder, answering)};
+      onGood?.call(made.content);
+      checked.addAll(await _dropOlder(made.header, folder, answering));
+    } catch (error, trace) {
+      _onProblem?.call(error, trace);
+      failure = _failureOf(error);
+    }
+    await _tidy(all);
 
-        BackupRun run() => BackupRun(
-          id: newId(),
-          place: placeName,
-          when: _now(),
-          failure: failure?.stored,
+    BackupRun run() => BackupRun(
+      id: newId(),
+      place: placeName,
+      when: _now(),
+      failure: failure?.stored,
+    );
+    final result = run();
+    if (!isWhole) return result;
+    try {
+      if (failure == BackupFailure.databaseDamaged) {
+        await _opener.check(_who);
+      }
+      await _database.write((writer) async {
+        await writer.add(BackupRuns.table, result);
+        if (checked.isEmpty) return;
+        final numbers = _Numbers.of(await writer.setting(seriesSetting));
+        await writer.setSetting(
+          seriesSetting,
+          numbers.without(checked).toJson(),
         );
-        final result = run();
-        if (!isWhole) return result;
-        try {
-          if (failure == BackupFailure.databaseDamaged) {
-            await _opener.check(_who);
-          }
-          await _database.write((writer) async {
-            await writer.add(BackupRuns.table, result);
-            if (checked.isEmpty) return;
-            final numbers = _Numbers.of(await writer.setting(seriesSetting));
-            await writer.setSetting(
-              seriesSetting,
-              numbers.without(checked).toJson(),
-            );
-          });
-        } catch (_) {
-          // Damaged, no room or already closed. The backup is what it is.
-        }
-        try {
-          await _opener.check(_who);
-          await _opener.files.deleteBeforeBackup();
-        } on DatabaseProblem catch (error, trace) {
-          // The copy stays.
-          _onProblem?.call(error, trace);
-          if (error.kind == DatabaseProblemKind.damaged) {
-            failure = BackupFailure.databaseDamaged;
-            return run();
-          }
-        } on FileSystemException {
-          // One copy too many does no harm; the next backup deletes it.
-        }
-        return result;
       });
+    } catch (_) {
+      // Damaged, no room or already closed. The backup is what it is.
+    }
+    try {
+      await _opener.check(_who);
+      await _opener.files.deleteBeforeBackup();
+    } on DatabaseProblem catch (error, trace) {
+      // The copy stays.
+      _onProblem?.call(error, trace);
+      if (error.kind == DatabaseProblemKind.damaged) {
+        failure = BackupFailure.databaseDamaged;
+        return run();
+      }
+    } on FileSystemException {
+      // One copy too many does no harm; the next backup deletes it.
+    }
+    return result;
+  });
+
+  /// Exists only while a backup is made.
+  late final _making = Directory('${_work.path}/making');
+
+  /// Whether the last backup never got to its end, because the app was closed.
+  /// Only before the first one is made: after that it can be the one that runs.
+  bool get wasCutOff => _making.existsSync();
+
+  /// What is on the phone now, to compare. It can be asked while a backup is
+  /// made, and it does no harm to a damaged database.
+  Future<BackupContent> content() => _beside(readContent);
+
+  /// Which backups in a list come from this database. Those of another phone
+  /// don't, and neither do those from before a backup was restored. Null if
+  /// there is none yet.
+  Future<String?> ownSeries() async =>
+      switch (await _inUse?.read.setting(seriesSetting)) {
+        {'series': final String series} => series,
+        _ => null,
+      };
 
   /// Keeps the copies for looking apart from those of others.
   static const _who = 'backup';
@@ -347,18 +396,30 @@ final class Backups {
 
   /// Copies the database into [folder] and checks the copy: all of it is in one
   /// file and can be read. [take] is called with what does the copying.
-  Future<({File file, ExportCounts counts})> _copy(
+  ///
+  /// [isLocked] if [take] does that inside a transaction. On Android it locks
+  /// everybody else out, readers too (`SQLiteSession` makes `BEGIN EXCLUSIVE`
+  /// out of every `BEGIN`), so no other connection can count the rows. But
+  /// nobody can write either: then the copy has to be the same byte for byte.
+  /// Only then the content is read, for the backup itself.
+  Future<_Copy> _copy(
     Directory folder,
-    Future<void> Function(Future<void> Function() copying) take,
-  ) async {
+    Future<void> Function(Future<void> Function() copying) take, {
+    required bool isLocked,
+  }) async {
     await _makeEmpty(folder);
     final copy = DatabaseOpener(_factory, folder.path, layout: _layout);
     final files = _opener.files;
     try {
-      late String rows;
+      String? rows;
       await take(() async {
-        rows = await _beside(_countRows);
-        await files.copyForLooking(_who);
+        if (!isLocked) rows = await _beside(_countRows);
+        final copied = await files.copyForLooking(_who);
+        // Not locked, the caller compares them.
+        if (isLocked &&
+            !await DatabaseFiles.sameBytes(files.database, copied)) {
+          throw StateError('Changed although it is locked');
+        }
       });
       final copied = files.fileForLooking(_who).path;
       for (final suffix in ['-journal', '-wal', '']) {
@@ -369,18 +430,21 @@ final class Backups {
       }
       final database = await copy.open();
       final ExportCounts counts;
+      BackupContent? content;
       try {
-        if (await _countRows(database.read) != rows) {
+        if (rows != null && await _countRows(database.read) != rows) {
           throw StateError('The copy holds something else');
         }
         counts = await countForExport(database);
+        // Here nobody has to wait for it, and nothing can change meanwhile.
+        if (isLocked) content = await readContent(database.read);
         await _intoOneFile(database);
       } finally {
         await database.close();
       }
       if (!copy.files.isInOnePiece) throw StateError('Not in one piece');
       await DatabaseFiles.deleteNotes(copy.files.database);
-      return (file: copy.files.database, counts: counts);
+      return (file: copy.files.database, counts: counts, content: content);
     } finally {
       await files.deleteLooking(_who);
     }
@@ -400,7 +464,7 @@ final class Backups {
           if (!await DatabaseFiles.sameBytes(files.database, copied)) {
             throw StateError('Somebody wrote meanwhile');
           }
-        })).file;
+        }, isLocked: false)).file;
       } catch (error) {
         if (isPhoneFull(error)) rethrow;
         if (attempt < 3) continue;
@@ -411,6 +475,7 @@ final class Backups {
         copy = (await _copy(
           folder,
           (copying) => _database.write((_) => copying()),
+          isLocked: true,
         )).file;
       }
     }
@@ -425,7 +490,7 @@ final class Backups {
     // anything, and all of it is in them. SQLite's own ways to copy are newer
     // than Android 7. Closing a file makes SQLite's lock on it invisible for
     // other processes; that is after the copying, and the app has only one.
-    final (file: copy, :counts) = await _copy(
+    final (file: copy, :counts, :content) = await _copy(
       folder,
       (copying) => _database.write((writer) async {
         await copying();
@@ -433,6 +498,7 @@ final class Backups {
             .next(there, when);
         await writer.setSetting(seriesSetting, numbers.toJson());
       }),
+      isLocked: true,
     );
     final header = BackupHeader(
       layout: _layout.version,
@@ -449,7 +515,12 @@ final class Backups {
       throw StateError('Too big to be read again');
     }
     await copy.delete();
-    return (header: header, file: file, unchecked: numbers.unchecked);
+    return (
+      header: header,
+      file: file,
+      unchecked: numbers.unchecked,
+      content: content!,
+    );
   }
 
   /// How many rows each table has, as text to compare.
@@ -470,7 +541,7 @@ final class Backups {
     Directory folder,
     _AnsweringPlace place,
   ) async {
-    final (:header, :file, :unchecked) = made;
+    final (:header, :file, :unchecked, content: _) = made;
     final name = _nameOf(header.made, header.series, header.number);
     final back = File('${folder.path}/back');
     try {
@@ -584,6 +655,44 @@ final class Backups {
 
   // Looking
 
+  /// A file the app has not finished writing, `BackupFolder` calls it so, is
+  /// no backup.
+  static bool _isOurs(String name) {
+    final small = name.toLowerCase();
+    return small.contains(backupEnding) && !small.endsWith('.part');
+  }
+
+  /// How many backups there are by their names, without looking into them.
+  Future<int> count(BackupPlace place) => _inTurn(() async {
+    try {
+      return (await _AnsweringPlace(
+        place,
+        _answerWithin,
+      ).list()).where((it) => _isOurs(it.name)).length;
+    } on _NoAnswer {
+      throw const PlaceException(PlaceProblem.failed, 'No answer');
+    }
+  });
+
+  /// What is on the phone now, counted as in the backups.
+  Future<({int plans, int workouts, int weights})> contentHere() async {
+    final counts = await countForExport(_database);
+    return (
+      plans: counts.plans,
+      workouts: counts.workouts,
+      weights: await _weights(_database),
+    );
+  }
+
+  static Future<int> _weights(JolokiloDatabase database) async =>
+      (await database.read.sql(_weightsSql, [
+            BodyMeasure.weight.id,
+          ])).single.columns['n']!
+          as int;
+  static const _weightsSql =
+      'SELECT count(*) AS n FROM measurement '
+      'WHERE body_part_id = ? AND deleted_utc_ms IS NULL';
+
   /// The backups at the place, the newest first, those without a time last. Each
   /// file is read whole. Damaged ones are in the list too. Files without our
   /// ending are left out unread. Throws a [PlaceException] if the place itself
@@ -594,7 +703,7 @@ final class Backups {
     try {
       final found = <FoundBackup>[];
       for (final file in await place.list()) {
-        if (!file.name.toLowerCase().contains(backupEnding)) continue;
+        if (!_isOurs(file.name)) continue;
         BackupCheck? check;
         try {
           await _makeEmpty(folder);
@@ -610,6 +719,7 @@ final class Backups {
             made: check?.header?.made,
             plans: check?.header?.plans,
             workouts: check?.header?.workouts,
+            series: check?.header?.series,
             number: check?.header?.number ?? 0,
           ),
         );
@@ -724,6 +834,7 @@ final class Backups {
       final file = File('${received.path}/database');
       final made = await get(received, file);
       final ExportCounts counts;
+      final int weights;
       try {
         final database = await rebuildFrom(
           file,
@@ -733,6 +844,7 @@ final class Backups {
         );
         try {
           counts = await countForExport(database);
+          weights = await _weights(database);
         } finally {
           await database.close();
         }
@@ -757,6 +869,7 @@ final class Backups {
         made: made,
         plans: counts.plans,
         workouts: counts.workouts,
+        weights: weights,
       );
     } catch (error) {
       await _tidy(all);
@@ -776,9 +889,13 @@ final class Backups {
       await _refuseRunningWorkout();
       final file = await _finish(ready);
       await _refuseRunningWorkout();
-      await _database.close();
+      await _inUse?.close();
       try {
-        await _opener.replaceWith(file, copies: _earlier);
+        if (_inUse != null || await _canBeRead()) {
+          await _opener.replaceWith(file, copies: _earlier);
+        } else {
+          await _opener.replaceUnreadable(file);
+        }
       } catch (_) {
         // From then on the restored one counts: opening finishes the exchange,
         // or says that it can't.
@@ -793,10 +910,21 @@ final class Backups {
       throw _problemOf(error);
     } finally {
       // Always, so that whoever calls has only one thing to do afterwards.
-      await _database.close();
+      await _inUse?.close();
       await _tidy(Directory('${_work.path}/restoring'));
     }
   });
+
+  /// Without a database in use: perhaps it can be read after all.
+  Future<bool> _canBeRead() async {
+    try {
+      await _opener.check(_who);
+      return true;
+    } on DatabaseProblem catch (problem) {
+      if (problem.kind == DatabaseProblemKind.damaged) return false;
+      rethrow;
+    }
+  }
 
   /// If the user says no.
   Future<void> discard(ReadyRestore ready) => _inTurn(() async {
@@ -808,15 +936,23 @@ final class Backups {
     if (!ready._folder.existsSync()) {
       throw StateError('Used already, or another one was prepared since');
     }
-    final (runs, settings) = await _beside(
-      (reader) async => (
-        await reader.all(BackupRuns.table, orderBy: 'rowid'),
-        {
-          for (final it in settingsOfPhone) it: await reader.setting(it),
-          seriesSetting: null,
-        },
-      ),
-    );
+    final (runs, settings) = _inUse == null
+        ? (
+            <BackupRun>[],
+            <String, Object?>{
+              for (final it in settingsOfPhone) it: null,
+              ...settingsAfterLoss,
+            },
+          )
+        : await _beside(
+            (reader) async => (
+              await reader.all(BackupRuns.table, orderBy: 'rowid'),
+              {
+                for (final it in settingsOfPhone) it: await reader.setting(it),
+                seriesSetting: null,
+              },
+            ),
+          );
     final opener = DatabaseOpener(
       _factory,
       ready._folder.path,
@@ -844,6 +980,7 @@ final class Backups {
   /// Only while a workout runs can the buttons of a notification write beside
   /// the app; and nobody wants to lose the sets of today.
   Future<void> _refuseRunningWorkout() async {
+    if (_inUse == null) return;
     final running = await _beside(
       (it) => it.sql("SELECT 1 FROM workout WHERE state = 'running'"),
     );
@@ -879,6 +1016,7 @@ final class Backups {
     for (final file in _earlier.finishedCopies().reversed) {
       int? plans;
       int? workouts;
+      int? weights;
       try {
         final database = await _factory.openDatabase(
           file.path,
@@ -894,6 +1032,11 @@ final class Backups {
                   as int;
           final counted = await count('plan');
           workouts = await count('workout') + await count('cardio_entry');
+          weights =
+              (await database.rawQuery(_weightsSql, [
+                    BodyMeasure.weight.id,
+                  ])).single['n']!
+                  as int;
           plans = counted;
         } finally {
           await database.close();
@@ -902,7 +1045,7 @@ final class Backups {
         // Damaged. It stays in the list and on the phone.
       }
       states.add(
-        EarlierState._(file, file.lastModifiedSync(), plans, workouts),
+        EarlierState._(file, file.lastModifiedSync(), plans, workouts, weights),
       );
     }
     return states;
@@ -945,7 +1088,14 @@ final class Backups {
   static final _turns = <String, Future<void>>{};
 }
 
-typedef _Made = ({BackupHeader header, File file, List<String> unchecked});
+typedef _Copy = ({File file, ExportCounts counts, BackupContent? content});
+
+typedef _Made = ({
+  BackupHeader header,
+  File file,
+  List<String> unchecked,
+  BackupContent content,
+});
 
 /// What [Backups.seriesSetting] holds.
 final class _Numbers {

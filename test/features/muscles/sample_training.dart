@@ -3,6 +3,7 @@
 
 import 'package:jolokilo/data/database.dart';
 import 'package:jolokilo/data/tables.dart';
+import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
 
@@ -49,6 +50,23 @@ Future<void> fillTraining(Writer writer) async {
       'incline_press': incline,
     });
   }
+}
+
+/// Yesterday only the neck and the outer hips were trained, and the chest was
+/// used lightly.
+Future<void> fillOthers(Writer writer) async {
+  await writer.add(
+    Exercises.table,
+    const Exercise(id: 'others', ownName: 'My others', kind: ExerciseKind.reps),
+  );
+  for (final (muscle, role) in [
+    (TrainedMuscle.neck, MuscleRole.main),
+    (TrainedMuscle.outerHips, MuscleRole.main),
+    (TrainedMuscle.chest, MuscleRole.light),
+  ]) {
+    await writer.add(MuscleUses.ofExercises, MuscleUse('others', muscle, role));
+  }
+  await logWorkout(writer, daysBefore(1), {'others': 3});
 }
 
 /// One workout as `WorkoutService` stores it: [exercises] with their number of

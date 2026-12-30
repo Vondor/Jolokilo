@@ -34,13 +34,13 @@ class FolderTest(unittest.TestCase):
         self.git("commit", "-qm", "x")
         return self.git("rev-parse", "HEAD")
 
-    def folder(self, *files):
+    def folder(self, *files, part="folder"):
         self.git("checkout", "-q", "--detach", self.base)
         said = subprocess.run(
             ["sh", str(SCRIPT), self.base, self.commit(*files)],
             cwd=self.root, check=True, capture_output=True, text=True,
         ).stdout.split()
-        return dict(line.split("=") for line in said)["folder"] == "true"
+        return dict(line.split("=") for line in said)[part] == "true"
 
     def test_these_need_it(self):
         for file in [
@@ -48,6 +48,9 @@ class FolderTest(unittest.TestCase):
             "lib/platform/files/save_window.dart",
             "lib/data/backup/backups.dart",
             "lib/features/backup/backup_page.dart",
+            "lib/app/backup_job.dart",
+            "lib/app/database_gate.dart",
+            "tools/check_backup_pages.py",
             "lib/data/database.dart",
             "lib/something_new/a.dart",
             "android/app/build.gradle.kts",
@@ -80,6 +83,25 @@ class FolderTest(unittest.TestCase):
                 "tools/test_convert_pictures.py",
             )
         )
+
+    def test_the_bundle_is_tried_only_if_its_making_changes(self):
+        for file in [
+            "android/app/build.gradle.kts",
+            ".github/workflows/play.yml",
+            "pubspec.lock",
+            "tools/ci-sign-play-bundle.sh",
+            "tools/check_play_bundle.py",
+            "tools/check_apk.py",
+            "tools/check_test_build.py",
+            "tools/version-code.sh",
+            "tools/build-version.sh",
+            "tools/ci-install-flutter.sh",
+            "tools/test-build/test-build.gradle",
+        ]:
+            with self.subTest(file):
+                self.assertTrue(self.folder(file, part="bundle"))
+        others = ("lib/main.dart", "docs/GOOGLE_PLAY.md", "tools/pictures/movements.py")
+        self.assertFalse(self.folder(*others, part="bundle"))
 
 
 if __name__ == "__main__":

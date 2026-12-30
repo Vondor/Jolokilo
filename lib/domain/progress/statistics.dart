@@ -6,16 +6,50 @@
 library;
 
 import 'dart:math';
+import 'dart:typed_data';
 
 /// A dot: days on the calendar, and the number.
 typedef Dot = ({int day, double value});
 
 double medianOf(Iterable<double> values) {
-  final sorted = values.toList()..sort();
-  final half = sorted.length ~/ 2;
-  return sorted.length.isOdd
-      ? sorted[half]
-      : (sorted[half - 1] + sorted[half]) / 2;
+  final some = Float64List.fromList(values.toList(growable: false));
+  final half = some.length ~/ 2;
+  final upper = _putInPlace(some, half);
+  return some.length.isOdd
+      ? upper
+      : (Float64List.sublistView(some, 0, half).reduce(max) + upper) / 2;
+}
+
+/// Gives the value that stands at [place] once [some] is sorted, with nothing
+/// larger before it. Sorts only what it has to: whoever trains an exercise
+/// every day has 4,000 slopes, and a trend looks at them a hundred times.
+double _putInPlace(Float64List some, int place) {
+  var from = 0, to = some.length - 1;
+  while (from < to) {
+    final middle = some[(from + to) ~/ 2];
+    var i = from, j = to;
+    while (i <= j) {
+      while (some[i] < middle) {
+        i++;
+      }
+      while (some[j] > middle) {
+        j--;
+      }
+      if (i <= j) {
+        final it = some[i];
+        some[i++] = some[j];
+        some[j--] = it;
+      }
+    }
+    if (place <= j) {
+      to = j;
+    } else if (place >= i) {
+      from = i;
+    } else {
+      break;
+    }
+  }
+  return some[place];
 }
 
 double meanOf(Iterable<double> values) =>

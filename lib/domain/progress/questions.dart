@@ -136,7 +136,7 @@ ProgressQuestion? questionAfterWorkout(
   }
   for (final it in exercises) {
     if (it.trend.state != TrendState.flat ||
-        it.tests.any((test) => test.ended == null) ||
+        it.tests.any((test) => _isRunning(test, now)) ||
         !_mayAsk(QuestionKind.tryChange, it, now)) {
       continue;
     }
@@ -180,6 +180,11 @@ bool _mayAsk(QuestionKind kind, AskedExercise it, Moment now) {
   final again = counting.askAgainDay;
   return again != null && daysSince(again, today: now.day) >= 0;
 }
+
+/// A test from the future was started while the phone's clock was ahead. It
+/// would forbid every suggestion until that day.
+bool _isRunning(ProgressTest test, Moment now) =>
+    test.ended == null && !test.started.utc.isAfter(now.utc);
 
 /// An answer from the future was given while the phone's clock was ahead. Its
 /// days are wrong and could silence an exercise for years.

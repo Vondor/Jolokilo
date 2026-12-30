@@ -1,10 +1,28 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/domain/progress/statistics.dart';
 
 void main() {
+  test('the median is the one of the sorted list', () {
+    final random = Random(1);
+    for (var length = 1; length < 60; length++) {
+      final values = [
+        // Many of them are the same.
+        for (var i = 0; i < length; i++) random.nextInt(12) - 5.5,
+      ];
+      final sorted = [...values]..sort();
+      final half = length ~/ 2;
+      expect(
+        medianOf(values),
+        length.isOdd ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2,
+      );
+    }
+  });
+
   test("the errors are close to the tables of Student's t", () {
     const tables = {
       Sureness.normal: {4: 2.132, 10: 1.812, 30: 1.697},
