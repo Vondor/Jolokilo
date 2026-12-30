@@ -103,18 +103,20 @@ def pull_up(lowered):
 
 
 def back_extension(lowered):
-    """The legs stay on the slope; the back rises until the body is one line."""
+    """The legs stay on the slope; the back turns only at the hips, until the body is one line."""
     ankle, slope = (112, 346), 43
     hip = at(ankle, slope, SHIN + THIGH - 0.05)
     lean = -48 if lowered else slope
     shoulder = at(hip, lean, TORSO)
-    hand = at(at(shoulder, lean + 180, 12), lean - 90, 24)
+    hand = at(at(shoulder, lean + 180, 4), lean - 90, 37)  # in front of the chest
     rest = [at(at(hip, slope + 180, share), slope - 90, 27) for share in (22, 72)]
     foot = at(ankle, slope - 90, FOOT)
     plate = [at(at(ankle, slope + 180, 18), slope - 90, share) for share in (-14, 40)]
     beam = between(*rest, 0.5)
     return draw(
-        pose(hip, lean, hand, Leg(at(ankle, slope, SHIN), ankle, foot), elbow=-1),
+        pose(
+            hip, lean, hand, Leg(at(ankle, slope, SHIN), ankle, foot), elbow=-1, hollow=True
+        ),
         [
             line([plate[1], beam], 10, SUPPORT),
             line([beam, (beam[0] + 16, 400)], 10, SUPPORT),

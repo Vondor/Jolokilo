@@ -21,6 +21,7 @@ from ..parts import (
     drawn,
     dumbbell,
     hang,
+    hips,
     joint,
     leg,
     lever,
@@ -62,19 +63,29 @@ def lunge(lowered, load=dumbbell):
 
 
 def deadlift(lowered, load=barbell):
-    """The bar starts on the floor, close to the shins, and ends at the thighs."""
-    hip, lean = ((133, 277), 26) if lowered else ((198, 203.05), 88)
+    """The bar starts on the floor, close to the shins, and ends at the thighs.
+
+    A second arrow shows that the hips go back, not only the bar down.
+    """
+    hip, lean = ((133, 277), 28) if lowered else ((198, 203.05), 88)
     hand = hang(hip, lean, -92 if lowered else -83)
-    body = pose(hip, lean, hand, leg(hip, (200, 386)), elbow=-1)
-    return draw(body, *load(hand)) + up_down(350, lowered)
+    body = pose(hip, lean, hand, leg(hip, (200, 386)), elbow=-1, hollow=True)
+    ways = up_down(350, lowered) + hips(60 if lowered else 98, hip[1], lowered)
+    return draw(body, *load(hand)) + ways
 
 
 def romanian_deadlift(lowered, load=barbell):
-    """Almost straight knees: the hips go back and the bar stays at the legs."""
-    hip, lean = ((142, 220), 12) if lowered else ((198, 203.05), 88)
-    hand = hang(hip, lean, -98 if lowered else -83)
-    body = pose(hip, lean, hand, leg(hip, (200, 386)), elbow=-1)
-    return draw(body, *load(hand)) + up_down(350, lowered)
+    """Almost upright shins and a little bent knees: the hips go far back behind
+    the heels, the bar stays close to the legs and ends just below the knees.
+
+    The only arrow is at the hips: one that points down would say "just go down".
+    """
+    hip, lean = ((132, 226), 15) if lowered else ((198, 203.05), 88)
+    hand = hang(hip, lean, -97 if lowered else -83)
+    body = pose(
+        hip, lean, hand, leg(hip, (200, 386)), elbow=-1, neck=24 if lowered else None, hollow=True
+    )
+    return draw(body, *load(hand)) + hips(56 if lowered else 98, hip[1], lowered)
 
 
 def hip_thrust(lowered, load=barbell):
@@ -149,7 +160,7 @@ def row(lowered, load=barbell):
     """The back stays still at a slant, the bar comes to the belly."""
     hip, lean = (146, 226), 32
     hand = hang(hip, lean, -92) if lowered else (204, 236)
-    body = pose(hip, lean, hand, leg(hip, (200, 386)), elbow=-1)
+    body = pose(hip, lean, hand, leg(hip, (200, 386)), elbow=-1, hollow=True)
     return draw(body, *load(hand)) + up_down(350, lowered)
 
 

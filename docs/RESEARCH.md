@@ -148,6 +148,20 @@ The free list of exercises names muscles without a source, so the 30 basic movem
 
 What follows (Q-011): variations of a checked movement take over its values, marked "guess"; exercises that fit none keep the database's entry, marked "not checked yet". Muscle use has three levels, not percentages, because the evidence does not support that precision.
 
+## How the back is held in the lifting pictures
+
+Read on 2026-12-30 by Claude (claude-opus-5-6) for the pictures of the Romanian deadlift, deadlift, row, squat and back extension (D-039).
+
+| Question | Finding | Sure? | Source |
+|---|---|---|---|
+| What do training bodies and universities teach? | A back that is not rounded: "neutral", "flat" or "slightly arched". In the Romanian deadlift the hips move back, the knees stay slightly bent, the bar stays close to the body and goes to just below the knees, or only as far as the back keeps its position. | Agreed teaching, not proof | [67], [68], [69], [70], [71], [72], [73] |
+| Is a neutral lower back flat? | No. It keeps its slight natural hollow, also when the trunk looks level. | Likely | [72], [74] |
+| Does the back of trained lifters really stay the same? | Not fully. At the start of a deadlift the hollow was smaller than in standing, by 13° in the upper and 20° in the lower part of the lower back. | Likely, one study | [75] |
+| Does lifting with a round back harm it? | **Open and debated.** A review of 12 studies found no link between a rounder back while lifting and back pain. But the evidence was of low quality and the loads went only up to 12 kg, so it says little about heavy training. Experts who assess the squat do warn of a round back under heavy load. | Open | [72], [76] |
+| Does too much hollow harm? | Also debated. For the back extension, two pairs of authors disagree on whether bending far backwards must be avoided. | Open | [74] |
+
+What follows for the pictures, all **our own choice:** the figure keeps a visible natural hollow and never a round back, because that is what is taught and because the maintainer's training experience says the same. It shows how the lift is taught, not a measured spine, and the hollow is drawn a little stronger than in life so that it can be seen on a phone. In the back extension the figure turns at the hips [73]; the version that rounds the back over the pad on purpose [74] is not shown. The app does not say that a round back causes injury, nor that this position prevents it.
+
 ## Starter plans
 
 The plans behind "New plan" ([`starter_plans.dart`](../lib/domain/plans/starter_plans.dart)). No study tested these plans; they are **our own choice** (label: guess) within what the studies above support.
@@ -239,5 +253,15 @@ An exercise the user adds starts with 3 sets of 10 repetitions, or of 30 seconds
 64. Clark KM, Holt LE, Sinyard J: [Electromyographic comparison of the upper and lower rectus abdominis during abdominal exercises](https://pubmed.ncbi.nlm.nih.gov/12930172/). Journal of Strength and Conditioning Research, 2003, 17(3):475-483. Activity. Abstract read.
 65. Mukaimoto T, Inoue Y: Effect of pre-fatigue method by leg extension exercise on recruitment state of synergists in thigh muscles during leg press exercise. Japanese Journal of Physical Fitness and Sports Medicine, 2013, 62(4):273-281. [doi:10.7600/jspfsm.62.273](https://doi.org/10.7600/jspfsm.62.273). MRI right after one workout, 9 men. Abstract read.
 66. Botton CE, Wilhelm EN, Ughini CC, Pinto RS, Lima CS: [Electromyographical analysis of the deltoid between different strength training exercises](https://www.bisp-surf.de/Record/PU201312008451). Medicina Sportiva, 2013, 17(2):67-71. Activity, 8 men, 10 repetitions as heavy as possible; partly the same authors as [58]. Abstract read.
+67. National Strength and Conditioning Association: [Romanian Deadlift (RDL)](https://www.nsca.com/education/articles/kinetic-select/romanian-deadlift-rdl/). Instructions of a training body.
+68. American Council on Exercise: [The ACE Do It Better Series: The Romanian Deadlift](https://www.acefitness.org/continuing-education/certified/may-2025/8865/the-ace-do-it-better-series-the-romanian-deadlift/), 2025. Instructions of a training body.
+69. American Council on Exercise: [Technique Series: How to Deadlift](https://www.acefitness.org/continuing-education/prosource/september-2015/5579/technique-series-how-to-deadlift/), 2015. Instructions of a training body.
+70. American Council on Exercise: [Bent-over Row](https://www.acefitness.org/resources/everyone/exercise-library/12/bent-over-row/). Instructions of a training body.
+71. Western Illinois University: [instructions for lifts](https://wiu.edu/coehs/healthwellness/documents/exercise_science/lift.pdf), used here for deadlift, bent-over row and back squat.
+72. Myer GD, Kushner AM, Brent JL, et al.: [The back squat: A proposed assessment of functional deficits and technical factors that limit performance](https://pmc.ncbi.nlm.nih.gov/articles/PMC4262933). Strength and Conditioning Journal, 2014. Advice of experts, not a trial.
+73. University of Nebraska Medical Center: [Back extensions](https://www.unmc.edu/cfhl/_documents/back_extensions_transcript.txt), text of a teaching video.
+74. Schoenfeld B, Kolber MJ, Contreras B, Hanney WJ: [Roman Chair Back Extension Is/Is Not a Safe and Effective Exercise?](https://bretcontreras.com/wp-content/uploads/Roman-Chair-Back-Extension-IsIs-Not-a-Safe-and-Effective-Exercise.pdf) Strength and Conditioning Journal, 2017. Two opinions against each other.
+75. Bengtsson V, Aasa U, Öhberg F, Berglund L: [Thoracolumbar and Lumbopelvic Spinal Alignment During the Deadlift Exercise](https://pmc.ncbi.nlm.nih.gov/articles/PMC9528690). International Journal of Sports Physical Therapy, 2022, 17(6):1063-1074. 24 lifters at 70 % of their estimated maximum; injuries were not studied.
+76. Saraceni N, Kent P, Ng L, et al.: To Flex or Not to Flex? Is There a Relationship Between Lumbar Spine Flexion During Lifting and Low Back Pain? Journal of Orthopaedic and Sports Physical Therapy, 2020, 50(3):121-130. [doi:10.2519/jospt.2020.9218](https://doi.org/10.2519/jospt.2020.9218). Not read itself: numbers and loads from the [summary of the authors' university](https://www.curtin.edu.au/news/media-release/curtin-study-prompts-re-think-of-lifting-with-a-straight-back/), the quality of the evidence from a [later paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC8294511) that cites it.
 
 The simulation assumes even progress, 2 to 4.2 % random variation per workout, 10 % false "it worked" and 80 % detection.
