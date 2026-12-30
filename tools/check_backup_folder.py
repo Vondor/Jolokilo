@@ -32,6 +32,8 @@ SHOWN = "/data/media/0/Documents"
 ROOTS = r"(?i)^show roots$"
 USE = r"(?i)^(select|use this folder|allow access to .*)$"
 ALLOW = r"(?i)^allow$"
+# A folder that lies in every folder that is chosen here.
+OLDER = r"^Older$"
 
 
 def adb(*arguments, **options):
@@ -161,16 +163,16 @@ class FolderCheck:
 
     # Android's window.
 
-    def pick(self, steps):
+    def pick(self, steps, inside=OLDER):
         """Goes from the list of storages through `steps` and takes the folder
-        that is open then."""
+        that is open then, once it shows `inside`."""
         deadline = time.monotonic() + 120
         time.sleep(4)
         nodes = [words for words, _, _ in self.screen.nodes()]
         if any(re.search(ROOTS, words) for words in nodes):
             self.screen.tap(ROOTS)
             time.sleep(2)
-        for step, following in zip(steps, [*steps[1:], None]):
+        for step, following in zip(steps, [*steps[1:], inside]):
             self.go(step, following)
         self.screen.picture("window")
         self.screen.tap(USE)
@@ -210,18 +212,16 @@ class FolderCheck:
 
     def go(self, step, following):
         """Opens the folder `step`. The window ignores a tap while it moves, so
-        this taps until `following` is there, or for the last folder until the
-        screen is another one."""
+        this taps until `following` is there and the list of storages is gone,
+        which can still lie over it."""
         self.screen.wait_for(step)
         for _ in range(6):
-            before = self.settled()
             self.finger(*self.screen.wait_for(step))
             time.sleep(1)
             after = self.settled()
-            print(f"    after {step}: {[words for words, _, _ in after if words]}")
-            if following is None and after != before:
-                return
-            if following and any(re.search(following, words) for words, _, _ in after):
+            words = [words for words, _, _ in after if words]
+            print(f"    after {step}: {words}")
+            if "Open from" not in words and any(re.search(following, it) for it in words):
                 return
         self.screen.picture("failed")
         print(shell("getevent -lp"))
@@ -470,7 +470,7 @@ class FolderCheck:
         self.expect_gone("a file in its place")
         shell(f"rm -r {folder} /sdcard/Documents/Renamed")
         self.expect_gone("folder deleted")
-        self.make(f"{SHOWN}/{FOLDER}")
+        self.make(f"{SHOWN}/{FOLDER}/Older")
         self.make(f"{SHOWN}/{FOLDER}/not ours.txt", "1234567")
         self.expect_value("made again", {"not ours.txt": 7}, "list")
 
@@ -494,12 +494,12 @@ class FolderCheck:
         print(shell("sm list-disks; sm list-volumes all"))
         volume, card = self.memory_card()
         title = r"(?i)\b(sd ?card|virtual)\b"
-        shell(f"mkdir -p '/mnt/media_rw/{card}/On the card'")
+        shell(f"mkdir -p '/mnt/media_rw/{card}/On the card/Older'")
 
         if self.api < 30:
             # Later versions don't give the whole storage away.
             number = self.send("choose")
-            self.pick([title])
+            self.pick([title], r"^On the card$")
             expect("whole card chosen", self.answer(number)["value"], "chosen")
             name = self.ask("name")["value"]
             if not name or card in name:
@@ -509,6 +509,7 @@ class FolderCheck:
         number = self.send("choose")
         self.pick([title, r"^On the card$"])
         expect("folder on the card chosen", self.answer(number)["value"], "chosen")
+        self.expect_value("its name", "On the card", "name")
         expect("only this right", len(self.rights()), 1)
         source = self.source(1_000_000)
         self.expect_value("written on the card", None, "write", name="a.zip", path=source)
@@ -525,9 +526,10 @@ class FolderCheck:
         number = self.send("choose")
         self.pick(self.way_to(FOLDER))
         expect("the first folder again", self.answer(number)["value"], "chosen")
+        self.expect_value("its name", FOLDER, "name")
 
     def another_folder(self):
-        self.make(f"{SHOWN}/Second")
+        self.make(f"{SHOWN}/Second/Older")
         self.send("choose")
         wait_for("the window opens", lambda: not is_shown(self.app_id), 30)
         time.sleep(3)
