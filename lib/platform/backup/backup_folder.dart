@@ -43,6 +43,9 @@ class BackupFolder implements BackupPlace {
   ///
   /// If Android ends the app behind the window, the folder is stored all the
   /// same, but nobody waits for this answer any more: ask [name] after a start.
+  ///
+  /// Android writes the lasting right down only about 10 seconds later. If the
+  /// phone goes off before that, the folder is [PlaceProblem.gone].
   Future<FolderChoice> choose() => _question ??= _choose().whenComplete(() {
     _question = null;
   });
