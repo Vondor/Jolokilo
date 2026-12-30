@@ -212,6 +212,10 @@ class FolderCheck:
     def pick(self, steps, inside=OLDER):
         """Goes from the list of storages through `steps` and takes the folder
         that is open then, once it shows `inside`."""
+        self.walk(steps, inside)
+        self.take()
+
+    def walk(self, steps, inside):
         time.sleep(4)
         nodes = [words for words, _, _ in self.screen.nodes()]
         if any(re.search(ROOTS, words) for words in nodes):
@@ -219,6 +223,9 @@ class FolderCheck:
             time.sleep(2)
         for step, following in zip(steps, [*steps[1:], inside]):
             self.go(step, following)
+
+    def take(self):
+        """Takes the folder that is open in the window."""
         self.screen.picture("window")
         self.screen.tap(USE)
         # From here on, because the way through the folders takes a slow phone
@@ -298,11 +305,13 @@ class FolderCheck:
         print(shell("getevent -lp"))
         fail(f"Android's window does not go to {step}")
 
-    def way_to(self, folder):
-        name = rf"^{re.escape(folder)}$"
-        # The phone's storage has the name of the phone.
+    def storage(self):
+        """The phone's storage has the name of the phone."""
         phone = shell("settings get global device_name").strip()
-        return [rf"^({re.escape(phone)}|Internal storage)$", r"^Documents$", name]
+        return rf"^({re.escape(phone)}|Internal storage)$"
+
+    def way_to(self, folder):
+        return [self.storage(), r"^Documents$", rf"^{re.escape(folder)}$"]
 
     def rights(self):
         """The lasting rights Android holds for the app."""
