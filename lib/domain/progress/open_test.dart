@@ -76,6 +76,13 @@ extension TestChange on ProgressTest {
       (!_changesSets || row.sets == setsAfter) &&
       (!_changesEffort || row.target.isSameAs(after));
 
+  /// Whether [row] will be exactly as before the test once it is put back. If
+  /// not, the user changed something else in it.
+  bool isAllOf(PlanExercise row) =>
+      isStillIn(row) &&
+      (_changesSets || row.sets == setsBefore) &&
+      (_changesEffort || row.target.isSameAs(before));
+
   /// The sets to put back, or null if they were not changed.
   int? get setsBack => _changesSets ? setsBefore : null;
 

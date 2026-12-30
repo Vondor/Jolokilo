@@ -99,6 +99,43 @@ void main() {
     );
   });
 
+  test('only what the change is about becomes different', () {
+    // The plan asks for 8 repetitions, last time there were 7.
+    final done = [
+      _done(20, [kilos(80, 7), kilos(80, 7)]),
+    ];
+    final place = _place(kilos(80, 8), done: done);
+    expect(_after(.moreWeight, [place]), [(3, 82.5, 8, null)]);
+    expect(_after(.moreSets, [place]), [(4, 80, 8, null)]);
+    final change = suggestedChanges(
+      [.moreWeight],
+      places: [place],
+      values: [],
+    ).single.places.single;
+    expect((change.before.sets, change.before.effort.reps), (3, 8));
+    expect(change.base.effort.reps, 7);
+  });
+
+  test('nothing is suggested that the plan already asks for', () {
+    PlaceInPlan place(Effort plan, Effort done, {int sets = 3}) => _place(
+      plan,
+      sets: sets,
+      done: [
+        for (final day in [20, 18, 16]) _done(day, List.filled(4, done)),
+      ],
+    );
+    expect(_after(.longerSets, [place(kilos(80, 8), kilos(80, 7))]), isEmpty);
+    expect(_after(.moreWeight, [place(kilos(77.5, 8), kilos(75, 8))]), isEmpty);
+    // Four sets are done, so one less is what the plan says.
+    expect(_after(.fewerSets, [place(kilos(80, 8), kilos(80, 8))]), isEmpty);
+    expect(
+      _after(.longerSets, [
+        place(const Effort(seconds: 65), const Effort(seconds: 60)),
+      ]),
+      isEmpty,
+    );
+  });
+
   test('one heavy day does not decide, the usual weight does', () {
     final done = [
       _done(20, [kilos(100, 3), kilos(80, 8), kilos(80, 8)]),

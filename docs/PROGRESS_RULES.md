@@ -108,17 +108,20 @@ All of this is ours, unless a study is named. Code: [`plan_change.dart`](../lib/
 | longer sets, repetitions | one more, from 10 on two; never past 6 or 20, where the sets would become another kind of training (D-010) |
 | longer sets, seconds | a tenth, in steps of 5 seconds |
 
-- **From where it is counted:** from what was really done last with that plan. The plan's own weight and repetitions count if they were changed since. More sets than planned count if they were done three workouts in a row.
+- **Only what the change is about becomes different in the plan,** and the page names the old and the new number of all of it. *Example:* the plan says 80 kg × 8, last time it was 80 kg × 7. A little more weight makes it 82.5 kg × 8.
+- **From where it is counted:** from what was really done last with that plan. The plan's own weight and repetitions count if they were changed since. More sets than planned count if they were done three workouts in a row. If that is not what the plan says, the page says so: "5 sets instead of 3 (your last 3 workouts had at least 4 sets)". If the user does another weight than the plan says, weight and repetitions both come from there: "82.5 kg × 8 instead of 60 kg × 10 (you last did 80 kg × 8)".
+- **What the plan already asks for is not suggested.** Whoever does 7 of 8 planned repetitions is not told to do 8. If that leaves nothing in any plan, the next change is suggested.
 - **Every plan that has the exercise changes**, except those in the archive or the bin, because the trend is about all workouts together. If one plan has it twice, only the heavier place changes. The page lists every plan with its new and old numbers, so the button is the yes to exactly that. If a plan was changed meanwhile, nothing happens and the page says so.
 - **In no plan:** the test starts, too, but the user has to think of the change. The page says that.
 - **"Undo"** right after it puts the plans back and removes the test.
-- **Going back,** at the end or earlier, changes only places that still have what the test put there. Who changed a plan since, or deleted it, keeps that.
+- **Going back,** at the end or earlier, gives a plan its own numbers from before the test, not what was done then. The next workout starts from them. It changes only places that still have what the test put there. If the user changed one since, it stays, and the page names the plan.
+- **A plan in the archive or the bin** goes back, too, so that it is right if it comes back. The page says which plan that is and where it lies.
 - **The user can stop a test at any time.** Then there is no result.
 - **Two exercises can be tested at once.** The page says that it is then harder to tell what helped. One exercise has one test at a time.
 - **Paused for weeks:** the test runs on by the calendar. After a break of 21 days the result is "can't tell yet", with this reason.
 - **If the workouts don't show the change** (as many sets as before, or no more weight), the result says so and does not say that the change may have helped.
 - The result waits until the user decides. "You got stronger" stands there instead of "it worked", because the app can't know the reason.
-- The kilos of a result are whole ones, or tenths below 50 kg and where two different results would look the same.
+- The numbers of a result are whole ones, kilos below 50 in tenths. **"Stronger" and "weaker" always show two different numbers:** where they would look the same, as many decimals are shown as it takes, such as "11.5 reps" and "12 reps".
 
 ## How often this is wrong
 

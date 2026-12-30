@@ -142,11 +142,10 @@ class _NoChangePageState extends State<NoChangePage> {
   /// What the yes is for: the numbers in every plan that has the exercise.
   List<Widget> _changes(BuildContext context, SuggestedChange shown) {
     final texts = AppLocalizations.of(context);
-    final PlaceChange(:place, :before, :after) = shown.places.first;
-    if (place == null) {
+    if (shown.places.first.place == null) {
       return [
         Text(
-          texts.tryNoPlan(texts.instead(after, before)),
+          texts.tryNoPlan(texts.changeAt(shown.places.first)),
           style: context.text.label,
         ),
       ];
@@ -155,10 +154,7 @@ class _NoChangePageState extends State<NoChangePage> {
       Text(texts.tryPlans(shown.places.length), style: context.text.label),
       for (final it in shown.places)
         FitText(
-          texts.tryInPlan(
-            it.place!.planName,
-            texts.instead(it.after, it.before),
-          ),
+          texts.tryInPlan(it.place!.planName, texts.changeAt(it)),
           style: context.text.body,
         ),
     ];

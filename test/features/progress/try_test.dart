@@ -6,6 +6,8 @@ import 'package:jolokilo/app/routes.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/database.dart';
 import 'package:jolokilo/data/tables.dart';
+import 'package:jolokilo/domain/model/choices.dart';
+import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/features/progress/exercise_progress_page.dart';
 import 'package:jolokilo/features/progress/no_change_page.dart';
 import 'package:jolokilo/features/progress/test_result_page.dart';
@@ -159,6 +161,97 @@ void main() {
     await lookAt(tester);
     expect(await _setsOf(services, 'Push $_bench'), 5);
     expect(find.text('See the result'), findsOneWidget);
+  });
+
+  testWidgets('what the user does is not what the plan says', (tester) async {
+    setPhone(tester);
+    final services = await openProgress(
+      tester,
+      fill: (writer) async {
+        await addPlan(
+          writer,
+          'Push',
+          sets: 3,
+          target: const Effort(weightGrams: 60000, reps: 10),
+        );
+        await train(writer, _bench, flat, plan: 'Push');
+      },
+    );
+    await startApp(tester, services: services);
+    await openPage(tester, const NoChangePage(), argument: _bench);
+    expect(
+      find.text(
+        'Push: 5 sets instead of 3 '
+        '(your last 3 workouts had at least 4 sets)',
+      ),
+      findsOneWidget,
+    );
+    await _tap(tester, 'Suggest something else');
+    expect(
+      find.text(
+        'Push: 82.5\u00a0kg\u00a0×\u00a08 instead of 60\u00a0kg\u00a0×\u00a010 '
+        '(you last did 80\u00a0kg\u00a0×\u00a08)',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('going back says what it leaves alone, and what is put away', (
+    tester,
+  ) async {
+    setPhone(tester);
+    final services = await openProgress(
+      tester,
+      fill: (writer) async {
+        await _fillOver(writer);
+        await addPlan(writer, 'Chest', sets: 2);
+        await addTest(writer, daysAgo: 56, place: 'Chest $_bench');
+        await writer.change(Plans.table, 'Push', [Plans.archived(today.utc)]);
+      },
+    );
+    await startApp(tester, services: services);
+    await openPage(tester, const TestResultPage(), argument: _bench);
+    expect(
+      find.text(
+        'Going back changes your plan: '
+        'Push (in the archive): 4 sets instead of 5.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('began, in: Chest.'), findsOneWidget);
+    await _tap(tester, 'Go back to 4 sets');
+    expect(
+      find.text('Done. What you changed yourself stays as it is.'),
+      findsOneWidget,
+    );
+    expect(await _setsOf(services, 'Push $_bench'), 4);
+    expect(await _setsOf(services, 'Chest $_bench'), 2);
+  });
+
+  testWidgets('stronger never shows the same number twice', (tester) async {
+    setPhone(tester);
+    final services = await openProgress(
+      tester,
+      fill: (writer) async {
+        await train(writer, 'dips', [
+          for (var i = 0; i < 16; i++) (112 - i * 7 ~/ 2, 0, 11 + i % 2),
+        ], kind: ExerciseKind.reps);
+        await train(
+          writer,
+          'dips',
+          [for (var i = 1; i <= 16; i++) (56 - i * 7 ~/ 2, 0, 12)],
+          kind: ExerciseKind.reps,
+          prefix: 'test ',
+          sets: 5,
+        );
+        await addTest(writer, daysAgo: 56, exercise: 'dips', place: null);
+      },
+    );
+    await startApp(tester, services: services);
+    await openPage(tester, const TestResultPage(), argument: 'dips');
+    expect(find.text('You got stronger'), findsOneWidget);
+    expect(find.text('11.5 reps'), findsOneWidget);
+    expect(find.text('12 reps'), findsOneWidget);
   });
 
   testWidgets('honest if the change was never made', (tester) async {

@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'dart:math';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
@@ -11,13 +9,11 @@ import '../../app/stored.dart';
 import '../../app/theme.dart';
 import '../../data/progress/test_store.dart';
 import '../../domain/model/day.dart';
-import '../../domain/progress/comparable.dart';
 import '../../domain/progress/direction_known.dart';
 import '../../domain/progress/judging.dart';
 import '../../domain/progress/open_test.dart';
 import '../../domain/progress/questions.dart';
 import '../../domain/progress/test_result.dart';
-import '../../l10n/formats.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_box.dart';
 import '../../widgets/app_button.dart';
@@ -87,7 +83,6 @@ class _TestResultPageState extends State<TestResultPage> {
     );
     final TestReview(:result) = review;
     final measure = result.measure;
-    final inPlans = texts.backInPlans(it.back);
     return AppPage(
       title: exercise.nameIn(texts.localeName),
       sub: texts.tryTest,
@@ -113,10 +108,8 @@ class _TestResultPageState extends State<TestResultPage> {
             ),
             style: context.text.bodyMuted,
           ),
-        if (it.back.isEmpty)
-          Text(texts.tryNoWayBack, style: context.text.bodyMuted)
-        else if (inPlans != null)
-          FitText(inPlans, style: context.text.bodyMuted),
+        for (final about in texts.aboutBack(it.back))
+          FitText(about, style: context.text.bodyMuted),
       ],
     );
   }
@@ -129,19 +122,19 @@ class _TestResultPageState extends State<TestResultPage> {
     OpenTest test,
     TestOutcome outcome,
   ) {
-    if (it.back.isEmpty) {
+    if (it.back.changes.isEmpty) {
       return [
         AppButton.primary(
           texts.commonDone,
-          onPressed: () => _end(test, outcome, goBack: false),
+          onPressed: () => _end(test, outcome),
         ),
       ];
     }
     final isMore = test.change != ProgressChange.fewerSets;
     final leansToKeep = outcome == TestOutcome.better && !(it.hurts && isMore);
     final leansToBack = outcome == TestOutcome.worse && !(it.hurts && !isMore);
-    void keep() => _end(test, outcome, goBack: false);
-    void back() => _end(test, outcome, goBack: true);
+    void keep() => _end(test, outcome);
+    void back() => _end(test, outcome, back: it.back);
     final keepText = texts.keep(test), backText = texts.goBack(it.back);
     return [
       if (leansToBack) ...[
@@ -202,13 +195,13 @@ class _TestResultPageState extends State<TestResultPage> {
   Future<void> _end(
     OpenTest test,
     TestOutcome outcome, {
-    required bool goBack,
+    WaysBack? back,
   }) async {
     if (_leaving) return;
     _leaving = true;
     var isDone = false;
     try {
-      isDone = await endTest(context, test, goBack: goBack, outcome: outcome);
+      isDone = await endTest(context, test, back: back, outcome: outcome);
       if (isDone && mounted && isStillOpen(context)) Navigator.pop(context);
     } finally {
       if (!isDone) _leaving = false;
@@ -216,11 +209,12 @@ class _TestResultPageState extends State<TestResultPage> {
   }
 }
 
-/// Stores what the user decided, says so and offers to take it back.
+/// Stores what the user decided, says so and offers to take it back. With
+/// [back], what the user saw of it, the plans go back.
 Future<bool> endTest(
   BuildContext context,
   OpenTest test, {
-  required bool goBack,
+  WaysBack? back,
   TestOutcome? outcome,
 }) {
   final texts = AppLocalizations.of(context);
@@ -228,8 +222,12 @@ Future<bool> endTest(
   return changePlansWithUndo(
     context,
     (_) async => (
-      goBack ? texts.tryWentBack : texts.tryKept,
-      await tests.end(test, goBack: goBack, outcome: outcome),
+      back == null
+          ? texts.tryKept
+          : back.isExact
+          ? texts.tryWentBack(back.changes.length)
+          : texts.tryWentBackPartly,
+      await tests.end(test, goBack: back != null, outcome: outcome),
     ),
   );
 }
@@ -238,20 +236,17 @@ Future<bool> endTest(
 Future<void> stopTest(
   BuildContext context,
   OpenTest test,
-  List<WayBack> back,
+  WaysBack back,
 ) async {
   final texts = AppLocalizations.of(context);
-  final inPlans = texts.backInPlans(back);
   final goBack = await showAppSheet<bool>(
     context,
     title: texts.tryStopTitle,
     children: (context) => [
       Text(texts.tryStopText, style: context.text.lead),
-      if (back.isEmpty)
-        Text(texts.tryNoWayBack, style: context.text.bodyMuted)
-      else if (inPlans != null)
-        FitText(inPlans, style: context.text.bodyMuted),
-      if (back.isEmpty)
+      for (final about in texts.aboutBack(back))
+        FitText(about, style: context.text.bodyMuted),
+      if (back.changes.isEmpty)
         AppButton.secondary(
           texts.tryStop,
           onPressed: () => Navigator.pop(context, false),
@@ -270,7 +265,7 @@ Future<void> stopTest(
     ],
   );
   if (goBack == null || !context.mounted) return;
-  await endTest(context, test, goBack: goBack);
+  await endTest(context, test, back: goBack ? back : null);
 }
 
 /// Before and now, with the sets that were really done.
@@ -283,27 +278,15 @@ class _Numbers extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final TestReview(:result, :setsBefore, :setsNow) = review;
-    final before = result.before!, now = result.now!;
-    // An average is not exact to the gram. For light weights a kilo is a lot,
-    // and two different results must not look the same.
-    int kilos(double average) => (average / 1000).round();
-    final isFine =
-        min(before, now) < 50000 ||
-        result.outcome != TestOutcome.cannotTell && kilos(before) == kilos(now);
-    final step = isFine ? 100 : 1000;
-    String written(double average) => switch (result.measure!) {
-      final measure && (Measure.reps || Measure.seconds) => texts.measured(
-        measure,
-        average,
-      ),
-      _ => texts.bodyKilos(
-        Formats.of(context)
-            .decimal((average / step).round() * step, decimals: 3),
-      ),
-    };
+    final (was, became) = texts.beforeAndNow(
+      result.measure!,
+      result.before!,
+      result.now!,
+      mustDiffer: result.outcome != TestOutcome.cannotTell,
+    );
     Widget box(
       String title,
-      double average,
+      String average,
       int? sets, {
       bool strong = false,
     }) => MergeSemantics(
@@ -312,7 +295,7 @@ class _Numbers extends StatelessWidget {
         children: [
           Text(title, style: context.text.value),
           Text(
-            written(average),
+            average,
             style: context.text.result.copyWith(
               color: strong ? context.colors.accent : null,
             ),
@@ -323,10 +306,10 @@ class _Numbers extends StatelessWidget {
       ),
     );
     final boxes = [
-      box(texts.tryBefore, before, setsBefore),
+      box(texts.tryBefore, was, setsBefore),
       box(
         texts.tryNow,
-        now,
+        became,
         setsNow,
         strong: result.outcome == TestOutcome.better,
       ),

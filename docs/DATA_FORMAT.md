@@ -194,7 +194,7 @@ One change tried for some weeks, at one place in a plan. A test that changes sev
 | `exercise_id` | |
 | `plan_exercise_id` | the place in a plan that was changed; may become empty. Empty from the start if no plan had the exercise |
 | `change` | what was tried: `more_sets`, `more_weight`, `fewer_sets` or `longer_sets` |
-| `sets_before`, `weight_before_g`, `reps_before`, `duration_before_s` | what was in use before. That can be more than the plan said, because the app goes on from the last workout |
+| `sets_before`, `weight_before_g`, `reps_before`, `duration_before_s` | the plan before, to go back to. Without a plan what was last done |
 | `sets_after`, `weight_after_g`, `reps_after`, `duration_after_s` | the plan during the test |
 | `started_*` | moment |
 | `ends_day` | planned last day |

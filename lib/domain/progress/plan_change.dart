@@ -26,12 +26,23 @@ final class PlaceInPlan {
   final List<WorkoutValue> done;
 }
 
-/// What changes at one place.
+/// What changes at one place: exactly what is different in [before] and [after].
 final class PlaceChange {
-  const PlaceChange(this.place, {required this.before, required this.after});
+  const PlaceChange(
+    this.place, {
+    required this.base,
+    required this.before,
+    required this.after,
+  });
 
   /// Null if no plan has the exercise: then the user has to think of it.
   final PlaceInPlan? place;
+
+  /// What the user really does, where the change is counted from. A plan can
+  /// say something else.
+  final Numbers base;
+
+  /// The plan's own numbers, to go back to. Without a plan those of [base].
   final Numbers before;
   final Numbers after;
 }
@@ -64,24 +75,29 @@ List<SuggestedChange> suggestedChanges(
   required List<PlaceInPlan> places,
   required List<WorkoutValue> values,
 }) {
-  final now = <(PlaceInPlan?, Numbers)>[
+  final now = <PlaceChange>[
     for (final (place, isOnly) in _onePerPlan(places))
-      (place, _inUse(place, isOnly: isOnly)),
-    if (places.isEmpty && values.isNotEmpty)
-      (
-        null,
-        (
-          sets: values.last.done.length,
-          effort: _usual(values.last, const Effort(), isOnly: true),
+      if ((sets: place.row.sets, effort: place.row.target) case final plan)
+        PlaceChange(
+          place,
+          base: _inUse(place, isOnly: isOnly),
+          before: plan,
+          after: plan,
         ),
-      ),
+    if (places.isEmpty && values.isNotEmpty)
+      if ((
+            sets: values.last.done.length,
+            effort: _usual(values.last, const Effort(), isOnly: true),
+          )
+          case final done)
+        PlaceChange(null, base: done, before: done, after: done),
   ];
   return [
     for (final change in changes)
       if ([
-            for (final (place, before) in now)
-              if (_changed(change, before) case final after?)
-                PlaceChange(place, before: before, after: after),
+            for (final PlaceChange(:place, :base, :before) in now)
+              if (_changed(change, base, before) case final after?)
+                PlaceChange(place, base: base, before: before, after: after),
           ]
           case final its when its.isNotEmpty)
         SuggestedChange(change, its),
@@ -151,38 +167,49 @@ Effort _usual(WorkoutValue last, Effort planned, {required bool isOnly}) {
   );
 }
 
-Numbers? _changed(ProgressChange change, Numbers now) {
-  final (:sets, :effort) = now;
-  final Effort(weightGrams: weight, :reps, :seconds) = effort;
-  return switch (change) {
-    ProgressChange.moreSets =>
-      sets < _mostSets ? (sets: sets + 1, effort: effort) : null,
-    ProgressChange.fewerSets =>
-      sets > 1 ? (sets: sets - 1, effort: effort) : null,
-    ProgressChange.moreWeight =>
-      weight == null || weight == 0
-          ? null
-          : (
-              sets: sets,
-              effort: Effort(
-                weightGrams:
-                    weight + (weight >= _heavyGrams ? _step : _smallStep),
-                reps: reps,
+/// The numbers of the [plan] after [change], counted from what is really done,
+/// the [base]. Only what the change is about becomes different, unless the user
+/// does another weight than the plan says: then both numbers come from there.
+///
+/// Null if it is not possible, or if the plan already asks for as much: then
+/// there would be nothing to change in it.
+Numbers? _changed(ProgressChange change, Numbers base, Numbers plan) {
+  final Effort(weightGrams: weight, :reps, :seconds) = base.effort;
+  final planned = plan.effort;
+  final isSameWeight = weight == planned.weightGrams;
+  final isHeavier = (weight ?? -1) > (planned.weightGrams ?? -1);
+  Numbers sets(int count) => (sets: count, effort: plan.effort);
+  Numbers effort(Effort effort) => (sets: plan.sets, effort: effort);
+  switch (change) {
+    case ProgressChange.moreSets:
+      return base.sets < _mostSets ? sets(base.sets + 1) : null;
+    case ProgressChange.fewerSets:
+      return base.sets == plan.sets && plan.sets > 1
+          ? sets(plan.sets - 1)
+          : null;
+    case ProgressChange.moreWeight:
+      if (weight == null || weight == 0) return null;
+      final more = weight + (weight >= _heavyGrams ? _step : _smallStep);
+      return more > (planned.weightGrams ?? -1)
+          ? effort(
+              Effort(
+                weightGrams: more,
+                reps: isSameWeight ? planned.reps : reps,
               ),
-            ),
-    ProgressChange.longerSets when seconds != null => (
-      sets: sets,
+            )
+          : null;
+    case ProgressChange.longerSets when seconds != null:
       // A tenth, in steps of 5.
-      effort: Effort(seconds: seconds + max(1, (seconds / 50).round()) * 5),
-    ),
-    ProgressChange.longerSets => switch (_moreReps(reps)) {
-      null => null,
-      final more => (
-        sets: sets,
-        effort: Effort(weightGrams: weight, reps: more),
-      ),
-    },
-  };
+      final more = seconds + max(1, (seconds / 50).round()) * 5;
+      return more > (planned.seconds ?? -1)
+          ? effort(Effort(seconds: more))
+          : null;
+    case ProgressChange.longerSets:
+      final more = _moreReps(reps);
+      return more != null && (isHeavier || more > (planned.reps ?? -1))
+          ? effort(Effort(weightGrams: weight, reps: more))
+          : null;
+  }
 }
 
 /// One or two more, but only within what the sets are now (D-010): from 7 or

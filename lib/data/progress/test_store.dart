@@ -31,7 +31,7 @@ final class ExerciseToTry {
   const ExerciseToTry(
     this.progress, {
     this.test,
-    this.back = const [],
+    this.back = const WaysBack(),
     this.hurts = false,
     this.suggestions = const [],
     this.isTooMuch = false,
@@ -44,7 +44,7 @@ final class ExerciseToTry {
   final OpenTest? test;
 
   /// What going back from the [test] would change.
-  final List<WayBack> back;
+  final WaysBack back;
 
   /// Whether something hurts, so that nothing more is suggested.
   final bool hurts;
@@ -60,9 +60,32 @@ final class ExerciseToTry {
   final List<KnownExercise> alsoTested;
 }
 
-/// A place in a plan that still has what a test put there. Places that are
-/// gone, or that the user changed since, are left alone.
-typedef WayBack = ({ProgressTest record, String planName});
+/// A place in a plan that still has what a test put there. The plan may be in
+/// the archive or the bin by now; that changes nothing, but has to be said.
+typedef WayBack = ({
+  ProgressTest record,
+  String planName,
+  bool isArchived,
+  bool isInBin,
+});
+
+/// What going back from a test does.
+final class WaysBack {
+  const WaysBack({
+    this.changes = const [],
+    this.changedByUser = const [],
+    this.isExact = true,
+  });
+
+  final List<WayBack> changes;
+
+  /// The plans where the user changed these numbers since. They are left alone.
+  final List<String> changedByUser;
+
+  /// Whether every plan is then as it was before the test. Not if the user
+  /// changed anything since at one of the places, or took one out of its plan.
+  final bool isExact;
+}
 
 /// The question after a workout.
 typedef WorkoutQuestion = ({QuestionKind kind, ExerciseGlance exercise});
@@ -97,7 +120,7 @@ final class TestStore {
       return ExerciseToTry(
         progress,
         test: test,
-        back: test == null ? const [] : await _back(test),
+        back: test == null ? const WaysBack() : await _back(test),
         hurts: hurts,
       );
     }
@@ -202,6 +225,8 @@ final class TestStore {
             !row.target.isSameAs(place.row.target)) {
           return null;
         }
+        final plan = (await writer.one(Plans.table, row.planId))!;
+        if (plan.archived != null || plan.deletion != null) return null;
         rows.add(row);
       }
       for (final it in tests) {
@@ -223,6 +248,7 @@ final class TestStore {
             exerciseId: exerciseId,
             planExerciseId: place?.row.id,
             change: wanted.change.stored,
+            // The plan's own numbers, so that going back is really back.
             setsBefore: before.sets,
             before: before.effort,
             setsAfter: after.sets,
@@ -254,18 +280,35 @@ final class TestStore {
     });
   }
 
-  Future<List<WayBack>> _back(OpenTest test) => _database.readTogether(
-    (reader) async => [
-      for (final record in test.records)
-        if (record.planExerciseId case final id?)
-          if (await reader.one(PlanExercises.table, id) case final row?
-              when record.isStillIn(row))
-            (
-              record: record,
-              planName: (await reader.one(Plans.table, row.planId))!.name,
-            ),
-    ],
-  );
+  Future<WaysBack> _back(OpenTest test) => _database.readTogether((
+    reader,
+  ) async {
+    final changes = <WayBack>[];
+    final changedByUser = <String>[];
+    var isExact = true;
+    for (final record in test.records) {
+      final id = record.planExerciseId;
+      final row = id == null ? null : await reader.one(PlanExercises.table, id);
+      isExact = isExact && row != null && record.isAllOf(row);
+      if (row == null) continue;
+      final plan = (await reader.one(Plans.table, row.planId))!;
+      if (record.isStillIn(row)) {
+        changes.add((
+          record: record,
+          planName: plan.name,
+          isArchived: plan.archived != null,
+          isInBin: plan.deletion != null,
+        ));
+      } else {
+        changedByUser.add(plan.name);
+      }
+    }
+    return WaysBack(
+      changes: changes,
+      changedByUser: changedByUser,
+      isExact: isExact,
+    );
+  });
 
   /// Ends [test] with what the user decided. [outcome] is what was shown, or
   /// null if it was stopped before its end.

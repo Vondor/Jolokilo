@@ -23,6 +23,22 @@ Future<AppServices> Function(WidgetTester tester) _with(
 ) =>
     (tester) => openProgress(tester, fill: fill);
 
+/// Scrolls to the button and taps it.
+Future<void> _somethingElse(WidgetTester tester) async {
+  final other = find.textContaining(
+    RegExp('something else|anderes|coś innego'),
+  );
+  await tester.scrollUntilVisible(
+    other,
+    200,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await tester.ensureVisible(other);
+  await tester.pumpAndSettle();
+  await tester.tap(other);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testLooks(
     'try_no_change',
@@ -32,6 +48,20 @@ void main() {
       await train(writer, _bench, flat);
       await addPlan(writer, 'Push');
     }),
+  );
+  testLooks(
+    'try_plan_says_less',
+    page: NoChangePage.new,
+    argument: _bench,
+    services: _with((writer) async {
+      await addPlan(
+        writer,
+        'Push',
+        target: const Effort(weightGrams: 60000, reps: 10),
+      );
+      await train(writer, _bench, flat, plan: 'Push');
+    }),
+    prepare: _somethingElse,
   );
   testLooks(
     'try_other_plans',
@@ -44,20 +74,7 @@ void main() {
       await addPlan(writer, 'Upper body on Thursday', sets: 3);
       await addTest(writer, daysAgo: 9, exercise: 'squat', place: null);
     }),
-    prepare: (tester) async {
-      final other = find.textContaining(
-        RegExp('something else|anderes|coś innego'),
-      );
-      await tester.scrollUntilVisible(
-        other,
-        200,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await tester.ensureVisible(other);
-      await tester.pumpAndSettle();
-      await tester.tap(other);
-      await tester.pumpAndSettle();
-    },
+    prepare: _somethingElse,
   );
   testLooks(
     'try_running',
@@ -102,7 +119,7 @@ void main() {
           place: '$plan $_bench',
           change: ProgressChange.moreWeight,
           setsAfter: 4,
-          before: Effort(weightGrams: 80000, reps: plan == 'Push' ? 8 : 10),
+          before: Effort(weightGrams: plan == 'Push' ? 80000 : 60000, reps: 8),
           after: more,
         );
       }

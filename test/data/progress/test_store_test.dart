@@ -100,7 +100,7 @@ void main() {
       expect(push.numbersChanged, now.utc);
       goTo(56);
       final it = await read();
-      expect(it.back, hasLength(2));
+      expect(it.back.changes, hasLength(2));
       final undo = await store.end(
         it.test!,
         goBack: true,
@@ -118,6 +118,78 @@ void main() {
     },
   );
 
+  test('going back gives the numbers of the plan, not what was done', () async {
+    // The plan says 80 kg × 8, the last workout with it had 80 kg × 7.
+    final sevenLast = [...flat.take(flat.length - 1), (1, 80.0, 7)];
+    await database.write((it) async {
+      await addPlan(it, 'Push');
+      await train(it, _bench, sevenLast, plan: 'Push');
+    });
+    await start(1);
+    var push = await row('Push $_bench');
+    expect((push.target.weightGrams, push.target.reps), (82500, 8));
+    final it = await read();
+    expect(it.back.isExact, isTrue);
+    await store.end(it.test!, goBack: true);
+    push = await row('Push $_bench');
+    expect((push.target.weightGrams, push.target.reps), (80000, 8));
+  });
+
+  test('more sets than planned: 3 in the plan, 4 done, 5, back to 3', () async {
+    await database.write((it) async {
+      await addPlan(it, 'Push', sets: 3);
+      await train(it, _bench, flat, plan: 'Push');
+    });
+    await start();
+    expect((await row('Push $_bench')).sets, 5);
+    await store.end((await read()).test!, goBack: true);
+    expect((await row('Push $_bench')).sets, 3);
+  });
+
+  test('another number changed by the user stays, and is not hidden', () async {
+    await fillFlat();
+    await start();
+    await database.write(
+      (it) => it.change(PlanExercises.table, 'Push $_bench', [
+        PlanExercises.target(const Effort(weightGrams: 85000, reps: 8)),
+      ]),
+    );
+    final it = await read();
+    expect(it.back.changes, hasLength(2));
+    expect(it.back.isExact, isFalse);
+    await store.end(it.test!, goBack: true);
+    final push = await row('Push $_bench');
+    expect((push.sets, push.target.weightGrams), (4, 85000));
+  });
+
+  test('plans that went out of sight go back, too, and it is said', () async {
+    await fillFlat();
+    await start();
+    final plans = PlanStore(database, now: () => now);
+    await plans.archivePlan('Push');
+    await plans.binPlan('Chest');
+    final it = await read();
+    expect(
+      {
+        for (final it in it.back.changes)
+          it.planName: (it.isArchived, it.isInBin),
+      },
+      {'Push': (true, false), 'Chest': (false, true)},
+    );
+    expect(it.back.isExact, isTrue);
+    await store.end(it.test!, goBack: true);
+    expect((await row('Push $_bench')).sets, 4);
+    expect((await row('Chest $_bench')).sets, 3);
+  });
+
+  test('a plan put away while the page was open is not changed', () async {
+    await fillFlat();
+    final seen = (await read()).suggestions.first;
+    await PlanStore(database, now: () => now).archivePlan('Chest');
+    expect(await store.start(_bench, seen), isNull);
+    expect((await row('Push $_bench')).sets, 4);
+  });
+
   test('keeping changes no plan', () async {
     await fillFlat();
     await start();
@@ -134,7 +206,7 @@ void main() {
     expect(places.single.place, isNull);
     final undo = await start();
     expect((await read()).test!.records.single.planExerciseId, isNull);
-    expect((await read()).back, isEmpty);
+    expect((await read()).back.changes, isEmpty);
     await undo();
     expect(await tests(), isEmpty);
   });
@@ -166,11 +238,15 @@ void main() {
     );
     final undo = await editor.removeExercise('Chest $_bench');
     goTo(56);
-    expect((await read()).back, isEmpty);
+    var back = (await read()).back;
+    expect(back.changes, isEmpty);
+    expect(back.changedByUser, ['Push']);
     // Back in the plan, it can be put back again.
     await undo();
     var it = await read();
-    expect(it.back.map((it) => it.planName), ['Chest']);
+    back = it.back;
+    expect(back.changes.map((it) => it.planName), ['Chest']);
+    expect(back.isExact, isFalse);
     await store.end(it.test!, goBack: true);
     expect((await row('Push $_bench')).sets, 2);
     expect((await row('Chest $_bench')).sets, 3);
