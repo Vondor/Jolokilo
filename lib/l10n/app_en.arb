@@ -761,6 +761,7 @@
   "backupPick": "Pick the folder",
   "backupPickAgain": "Pick the folder again",
   "backupPickOther": "Pick another folder",
+  "backupRemindLater": "Remind me in a week",
   "backupDaysWithout": "{days, plural, =1{No backup for 1 day} other{No backup for {days} days}}",
   "@backupDaysWithout": {"placeholders": {"days": {"type": "int"}}},
   "backupCutOff": "It never got to its end. Try again and leave the app open until it says “Backed up”.",
