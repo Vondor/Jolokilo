@@ -17,9 +17,14 @@ final class DatabaseFiles {
     String folder, {
     String copies = 'copies-before-update',
     this.kept = 3,
+    this._beforeExchange,
   }) : database = File('$folder/jolokilo.db'),
        copies = Directory('$folder/$copies'),
        damaged = Directory('$folder/damaged');
+
+  /// Changes whatever [putBack] puts in the place of the database, before the
+  /// exchange. Without it nothing can be put back.
+  final Future<void> Function(File file)? _beforeExchange;
 
   /// How many copies stay.
   final int kept;
@@ -109,9 +114,24 @@ final class DatabaseFiles {
     }
   }
 
-  /// Puts [copy] in the place of the database. Needs no room on the phone.
-  /// With [keepOld] the file that was there goes to [damaged].
+  /// Puts [copy] in the place of the database, after what every state that
+  /// comes back has to be told ([_beforeExchange]). This is the only way for a
+  /// stored state to come back. With [keepOld] the file that was there goes to
+  /// [damaged].
   Future<void> putBack(File copy, {bool keepOld = false}) async {
+    final tell =
+        _beforeExchange ?? (throw StateError('Only for looking at copies'));
+    await tell(copy);
+    await deleteNotes(copy);
+    await _exchange(copy, keepOld: keepOld);
+  }
+
+  /// Takes back an update that failed: [copy] was made for it a moment ago and
+  /// is still what the user has, byte for byte. So it is not told anything, and
+  /// this needs no room on the phone. For nothing else.
+  Future<void> undoUpdate(File copy) => _exchange(copy);
+
+  Future<void> _exchange(File copy, {bool keepOld = false}) async {
     if (keepOld) {
       await _keepsOld.writeAsBytes(const [], flush: true);
     } else {
