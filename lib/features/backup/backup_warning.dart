@@ -5,13 +5,19 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/backup_job.dart';
+import '../../app/routes.dart';
 import '../../app/services.dart';
+import '../../app/stored.dart';
 import '../../app/theme.dart';
 import '../../data/backup/backups.dart';
+import '../../data/home/home_queries.dart';
+import '../../domain/backup/reminder.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_box.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_icon.dart';
+import '../../widgets/app_messages.dart';
 import '../../widgets/fit_text.dart';
 import '../../widgets/tap_guard.dart';
 import 'backup_texts.dart';
@@ -20,11 +26,25 @@ import 'pick_folder.dart';
 /// The box on the first page after a week without a backup (6.5), and at once
 /// if the database turned out to be damaged.
 class BackupWarning extends StatefulWidget {
-  const BackupWarning({super.key});
+  /// [days] without a backup. Null if the database is damaged.
+  const BackupWarning({required this.days, super.key});
 
-  static bool isNeeded(BuildContext context) {
-    final backup = context.services.backup;
-    return backup.isDatabaseDamaged || backup.daysWithout != null;
+  final int? days;
+
+  /// The box, if there is something to say today and the user has not put it
+  /// off on the day [putOffOn].
+  static BackupWarning? ifNeeded(
+    BuildContext context, {
+    required Object? putOffOn,
+  }) {
+    final services = context.services;
+    final backup = services.backup;
+    // Nothing is stored any more: this can't wait.
+    if (backup.isDatabaseDamaged) return const BackupWarning(days: null);
+    final days = backup.daysWithout;
+    return days == null || isReminderPutOff(putOffOn, today: services.now().day)
+        ? null
+        : BackupWarning(days: days);
   }
 
   @override
@@ -32,49 +52,109 @@ class BackupWarning extends StatefulWidget {
 }
 
 class _BackupWarningState extends State<BackupWarning> {
+  late final BackupJob _backup = context.services.backup;
+  TapGuard? _guard;
+
+  /// Not below another page or tab: a tap there is no second tap here.
+  var _isSeen = false;
+
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isNew = _guard == null;
+    _guard = TapGuard.of(context);
+    _isSeen =
+        Visibility.of(context) && (ModalRoute.isCurrentOf(context) ?? true);
     // It comes by itself, and its buttons stand where others just were.
-    TapGuard.of(context)?.changed(alsoLater: false);
+    if (isNew && _isSeen) _guard?.changed(alsoLater: false);
+  }
+
+  @override
+  void dispose() {
+    // "Start workout" moves to where its buttons just were.
+    if (_isSeen) _guard?.changed();
+    super.dispose();
+  }
+
+  void _tryAgain() {
+    unawaited(_backup.backUp());
+    _tellHowItGoes();
+  }
+
+  Future<void> _pick() async {
+    if (await pickBackupFolder(context) && mounted) _tellHowItGoes();
+  }
+
+  /// Says how the backup that runs has ended. The box can't: it goes as soon as
+  /// one has worked, perhaps before the app is done with it.
+  void _tellHowItGoes() {
+    final backup = _backup;
+    final navigator = Navigator.of(context);
+    void look() {
+      if (backup.isRunning) return;
+      backup.removeListener(look);
+      if (!navigator.mounted || !backup.isOn || backup.isDatabaseDamaged) {
+        return;
+      }
+      final texts = AppLocalizations.of(navigator.context);
+      showNotice(
+        navigator.context,
+        backup.hasFailed ? texts.backupNotDone : texts.backupDone,
+      );
+    }
+
+    backup.addListener(look);
+    look();
+  }
+
+  Future<void> _putOff() async {
+    final services = context.services;
+    try {
+      await putOffBackupReminder(services.database, on: services.now().day);
+    } catch (error, trace) {
+      reportToConsole(error, trace);
+      if (mounted) {
+        showNotice(context, AppLocalizations.of(context).workoutNotSaved);
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final backup = context.services.backup;
-    final isDamaged = backup.isDatabaseDamaged;
-    final isRunning = backup.isRunning;
+    final days = widget.days;
+    final isRunning = _backup.isRunning;
     // What does not help comes second, or not at all.
-    final isGone = backup.failure == BackupFailure.placeGone;
+    final isGone = _backup.failure == BackupFailure.placeGone;
     final again = isRunning ? texts.backupRunning : texts.backupTryAgain;
-    void tryAgain() => unawaited(backup.backUp());
-    void pick() => unawaited(pickBackupFolder(context));
     return Semantics(
       container: true,
       child: AppBox(
         gap: 10,
         children: [
-          WarningTitle(
-            isDamaged
-                ? texts.backupDamagedHereTitle
-                : texts.backupDaysWithout(backup.daysWithout ?? 7),
-          ),
+          if (days == null)
+            WarningTitle(texts.backupDamagedHereTitle)
+          else
+            WarningTitle(
+              texts.backupDaysWithout(days),
+              onTap: () => AppRoute.backup.open<void>(context),
+            ),
           Text(
-            texts.whyNotBackedUp(backup.failure, backup.folderName),
+            texts.whyNotBackedUp(_backup.failure, _backup.folderName),
             style: context.text.body.copyWith(fontSize: 17),
           ),
-          if (!isDamaged) ...[
+          if (days != null) ...[
             if (isGone) ...[
-              AppButton.primary(texts.backupPickAgain, onPressed: pick),
+              AppButton.primary(texts.backupPickAgain, onPressed: _pick),
               AppButton.secondary(
                 again,
-                onPressed: isRunning ? null : tryAgain,
+                onPressed: isRunning ? null : _tryAgain,
               ),
             ] else ...[
-              AppButton.primary(again, onPressed: isRunning ? null : tryAgain),
-              AppButton.secondary(texts.backupPickOther, onPressed: pick),
+              AppButton.primary(again, onPressed: isRunning ? null : _tryAgain),
+              AppButton.secondary(texts.backupPickOther, onPressed: _pick),
             ],
+            AppButton.quiet(texts.backupRemindLater, onPressed: _putOff),
           ],
         ],
       ),
@@ -82,23 +162,40 @@ class _BackupWarningState extends State<BackupWarning> {
   }
 }
 
-/// A title beside the warning sign, inside a box.
+/// A title beside the warning sign, inside a box. With [onTap] it has an arrow
+/// and leads to a page.
 class WarningTitle extends StatelessWidget {
-  const WarningTitle(this.text, {super.key});
+  const WarningTitle(this.text, {this.onTap, super.key});
 
   final String text;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Row(
-    spacing: 10,
-    children: [
-      AppIcon(AppIcons.warning, size: 28, color: context.colors.warning),
-      Expanded(
-        child: Semantics(
-          header: true,
-          child: FitText(text, style: context.text.boxTitle),
+  Widget build(BuildContext context) {
+    final row = Row(
+      spacing: 10,
+      children: [
+        AppIcon(AppIcons.warning, size: 28, color: context.colors.warning),
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: FitText(text, style: context.text.boxTitle),
+          ),
+        ),
+        if (onTap != null)
+          AppIcon(AppIcons.next, size: 20, color: context.colors.muted),
+      ],
+    );
+    if (onTap == null) return row;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSizes.touch),
+          child: row,
         ),
       ),
-    ],
-  );
+    );
+  }
 }
