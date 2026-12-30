@@ -12,7 +12,7 @@ A published paper is not proof by itself, and a forum post is not wrong by itsel
 | **Likely** | One or a few small studies, or many experienced lifters agree and nothing speaks against it | May lead to a hint, worded carefully |
 | **Guess** | One opinion, one forum post, or our own choice | Only a setting the user can change |
 
-Forum posts are ideas to check: do they explain why, do other experienced people agree, does the author sell something? If a study and the maintainer's experience disagree, the label goes down and both are written here.
+Forum posts are ideas to check: do they explain why, do other experienced people agree, does the author sell something? If a study and the experience of people who train disagree, the label goes down and both are written here.
 
 | Claim | Label |
 |---|---|
@@ -23,7 +23,7 @@ Forum posts are ideas to check: do they explain why, do other experienced people
 | A lasting drop in performance is the sign of too much | Likely [5] |
 | Endurance sets need short breaks to train heart and lungs | Likely [11], [19] |
 | Squats train front thighs, inner thighs and glutes, hardly the hamstrings | Likely [20], [21] |
-| The lower back helps in the squat | Likely [22], [23], and the maintainer's experience |
+| The lower back helps in the squat | Likely [22], [23] |
 | The main muscles of the other basic movements | Likely, the leg raise a guess: see [the table](#which-muscles-an-exercise-trains) |
 | The edges at 6 and 20 repetitions, 8-week tests, about 3 months of waiting for experienced users | Guess |
 
@@ -140,7 +140,7 @@ The free list of exercises names muscles without a source, so the 30 basic movem
 | Leg raise | abs | - | - | Guess | Activity only: lowering the legs works the abs less than a curl-up [64] | How much less. The hip flexors, probably the main muscle, are not on the picture. The database's entry stays, "not checked yet" |
 | Plank | abs | side abs | front thighs | Likely | Activity only: abs 34 to 40 %, side abs 29 to 40 %, front thighs 20 % [63] | Any growth; what holding longer changes |
 
-**Lower back in the squat.** The first sample picture showed it as lightly used. The maintainer's training experience said more, and activity studies support him: at the same relative weight, the lowest part of the back extensors worked 34.5 % harder in the squat than in the deadlift, and the part above it 12.9 % harder in the deadlift [22]. Less experienced lifters used the lower back more than experienced ones [23].
+**Lower back in the squat.** The first sample picture showed it as lightly used. Experience from training suggested more, which alone would only be a guess. Two activity studies support it, so the label is "likely": at the same relative weight, the lowest part of the back extensors worked 34.5 % harder in the squat than in the deadlift, and the part above it 12.9 % harder in the deadlift [22]. Less experienced lifters used the lower back more than experienced ones [23].
 
 **Side shoulders in rows, reverse fly and overhead press.** The highest number of all in [54] is a row: 84 %, against 77 % in a side raise, a difference that was not significant. But there the upper arm stayed at a right angle to the body, with the chest on a bench at 45°. The rows in our list are done with the elbows close to the body. The seated row in [66] gave 40 % against 55 %, so about three quarters of a side raise: helping. The two are no contradiction; whoever rows with the elbows far out trains the side and rear shoulders more than the app counts. The reverse fly is main because it reached 83 % of the best exercise in [54] and 87 % in [66], and in [58] both it (on a machine) and the seated row worked the side shoulders more than an inclined lat pulldown; the summary names no difference between the two. The overhead press is the closest call: 92 % of a side raise in [41], 81 % in [54], but only 74 % of that wide row. We compare it with the side raise, which both studies measured, and leave it at main. None of this is growth: only for the side raise is that known [56].
 
@@ -160,7 +160,7 @@ Read on 2026-12-30 by Claude (claude-opus-5-6) for the pictures of the Romanian 
 | Does lifting with a round back harm it? | **Open and debated.** A review of 12 studies found no link between a rounder back while lifting and back pain. But the evidence was of low quality and the loads went only up to 12 kg, so it says little about heavy training. Experts who assess the squat do warn of a round back under heavy load. | Open | [72], [76] |
 | Does too much hollow harm? | Also debated. For the back extension, two pairs of authors disagree on whether bending far backwards must be avoided. | Open | [74] |
 
-What follows for the pictures, all **our own choice:** the figure keeps a visible natural hollow and never a round back, because that is what is taught and because the maintainer's training experience says the same. It shows how the lift is taught, not a measured spine, and the hollow is drawn a little stronger than in life so that it can be seen on a phone. In the back extension the figure turns at the hips [73]; the version that rounds the back over the pad on purpose [74] is not shown. The app does not say that a round back causes injury, nor that this position prevents it.
+What follows for the pictures, all **our own choice:** the figure keeps a visible natural hollow and never a round back, because that is what is taught and because it fits experience from training, which is no proof. It shows how the lift is taught, not a measured spine, and the hollow is drawn a little stronger than in life so that it can be seen on a phone. In the back extension the figure turns at the hips [73]; the version that rounds the back over the pad on purpose [74] is not shown. The app does not say that a round back causes injury, nor that this position prevents it.
 
 ## Starter plans
 

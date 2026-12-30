@@ -70,6 +70,8 @@ The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
 - M3.2c Pages for backup and restore. Status: done; most states have no approved picture and wait for the maintainer's judgement. PR: #76
 
+- M3.6 "No backup for a week" on the first page and under "More". Status: done. PR: #100
+
 ## M4: muscles
 
 - M4.1 Counting rules for muscles ([`MUSCLE_RULES.md`](MUSCLE_RULES.md)). Status: done. PR: #54
@@ -86,13 +88,15 @@ The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
 - M4.7 Movement pictures, third batch. Status: done. PR: #78
 
+- Movement pictures for variations of the basic movements (D-043), first batch: 80 more exercises. Status: done. PR: #95, #103
+
 ## M5: progress
 
 - M5.1 Trend rules and test result. Status: done. PR: #69
 
 - M5.2 True-timeline chart, exercise overview and detail. Status: done; some states have no approved picture and wait for the maintainer's judgement. PR: #82
 
-- M5.3 Body data. Status: entering the body weight is done, the rest is open. PR: #67
+- M5.3 Body data. Status: done. PR: #67, #101
 
 ## M6: any AI
 
