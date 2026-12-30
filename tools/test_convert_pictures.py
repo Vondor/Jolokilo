@@ -104,6 +104,12 @@ def edges(shape):
     return min(xs) - reach, min(ys) - reach, max(xs) + reach, max(ys) + reach
 
 
+def depth(start, end, point):
+    """How far the point lies below the line, seen from the back of the body."""
+    (ax, ay), (bx, by), (px, py) = start, end, point
+    return ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / math.dist(start, end)
+
+
 class Movements(unittest.TestCase):
     # Approved as they are (D-006): in the bench press the elbows point at the
     # viewer, so the arms look shorter, and the squat was placed by hand.
@@ -122,6 +128,37 @@ class Movements(unittest.TestCase):
                 lengths = first[part] + second[part]
                 difference = max(lengths) - min(lengths)
                 self.assertLess(difference, self.ROUNDED.get(name, 0.01), f"{name}, {part}")
+
+    def test_a_back_that_holds_a_weight_bent_forward_is_hollow_not_round(self):
+        # Measured from the drawing: the back edge between buttocks and shoulders.
+        found = set()
+        for name, *steps in self.steps():
+            for step in steps:
+                for kind, ink, points, _ in step:
+                    if kind != "curve" or ink != m.FIGURE or len(points) != len(m.TRUNK):
+                        continue
+                    found.add(name)
+                    seat, *between, blades = points[1:6]
+                    for point in between[1:]:
+                        self.assertGreater(depth(seat, blades, point), 3, name)
+        self.assertEqual(
+            found & set(movements.MOVEMENTS),
+            {"squat", "deadlift", "romanian_deadlift", "row", "back_extension"},
+        )
+
+    def test_in_the_romanian_deadlift_the_hips_go_back_and_the_bar_stays_close(self):
+        def places(step):
+            leg = next(points for *_, points, width in step if width == 34)
+            grip = next(place for kind, _, place, _ in step[::-1] if kind == "dot")
+            return *leg, grip
+
+        *_, top = places(romanian_deadlift(False))
+        hip, knee, ankle, grip = places(romanian_deadlift(True))
+        self.assertLess(hip[0], ankle[0] - 50)
+        self.assertLess(abs(knee[0] - ankle[0]), 12)
+        self.assertLess(grip[0] - ankle[0], 25)
+        self.assertGreater(grip[1], knee[1])
+        self.assertGreater(grip[1], top[1])
 
     def test_nothing_leaves_the_sheet(self):
         width, height = m.SHEET
