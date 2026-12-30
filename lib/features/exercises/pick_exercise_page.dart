@@ -108,6 +108,10 @@ class _PickExercisePageState extends State<PickExercisePage> {
   /// Ids in the order they were chosen.
   final _picked = <String>[];
 
+  /// Own ones that went to the bin while they were chosen. "Undo" brings them
+  /// back, and the choice with them.
+  final _pickedInBin = <String>[];
+
   @override
   void initState() {
     super.initState();
@@ -143,11 +147,23 @@ class _PickExercisePageState extends State<PickExercisePage> {
         await services.exerciseList,
       );
       if (!mounted) return;
+      final ids = {for (final it in exercises) it.id};
+      final gone = _picked.where((it) => !ids.contains(it)).toList();
+      final back = _pickedInBin.where(ids.contains).toList();
+      for (final id in gone) {
+        _choose(id, chosen: false);
+      }
       setState(() {
         _exercises = exercises;
         _failed = false;
         _prepareSearch();
+        _pickedInBin
+          ..addAll(gone)
+          ..removeWhere(ids.contains);
       });
+      for (final id in back) {
+        _choose(id, chosen: true);
+      }
     } catch (error, trace) {
       FlutterError.reportError(
         FlutterErrorDetails(exception: error, stack: trace),

@@ -18,7 +18,8 @@ sealed class BinThing {
 
   int get daysLeft => time.daysLeft(counted);
 
-  /// How many things go if this is erased.
+  /// How many things go if this is erased. Sets that were removed from a
+  /// workout before it was deleted belong to it and are not counted.
   int get size => 1;
 
   /// Whether it can be erased at all.

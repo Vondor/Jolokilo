@@ -5,9 +5,11 @@
 # Says whether a pull request changes more than documentation, so that CI
 # builds and starts the app only then:
 #
-#   sh tools/ci-app-changed.sh <base commit> <head commit>   -> app=true
+#   sh tools/ci-app-changed.sh <base commit> <head commit>   -> app=true, rest=true
 #
-# Every file counts as app code unless it is listed here.
+# Every file counts as app code unless it is listed here. `rest` says the same
+# for the rest between two sets and its signal, whose check on a sleeping phone
+# takes longest: every file counts unless it belongs to another part of the app.
 
 set -eu
 
@@ -16,10 +18,13 @@ changed=$(git diff --no-renames --name-only "$1...$2")
 # The licence check reads this one.
 if echo "$changed" | grep -qx docs/THIRD_PARTY.md; then
     echo app=true
-    exit 0
-fi
-if echo "$changed" | grep -qvE '^docs/|\.md$|^\.github/ISSUE_TEMPLATE/|^CODEOWNERS$|^$'; then
+elif echo "$changed" | grep -qvE '^docs/|\.md$|^\.github/ISSUE_TEMPLATE/|^CODEOWNERS$|^$'; then
     echo app=true
 else
     echo app=false
+fi
+if echo "$changed" | grep -qvE '^docs/|\.md$|^\.github/ISSUE_TEMPLATE/|^CODEOWNERS$|^$|^test/|^lib/(l10n|pictures)/|^lib/features/(about|ai|backup|bin|body|calories|cardio|data|exercises|experts|history|home|more|muscles|plans|progress)/|^lib/domain/(bin|cardio|exercises|muscles|plans)/|^lib/data/(backup|bin|cardio|exercises|export|history|home|plans)/'; then
+    echo rest=true
+else
+    echo rest=false
 fi
