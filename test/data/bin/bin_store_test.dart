@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/data/bin/bin_store.dart';
+import 'package:jolokilo/data/body/body_store.dart';
 import 'package:jolokilo/data/cardio/cardio_store.dart';
 import 'package:jolokilo/data/database.dart';
 import 'package:jolokilo/data/exercises/exercise_library.dart';
@@ -59,6 +60,7 @@ void main() {
   group('the list', () {
     test('has every kind, the newest first', () async {
       final run = (await database.read.all(CardioEntries.table)).single.id;
+      final weight = (await database.read.all(Measurements.table)).single.id;
       final [workout, other, ...] = await past();
       final set = (await setsOf(other, 0)).first.id;
       for (final delete in <Future<void> Function()>[
@@ -68,11 +70,13 @@ void main() {
         () => workouts.remove(workout),
         () => workouts.removeSet(set),
         () => cardio.remove(run),
+        () => BodyStore(database, now: clock.call).remove(weight),
       ]) {
         await delete();
         clock.forward(minutes: 1);
       }
       expect(await bin.keys(), [
+        'measurement $weight',
         'cardio_entry $run',
         'logged_set $set',
         'workout $workout',
@@ -81,11 +85,11 @@ void main() {
         'plan arms',
       ]);
       final content = await bin.read();
-      expect((content.things[4] as BinFolder).plans, hasLength(2));
-      expect(content.size, 8);
-      expect(content.canGo, 8);
+      expect((content.things[5] as BinFolder).plans, hasLength(2));
+      expect(content.size, 9);
+      expect(content.canGo, 9);
       expect({for (final it in content.things) it.daysLeft}, {28});
-      final removed = content.things[1] as BinSet;
+      final removed = content.things[2] as BinSet;
       expect(removed.workout.id, other);
       expect(removed.exercise.exerciseName, isNotEmpty);
     });
@@ -672,19 +676,22 @@ void main() {
       expect(await workouts.finish(view.workout.id), FinishOutcome.saved);
     });
 
-    test('measurements are left alone until they have a page', () async {
-      final other = Directory.systemTemp.createTempSync('jolokilo');
-      final full = await openerFor(other).open();
-      await fill(full);
-      final before = await rowsOf(full);
-      final bin = BinStore(full, now: clock.call);
-      await bin.empty(await bin.read());
-      final after = await rowsOf(full);
-      for (final it in ['body_part b1', 'measurement m2']) {
-        expect(after[it], before[it]);
-      }
-      await full.close();
-      other.deleteSync(recursive: true);
-    });
+    test(
+      'measurements of own body parts are left alone until they have a page',
+      () async {
+        final other = Directory.systemTemp.createTempSync('jolokilo');
+        final full = await openerFor(other).open();
+        await fill(full);
+        final before = await rowsOf(full);
+        final bin = BinStore(full, now: clock.call);
+        await bin.empty(await bin.read());
+        final after = await rowsOf(full);
+        for (final it in ['body_part b1', 'measurement m2']) {
+          expect(after[it], before[it]);
+        }
+        await full.close();
+        other.deleteSync(recursive: true);
+      },
+    );
   });
 }

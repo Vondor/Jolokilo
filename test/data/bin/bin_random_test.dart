@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/data/bin/bin_store.dart';
+import 'package:jolokilo/data/body/body_store.dart';
 import 'package:jolokilo/data/cardio/cardio_store.dart';
 import 'package:jolokilo/data/columns.dart';
 import 'package:jolokilo/data/exercises/exercise_library.dart';
@@ -108,6 +109,7 @@ Future<void> _anything(Random random, {required bool isRight}) async {
   final plans = PlanStore(database, now: clock.call);
   final workouts = WorkoutService(database, now: clock.call);
   final cardio = CardioStore(database, now: clock.call);
+  final body = BodyStore(database, now: clock.call);
 
   // How often the clock was set wrong, and how often nobody looked for more
   // than a week.
@@ -247,7 +249,10 @@ Future<void> _anything(Random random, {required bool isRight}) async {
     final living = [
       for (final key in original.keys)
         if (key.startsWith(
-              RegExp('(folder|plan|exercise|workout|logged_set|cardio_entry) '),
+              RegExp(
+                '(folder|plan|exercise|workout|logged_set|cardio_entry|'
+                'measurement) ',
+              ),
             ) &&
             withParents(key).every(
               (it) =>
@@ -282,6 +287,8 @@ Future<void> _anything(Random random, {required bool isRight}) async {
         await workouts.removeSet(id);
       case 'cardio_entry':
         await cardio.remove(id);
+      case 'measurement':
+        await body.remove(id);
     }
     for (final it in gone) {
       deleted[it] = now(key);

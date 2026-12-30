@@ -10,15 +10,18 @@ import '../../app/stored.dart';
 import '../../app/theme.dart';
 import '../../data/bin/bin_store.dart';
 import '../../domain/bin/bin_content.dart';
+import '../../domain/body/body_measure.dart';
 import '../../domain/cardio/cardio_activity.dart';
 import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
+import '../../l10n/formats.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_messages.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
 import '../../widgets/tap_guard.dart';
+import '../body/body_texts.dart';
 import '../history/history_texts.dart';
 import '../plans/list/plan_actions.dart';
 import '../workout/parts/workout_texts.dart';
@@ -291,6 +294,14 @@ class _BinListState extends State<_BinList> {
           texts.cardioName(CardioActivity.of(entry.activity)),
           _date(context, entry.when),
         ),
+        gone,
+      ),
+      BinMeasurement(:final entry, :final measure) => (
+        texts.binDated(switch (measure) {
+          BodyMeasure.weight => texts.bodyWeightNamed(
+            texts.bodyWeightOf(entry.value, Formats.of(context)),
+          ),
+        }, _date(context, entry.when)),
         gone,
       ),
     };

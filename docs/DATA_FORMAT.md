@@ -168,7 +168,7 @@ What can be measured. **Bin**: yes.
 
 | Column | Meaning |
 |---|---|
-| `id` | permanent key of one of the app, for example `weight`, or a random id |
+| `id` | permanent key of one of the app, for example `weight` (all of them: `BodyMeasure`), or a random id. The row of one of the app is made with its first measurement and is never in the bin |
 | `own_name` | name if the user added it |
 | `unit` | `g`, `mm` or `hundredth_percent` (17.5 % is 1750) |
 | `position` | |
@@ -182,7 +182,7 @@ What can be measured. **Bin**: yes.
 | `id` | |
 | `body_part_id` | |
 | `value` | in the unit of the body part |
-| `measured_*` | moment |
+| `measured_*` | moment. If the user chose another day than today, nobody knows the time: then it is 12:00 on that day |
 
 ### `progress_test`
 
@@ -236,6 +236,8 @@ A question the app asked, about an exercise or a muscle.
 
 `exercise_list_version` is not a setting of the user either; it says which exercise list was stored last.
 
+`backup_series` is about the backups, see "[The backup file](#the-backup-file)": `series`, `last_number`, and `unchecked`, the names of backups that were not read back yet; it is missing if there are none.
+
 `bin_time` is the time things have been in the bin, see "[The bin](#the-bin)". It is there only while something is in the bin.
 
 ### `backup_run`
@@ -245,7 +247,7 @@ A question the app asked, about an exercise or a muscle.
 | `id` | |
 | `place` | where to |
 | `finished_*` | moment |
-| `failure` | short name of the reason; empty if it worked |
+| `failure` | short name of the reason; empty if it worked. `place_full`, `place_gone` (choose it again), `place_failed`, `not_as_written` (reading it back gave something else), `phone_full`, `database_damaged`, `failed` |
 
 ## The bin
 
@@ -275,11 +277,42 @@ So one wrong setting never empties the bin: whatever has been in it for less tha
 
 If `bin_time` can't be read, everything counts as new in the bin: from when it was deleted, at most 7 days.
 
-**What waits.** An own exercise does not go, and its time does not run, while a plan outside the bin has it. It runs from the last look at which such a plan had it. If only plans in the bin have it, it goes with the last of them. A workout does not go before the sets that were removed from it on their own. Body parts and measurements are not erased yet; that comes with their page (M5.3).
+**What waits.** An own exercise does not go, and its time does not run, while a plan outside the bin has it. It runs from the last look at which such a plan had it. If only plans in the bin have it, it goes with the last of them. A workout does not go before the sets that were removed from it on their own. Body parts the user added and their measurements are neither listed nor erased yet; that comes with their page (M5.3).
 
 **What stays of an erased plan or exercise.** Workouts have their own copies of names, numbers and muscles, but "last time" and the next plan need to know that two workouts had the same plan or exercise. So as long as a workout leads to it, an empty row stays: the id, `-` as name, `erased` in `deleted_with`, and for a plan its folder and place. Its exercises, muscles, tests and answers are gone. The row is on no page and not in "Save as a file", and goes when the last such workout is erased.
 
-A copy made before an update, in `copies-before-update/`, can still hold what was erased since.
+A copy made before an update, in `copies-before-update/`, or `jolokilo.db.before-backup` after a backup that was cut off, can still hold what was erased since.
+
+## The backup file
+
+[`lib/data/backup/`](../lib/data/backup/backups.dart) makes, checks and restores backups. The place they lie at knows nothing about their content ([`backup_place.dart`](../lib/platform/backup/backup_place.dart)).
+
+**The form.** One file, `jolokilo-2026-12-29-18.05-1a2b3c4d-12.jolokilo`: local day and time, the first 8 signs of the series, the number. In it, without gaps:
+
+| Part | Content |
+|---|---|
+| 1st line | `JOLOKILO-BACKUP 1`; the number is the version of this form |
+| 2nd line | JSON of at most 4 KB with the first line: `app` (`jolokilo`, the same in the test build), `layout` (`user_version` of the database), `made_utc_ms` and `made_offset_min`, `series`, `number`, `plans` and `workouts` (without the bin; cardio counts as a workout), `protection` (`none`), `database_bytes` |
+| Database | the SQLite file as it is, `database_bytes` long |
+| Last line | CRC-32 of everything before it, 8 signs `0-9a-f` |
+
+Lines end with one byte, 10. With a password later, `protection` gets another value and the database part is locked; an app that does not know the value says "newer" and changes nothing. The checksum finds damage. It can't show that somebody changed the file on purpose, so nothing is trusted because of it. Files over 500 MB are neither made nor read.
+
+**Making.** First all pages of the database are read and a checked copy is put beside it, `jolokilo.db.before-backup`. This happens without a statement on the connection in use, because Android deletes the whole database when such a statement meets a damaged page. If the database is damaged, nothing more is done and nothing is written, not even to `backup_run`. The copy goes when the backup is done and all pages could be read again. If it is still there and the database is gone, the next start offers it like a copy from before an update.
+
+Then, while nobody can write, the database and what SQLite keeps beside it are copied; that takes a moment, everything after it happens on the copy. The copy is checked and its rows are counted against the original. The file goes to the place, is read back and compared byte by byte. If anything is wrong, no older good backup is touched. A backup that could not be read back stays, because it may be good, but only the last 3 of those do. A place that does not answer within 2 minutes, and 10 seconds more for each MB, has failed.
+
+**Which ones go.** Not by the clock. The setting `backup_series` holds a random `series` and the last number. After a good backup, the ten newest good ones of the same series stay, by number, and older good ones are deleted. Each is read whole before that. Damaged files, other series and everything else stay, whatever they are called. A new database starts a new series, and so does a restored one. So an app that lost its data can't push out the backups of it, and two phones can use one place. The price: after a restore, up to ten older backups stay until the user deletes them.
+
+**Restoring.** First everything is prepared beside the database in use, in the folder `backup/`:
+
+1. Form, length and checksum of the whole file. A newer form or layout is refused.
+2. The app creates an empty database with the layout of the backup and takes over only the rows. Triggers, views, other tables or columns, broken links, or a row that our own checks refuse: the backup is refused.
+3. The normal migrations run, then every record is read once.
+
+Then, after the user's yes, the database is closed and copied to `copies-before-restore/`, and the new one takes its place with a rename. If the app is killed before that rename, the old one is there, after it the new one. The last 12 copies stay, so all ten backups can be tried and the way back still exists. Restoring is refused while a workout runs.
+
+These stay as they are on the phone: `backup_run`, and the settings `asked_for_rest_signal` and `asked_for_exact_rest`, since a new phone has to be asked again.
 
 ## Changing the layout
 
