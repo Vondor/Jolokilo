@@ -56,7 +56,8 @@ class BackupFolder implements BackupPlace {
   }
 
   /// The name of the chosen folder for the screen, also while it is gone. Null
-  /// if none is chosen.
+  /// if none is chosen. Like everything else it waits for its turn, which can
+  /// take long behind a big file.
   Future<String?> name() => _ask(() => _channel.invokeMethod<String>('name'));
 
   /// Gives the right to use the folder back to Android. The files stay.

@@ -12,8 +12,7 @@ import '../../widgets/app_button.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/fit_text.dart';
 
-/// Picture 1.1, until the user has made or done anything. "I have a backup"
-/// comes with M3.2.
+/// Picture 1.1, until the user has made or done anything.
 class FirstStartPage extends StatelessWidget {
   const FirstStartPage({super.key});
 
@@ -34,6 +33,10 @@ class FirstStartPage extends StatelessWidget {
         AppButton.primary(
           texts.homeMakeFirstPlan,
           onPressed: () => AppRoute.newPlan.open<void>(context),
+        ),
+        AppButton.secondary(
+          texts.backupHaveOne,
+          onPressed: () => AppRoute.restore.open<void>(context),
         ),
       ],
       children: [
