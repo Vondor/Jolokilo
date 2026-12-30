@@ -113,7 +113,7 @@ void main() {
   test('the counts are those of the file, and the bin is apart', () async {
     await fill(database);
     final counts = await write();
-    final before = await countForExport(database);
+    final before = await countForExport(database.read);
     final export = read();
     expect(counts.plans, 1);
     expect(counts.plans, list(export, 'plans').length);

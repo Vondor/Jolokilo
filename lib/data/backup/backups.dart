@@ -253,10 +253,8 @@ final class Backups {
   // Making one
 
   // On Android a statement that meets a damaged page deletes the whole database,
-  // on every connection that can write (sqflite opens those with Android's
-  // DefaultDatabaseErrorHandler, only read-only ones with a handler that does
-  // nothing). So here:
-  // - what only reads goes over a read-only connection of its own, [_beside];
+  // on every connection that can write. So here:
+  // - what only reads goes over [JolokiloDatabase.readBeside], which can't;
   // - before the connection in use does anything, all pages were read that way
   //   and a checked copy lies beside the database, [DatabaseFiles.beforeBackup].
   //   Without room for it there is no backup, only the note that it failed;
@@ -364,7 +362,7 @@ final class Backups {
 
   /// What is on the phone now, to compare. It can be asked while a backup is
   /// made, and it does no harm to a damaged database.
-  Future<BackupContent> content() => _beside(readContent);
+  Future<BackupContent> content() => _database.readBeside(readContent);
 
   /// Which backups in a list come from this database. Those of another phone
   /// don't, and neither do those from before a backup was restored. Null if
@@ -395,28 +393,6 @@ final class Backups {
     _ => BackupFailure.failed,
   };
 
-  /// A connection of its own that can't write, and that never makes Android
-  /// delete the file.
-  Future<R> _beside<R>(Future<R> Function(Reader reader) look) async {
-    Future<Database> open() => _factory.openDatabase(
-      _opener.files.database.path,
-      options: OpenDatabaseOptions(readOnly: true, singleInstance: false),
-    );
-    final inUse = _inUse;
-    final database = JolokiloDatabase(
-      await patiently(inUse == null ? open : () => inUse.between(open)),
-      beside: inUse,
-    );
-    try {
-      await database.read.sql(
-        'PRAGMA busy_timeout = ${waitInSqlite.inMilliseconds}',
-      );
-      return await look(database.read);
-    } finally {
-      await database.close();
-    }
-  }
-
   /// Copies the database into [folder] and checks the copy: all of it is in one
   /// file and can be read. [take] is called with what does the copying.
   ///
@@ -435,7 +411,7 @@ final class Backups {
     try {
       String? rows;
       await take(() async {
-        if (!isLocked) rows = await _beside(_countRows);
+        if (!isLocked) rows = await _database.readBeside(_countRows);
         final copied = await files.copyForLooking(_who);
         // Not locked, the caller compares them.
         if (isLocked &&
@@ -457,7 +433,7 @@ final class Backups {
         if (rows != null && await _countRows(database.read) != rows) {
           throw StateError('The copy holds something else');
         }
-        counts = await countForExport(database);
+        counts = await countForExport(database.read);
         // Here nothing can change meanwhile.
         content = await readContent(database.read);
         await _intoOneFile(database);
@@ -697,17 +673,18 @@ final class Backups {
   });
 
   /// What is on the phone now, counted as in the backups.
-  Future<({int plans, int workouts, int weights})> contentHere() async {
-    final counts = await countForExport(_database);
-    return (
-      plans: counts.plans,
-      workouts: counts.workouts,
-      weights: await _weights(_database),
-    );
-  }
+  Future<({int plans, int workouts, int weights})> contentHere() =>
+      _database.readTogetherBeside((reader) async {
+        final counts = await countForExport(reader);
+        return (
+          plans: counts.plans,
+          workouts: counts.workouts,
+          weights: await _weights(reader),
+        );
+      });
 
-  static Future<int> _weights(JolokiloDatabase database) async =>
-      (await database.read.sql(_weightsSql, [
+  static Future<int> _weights(Reader reader) async =>
+      (await reader.sql(_weightsSql, [
             BodyMeasure.weight.id,
           ])).single.columns['n']!
           as int;
@@ -865,8 +842,8 @@ final class Backups {
           layout: _layout,
         );
         try {
-          counts = await countForExport(database);
-          weights = await _weights(database);
+          counts = await countForExport(database.read);
+          weights = await _weights(database.read);
         } finally {
           await database.close();
         }
@@ -966,7 +943,7 @@ final class Backups {
               ...settingsAfterLoss,
             },
           )
-        : await _beside(
+        : await _database.readBeside(
             (reader) async => (
               await reader.all(BackupRuns.table, orderBy: 'rowid'),
               {
@@ -1003,7 +980,7 @@ final class Backups {
   /// the app; and nobody wants to lose the sets of today.
   Future<void> _refuseRunningWorkout() async {
     if (_inUse == null) return;
-    final running = await _beside(
+    final running = await _database.readBeside(
       (it) => it.sql("SELECT 1 FROM workout WHERE state = 'running'"),
     );
     if (running.isNotEmpty) {

@@ -33,13 +33,18 @@ DatabaseOpener openerFor(
 /// And every transaction locks all other connections out, readers too: Android
 /// makes `BEGIN EXCLUSIVE` out of any `BEGIN` (`SQLiteSession.executeSpecial`).
 final class AndroidLikeFactory implements DatabaseFactory {
+  AndroidLikeFactory([DatabaseFactory? factory])
+    : _factory = factory ?? databaseFactoryFfi;
+
+  final DatabaseFactory _factory;
+
   /// What was deleted because of damage.
   final deleted = <String>[];
 
   Future<void> _delete(String path) async {
     if (path == inMemoryDatabasePath) return;
     if (File(path).existsSync()) deleted.add(path);
-    await databaseFactoryFfi.deleteDatabase(path);
+    await _factory.deleteDatabase(path);
   }
 
   @override
@@ -47,10 +52,7 @@ final class AndroidLikeFactory implements DatabaseFactory {
     String path, {
     OpenDatabaseOptions? options,
   }) async {
-    final database = await databaseFactoryFfi.openDatabase(
-      path,
-      options: options,
-    );
+    final database = await _factory.openDatabase(path, options: options);
     if (options?.readOnly ?? false) return database;
     try {
       await database.rawQuery('SELECT count(*) FROM sqlite_master');
@@ -60,7 +62,7 @@ final class AndroidLikeFactory implements DatabaseFactory {
       await database.close();
       await _delete(path);
       return _AndroidDatabase(
-        await databaseFactoryFfi.openDatabase(path, options: options),
+        await _factory.openDatabase(path, options: options),
         this,
       );
     }

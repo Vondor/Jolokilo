@@ -5,8 +5,9 @@
 Android's own window for choosing a place, and what happens behind it, exists
 only there. With ten years of made-up training: saves, closes the window without
 saving, saves after Android has ended the app behind the window, saves with no
-room left, and once more with room again. Every time it looks at the file, or that there is none. Runs after
-DatabaseCheck, which has made adb root.
+room left, and once more with room again. Every time it looks at the file, or that there is none.
+Last it damages the database under the open app: there is no file, and the database is still there.
+Runs after DatabaseCheck, which has made adb root.
 """
 
 import hashlib
@@ -198,6 +199,31 @@ class SaveCheck:
         self.expect_whole(older, database)
         print("a longer older file was replaced, and nothing of it is left")
 
+    def damaged(self):
+        """Android deletes a damaged database as soon as a connection that can
+        write meets the damage. An export meets every damage there is."""
+        good = self.database.pull("before-damage.db")
+        pages = good.read_bytes()
+        bad = good.with_name("damaged-while-open.db")
+        bad.write_bytes(pages[:4096] + b"\x55" * (len(pages) - 4096))
+        before = self.saved()
+        self.start()
+        self.tap(r"^More\b")
+        self.tap(r"^My data")
+        self.wait_for(r"^Save as a file$")
+        # At the start the app would refuse it.
+        self.database.push(bad)
+        self.tap(r"^Save as a file$")
+        self.wait_for(r"could not be made")
+        self.picture("damaged")
+        self.expect_no_new(before, "a damaged database")
+        if "jolokilo.db" not in self.database.files():
+            sys.exit(f"FAILED  the damaged database is gone: {self.database.files()}")
+        if self.database.pull("after-damage.db").read_bytes() != bad.read_bytes():
+            sys.exit("FAILED  the damaged database was changed")
+        print("damaged while the app is open: the app says so, and the database is still there")
+        self.database.push(good)
+
     def run(self):
         file = self.database.pull("years.db")
         database = sqlite3.connect(file)
@@ -300,4 +326,7 @@ class SaveCheck:
         if crashes:
             print("\n".join(crashes[:20]))
             sys.exit("FAILED  the log shows a crash or an error while saving")
+        # After the look at the log: here the app has an error to write there.
+        self.damaged()
+        self.database.clear_log()
         database.close()

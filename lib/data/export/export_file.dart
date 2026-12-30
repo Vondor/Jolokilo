@@ -7,6 +7,7 @@ import 'dart:io';
 import '../bin/bin_store.dart';
 import '../columns.dart';
 import '../database.dart';
+import '../database_problem.dart';
 import '../exercises/exercise_list.dart';
 import 'export_lists.dart';
 
@@ -35,13 +36,18 @@ final class ExportCounts {
 }
 
 /// What would be in the file now.
-Future<ExportCounts> countForExport(JolokiloDatabase database) => database
-    .readTogether((reader) async => _counts(reader, await _countLists(reader)));
+Future<ExportCounts> countForExport(Reader reader) async =>
+    _counts(reader, await _countLists(reader));
 
 /// Writes everything the user stored into [file] as JSON and returns what is
 /// in it. Throws if anything is missing in the end; then [file] is useless.
 ///
-/// Everything is read in one transaction, so a set logged meanwhile is either
+/// It reads on a connection that can't write, so that a damaged database stays
+/// as it is, and first looks at all pages: a file with only a part of the
+/// training must not look like a good one. Then it throws a
+/// [DatabaseProblem], or what SQLite says.
+///
+/// Everything is from one moment, so a set logged meanwhile is either
 /// in the file with all that belongs to it or not at all. Whoever logs it
 /// waits until the reading is done, at most a few seconds after many years of
 /// training. Rows are read and written a few at a time, so that the screen
@@ -54,7 +60,15 @@ Future<ExportCounts> writeExport(
   /// The language of the names of the app's own exercises: `de`, `en`, `pl`.
   required String language,
   required DateTime now,
-}) => database.readTogether((reader) async {
+}) => database.readTogetherBeside((reader) async {
+  final answer = (await reader.sql('PRAGMA quick_check(1)'))
+      .firstOrNull
+      ?.columns
+      .values
+      .firstOrNull;
+  if (answer != 'ok') {
+    throw DatabaseProblem(DatabaseProblemKind.damaged, answer);
+  }
   // Inside, because this may run a second time and then starts a new file.
   // Waiting for this file is safe here: it needs nothing from the database.
   final output = await file.open(mode: FileMode.write);
