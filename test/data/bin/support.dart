@@ -6,6 +6,7 @@
 library;
 
 import 'package:jolokilo/data/bin/bin_store.dart';
+import 'package:jolokilo/data/body/body_store.dart';
 import 'package:jolokilo/data/cardio/cardio_store.dart';
 import 'package:jolokilo/data/columns.dart';
 import 'package:jolokilo/data/database.dart';
@@ -22,7 +23,7 @@ import '../support.dart';
 export '../../workouts/support.dart';
 
 /// The plans of [addPlans], "Arms" with the own exercise in no folder, two
-/// workouts of each plan by turns, and a run.
+/// workouts of each plan by turns, a run and a body weight.
 Future<void> addTraining(JolokiloDatabase database) async {
   await addPlans(database);
   await database.write((writer) async {
@@ -80,6 +81,7 @@ Future<void> addTraining(JolokiloDatabase database) async {
     database,
     now: clock.call,
   ).add(activity: CardioActivity.running, seconds: 2100, metres: 5200);
+  await BodyStore(database).addWeight(80900, when: clock.now);
 }
 
 /// Every row of every table without the settings, by table and id.
