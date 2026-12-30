@@ -106,6 +106,13 @@ class _NewPlanPageState extends State<NewPlanPage> {
       ],
       children: [
         Text(texts.plansHowToStart, style: context.text.lead),
+        AppRow(
+          title: texts.plansEmpty,
+          sub: texts.plansEmptyNote,
+          icon: AppIcons.plus,
+          height: 78,
+          onTap: () => _once(_addEmpty),
+        ),
         for (final choice in StarterChoice.values)
           AppRow(
             title: _name(texts, choice),
@@ -114,16 +121,9 @@ class _NewPlanPageState extends State<NewPlanPage> {
                 : texts.commonPlans(choice.plans.length),
             icon: AppIcons.body,
             height: 78,
+            last: choice == StarterChoice.values.last,
             onTap: () => _once(() => _addStarter(choice)),
           ),
-        AppRow(
-          title: texts.plansEmpty,
-          sub: texts.plansEmptyNote,
-          icon: AppIcons.plus,
-          height: 78,
-          last: true,
-          onTap: () => _once(_addEmpty),
-        ),
       ],
     );
   }
