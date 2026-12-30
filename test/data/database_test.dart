@@ -220,6 +220,59 @@ void main() {
       await counts.$3;
       expect(await database.read.all(Folders.table), hasLength(counts.$1 + 1));
     });
+
+    test('questions beside the app see one state, and who writes in the app '
+        'waits without an error', () async {
+      // With this SQLite lets others write while somebody reads.
+      await database.read.sql('PRAGMA journal_mode = WAL');
+      var isRead = false;
+      late Future<void> writing;
+      final (first, second) = await database.readTogetherBeside((reader) async {
+        Future<int> count() async => (await reader.all(Folders.table)).length;
+        final first = await count();
+        await beside.write((writer) => addFolder(writer, 'by another'));
+        writing = database.write((writer) async {
+          expect(isRead, isTrue);
+          await addFolder(writer, 'by the app');
+        });
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        final second = await count();
+        isRead = true;
+        return (first, second);
+      });
+      expect(second, first);
+      await writing;
+      expect(await database.read.all(Folders.table), hasLength(first + 2));
+    });
+
+    test('questions beside the app wait for a write, and an error in one '
+        'holds up nobody', () async {
+      final writing = database.write((writer) async {
+        await addFolder(writer, 'new');
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      final found = await Future.wait([
+        for (var i = 0; i < 3; i++)
+          database.readTogetherBeside(
+            (reader) async => (await reader.all(Folders.table)).length,
+          ),
+      ]);
+      await writing;
+      final now = (await database.read.all(Folders.table)).length;
+      expect(found, [now, now, now]);
+      await expectLater(
+        database.readTogetherBeside<void>((_) => throw StateError('no')),
+        throwsStateError,
+      );
+      await expectLater(
+        database.readTogetherBeside(
+          (reader) => reader.sql("DELETE FROM folder WHERE name = 'new'"),
+        ),
+        throwsA(isA<DatabaseException>()),
+      );
+      await database.write((writer) => addFolder(writer, 'after'));
+      expect(await database.read.all(Folders.table), hasLength(now + 1));
+    });
   });
 
   test('a screen that ended inside a write does not block the next', () async {

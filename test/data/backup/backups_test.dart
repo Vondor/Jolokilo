@@ -93,7 +93,7 @@ void main() {
       expectTidy();
 
       final found = (await backups.list(place)).single;
-      final counts = await countForExport(database);
+      final counts = await countForExport(database.read);
       expect(found.state, BackupState.good);
       expect(found.made, clock);
       expect((found.plans, found.workouts), (counts.plans, counts.workouts));

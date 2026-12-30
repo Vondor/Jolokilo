@@ -406,7 +406,13 @@ final class DatabaseOpener {
           throw StateError('The database is not ready');
         }
       });
-      final opened = JolokiloDatabase(database);
+      final opened = JolokiloDatabase(
+        database,
+        openToRead: () => _factory.openDatabase(
+          files.database.path,
+          options: OpenDatabaseOptions(readOnly: true, singleInstance: false),
+        ),
+      );
       await opened.noticeOutsideChanges();
       return opened;
     } catch (_) {
