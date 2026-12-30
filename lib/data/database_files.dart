@@ -18,7 +18,8 @@ final class DatabaseFiles {
     String copies = 'copies-before-update',
     this.kept = 3,
   }) : database = File('$folder/jolokilo.db'),
-       copies = Directory('$folder/$copies');
+       copies = Directory('$folder/$copies'),
+       damaged = Directory('$folder/damaged');
 
   /// How many copies stay.
   final int kept;
@@ -43,6 +44,15 @@ final class DatabaseFiles {
   late final _puttingBack = File('${database.path}.putting-back');
 
   bool get isPuttingBack => _puttingBack.existsSync();
+
+  /// Says that the file the copy replaces can't be read and has to be kept.
+  late final _keepsOld = File('${database.path}.keep-old');
+
+  /// Databases that could not be read any more and were replaced. Nothing in
+  /// the app reads them; perhaps somebody can still save something from them.
+  final Directory damaged;
+
+  static const keptDamaged = 3;
 
   /// Finished copies, the oldest first. The number in front counts up; the
   /// clock of the phone is not trusted for that.
@@ -100,13 +110,20 @@ final class DatabaseFiles {
   }
 
   /// Puts [copy] in the place of the database. Needs no room on the phone.
-  Future<void> putBack(File copy) async {
+  /// With [keepOld] the file that was there goes to [damaged].
+  Future<void> putBack(File copy, {bool keepOld = false}) async {
+    if (keepOld) {
+      await _keepsOld.writeAsBytes(const [], flush: true);
+    } else {
+      // From an exchange that was cut off before it began.
+      await _delete(_keepsOld);
+    }
     await copy.rename(_puttingBack.path);
     await finishPuttingBack();
   }
 
   /// Puts the same as [copy] in the place of the database and keeps [copy].
-  Future<void> putCopyInPlace(File copy) async {
+  Future<void> putCopyInPlace(File copy, {bool keepOld = false}) async {
     await copies.create(recursive: true);
     final unfinished = File('${copies.path}/unfinished');
     try {
@@ -114,7 +131,7 @@ final class DatabaseFiles {
       if (!await sameBytes(copy, unfinished)) {
         throw FileSystemException('The copy differs', unfinished.path);
       }
-      await putBack(unfinished);
+      await putBack(unfinished, keepOld: keepOld);
     } finally {
       await _delete(unfinished);
     }
@@ -123,10 +140,45 @@ final class DatabaseFiles {
   /// Goes on where [putBack] was cut off, if it was.
   Future<void> finishPuttingBack() async {
     if (!isPuttingBack) return;
+    if (_keepsOld.existsSync()) {
+      if (database.existsSync()) await _setAside();
+      await _delete(_keepsOld);
+    }
     // First the notes SQLite left beside the old file: beside another file
     // they would destroy it.
     await deleteNotes(database);
     await _puttingBack.rename(database.path);
+  }
+
+  /// Moves the database and its notes to [damaged]. The database goes last:
+  /// as long as it is there, this starts again after it was cut off.
+  Future<void> _setAside() async {
+    await damaged.create(recursive: true);
+    int? number(File file) =>
+        switch (RegExp(r'^(\d{6})\.db$')
+            .firstMatch(file.uri.pathSegments.last)) {
+          null => null,
+          final match => int.parse(match[1]!),
+        };
+    final earlier = [
+      for (final file in damaged.listSync().whereType<File>()) ?number(file),
+    ]..sort();
+    String path(int number) =>
+        '${damaged.path}/${'$number'.padLeft(6, '0')}.db';
+    final next = path((earlier.lastOrNull ?? 0) + 1);
+    for (final suffix in ['-journal', '-wal']) {
+      final note = File('${database.path}$suffix');
+      if (note.existsSync()) await note.rename('$next$suffix');
+    }
+    await database.rename(next);
+    try {
+      for (final old in earlier.reversed.skip(keptDamaged - 1)) {
+        await deleteNotes(File(path(old)));
+        await _delete(File(path(old)));
+      }
+    } on FileSystemException {
+      // One too many does no harm.
+    }
   }
 
   /// Copies the database with SQLite's notes beside it, so that SQLite can

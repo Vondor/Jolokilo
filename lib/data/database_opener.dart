@@ -40,14 +40,31 @@ final class DatabaseOpener {
         }
       }
       return await _openForUse(mayCreate: true);
-    } on DatabaseProblem {
-      rethrow;
+    } on DatabaseProblem catch (problem) {
+      throw await _withCopy(problem);
     } catch (error) {
-      throw DatabaseProblem(switch (error) {
-        _ when files.isPuttingBack => DatabaseProblemKind.updateFailed,
-        _ when isPhoneFull(error) => DatabaseProblemKind.phoneFull,
-        _ => _busyOrDamaged(error),
-      }, error);
+      throw await _withCopy(
+        DatabaseProblem(switch (error) {
+          _ when files.isPuttingBack => DatabaseProblemKind.updateFailed,
+          _ when isPhoneFull(error) => DatabaseProblemKind.phoneFull,
+          _ => _busyOrDamaged(error),
+        }, error),
+      );
+    }
+  }
+
+  /// If the database is damaged, whether there is a copy to go back to.
+  Future<DatabaseProblem> _withCopy(DatabaseProblem problem) async {
+    if (problem.kind != DatabaseProblemKind.damaged) return problem;
+    try {
+      final copy = await _newestGoodCopy();
+      return DatabaseProblem(
+        problem.kind,
+        problem.cause,
+        copy.lastModifiedSync(),
+      );
+    } catch (_) {
+      return problem;
     }
   }
 
@@ -78,13 +95,21 @@ final class DatabaseOpener {
   /// stays. Does nothing if there is a database after all, except
   /// for one that says version 0: the app never got as far as finishing that
   /// one, so the copy takes its place. [open] comes next.
-  Future<void> takeNewestCopy() async {
+  ///
+  /// After [DatabaseProblemKind.damaged] with [insteadOfDamaged]: whatever is
+  /// there could not be opened and is kept in [DatabaseFiles.damaged].
+  Future<void> takeNewestCopy({bool insteadOfDamaged = false}) async {
     try {
       await files.finishPuttingBack();
-      if (files.database.existsSync() && (await _look('app')).version > 0) {
+      if (!insteadOfDamaged &&
+          files.database.existsSync() &&
+          (await _look('app')).version > 0) {
         return;
       }
-      await files.putCopyInPlace(await _newestGoodCopy());
+      await files.putCopyInPlace(
+        await _newestGoodCopy(),
+        keepOld: insteadOfDamaged,
+      );
     } on DatabaseProblem {
       rethrow;
     } catch (error) {
@@ -198,6 +223,13 @@ final class DatabaseOpener {
     _refuse(found);
     await _copyInto(copies, found.version);
     await files.putBack(ready);
+  }
+
+  /// The same as [replaceWith] for a database that can't be opened, or is not
+  /// there. Whatever is there is kept in [DatabaseFiles.damaged].
+  Future<void> replaceUnreadable(File ready) async {
+    await files.finishPuttingBack();
+    await files.putBack(ready, keepOld: true);
   }
 
   /// Copies the closed database and checks the copy.

@@ -167,15 +167,19 @@ final class ReadyRestore {
 /// never push out the backups of what was lost, nor one phone those of
 /// another.
 final class Backups {
+  /// Without a [database] only looking and restoring work: for the page that
+  /// says that the database can't be opened. What is there then is kept, see
+  /// [DatabaseFiles.damaged].
   Backups({
     required this._factory,
     required String folder,
-    required this._database,
+    required JolokiloDatabase? database,
     this._layout = jolokiloLayout,
     this._now = Moment.now,
     this._onProblem,
     this._answerWithin = const Duration(minutes: 2),
-  }) : _opener = DatabaseOpener(_factory, folder, layout: _layout),
+  }) : _inUse = database,
+       _opener = DatabaseOpener(_factory, folder, layout: _layout),
        _work = Directory('$folder/backup'),
        _earlier = DatabaseFiles(
          folder,
@@ -203,10 +207,12 @@ final class Backups {
   static const settingsOfPhone = [
     'asked_for_rest_signal',
     'asked_for_exact_rest',
+    // Whether and where this phone makes backups, see `BackupJob`.
+    'backup',
   ];
 
   final DatabaseFactory _factory;
-  final JolokiloDatabase _database;
+  final JolokiloDatabase? _inUse;
   final Layout _layout;
   final Moment Function() _now;
 
@@ -219,6 +225,9 @@ final class Backups {
   final DatabaseOpener _opener;
   final Directory _work;
   final DatabaseFiles _earlier;
+
+  JolokiloDatabase get _database =>
+      _inUse ?? (throw StateError('Without a database'));
 
   // Making one
 
@@ -582,6 +591,31 @@ final class Backups {
 
   // Looking
 
+  /// A file the app has not finished writing, `BackupFolder` calls it so, is
+  /// no backup.
+  static bool _isOurs(String name) {
+    final small = name.toLowerCase();
+    return small.contains(backupEnding) && !small.endsWith('.part');
+  }
+
+  /// How many backups there are by their names, without looking into them.
+  Future<int> count(BackupPlace place) => _inTurn(() async {
+    try {
+      return (await _AnsweringPlace(
+        place,
+        _answerWithin,
+      ).list()).where((it) => _isOurs(it.name)).length;
+    } on _NoAnswer {
+      throw const PlaceException(PlaceProblem.failed, 'No answer');
+    }
+  });
+
+  /// What is on the phone now, counted as in the backups.
+  Future<({int plans, int workouts})> contentHere() async {
+    final counts = await countForExport(_database);
+    return (plans: counts.plans, workouts: counts.workouts);
+  }
+
   /// The backups at the place, the newest first, those without a time last. Each
   /// file is read whole. Damaged ones are in the list too. Files without our
   /// ending are left out unread. Throws a [PlaceException] if the place itself
@@ -592,7 +626,7 @@ final class Backups {
     try {
       final found = <FoundBackup>[];
       for (final file in await place.list()) {
-        if (!file.name.toLowerCase().contains(backupEnding)) continue;
+        if (!_isOurs(file.name)) continue;
         BackupCheck? check;
         try {
           await _makeEmpty(folder);
@@ -774,9 +808,13 @@ final class Backups {
       await _refuseRunningWorkout();
       final file = await _finish(ready);
       await _refuseRunningWorkout();
-      await _database.close();
+      await _inUse?.close();
       try {
-        await _opener.replaceWith(file, copies: _earlier);
+        if (_inUse != null || await _canBeRead()) {
+          await _opener.replaceWith(file, copies: _earlier);
+        } else {
+          await _opener.replaceUnreadable(file);
+        }
       } catch (_) {
         // From then on the restored one counts: opening finishes the exchange,
         // or says that it can't.
@@ -791,10 +829,21 @@ final class Backups {
       throw _problemOf(error);
     } finally {
       // Always, so that whoever calls has only one thing to do afterwards.
-      await _database.close();
+      await _inUse?.close();
       await _tidy(Directory('${_work.path}/restoring'));
     }
   });
+
+  /// Without a database in use: perhaps it can be read after all.
+  Future<bool> _canBeRead() async {
+    try {
+      await _opener.check(_who);
+      return true;
+    } on DatabaseProblem catch (problem) {
+      if (problem.kind == DatabaseProblemKind.damaged) return false;
+      rethrow;
+    }
+  }
 
   /// If the user says no.
   Future<void> discard(ReadyRestore ready) => _inTurn(() async {
@@ -806,15 +855,22 @@ final class Backups {
     if (!ready._folder.existsSync()) {
       throw StateError('Used already, or another one was prepared since');
     }
-    final (runs, settings) = await _beside(
-      (reader) async => (
-        await reader.all(BackupRuns.table, orderBy: 'rowid'),
-        {
-          for (final it in settingsOfPhone) it: await reader.setting(it),
-          seriesSetting: null,
-        },
-      ),
-    );
+    final (runs, settings) = _inUse == null
+        ? (
+            <BackupRun>[],
+            <String, Object?>{
+              for (final it in [...settingsOfPhone, seriesSetting]) it: null,
+            },
+          )
+        : await _beside(
+            (reader) async => (
+              await reader.all(BackupRuns.table, orderBy: 'rowid'),
+              {
+                for (final it in settingsOfPhone) it: await reader.setting(it),
+                seriesSetting: null,
+              },
+            ),
+          );
     final opener = DatabaseOpener(
       _factory,
       ready._folder.path,
@@ -842,6 +898,7 @@ final class Backups {
   /// Only while a workout runs can the buttons of a notification write beside
   /// the app; and nobody wants to lose the sets of today.
   Future<void> _refuseRunningWorkout() async {
+    if (_inUse == null) return;
     final running = await _beside(
       (it) => it.sql("SELECT 1 FROM workout WHERE state = 'running'"),
     );
