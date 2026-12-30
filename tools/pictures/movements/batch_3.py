@@ -143,7 +143,7 @@ def crunch(lowered):
     hip, lean = (232, 379), 180 if lowered else 146
     waist = at(hip, 180, TORSO / 2)
     shoulder = at(waist, lean, TORSO / 2)
-    neck = lean if lowered else lean - 8
+    neck = 176 if lowered else 138
     hand = at(at(shoulder, neck, 42), neck - 90, 8)
     return draw(
         pose(hip, lean, hand, leg(hip, (344, 386)), elbow=-1, neck=neck, low=180)

@@ -29,6 +29,7 @@ A Flutter app (D-016) with one database on the phone. [`SCOPE.md`](SCOPE.md) des
 | `lib/domain/exercises/` | Rules about exercises: the search, with the other words people type (`search_words.dart`), the tap order of a muscle, best and latest result |
 | `lib/data/workouts/` | `WorkoutService`, the one way to read and change a workout for screens, notification and watch |
 | `lib/domain/plans/` | Folders and plans as the pages show them, the ready-made plans, and which plan comes next |
+| `lib/domain/muscles/`, `lib/data/muscles/`, `lib/features/muscles/` | How sets are counted for each muscle, in words in [`MUSCLE_RULES.md`](MUSCLE_RULES.md) (no SQL, no Flutter); what the folder "Training now" holds and how often a week each plan is done; the tab "Muscles", which only shows what the rules give |
 | `lib/domain/bin/`, `lib/data/bin/` | What is in the bin, how its four weeks are counted, bringing back and erasing ([`DATA_FORMAT.md`](DATA_FORMAT.md), "The bin") |
 | `lib/domain/body/`, `lib/data/body/` | What can be measured on a body (`BodyMeasure`) and `BodyStore`, the one way to change an entry |
 | `lib/data/home/`, `history/`, `cardio/` | What the first page and the list of past workouts ask; `CardioStore`, the one way to change a cardio entry |

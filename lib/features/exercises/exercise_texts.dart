@@ -17,20 +17,26 @@ extension ExerciseTexts on AppLocalizations {
     _ => muscle(Muscle.values.byName(trained.name)),
   };
 
-  /// "Chest, front shoulders, triceps"
-  String muscleList(Iterable<TrainedMuscle> muscles) => [
+  /// "Chest, front shoulders, triceps"; [inSentence] for "chest, ...".
+  String muscleList(
+    Iterable<TrainedMuscle> muscles, {
+    bool inSentence = false,
+  }) => [
     for (final (index, muscle) in muscles.indexed)
-      index == 0
+      index == 0 && !inSentence
           ? trainedMuscle(muscle)
           : _insideSentence(trainedMuscle(muscle)),
   ].join(', ');
 
   /// "Front thighs, inner thighs and glutes"
-  String musclesAnd(Iterable<TrainedMuscle> muscles) {
-    if (muscles.length < 2) return muscleList(muscles);
+  String musclesAnd(
+    Iterable<TrainedMuscle> muscles, {
+    bool inSentence = false,
+  }) {
+    if (muscles.length < 2) return muscleList(muscles, inSentence: inSentence);
     final last = _insideSentence(trainedMuscle(muscles.last));
     return exercisesMusclesAnd(
-      muscleList(muscles.take(muscles.length - 1)),
+      muscleList(muscles.take(muscles.length - 1), inSentence: inSentence),
       last,
     );
   }

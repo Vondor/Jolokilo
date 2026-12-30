@@ -238,7 +238,7 @@ class _Header extends StatelessWidget {
                           : context.text.tabTitle,
                     ),
                   ),
-                  if (sub != null) Text(sub, style: context.text.sub),
+                  if (sub != null) FitText(sub, style: context.text.sub),
                 ],
               ),
             ),

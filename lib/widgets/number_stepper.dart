@@ -11,6 +11,7 @@ import '../app/theme.dart';
 import '../l10n/formats.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'app_icon.dart';
+import 'fit_text.dart';
 import 'number_kind.dart';
 
 /// A number with a minus and a plus button. Holding a button repeats it, and a
@@ -182,7 +183,8 @@ class _NumberStepperState extends State<NumberStepper> {
       spacing: 4,
       children: [
         ExcludeSemantics(
-          child: Text(
+          // It can have the name of a plan in it.
+          child: FitText(
             widget.label,
             textAlign: TextAlign.center,
             style: context.text.label.copyWith(color: context.colors.muted),

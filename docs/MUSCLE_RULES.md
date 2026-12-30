@@ -15,7 +15,7 @@ Every rule says where it comes from: **study** means that [`RESEARCH.md`](RESEAR
 **Example.** The bench press has the chest as main muscle and the triceps as helping one. Four sets are 4 for the chest and 2 for the triceps.
 
 - **Warm-ups count 0** (study, indirectly [16]). Which set is one: [`WORKOUT_RULES.md`](WORKOUT_RULES.md), "Warm-ups"; what the user says wins. The sets of a plan are all without warm-ups.
-- Every other set counts the same, with few or many repetitions, in kilos or seconds. The app does not ask how hard it was, so easy sets are counted too generously (a known limit of [`RESEARCH.md`](RESEARCH.md)).
+- **Every other set counts the same,** with few or many repetitions (study, but only for hard sets: muscle grows about equally with light and heavy weights if light sets come close to the point where no more repetition is possible [8] [9]), in kilos or seconds (ours). The app does not ask how hard a set was, so easy sets are counted too generously (a known limit of [`RESEARCH.md`](RESEARCH.md)).
 - **Neck and outer hips** are stored with the exercises but not counted, because the body picture does not have them (ours). A set on the abductor machine is therefore not seen here.
 - **Nothing is rounded.** Halves are added as whole numbers. An average of two weeks can have quarters, and the screen writes 20.25, not 20: otherwise it would say "20" and "a lot" at once.
 
@@ -25,6 +25,7 @@ What the folder marked "Training now" asks for in one week: every plan in it, as
 
 **Example.** Push has 4 sets of bench press and is done twice a week, Chest has 3 and is done once. The chest gets 2 × 4 + 3 = 11 sets, the triceps 5.5.
 
+- The number per week is part of the plan (`times_per_week`, 0 to 14 on the page) and goes with it into a copy, another folder, the archive and back.
 - Plans in other folders, in the archive or in the bin don't count, nor does a plan set to 0 times a week.
 - The muscles are those the exercises have **now**: a corrected exercise changes the plan at once.
 - An own exercise that is in the bin still counts as long as a plan has it, because it would also be trained.
@@ -50,7 +51,7 @@ Every set that was done, whichever plan or folder it came from, also without a p
 | 0 | nothing ("Not trained") | |
 | more than 0, under 10 | a little | study: about 10 are recommended [1]; under 10 is less, not useless: about 4 already have an effect [2] |
 | 10 to 20, both included | enough | study: 12 to 20 is a good range for young, trained men [3]; starting at 10 follows [1] |
-| more than 20 | a lot | study: beyond 20, no clear difference for two of three muscles [3]. **Not a warning:** no study found gives a number that is too much [2] |
+| more than 20 | a lot | study: beyond 20, no clear difference for two of three muscles; the third, the triceps, did grow more [3]. **Not a warning:** no study found gives a number that is too much [2] |
 
 That one pair of numbers holds for all muscles, although studies looked at few of them, is ours.
 
