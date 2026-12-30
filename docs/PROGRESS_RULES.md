@@ -49,16 +49,17 @@ A straight line through the dots, on the **real days**: two workouts a week apar
 | At least 6 workouts over at least 21 days | ours |
 | **Getting stronger:** the line rises more than chance explains, 1 in 40 | ours |
 | **Getting weaker:** the same downwards, 1 in 200. Stricter, because a question follows | ours |
-| **No change:** neither, and a change of 5 % would have been seen. Needs nearly the whole 91 days; for a beginner 42 are enough | about 3 months and 6 weeks: ours, after study [14] |
+| **No change:** neither, and a change of 5 % would have been seen. Needs training over nearly the whole 91 days; for a beginner 42 are enough | about 3 months and 6 weeks: ours, after study [14] |
 | **Not enough data yet:** everything else, with the reason | |
 
+- **Training over the whole time** means that the first and the last workout in the 91 days are at least 84 days apart, or that the training began before them. Until 30 December 2026 only the first counted. Then whoever trained every ten days read "no change" on the day of the workout and "not enough data" on most days after it, although nothing was missing. If the workouts cover fewer than 84 days, the results have to be steadier in return: a change of 5 % in 84 days must have been seen (ours).
 - **Beginner or not** is something the app does not know, because a new user may have trained for years. Without an answer it takes the longer time.
 - **One workout never decides.** "Stronger" or "weaker" is said only if it stays true whichever single workout is left out. A dot far off is also moved closer, so that it does not hide a trend.
 - **Never too exact.** The app assumes a scatter of at least 1 %, also if somebody logs the same numbers every time. In studies even a tested maximum differs by about 4 % from one test to the next [15].
 - **Good and bad days come in rows.** If neighbouring workouts are alike, they count as fewer. The usual correction for this is used, up to a limit, so that a step up that is kept is still seen.
 - **Percent of strength:** for kilos one percent is one percent. For repetitions one repetition is a thirtieth of the weight, as in the formula, so at 12 repetitions 5 % are about 2 repetitions. Seconds count a third, because they vary more. Both are ours.
 
-**Reasons for "not enough data":** the direction isn't known (see above; more workouts won't help, so the page must not promise that); too few workouts; none for three weeks; not long enough; results too different; more weight with fewer repetitions, or the other way round; fewer repetitions or seconds in an exercise without kilos.
+**Reasons for "not enough data":** the direction isn't known (see above; more workouts won't help, so the page must not promise that); too few workouts; none for three weeks; not long enough; the change too small or the results too different to be sure; more weight with fewer repetitions, or the other way round; fewer repetitions or seconds in an exercise without kilos.
 
 ### Changed training
 
@@ -105,22 +106,22 @@ Measured with 150 made-up people for each line (for tests up to 600), whose true
 |---|---|---|---|---|---|
 | to the limit, scatter 2 % | 0.2 % | 0.15 | 1.3 % | 83.0 % | 15.5 % |
 | to the limit, scatter 4.2 % | 0.2 % | 0.13 | 1.7 % | 11.2 % | 87.0 % |
-| long sets, scatter 3 % | 0.2 % | 0.15 | 1.2 % | 35.0 % | 63.6 % |
+| long sets, scatter 3 % | 0.2 % | 0.15 | 1.2 % | 36.3 % | 62.3 % |
 | stops at the plan, scatter 2 % | 4.3 % | 0.95 | 9.6 % | 81.7 % | 4.5 % |
 | stops at the plan, scatter 4.2 % | 2.4 % | 0.87 | 7.7 % | 56.0 % | 33.9 % |
-| bad days in rows, a little | 0.9 % | 0.39 | 3.0 % | 27.4 % | 68.7 % |
+| bad days in rows, a little | 0.9 % | 0.39 | 3.0 % | 27.4 % | 68.6 % |
 | bad days in rows, a lot | 2.9 % | 1.11 | 6.7 % | 17.7 % | 72.7 % |
-| once a week | 0.2 % | 0.08 | 0.8 % | 15.3 % | 83.8 % |
-| every fourth week 15 % lighter | 0.0 % | 0.00 | 0.0 % | 0.4 % | 99.6 % |
-| two weeks away every 90 days | 0.4 % | 0.19 | 2.5 % | 21.8 % | 75.3 % |
+| once a week | 0.2 % | 0.08 | 0.8 % | 15.4 % | 83.7 % |
+| every fourth week 15 % lighter | 0.0 % | 0.00 | 0.0 % | 0.5 % | 99.5 % |
+| two weeks away every 90 days | 0.4 % | 0.19 | 2.5 % | 22.1 % | 75.0 % |
 
 ### Something changes in truth
 
 | Made-up person | "weaker", share of looks | asked "why weaker", times a year | "stronger", share of looks | "no change", share of looks | "not enough data", share of looks |
 |---|---|---|---|---|---|
-| 1 % a month stronger | 0.0 % | 0.04 | 11.9 % | 26.4 % | 61.6 % |
-| 2 % a month stronger | 0.0 % | 0.01 | 42.6 % | 6.5 % | 50.9 % |
-| 4 % a month stronger | 0.0 % | 0.00 | 90.3 % | 0.2 % | 9.5 % |
+| 1 % a month stronger | 0.0 % | 0.04 | 11.9 % | 26.5 % | 61.5 % |
+| 2 % a month stronger | 0.0 % | 0.01 | 42.6 % | 6.7 % | 50.7 % |
+| 4 % a month stronger | 0.0 % | 0.00 | 90.3 % | 0.3 % | 9.4 % |
 | 1 % a month weaker | 4.5 % | 1.47 | 0.2 % | 18.1 % | 77.2 % |
 
 | A fall that starts one day | seen within 3 months | after, in the middle |
@@ -131,18 +132,43 @@ Measured with 150 made-up people for each line (for tests up to 600), whose true
 | 10 % weaker in 42 days, scatter 4.2 % | 98 % | 44 days |
 | 10 % weaker in 21 days, scatter 3.0 % | 99 % | 27 days |
 
+### Seldom trained
+
+Looked at on **every day** of a year, not only after a workout, because the page can be opened at any time. "Before" is the rule until 30 December 2026, see "Training over the whole time" above.
+
+| Made-up person | "weaker" | "stronger" | "no change", before | "no change", now | "not enough data", now |
+|---|---|---|---|---|---|
+| every 10 days, nothing changes, scatter 2.0 % | 0.0 % | 0.3 % | 3.3 % | 31.6 % | 68.1 % |
+| every 10 days, nothing changes, scatter 4.2 % | 0.1 % | 0.5 % | 0.3 % | 4.0 % | 95.5 % |
+| every 10 days, 1 % a month stronger, scatter 2.0 % | 0.0 % | 3.7 % | 2.2 % | 22.3 % | 74.0 % |
+| every 10 days, 1 % a month stronger, scatter 4.2 % | 0.1 % | 1.8 % | 0.4 % | 4.1 % | 94.0 % |
+| every 10 days, 2 % a month stronger, scatter 2.0 % | 0.0 % | 11.7 % | 0.5 % | 8.2 % | 80.1 % |
+| every 10 days, 2 % a month stronger, scatter 4.2 % | 0.0 % | 4.6 % | 0.3 % | 3.2 % | 92.2 % |
+| every 10 days, 1 % a month weaker, scatter 2.0 % | 0.6 % | 0.0 % | 1.8 % | 19.2 % | 80.2 % |
+| every 10 days, 1 % a month weaker, scatter 4.2 % | 0.4 % | 0.1 % | 0.2 % | 3.6 % | 95.9 % |
+| every 5 to 16 days, nothing changes, scatter 2.0 % | 0.0 % | 0.4 % | 7.7 % | 30.0 % | 69.6 % |
+| every 5 to 16 days, nothing changes, scatter 4.2 % | 0.1 % | 0.5 % | 0.9 % | 3.7 % | 95.7 % |
+| every 5 to 16 days, 1 % a month stronger, scatter 2.0 % | 0.0 % | 3.7 % | 4.9 % | 22.1 % | 74.2 % |
+| every 5 to 16 days, 1 % a month stronger, scatter 4.2 % | 0.0 % | 1.9 % | 0.9 % | 4.0 % | 94.1 % |
+| every 5 to 16 days, 2 % a month stronger, scatter 2.0 % | 0.0 % | 11.5 % | 1.3 % | 7.5 % | 81.0 % |
+| every 5 to 16 days, 2 % a month stronger, scatter 4.2 % | 0.0 % | 4.4 % | 0.7 % | 3.0 % | 92.6 % |
+| every 5 to 16 days, 1 % a month weaker, scatter 2.0 % | 0.8 % | 0.0 % | 4.2 % | 17.9 % | 81.3 % |
+| every 5 to 16 days, 1 % a month weaker, scatter 4.2 % | 0.5 % | 0.1 % | 0.7 % | 3.2 % | 96.2 % |
+
+The change touches only "no change": "weaker" and "stronger" stay exactly as they were. The price: people who get 2 % a month stronger now read "no change" in up to 8 % of the looks instead of about 1 %, about as often as those who train twice a week (6.7 %).
+
 ### Tests, started when the app said "no change"
 
 | Test | better | worse | can't tell yet |
 |---|---|---|---|
 | no effect, scatter 2 % | 2.8 % | 3.2 % | 94.0 % |
 | no effect, scatter 4.2 % | 3.5 % | 3.5 % | 93.0 % |
-| no effect, long sets | 1.9 % | 1.9 % | 96.3 % |
+| no effect, long sets | 1.7 % | 1.9 % | 96.5 % |
 | no effect, stops at the plan | 13.3 % | 14.3 % | 72.3 % |
 | no effect, one more set | 2.2 % | 2.8 % | 95.0 % |
 | no effect, bad days in rows, a lot | 9.0 % | 13.0 % | 78.0 % |
 | no effect, to the limit, but 1 % a month anyway | 31.3 % | 0.0 % | 68.7 % |
-| no effect, to the limit, but 2 % a month anyway | 86.2 % | 0.0 % | 13.8 % |
+| no effect, to the limit, but 2 % a month anyway | 86.0 % | 0.0 % | 14.0 % |
 | no effect, stops at the plan, but 1 % a month anyway | 56.7 % | 0.7 % | 42.7 % |
 | no effect, stops at the plan, but 2 % a month anyway | 97.3 % | 0.0 % | 2.7 % |
 | 2.5 % more, scatter 2.0 % | 36.8 % | 0.0 % | 63.2 % |
@@ -165,8 +191,9 @@ Measured with 150 made-up people for each line (for tests up to 600), whose true
 - **Whoever stops at the planned repetitions** gets a false "it worked" in 13 of 100 tests, and is asked "why weaker" nearly once a year **for each exercise**. With ten exercises that is almost once a month. Their log only moves in steps of 2.5 kg, so a few bad days look like weeks with less weight. The app can't tell that from getting weaker.
 - **Whoever has bad days in long rows** is asked about as often, with 9 of 100 false "it worked".
 - **Whoever gets stronger anyway often gets a wrong "it worked".** At 1 % a month in 31 of 100 tests for people who go to their limit, and in **57 of 100** for those who stop at the plan; a second simulation with other made-up people gave 60. At 2 % a month in 86 and 97 of 100. They are better than before, but not because of the change.
-- **"No change" is said to people who do get stronger:** in 26 % of the looks at 1 % a month, in 6.5 % at 2 % a month. Over a year of looking after every workout nearly all of them see it at least once.
+- **"No change" is said to people who do get stronger:** in 27 % of the looks at 1 % a month, in 7 % at 2 % a month. Over a year of looking after every workout nearly all of them see it at least once.
 - Seen over a whole year, about half of the people for whom nothing changes, or more, also see "getting stronger" at least once.
+- **Whoever trains an exercise only every ten days or so mostly gets no answer,** also while getting stronger: at 2 % a month "stronger" comes in 4 to 12 % of the looks. Six to nine workouts in 3 months say little.
 - Whoever has very different results often gets no answer: a gain of 5 % is seen in 36 of 100 tests, and "not enough data" is the usual answer. Whoever plans every fourth week lighter gets nearly only that.
 
 **So the pages have to** say "no clear change" rather than "no progress", talk about the logged weights when they ask about a fall, and show the dots next to every statement.
@@ -183,7 +210,9 @@ Measured with 150 made-up people for each line (for tests up to 600), whose true
 - **The numbers** at the side never cover less than about 15 % of strength (ours), so a tiny change looks tiny.
 - **The dots are the number the trend was seen in.** Without a known direction the logged weight is shown, not an estimated maximum. Workouts without such a number (longer sets) are counted below the chart.
 - **How far back:** 3 months as the trend does, 1 year, or all; offered only if it shows more.
-- **The list** says the same as the page of the exercise. It reads only the last 92 days and one line per exercise: with 23,400 sets in five years it took less than 0.1 seconds on a computer.
+- **Every reason is true below a chart of years, too.** A trend is only about the last 3 months, so the text says so. Time is promised only to those whose counting began less than 3 months ago, with the day it began; after a break the text says that it began again. [`reasons_test.dart`](../test/domain/progress/reasons_test.dart) checks this with made-up people who train often, seldom, irregularly and with breaks.
+- **"First in the chart"** is the first dot, not a workout that has none.
+- **The list** says the same as the page of the exercise. It reads only the last 113 days (91, and 21 to see whether the training began before) and one line per exercise: with 23,400 sets in five years it took less than 0.1 seconds on a computer.
 
 ## Known limits
 

@@ -13,6 +13,7 @@ import '../../data/progress/progress_queries.dart';
 import '../../domain/model/day.dart';
 import '../../domain/progress/comparable.dart';
 import '../../domain/progress/exercise_progress.dart';
+import '../../domain/progress/judging.dart';
 import '../../domain/progress/statistics.dart';
 import '../../domain/progress/trend.dart';
 import '../../domain/workout/effort_rules.dart';
@@ -86,9 +87,10 @@ class _ExerciseProgressPageState extends State<ExerciseProgressPage> {
       measure,
       hasWeight: last.best.weightGrams != null,
     );
+    // Not every workout has the number that the chart shows.
+    final inChart = having(measure, shown);
     final dots = [
-      for (final it in shown)
-        if (measure.of(it) case final value?) (day: it.day, value: value),
+      for (final it in inChart) (day: it.day, value: measure.of(it)!),
     ];
     final hasLine = trend.line != null;
     final sets = progress.setsIn(span);
@@ -103,11 +105,11 @@ class _ExerciseProgressPageState extends State<ExerciseProgressPage> {
             texts.bestSetOn(last, dayWords(context, last.day, now: now)),
             style: context.text.bodyMuted,
           ),
-          if (shown.length > 1)
+          if (inChart.first != last)
             Text(
               texts.progressStart(
-                date(shown.first.day),
-                texts.effortUnbroken(shown.first.best),
+                date(inChart.first.day),
+                texts.effortUnbroken(inChart.first.best),
               ),
               style: context.text.bodyMuted,
             ),
@@ -165,7 +167,7 @@ class _ExerciseProgressPageState extends State<ExerciseProgressPage> {
           last: true,
           onChanged: (it) => setState(() => _showsTrend = it),
         )
-      else if (texts.whyNoTrend(trend.missing!, progress.unknown) case (
+      else if (texts.whyNoTrend(progress, date: date) case (
         final title,
         final why,
       ))

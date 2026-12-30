@@ -30,7 +30,7 @@ const _columns =
 /// What the pages about progress ask.
 extension ProgressQueries on JolokiloDatabase {
   /// Every exercise that was trained, the one done last on top. Read are the
-  /// sets of the last [longDays] days and one line for each exercise, so years
+  /// sets of the last [daysThatMatter] days and one line for each exercise, so years
   /// of workouts change little.
   Future<List<ExerciseGlance>> progressOfAll(
     ExerciseList list, {
@@ -50,7 +50,7 @@ extension ProgressQueries on JolokiloDatabase {
     };
     if (last.isEmpty) return const [];
     // A day more than needed, because days are those of the place.
-    final since = now.utc.subtract(const Duration(days: longDays + 1));
+    final since = now.utc.subtract(const Duration(days: daysThatMatter + 1));
     final recent = _byExercise(
       await reader.sql(
         '$_columns $_counting AND w.started_day >= ? '

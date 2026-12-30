@@ -112,6 +112,70 @@ void main() {
     );
   });
 
+  testWidgets('"First in the chart" is a workout that is in it', (
+    tester,
+  ) async {
+    setPhone(tester);
+    await startApp(
+      tester,
+      services: await openProgress(
+        tester,
+        fill: (writer) => train(writer, 'squat', const [
+          (28, 60, 15), (9, 80, 8), (6, 82.5, 8), (3, 85, 8), //
+        ]),
+      ),
+    );
+    await openPage(tester, const ExerciseProgressPage(), argument: 'squat');
+    final first = find.textContaining('First in the chart');
+    expect(_chart(tester).dots.first.day, '2026-12-20');
+    expect(tester.widget<Text>(first).data, contains('20 Dec: 80'));
+  });
+
+  testWidgets('a year of rising results is never told to wait', (tester) async {
+    setPhone(tester);
+    for (var since = 0; since < 10; since++) {
+      final services = await openProgress(
+        tester,
+        fill: (writer) => train(writer, 'squat', [
+          for (var i = 0; i <= 36; i++)
+            (
+              360 - 10 * i + since,
+              60 + i ~/ 5 * 2.5,
+              const [8, 7, 8, 6][i % 4],
+            ),
+        ]),
+      );
+      await startApp(tester, services: services);
+      await openPage(tester, const ExerciseProgressPage(), argument: 'squat');
+      for (final span in ['3 months', '1 year']) {
+        await tester.tap(find.text(span));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('it can say more'), findsNothing);
+        expect(find.text('No trend yet'), findsNothing);
+      }
+    }
+  });
+
+  testWidgets('after a break it says since when it counts, and why', (
+    tester,
+  ) async {
+    setPhone(tester);
+    await startApp(
+      tester,
+      services: await openProgress(
+        tester,
+        fill: (writer) => train(writer, 'squat', [
+          for (var i = 0; i < 40; i++) (380 - 7 * i, 60 + i / 2, 8),
+          for (var i = 0; i < 9; i++) (56 - 7 * i, 70, 8 - i % 2),
+        ]),
+      ),
+    );
+    await openPage(tester, const ExerciseProgressPage(), argument: 'squat');
+    expect(find.text('No trend yet'), findsOneWidget);
+    expect(find.textContaining('has counted since 3 Nov'), findsOneWidget);
+    expect(find.textContaining('After 3 weeks without'), findsOneWidget);
+  });
+
   testWidgets('the page of an exercise leads to its chart', (tester) async {
     setPhone(tester);
     await startApp(tester, services: await openProgress(tester));

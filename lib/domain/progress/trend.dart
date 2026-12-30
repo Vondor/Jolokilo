@@ -6,6 +6,8 @@
 /// `docs/PROGRESS_RULES.md`.
 library;
 
+import 'dart:math';
+
 import '../model/day.dart';
 import '../model/moment.dart';
 import 'comparable.dart';
@@ -16,13 +18,19 @@ import 'statistics.dart';
 const recentDays = 42;
 const longDays = 91;
 
+/// Workouts longer ago change nothing: one more than this tells that the
+/// training goes on since before the [longDays], as a longer gap is a break.
+const daysThatMatter = longDays + breakDays;
+
 /// A trend needs at least so many workouts ...
 const fewestWorkouts = 6;
 
 /// ... from the first to the last one so many days ...
 const fewestDays = 21;
 
-/// ... and "no change" nearly the whole time it speaks of.
+/// ... and "no change" nearly the whole time it looks at. Enough is, too, if
+/// the training began before that time: whoever trains every ten days has no
+/// workout right at its edge.
 const daysMissingForFlat = 7;
 
 /// "No change" is said only if a change of this size, in percent of strength,
@@ -47,10 +55,10 @@ enum Missing {
   /// None for [breakDays] days.
   recentWorkouts,
 
-  /// Enough workouts, but not over a long enough time yet.
+  /// Enough workouts, but the first that counts is not long enough ago.
   time,
 
-  /// The results differ so much that a change would not be seen.
+  /// Enough of both, but the results differ too much for a change so small.
   steadiness,
 
   /// More weight and fewer repetitions, or the other way round.
@@ -69,6 +77,7 @@ final class Trend {
     this.line,
     this.percent = 0,
     this.from = const [],
+    this.lookedAt = 0,
   });
 
   final TrendState state;
@@ -87,6 +96,9 @@ final class Trend {
 
   /// The workouts since the start, a break or a fresh start.
   final List<WorkoutValue> from;
+
+  /// How many of [from] are in the last [longDays] days.
+  final int lookedAt;
 
   /// How many days [line] covers, for "no change for 3 months".
   int get days => line == null ? 0 : line!.end.day - line!.start.day;
@@ -108,8 +120,15 @@ Trend trendOf(
     for (final it in values)
       if (countFrom == null || daysSince(it.day, today: countFrom) <= 0) it,
   ]);
-  Trend cannotSay(Missing missing) =>
-      Trend._(TrendState.notEnough, missing: missing, from: since);
+  bool isIn(WorkoutValue it, int days) =>
+      daysSince(it.day, today: today) < days;
+  final lookedAt = since.where((it) => isIn(it, longDays)).length;
+  Trend cannotSay(Missing missing) => Trend._(
+    TrendState.notEnough,
+    missing: missing,
+    from: since,
+    lookedAt: lookedAt,
+  );
   if (!moreIsStronger) return cannotSay(Missing.direction);
   if (since.isEmpty) return cannotSay(Missing.workouts);
   if (daysSince(since.last.day, today: today) >= breakDays) {
@@ -118,7 +137,7 @@ Trend trendOf(
 
   _Look look(int days) => _Look([
     for (final it in since)
-      if (daysSince(it.day, today: today) < days) it,
+      if (isIn(it, days)) it,
   ], since.first.day);
   Trend say(TrendState state, _Look look) {
     final shown = look.shown!;
@@ -128,6 +147,7 @@ Trend trendOf(
       line: shown.line,
       percent: shown.line.change.amount / shown.onePercent,
       from: since,
+      lookedAt: lookedAt,
     );
   }
 
@@ -151,15 +171,16 @@ Trend trendOf(
     if (experience == Experience.beginner) (recent, recentDays),
     (long, longDays),
   ];
+  bool isLongEnough(_Look look, int days) =>
+      !isIn(since.first, days) || look.coveredDays >= days - daysMissingForFlat;
   for (final (it, days) in forFlat) {
-    if (it.isFlat && it.coveredDays >= days - daysMissingForFlat) {
+    if (isLongEnough(it, days) && it.isFlatOver(days - daysMissingForFlat)) {
       return say(TrendState.flat, it);
     }
   }
   if (!long.isEnough) return cannotSay(Missing.workouts);
-  final daysNeeded = forFlat.first.$2 - daysMissingForFlat;
   return cannotSay(
-    long.coveredDays < daysNeeded ? Missing.time : Missing.steadiness,
+    isLongEnough(long, forFlat.first.$2) ? Missing.steadiness : Missing.time,
   );
 }
 
@@ -190,7 +211,7 @@ final class _Look {
     );
     direction = all.direction;
     isOpposed = all.isOpposed;
-    isFlat = judged.every((it) => it.isFlat);
+    _couldBePercent = judged.map((it) => it.couldBePercent).reduce(max);
     shown = judged
         .firstWhere(
           (it) => it.direction == direction,
@@ -205,13 +226,18 @@ final class _Look {
   bool isEnough = false;
   Direction direction = Direction.unclear;
   bool isOpposed = false;
-  bool isFlat = false;
+  double _couldBePercent = double.infinity;
   _Shown? shown;
 
   int get coveredDays =>
       shown == null ? 0 : shown!.line.end.day - shown!.line.start.day;
 
-  ({Direction direction, bool isFlat, _Shown shown})? _judge(
+  /// Whether a change of [flatPercent] within [days] days would have been seen.
+  /// Dots that cover fewer days have to be steadier for it.
+  bool isFlatOver(int days) =>
+      isEnough && _couldBePercent * max(1, days / coveredDays) <= flatPercent;
+
+  ({Direction direction, double couldBePercent, _Shown shown})? _judge(
     Measure measure,
     List<WorkoutValue> all,
   ) {
@@ -243,9 +269,8 @@ final class _Look {
             ? Direction.down
             : Direction.unclear;
       }),
-      isFlat:
-          line.change.couldBe(Sureness.normal) + doubt <=
-          onePercent * flatPercent,
+      couldBePercent:
+          (line.change.couldBe(Sureness.normal) + doubt) / onePercent,
       shown: (measure: measure, line: line, onePercent: onePercent),
     );
   }

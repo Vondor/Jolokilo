@@ -123,9 +123,9 @@ class AllExercisesPage extends StatelessWidget {
   static Widget? _atTheEnd(BuildContext context, Trend trend) =>
       switch (trend) {
         Trend(line: _?) => TrendPicture(trend),
-        Trend(missing: Missing.workouts, :final from) when from.isNotEmpty =>
+        Trend(missing: Missing.workouts, :final lookedAt) when lookedAt > 0 =>
           Text(
-            AppLocalizations.of(context).progressWorkouts(from.length),
+            AppLocalizations.of(context).progressWorkouts(lookedAt),
             style: context.text.value,
           ),
         _ => null,

@@ -30,8 +30,8 @@ Trend _trendIn(
 
 /// One line of the list of all exercises.
 final class ExerciseGlance {
-  /// [recent] has the workouts of the last [longDays] days or more. Older ones
-  /// change nothing in what the trend says.
+  /// [recent] has the workouts of the last [daysThatMatter] days or more. Older
+  /// ones change nothing in what the trend says.
   ExerciseGlance(
     this.exercise, {
     required List<DoneInWorkout> recent,
@@ -96,6 +96,15 @@ final class ExerciseProgress {
   final List<WorkoutValue> values;
   final Trend trend;
   final String today;
+
+  /// Whether all that is missing for a trend is time: it began less than
+  /// [longDays] days ago, or began again after a break.
+  bool get isStillNew =>
+      trend.from.isEmpty ||
+      daysSince(trend.from.first.day, today: today) < longDays;
+
+  /// Whether older workouts are not compared with those that count.
+  bool get beganAgain => trend.from.length < values.length;
 
   DirectionUnknown? get unknown => whyDirectionUnknown(exercise);
 

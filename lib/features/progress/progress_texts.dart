@@ -48,30 +48,41 @@ extension ProgressTexts on AppLocalizations {
     TrendState.notEnough => null,
   };
 
-  (String, String) whyNoTrend(Missing missing, DirectionUnknown? unknown) =>
-      switch (missing) {
-        Missing.direction => (
-          progressNoStatement,
-          switch (unknown!) {
-            DirectionUnknown.ownExercise => progressWhyOwn,
-            DirectionUnknown.bandOrHelp => progressWhyBand,
-            DirectionUnknown.loadNotLogged => progressWhyLoad,
-            DirectionUnknown.equipment => progressWhyEquipment,
-          },
-        ),
-        Missing.workouts => (
-          progressNoTrendYet,
-          progressWhyWorkouts(fewestWorkouts, breakDays ~/ 7),
-        ),
-        Missing.recentWorkouts => (
-          progressNoTrendYet,
-          progressWhyRecent(breakDays ~/ 7),
-        ),
-        Missing.time => (progressNoTrendYet, progressWhyTime),
-        Missing.steadiness => (progressNoTrend, progressWhySteadiness),
-        Missing.sameWay => (progressNoTrend, progressWhySameWay),
-        Missing.hiddenLoad => (progressNoTrend, progressWhyHiddenLoad),
-      };
+  /// Below a chart that may show years, while a trend is only about the last
+  /// 3 months: each reason has to be true for both.
+  (String, String) whyNoTrend(
+    ExerciseProgress progress, {
+    required String Function(String day) date,
+  }) {
+    // "Yet" only for those who get further by waiting.
+    final title = progress.isStillNew ? progressNoTrendYet : progressNoTrend;
+    return switch (progress.trend.missing!) {
+      Missing.direction => (
+        progressNoStatement,
+        switch (progress.unknown!) {
+          DirectionUnknown.ownExercise => progressWhyOwn,
+          DirectionUnknown.bandOrHelp => progressWhyBand,
+          DirectionUnknown.loadNotLogged => progressWhyLoad,
+          DirectionUnknown.equipment => progressWhyEquipment,
+        },
+      ),
+      Missing.workouts => (
+        title,
+        progressWhyWorkouts(fewestWorkouts, breakDays ~/ 7),
+      ),
+      Missing.recentWorkouts => (title, progressWhyRecent(breakDays ~/ 7)),
+      Missing.time => (
+        title,
+        [
+          progressWhyTime(date(progress.trend.from.first.day)),
+          if (progress.beganAgain) progressWhyAgain(breakDays ~/ 7),
+        ].join(' '),
+      ),
+      Missing.steadiness => (title, progressWhySteadiness),
+      Missing.sameWay => (title, progressWhySameWay),
+      Missing.hiddenLoad => (title, progressWhyHiddenLoad),
+    };
+  }
 
   /// What the big result on top is, and when it was.
   String bestSetOn(WorkoutValue value, String day) =>
