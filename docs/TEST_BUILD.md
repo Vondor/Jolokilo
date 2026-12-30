@@ -2,7 +2,7 @@
 
 After every merge that changes the app, GitHub builds a test version by itself. On the phone it is called **Jolokilo Test**. It is kept for 14 days. This page says how it gets onto a phone from a Linux computer, how to update it, and what to try first.
 
-**Please read this first:** if you remove the app from the phone, **your training is gone with it**. Before you remove it, save it: More → My data → Save as a file. The app can't read that file back in yet (that comes with M3), but you then still have everything you logged.
+**Please read this first:** if you remove the app from the phone, **your training is gone with it**. Before you remove it, back it up: More → Backup → A folder on this phone. The backups stay on the phone when the app goes, and the app can get everything back from them.
 
 ## Once: get the computer and the phone ready
 
@@ -39,11 +39,45 @@ You can switch "USB debugging" off again afterwards. Which build you have is wri
 | `no artifact matches any of the names` or `no valid artifacts found` | The newest build is older than 14 days. Make a new one: `gh workflow run test-build.yml -R Vondor/Jolokilo --ref main`, and try again after about 15 minutes. |
 | `file exists` | You already have the newest build on the computer. Go on with the third command. |
 | `no devices/emulators found` or `unauthorized` | Look at the phone: it waits for your OK. Otherwise unplug the cable and plug it in again. |
-| The phone says the app was not installed | The app on the phone was signed with another key, or it is newer. **Don't remove it before you have saved your training as a file.** |
+| The phone says the app was not installed | The app on the phone was signed with another key, or it is newer. **Don't remove it before the app says "Backed up"** (More → Backup). |
 
-## Later: the version from the store
+## Move to the version from the store
 
-The store version is an app of its own, called Jolokilo, and can stand on the phone beside Jolokilo Test. For the internal test it comes from Google Play ([`GOOGLE_PLAY.md`](GOOGLE_PLAY.md)). It doesn't see what the test build has stored. The training moves over with a backup: save it in Jolokilo Test, read it in in Jolokilo. That comes with M3; until then keep Jolokilo Test.
+The store version is an app of its own, called **Jolokilo**. It stands on the phone beside **Jolokilo Test** and doesn't see what is stored there. A backup takes everything over: plans, workouts, your own exercises, cardio, body weight, the bin and your settings. It takes about five minutes. Nothing is deleted on the way, so you can stop at any time.
+
+Finish an open workout first. The words in **bold** are on the screen; the buttons of Android's own window can be called a little differently on your phone.
+
+**1. In Jolokilo Test: make the backup**
+
+1. Tap **More**, then **Backup**, then **A folder on this phone**.
+2. Android's window opens. Tap **Create new folder** (or the folder with a plus at the top), type `Jolokilo` and tap **OK**. The new folder then opens by itself; "No items" is right.
+3. Tap **Use this folder** at the bottom, then **Allow**.
+4. Wait until the app says **Backed up**.
+
+If the backup is on already, tap **Back up now** instead and remember the name of the folder.
+
+**2. In Jolokilo: get it back**
+
+1. Install Jolokilo from Google Play ([`GOOGLE_PLAY.md`](GOOGLE_PLAY.md)) and open it. Don't make a plan.
+2. On the first page tap **I have a backup**, then **Pick the folder**.
+3. In Android's window tap the folder `Jolokilo`. A file whose name starts with "jolokilo" is in it. Tap **Use this folder**, then **Allow**.
+4. The newest backup is chosen already. Tap **Use this backup**.
+5. The app says **Everything is back**. Tap **Yes, turn backup on**.
+6. Tap **More**, then **Backup**. It has to say **Backed up**.
+
+If you made a plan in Jolokilo before that, the way is **More**, **Backup**, **Get a backup back**. The app then asks before it replaces what you made.
+
+**3. Compare**
+
+Open both apps and look at **Past workouts** and **Plans and folders**. Both have to show the same.
+
+**4. Go on in Jolokilo only**
+
+1. From now on log everything in Jolokilo. What you log in Jolokilo Test after the backup doesn't come over by itself.
+2. In Jolokilo Test tap **More**, **Backup**, **Turn backup off**, and once more **Turn backup off**. The files stay in the folder.
+3. Keep Jolokilo Test for a week or two. Then remove it like any other app. The training in Jolokilo and the backups in the folder stay.
+
+**If both apps use the folder for a while,** nothing gets mixed up. Each one deletes only its own old backups and offers its own newest one. Those of the other app stay in the list and say "From another phone, or from before you got a backup back". The backups of Jolokilo Test stay in the folder until you delete them yourself.
 
 ## What to try first (tester round 1)
 
@@ -88,5 +122,7 @@ gh secret set JOLOKILO_TEST_KEYSTORE_PASSWORD -R Vondor/Jolokilo
 3. `tools/check_apk.py` and `tools/check_test_build.py` look into the file: permissions, backup, the right key, no debug key, the id and name of the test build, a higher version code.
 4. `tools/check_update.py` installs the earlier build on an emulator, fills it with a made-up plan and workouts, installs the new one over it and compares every row.
 5. Only if all of that passed is there a build for phones, `jolokilo-test-build`. What the other artifacts hold (`not-for-phones-…`) is unchecked and gone after a day.
+
+The way from the test build into the store version is tried out in [`ci.yml`](../.github/workflows/ci.yml), for pull requests that change the backup, the ids or how the data is stored: `tools/check_move_to_store.py` puts eight weeks of made-up training into a test build, moves it as described above into a store version with another key, compares every row, and removes the test build. It runs on Android 16. With `--all` it also compares what the pages say and lets both apps use the same folder; that passed on Android 7 and 16 on 2026-12-30.
 
 Without the key, the same steps run with a key made for that one run, and the last job says "No test key yet". From the first build somebody trains with, **every** change of the database is a migration with a copy and a test ([`DATA_FORMAT.md`](DATA_FORMAT.md)).
