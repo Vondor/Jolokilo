@@ -17,6 +17,7 @@ Start here instead of reading the big files in full. Each file below has one lin
 | [`DATA_FORMAT.md`](DATA_FORMAT.md) | Every table and unit of the database, and how to change the layout. |
 | [`WORKOUT_RULES.md`](WORKOUT_RULES.md) | Warm-ups, last time, "Same again", better, next set, rest: every rule of a workout in words. |
 | [`MUSCLE_RULES.md`](MUSCLE_RULES.md) | How sets count for each muscle, planned and really trained, the levels, and what of it comes from studies. |
+| [`PROGRESS_RULES.md`](PROGRESS_RULES.md) | When the app says stronger, no change or weaker, what it asks, and how often it is wrong. |
 | [`EXPORT_FORMAT.md`](EXPORT_FORMAT.md) | The file of "Save as a file", for people who want to read it with another program. |
 | [`EXERCISES.md`](EXERCISES.md) | Where the exercise list comes from, how its muscles were converted, and what is not checked yet. |
 | [`TEST_BUILD.md`](TEST_BUILD.md) | How a test build gets onto a phone, how to update it, what to try first, and the test key. |
