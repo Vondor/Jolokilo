@@ -12,12 +12,15 @@ import 'picture_texts.dart';
 /// Says what the colours of a [BodyPicture] mean: [MuscleMark.usedKey],
 /// [MuscleMark.trainedKey] or any other choice.
 class BodyKey extends StatelessWidget {
-  const BodyKey({super.key, required this.marks, this.colours});
+  const BodyKey({super.key, required this.marks, this.colours, this.style});
 
   final List<MuscleMark> marks;
 
   /// Follows the theme's light or dark if left out.
   final PictureColours? colours;
+
+  /// A smaller text, so that four words fit on one line.
+  final TextStyle? style;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +43,7 @@ class BodyKey extends StatelessWidget {
               Flexible(
                 child: Text(
                   texts.muscleMark(mark),
-                  style: Theme.of(context).textTheme.labelLarge,
+                  style: style ?? Theme.of(context).textTheme.labelLarge,
                 ),
               ),
             ],

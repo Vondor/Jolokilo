@@ -4,19 +4,36 @@
 
 import math
 import re
+import shutil
+import tempfile
 import unittest
+from pathlib import Path
 
 import convert_pictures as c
-from pictures import movements as m
+from pictures import movements
+from pictures import parts as m
+from pictures.movements.batch_1 import romanian_deadlift, row
 
 
 class Pictures(unittest.TestCase):
     def test_the_app_has_the_newest_drawings(self):
-        self.assertEqual(
-            c.TARGET.read_text(encoding="utf-8"),
-            c.dart_file(),
-            "Run: python3 tools/convert_pictures.py",
-        )
+        self.assertEqual(c.outdated(c.TARGET), [], "Run: python3 tools/convert_pictures.py")
+
+    def test_a_wrong_a_missing_and_a_left_over_file_are_found(self):
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / "pictures"
+            shutil.copytree(c.TARGET, copy)
+            (copy / "movements/batch_1.g.dart").write_text("", encoding="utf-8")
+            (copy / "movements.g.dart").unlink()
+            (copy / "movements/gone.g.dart").write_text("", encoding="utf-8")
+            self.assertEqual(
+                c.outdated(copy),
+                ["movements.g.dart", "movements/batch_1.g.dart", "movements/gone.g.dart"],
+            )
+
+    def test_no_exercise_is_drawn_twice(self):
+        keys = [key for drawings in movements.BATCHES.values() for key in drawings]
+        self.assertEqual(len(keys), len(set(keys)))
 
     def test_a_closed_curve_passes_through_every_point_and_ends_at_the_start(self):
         points = [(0, 0), (10, 0), (10, 10), (0, 10)]
@@ -37,7 +54,7 @@ class Pictures(unittest.TestCase):
             c.dart_shape(("star", "figure", [], 0))
 
     def test_every_muscle_of_the_app_is_drawn(self):
-        source = (c.TARGET.parent / "muscle.dart").read_text(encoding="utf-8")
+        source = (c.TARGET / "muscle.dart").read_text(encoding="utf-8")
         names = re.findall(r"^  (\w+),", source.split("enum Muscle {")[1].split("}")[0], re.M)
         drawn = {m for m, _ in c.body.FRONT + c.body.BACK if m}
         self.assertEqual(len(names), 17)
@@ -55,8 +72,8 @@ def seated_cable_row(lowered):
 
 
 VARIATIONS = {
-    "with dumbbells": lambda lowered: m.romanian_deadlift(lowered, load=m.dumbbell),
-    "with a small plate": lambda lowered: m.row(lowered, load=lambda at: m.barbell(at, 30)),
+    "with dumbbells": lambda lowered: romanian_deadlift(lowered, load=m.dumbbell),
+    "with a small plate": lambda lowered: row(lowered, load=lambda at: m.barbell(at, 30)),
     "seated cable row": seated_cable_row,
 }
 
@@ -89,8 +106,9 @@ class Movements(unittest.TestCase):
     ROUNDED = {"bench_press": 30, "squat": 5}
 
     def steps(self):
-        for name, movement in {**m.MOVEMENTS, **VARIATIONS}.items():
-            yield name, movement(True), movement(False)
+        for drawings in (*movements.BATCHES.values(), VARIATIONS):
+            for name, movement in drawings.items():
+                yield name, movement(True), movement(False)
 
     def test_limbs_are_equally_long_in_both_steps(self):
         for name, *steps in self.steps():

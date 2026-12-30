@@ -7,8 +7,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/pictures/body_key.dart';
 import 'package:jolokilo/pictures/body_picture.dart';
-import 'package:jolokilo/pictures/drawings.g.dart';
 import 'package:jolokilo/pictures/exercise_picture.dart';
+import 'package:jolokilo/pictures/movements.g.dart';
 import 'package:jolokilo/pictures/muscle.dart';
 import 'package:jolokilo/pictures/picture_colours.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,7 +19,10 @@ void main() {
   test('every movement is drawn in two steps, for a known exercise', () {
     final list = File('assets/exercises/exercises.json').readAsStringSync();
     final exercises = (jsonDecode(list) as Map)['exercises'] as List;
-    expect(movements, hasLength(12));
+    expect(
+      movements.keys,
+      movementBatches.values.expand((batch) => batch.keys),
+    );
     expect({
       for (final exercise in exercises) (exercise as Map)['key'],
     }, containsAll(movements.keys));

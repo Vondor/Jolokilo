@@ -1,0 +1,336 @@
+# SPDX-FileCopyrightText: 2026 Jolokilo contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""What all movement pictures are made of: the figure, equipment and arrows.
+
+A step is a list of shapes, the later ones on top. An ink is a role, not a
+colour; the app decides the colour (lib/pictures/picture_colours.dart). Green is
+what the weight moves: plates, dumbbells, and the part of a machine that a
+person pushes.
+
+Say where the hip, the feet and the hands are and how far the body leans; `pose`
+finds the knees and elbows, so every limb keeps its length. `draw` paints it from
+the side. A movement to the side is drawn from the front: `front`, or
+`front_lying` on a bench, with `front_arms`. Equipment is a function of its own:
+a variation is the same movement with another `load`.
+
+Angles are in degrees: 0 points right, 90 up.
+"""
+
+import math
+from typing import NamedTuple
+
+SHEET = (460, 430)
+
+FIGURE, WEIGHT, SUPPORT, ARROW, CARD = "figure", "weight", "support", "arrow", "card"
+
+
+def line(points, width, ink):
+    return ("line", ink, points, width)
+
+
+def dot(at, radius, ink):
+    return ("dot", ink, at, radius)
+
+
+def bar(x, y, width, height, radius, ink):
+    return ("bar", ink, (x, y, width, height), radius)
+
+
+def curve(points, ink):
+    """A closed shape with rounded corners through all points."""
+    return ("curve", ink, points, 0.17)
+
+
+FLOOR = bar(20, 404, 420, 4, 2, SUPPORT)
+
+
+PLATE = 50  # radius
+
+
+# The figure. Every length is that of the approved squat.
+SHIN, THIGH, FOOT, TORSO, NECK = 90, 93, 30, 102, 46
+UPPER_ARM, FOREARM = 62, 60
+SHOULDERS = 38  # from the middle line to each shoulder, seen from the front
+
+
+class Leg(NamedTuple):
+    knee: tuple
+    ankle: tuple
+    toes: tuple
+
+
+class Pose(NamedTuple):
+    """Where the joints are; `legs` holds the far leg first."""
+
+    head: tuple
+    shoulder: tuple
+    elbow: tuple
+    hand: tuple
+    hip: tuple
+    legs: tuple
+
+
+def at(start, angle, length):
+    """The point `length` away from `start`."""
+    turn = math.radians(angle)
+    return (start[0] + length * math.cos(turn), start[1] - length * math.sin(turn))
+
+
+def between(start, end, share):
+    return tuple(a + (b - a) * share for a, b in zip(start, end))
+
+
+def joint(start, end, first, second, side):
+    """The knee or elbow between two points; `side` 1 or -1 is where it bends."""
+    distance = math.dist(start, end)
+    if not abs(first - second) < distance <= first + second:
+        raise ValueError(f"no limb of {first} + {second} spans {distance:.1f}")
+    along = (first**2 - second**2 + distance**2) / (2 * distance)
+    out = side * math.sqrt(max(0, first**2 - along**2))
+    x, y = ((end[k] - start[k]) / distance for k in (0, 1))
+    return (start[0] + along * x + out * y, start[1] + along * y - out * x)
+
+
+def leg(hip, ankle, foot=-9, side=1):
+    return Leg(joint(hip, ankle, THIGH, SHIN, side), ankle, at(ankle, foot, FOOT))
+
+
+def pose(hip, lean, hand, *legs, elbow=1, neck=None):
+    """`lean` is the angle of the back, `neck` that of the head if it differs."""
+    shoulder = at(hip, lean, TORSO)
+    head = at(shoulder, lean if neck is None else neck, NECK)
+    return Pose(head, shoulder, joint(shoulder, hand, UPPER_ARM, FOREARM, elbow), hand, hip, legs)
+
+
+def hang(hip, lean, angle):
+    """The hand at the end of a straight arm."""
+    return at(at(hip, lean, TORSO), angle, UPPER_ARM + FOREARM - 0.1)
+
+
+def draw(pose, behind=(), near=(), front=()):
+    """The figure with things behind it, between body and arm, and in front."""
+    limbs = [
+        shape
+        for knee, ankle, toes in pose.legs
+        for shape in (
+            line([pose.hip, knee, ankle], 34, CARD),
+            line([pose.hip, knee], 28, FIGURE),
+            line([knee, ankle, toes], 24, FIGURE),
+        )
+    ]
+    arm = [pose.shoulder, pose.elbow, pose.hand]
+    return [
+        FLOOR,
+        *behind,
+        line([pose.hip, pose.shoulder], 52, CARD),
+        dot(pose.head, 29, CARD),
+        *limbs,
+        line([pose.hip, pose.shoulder], 42, FIGURE),
+        dot(pose.head, 24, FIGURE),
+        *near,
+        line(arm, 30, CARD),
+        line(arm, 20, FIGURE),
+        *front,
+    ]
+
+
+def smaller(shapes, share):
+    """For a movement that needs more height: smaller, on the same floor."""
+
+    def place(point):
+        return (230 + (point[0] - 230) * share, 404 + (point[1] - 404) * share)
+
+    small = [FLOOR]
+    for kind, ink, points, size in shapes[1:]:
+        if kind == "bar":
+            points = (*place(points), points[2] * share, points[3] * share)
+        else:
+            points = place(points) if kind == "dot" else [place(point) for point in points]
+        small.append((kind, ink, points, size if kind == "curve" else size * share))
+    return small
+
+
+# The figure from the front
+
+
+def front_arms(x, y, hand, elbow=1):
+    """Both arms from shoulders at the height y, mirrored at the middle line x.
+
+    `hand` is where the right hand is, seen from the middle between the
+    shoulders; `elbow` is 1 or -1, the side to which it bends.
+    """
+    shoulder = (SHOULDERS, 0)
+    arm = shoulder, joint(shoulder, hand, UPPER_ARM, FOREARM, elbow), hand
+    return [[(x + side * dx, y + dy) for dx, dy in arm] for side in (-1, 1)]
+
+
+def front_limbs(limbs, width):
+    return [
+        shape
+        for limb in limbs
+        for shape in (line(limb, width + 10, CARD), line(limb, width, FIGURE))
+    ]
+
+
+def front(hip, arms, lift=0, feet=22, behind=(), near=(), over=()):
+    """Standing or hanging, seen from the front.
+
+    `lift` is how far the shoulders are pulled up, `feet` how far each foot is
+    from the middle. `near` lies between the body and the hands.
+    """
+    x, low = hip
+    top = low - TORSO - lift
+    half = [
+        (13, low - TORSO - 19), (36, top - 10), (45, top + 8),
+        (31, low - 40), (31, low + 8), (16, low + 18),
+    ]
+    body = [(x + dx, y) for dx, y in half] + [(x - dx, y) for dx, y in half[::-1]]
+    legs = []
+    for side in (-1, 1):
+        start = (x + side * 16, low)
+        ankle = (x + side * feet, low + math.sqrt((SHIN + THIGH - 0.1) ** 2 - (feet - 16) ** 2))
+        knee = joint(start, ankle, THIGH, SHIN, -side)
+        legs.append([start, knee, ankle, (ankle[0] + side * 7, ankle[1] + 5)])
+    head = (x, low - TORSO - NECK)
+    return [
+        FLOOR,
+        *behind,
+        *front_limbs(legs, 24),
+        curve(body, FIGURE),
+        *front_limbs(arms, 20),
+        line([(x - SHOULDERS, top), (x + SHOULDERS, top)], 22, FIGURE),
+        dot(head, 29, CARD),
+        dot(head, 24, FIGURE),
+        *near,
+        *(dot(hand, 11, FIGURE) for *_, hand in arms),
+        *over,
+    ]
+
+
+def front_lying(x, y, arms, over=()):
+    """On the back on a flat bench, seen from the end where the head is."""
+    legs = [
+        [(x + side * 24, y + 4), (x + side * 56, y + 10), (x + side * 56, y + 10 + SHIN)]
+        for side in (-1, 1)
+    ]
+    return [
+        FLOOR,
+        *front_limbs(legs, 24),
+        line([(x, y + 32), (x, 398)], 10, SUPPORT),
+        line([(x - 24, 399), (x + 24, 399)], 10, SUPPORT),
+        line([(x - 26, y + 32), (x + 26, y + 32)], 30, CARD),
+        line([(x - 26, y + 32), (x + 26, y + 32)], 20, SUPPORT),
+        line([(x - 20, y), (x + 20, y)], 42, FIGURE),
+        *front_limbs(arms, 20),
+        dot((x, y - 4), 29, CARD),
+        dot((x, y - 4), 24, FIGURE),
+        *over,
+    ]
+
+
+# Equipment
+
+
+class Load(NamedTuple):
+    """What the hands hold, in the three layers of `draw`."""
+
+    behind: list
+    near: list
+    front: list
+
+
+def barbell(at, plate=PLATE):
+    """Seen from its end: the plate behind the body, the end of the bar in front."""
+    return Load([dot(at, plate, WEIGHT)], [], [dot(at, 7, CARD)])
+
+
+def dumbbell(middle, angle=0, size=1):
+    ends = [at(middle, angle + turn, 23 * size) for turn in (0, 180)]
+    heads = [[at(end, angle + turn, 11 * size) for turn in (90, 270)] for end in ends]
+    return Load(
+        [],
+        [
+            *(line(head, 24, CARD) for head in heads),
+            *(line(head, 14, WEIGHT) for head in heads),
+            line(ends, 8, WEIGHT),
+        ],
+        [],
+    )
+
+
+def disc(at, radius=24):
+    """A dumbbell seen from its end."""
+    return Load([], [], [dot(at, radius + 5, CARD), dot(at, radius, WEIGHT), dot(at, 7, CARD)])
+
+
+def barbell_front(x, y, half=125):
+    """The whole barbell, with the plates seen from their edge."""
+    return [
+        line([(x - half - 24, y), (x + half + 24, y)], 8, WEIGHT),
+        *(line([(end, y - 42), (end, y + 42)], 16, WEIGHT) for end in (x - half, x + half)),
+    ]
+
+
+def cable_tower(load, lifted, pulley=(262, 48), stack=372):
+    """A cable from the hands over a high pulley to the weights of a tower."""
+    return Load(
+        [
+            line([(stack, 48), (stack, 400)], 10, SUPPORT),
+            line([pulley, (stack, 48)], 10, SUPPORT),
+            line([load, pulley], 5, WEIGHT),
+            dot(pulley, 12, SUPPORT),
+            dot(pulley, 5, CARD),
+            *(bar(stack - 26, 380 - 17 * i - lifted, 52, 14, 3, WEIGHT) for i in range(4)),
+        ],
+        [],
+        [dot(load, 14, CARD), dot(load, 10, WEIGHT)],
+    )
+
+
+def cable(pulley, load):
+    """What the hands hold, pulled by a cable instead of its own weight."""
+    return Load([line([pulley, load], 5, WEIGHT)], [], [dot(load, 7, WEIGHT)])
+
+
+def bench(start, end, *legs, thick=20):
+    """A pad along two points at any angle, on posts at the given x."""
+    posts = [between(start, end, (x - start[0]) / (end[0] - start[0])) for x in legs]
+    return [
+        *(line([post, (post[0], 400)], 10, SUPPORT) for post in posts),
+        line([start, end], thick, SUPPORT),
+    ]
+
+
+def lever(knee, pad):
+    """The arm of a machine that turns with the knee, with its round pad."""
+    return [
+        line([knee, pad], 16, CARD),
+        dot(pad, 18, CARD),
+        line([knee, pad], 8, WEIGHT),
+        dot(pad, 14, WEIGHT),
+    ]
+
+
+def tip(before, end):
+    angle = -math.degrees(math.atan2(end[1] - before[1], end[0] - before[0]))
+    return ("polygon", ARROW, [at(end, angle + turn, 12) for turn in (90, 0, 270)], 0)
+
+
+def moving(points, forward):
+    """The way of the weight, as an arrow in one direction or the other."""
+    *_, before, end = points = points if forward else points[::-1]
+    return [line(points, 6, ARROW), tip(before, end)]
+
+
+def swing(centre, radius, start, end):
+    """Points on part of a circle, for `moving`."""
+    return [at(centre, start + (end - start) * i / 8, radius) for i in range(9)]
+
+
+def up_down(x, lowered, middle=250):
+    return moving([(x, middle + 33), (x, middle - 33)], not lowered)
+
+
+def drawn(*movements):
+    """The drawings of one file under the permanent keys of their exercises."""
+    return {movement.__name__: movement for movement in movements}

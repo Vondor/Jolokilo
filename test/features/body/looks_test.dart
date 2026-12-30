@@ -89,20 +89,44 @@ void main() {
       );
     });
   }
-  for (final language in languages) {
-    testWidgets('the calendar: largest text on a small phone, $language', (
+  // The narrowest phones, as the app is there with a large display size.
+  const narrow = Size(320, 640);
+  testWidgets('what is wrong is there to its end on a narrow phone', (
+    tester,
+  ) async {
+    for (final language in languages) {
+      setPhone(tester, size: narrow, language: language, textScale: 2);
+      final (services, _) = await openBody(tester);
+      await startApp(tester, services: services);
+      await openPage(tester, const BodyEntryPage());
+      await press(tester, '809');
+      await tester.ensureVisible(find.byType(AppButton).first);
+      await lookAt(tester);
+      await tester.tap(find.byType(AppButton).first);
+      await lookAt(tester);
+      expect(find.textContaining('20'), findsOneWidget);
+      expectNothingCutOff(tester);
+    }
+  });
+  for (final (language, size) in [
+    for (final language in languages) ...[
+      (language, smallPhone),
+      (language, narrow),
+    ],
+  ]) {
+    testWidgets('the calendar: largest text, ${size.width}, $language', (
       tester,
     ) async {
-      setPhone(tester, size: smallPhone, language: language, textScale: 2);
+      setPhone(tester, size: size, language: language, textScale: 2);
       await openCalendar(tester);
-      for (final day in ['10', '28', '29']) {
+      for (final day in [for (var day = 1; day <= 31; day++) '$day']) {
         final number = find.text(day);
         final text = tester.renderObject<RenderParagraph>(
           find.descendant(of: number, matching: find.byType(RichText)),
         );
         expect(
           text.getMaxIntrinsicWidth(double.infinity),
-          lessThanOrEqualTo(text.size.width + 0.5),
+          lessThanOrEqualTo(text.size.width),
           reason: 'cut off: $day',
         );
       }
@@ -110,7 +134,9 @@ void main() {
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile(
-            File('build/large/body_calendar_$language.png').absolute.uri,
+            File(
+              'build/large/body_calendar_${language}_${size.width.round()}.png',
+            ).absolute.uri,
           ),
         );
       }

@@ -11,6 +11,7 @@ import 'package:jolokilo/domain/plans/plan_library.dart';
 import 'package:jolokilo/features/plans/change_plan_page.dart';
 import 'package:jolokilo/features/plans/plan_exercise_page.dart';
 import 'package:jolokilo/features/plans/plans_page.dart';
+import 'package:jolokilo/widgets/app_messages.dart';
 import 'package:jolokilo/widgets/app_row.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -218,5 +219,41 @@ void main() {
     expect((await push()).first.sets, 5);
     await tap(tester, 'Undo');
     expect((await push()).first.sets, 4);
+  });
+
+  testWidgets('other numbers, then the same exercise again: no old "Undo"', (
+    tester,
+  ) async {
+    await openFirst(tester);
+    await tester.tap(find.bySemanticsLabel('Sets: more'));
+    await wait(tester);
+    await tester.tap(find.byTooltip('Back').last);
+    await settle(tester);
+    expect(find.text('Undo'), findsOneWidget);
+    await tester.tap(find.byType(AppRow).hitTestable().first);
+    await wait(tester);
+    expect(find.byType(PlanExercisePage), findsOneWidget);
+    expect(find.text('Undo'), findsNothing);
+  });
+
+  testWidgets('a message that still waits for the one before it goes, too', (
+    tester,
+  ) async {
+    await start(tester);
+    final app = tester.element(find.byType(PlansPage));
+    var undone = 0;
+    for (final text in ['One', 'Two']) {
+      showNotice(app, text, onUndo: () => undone++);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tap(tester, 'Push');
+    expect(find.text('Undo'), findsNothing);
+    // The next message comes as always, and one without "Undo" stays.
+    if (app.mounted) showNotice(app, 'Three');
+    await wait(tester);
+    await tapIcon(tester, 'More for this plan');
+    expect(find.text('Three'), findsWidgets);
+    expect(undone, 0);
   });
 }

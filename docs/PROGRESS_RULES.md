@@ -1,0 +1,190 @@
+# Progress rules
+
+How the app sees whether somebody gets stronger, stands still or gets weaker, always compared with themselves. The rules are in [`lib/domain/progress/`](../lib/domain/progress), without database or screen; no AI is involved. A rule changes here and there together.
+
+Every rule says where it comes from: **study** means that a source supports it, numbers from [`RESEARCH.md`](RESEARCH.md), letters from the end of this page; **ours** means that we chose it. **How often the rules are wrong is measured** and stands [below](#how-often-this-is-wrong). It is not always good.
+
+## Which exercises are judged
+
+Only those where more certainly means stronger. On a machine that takes weight off (assisted pull-ups) less is progress, and nobody logs how thick a band is. A wrong "you're getting weaker" is worse than none, so **where the direction isn't known the app says nothing** (ours): no trend, no question, no suggestion, and a test ends with "can't tell yet". The workouts can still be shown as dots, without a statement. Code: [`direction_known.dart`](../lib/domain/progress/direction_known.dart); trend and test can't be computed without its answer.
+
+| Exercise | Judged |
+|---|---|
+| The app's own, with equipment whose number is all there is to lift: barbell, dumbbell, cable, machine, kettlebell, curl bar, balls, own body, "other" | yes, 707 of 741 |
+| The app's own with a band (equipment `bands`, or `band` in the key), such as the band-assisted pull-up and the bench press with a band that helps | no, 34 |
+| The app's own with `assist` or `assisted` in the key | no; none at the moment |
+| Equipment the app does not know, or none given | no |
+| **The user's own exercises** | **no.** The app knows only their name, what is logged and the muscles. A name is no proof |
+
+**Proposed, not built:** a field for each exercise that says what the logged number does: *makes it harder*, *helps*, or *not known*. In the app's list it would replace the look at the key. For an own exercise the app would ask once, when it is made: "Do the kilos make it harder, or do they help you?" Then own exercises can be judged, too. It changes the exercise list and the database, so it is a step of its own.
+
+## One number for each workout
+
+| The exercise | What is compared | From |
+|---|---|---|
+| Kilos, sets of up to 10 repetitions | **estimated maximum**, the highest of the workout | study: above about 10 repetitions such estimates get worse [13], [A] |
+| Kilos, longer sets, or 0 kg | weight and repetitions of the heaviest set, side by side | ours |
+| Repetitions only | the most repetitions | ours |
+| Seconds | the longest time | ours |
+
+**The formula:** estimated maximum = weight × (1 + repetitions ÷ 30). For a single repetition it is the weight itself. *Example:* 85 kg × 8 gives 107.7 kg.
+
+This is Epley's formula. It comes from a coach's chart, not from a study, and we found no study that proves it to be the best one [B]. That matters little here, because the app compares a person with themselves. It matters when the repetitions change, see "Changed training".
+
+- Warm-ups, removed sets, workouts in the bin and the running workout don't count. What a warm-up is: [`WORKOUT_RULES.md`](WORKOUT_RULES.md).
+- Whether a workout has short or long sets is decided by its heaviest set, of equally heavy ones by the longest. So 40 kg × 12, 12, 10 is long.
+- An exercise is looked at by estimated maximum if at least half of its workouts, and half of the newest six, have one, and none was done with 0 kg.
+- The app does not ask how hard a set was. Whoever stops at 8 although 12 were possible looks weaker than they are.
+
+## The trend
+
+A straight line through the dots, on the **real days**: two workouts a week apart lie further from each other than two in three days. The line is set against how much the user's own results differ.
+
+| Rule | From |
+|---|---|
+| Two times are looked at: the last 42 and the last 91 days. If the 42 days say something, they win | ours |
+| At least 6 workouts over at least 21 days | ours |
+| **Getting stronger:** the line rises more than chance explains, 1 in 40 | ours |
+| **Getting weaker:** the same downwards, 1 in 200. Stricter, because a question follows | ours |
+| **No change:** neither, and a change of 5 % would have been seen. Needs nearly the whole 91 days; for a beginner 42 are enough | about 3 months and 6 weeks: ours, after study [14] |
+| **Not enough data yet:** everything else, with the reason | |
+
+- **Beginner or not** is something the app does not know, because a new user may have trained for years. Without an answer it takes the longer time.
+- **One workout never decides.** "Stronger" or "weaker" is said only if it stays true whichever single workout is left out. A dot far off is also moved closer, so that it does not hide a trend.
+- **Never too exact.** The app assumes a scatter of at least 1 %, also if somebody logs the same numbers every time. In studies even a tested maximum differs by about 4 % from one test to the next [15].
+- **Good and bad days come in rows.** If neighbouring workouts are alike, they count as fewer. The usual correction for this is used, up to a limit, so that a step up that is kept is still seen.
+- **Percent of strength:** for kilos one percent is one percent. For repetitions one repetition is a thirtieth of the weight, as in the formula, so at 12 repetitions 5 % are about 2 repetitions. Seconds count a third, because they vary more. Both are ours.
+
+**Reasons for "not enough data":** the direction isn't known (see above; more workouts won't help, so the page must not promise that); too few workouts; none for three weeks; not long enough; results too different; more weight with fewer repetitions, or the other way round.
+
+### Changed training
+
+- **Other repetitions.** From 10 repetitions to 5 the formula alone makes a difference: people differ in how many repetitions they manage at the same share of their maximum, and exercises do, too [C]. If the usual repetitions change by 3 or more, 5 % of the change is not believed (ours).
+- **From short to long sets** the app changes from estimated maximum to weight and repetitions, once half of the newest six workouts are long.
+- **Long sets:** "stronger" needs more weight or more repetitions, and the other one must not fall clearly. Both as one number must rise as well. This number is never shown.
+- **0 kg now and then,** such as dips with a plate on some days: the load is the own body, which these rules don't know. To say how much a plate is in percent they assume 60 kg (ours), so 5 kg are about 8 %, not thousands. The line is never drawn below 0 kg.
+- **A long break:** after 21 days without the exercise the trend starts afresh. Strength itself mostly holds for about 4 weeks [D]; 21 days are ours, on the safe side.
+- **After an answer:** "I was ill or had a break" and "I lowered it on purpose" start the trend afresh that day.
+- **A wrong clock:** a workout from the future is left out until that day has come. One dated far back lies outside the 91 days. An answer given while the phone's clock was ahead doesn't count either, except "never ask again"; so the question may come once more. If the phone itself is ahead, the app says that there was nothing lately, not that somebody got weaker. A workout with a wrong day inside the 91 days can't be recognised.
+
+## After eight weeks: did it help?
+
+Compared are the last 8 weeks before the test, at least 6 workouts, and the last 4 weeks of the test, at least 4. The first four weeks of the test are left out. Eight weeks are our choice; the reasons are in [`RESEARCH.md`](RESEARCH.md).
+
+- **Better** or **worse** if the difference is larger than chance explains, 1 in 20, and also without any single workout.
+- **Can't tell yet** otherwise: also after a break of 21 days, with too few workouts, or if weight and repetitions say opposite things.
+- "Better" means better than before. **It does not prove that the change was the reason.** Whoever was getting stronger anyway sees "better", too.
+- The app never says that something did not help, only that it can't tell.
+
+## Questions
+
+After a workout, at most one:
+
+1. A test that is over: its result.
+2. The exercise that fell most: "Do you know why?"
+3. The first exercise without change: one suggestion.
+
+- During a test no other change of that exercise is suggested. Falling performance is still asked about.
+- After an answer the same question about the same exercise rests: 42 days for "why weaker", 91 for a suggestion (ours). An answer can also end it for good.
+- **What is suggested:** one more set, then a little more weight, then fewer sets. More sets bring more growth, but less and less per set (study [2]); the order is ours. For sets of 21 or more repetitions, and exercises without kilos, longer sets take the place of more weight. If the main muscle already gets "a lot" of sets, fewer sets come first and more sets not at all. What was tried before comes last.
+- **Where something hurts** nothing is suggested (ours, for safety).
+- **A lighter week** only for falling performance, and only if the reason is bad sleep, stress or little food, or unknown. As a routine it brought nothing in a study [17]; for falling performance recovery is the usual advice [6].
+- The rules only say what may be asked. Nothing changes until the user says yes.
+
+## How often this is wrong
+
+Measured with 150 made-up people for each line (for tests up to 600), whose true strength is known, two workouts a week unless said otherwise. For a whole year the app looks after **every** workout, which is about a hundred chances to be wrong. "Scatter" is how much one person's days differ. Repeat it: `flutter test --dart-define=people=150 test/domain/progress/rates_test.dart`.
+
+### Nothing changes in truth
+
+| Made-up person | "weaker", share of looks | asked "why weaker", times a year | "stronger", share of looks | "no change", share of looks | "not enough data", share of looks |
+|---|---|---|---|---|---|
+| to the limit, scatter 2 % | 0.2 % | 0.15 | 1.3 % | 83.0 % | 15.5 % |
+| to the limit, scatter 4.2 % | 0.2 % | 0.13 | 1.7 % | 11.2 % | 87.0 % |
+| long sets, scatter 3 % | 0.2 % | 0.15 | 1.2 % | 35.0 % | 63.6 % |
+| stops at the plan, scatter 2 % | 4.3 % | 0.95 | 9.6 % | 81.7 % | 4.5 % |
+| stops at the plan, scatter 4.2 % | 2.4 % | 0.87 | 7.7 % | 56.0 % | 33.9 % |
+| bad days in rows, a little | 0.9 % | 0.39 | 3.0 % | 27.4 % | 68.7 % |
+| bad days in rows, a lot | 2.9 % | 1.11 | 6.7 % | 17.7 % | 72.7 % |
+| once a week | 0.2 % | 0.08 | 0.8 % | 15.3 % | 83.8 % |
+| every fourth week 15 % lighter | 0.0 % | 0.00 | 0.0 % | 0.4 % | 99.6 % |
+| two weeks away every 90 days | 0.4 % | 0.19 | 2.5 % | 21.8 % | 75.3 % |
+
+### Something changes in truth
+
+| Made-up person | "weaker", share of looks | asked "why weaker", times a year | "stronger", share of looks | "no change", share of looks | "not enough data", share of looks |
+|---|---|---|---|---|---|
+| 1 % a month stronger | 0.0 % | 0.04 | 11.9 % | 26.4 % | 61.6 % |
+| 2 % a month stronger | 0.0 % | 0.01 | 42.6 % | 6.5 % | 50.9 % |
+| 4 % a month stronger | 0.0 % | 0.00 | 90.3 % | 0.2 % | 9.5 % |
+| 1 % a month weaker | 4.5 % | 1.47 | 0.2 % | 18.1 % | 77.2 % |
+
+| A fall that starts one day | seen within 3 months | after, in the middle |
+|---|---|---|
+| 5 % weaker in 42 days, scatter 2.0 % | 97 % | 44 days |
+| 5 % weaker in 42 days, scatter 4.2 % | 48 % | 55 days |
+| 10 % weaker in 42 days, scatter 2.0 % | 100 % | 30 days |
+| 10 % weaker in 42 days, scatter 4.2 % | 98 % | 44 days |
+| 10 % weaker in 21 days, scatter 3.0 % | 99 % | 27 days |
+
+### Tests, started when the app said "no change"
+
+| Test | better | worse | can't tell yet |
+|---|---|---|---|
+| no effect, scatter 2 % | 2.8 % | 3.2 % | 94.0 % |
+| no effect, scatter 4.2 % | 3.5 % | 3.5 % | 93.0 % |
+| no effect, long sets | 1.9 % | 1.9 % | 96.3 % |
+| no effect, stops at the plan | 13.3 % | 14.3 % | 72.3 % |
+| no effect, one more set | 2.2 % | 2.8 % | 95.0 % |
+| no effect, bad days in rows, a lot | 9.0 % | 13.0 % | 78.0 % |
+| no effect, to the limit, but 1 % a month anyway | 31.3 % | 0.0 % | 68.7 % |
+| no effect, to the limit, but 2 % a month anyway | 86.2 % | 0.0 % | 13.8 % |
+| no effect, stops at the plan, but 1 % a month anyway | 56.7 % | 0.7 % | 42.7 % |
+| no effect, stops at the plan, but 2 % a month anyway | 97.3 % | 0.0 % | 2.7 % |
+| 2.5 % more, scatter 2.0 % | 36.8 % | 0.0 % | 63.2 % |
+| 5.0 % more, scatter 2.0 % | 88.8 % | 0.0 % | 11.2 % |
+| 10.0 % more, scatter 2.0 % | 93.7 % | 0.0 % | 6.3 % |
+| 2.5 % more, scatter 4.2 % | 13.5 % | 1.0 % | 85.5 % |
+| 5.0 % more, scatter 4.2 % | 36.4 % | 0.0 % | 63.6 % |
+| 10.0 % more, scatter 4.2 % | 82.8 % | 0.0 % | 17.2 % |
+
+### What this means
+
+**Good enough:**
+
+- A false "it worked" comes in about 2 to 4 of 100 tests that had no effect, for people who go to their limit and whose bad days come by chance. That is less than the 10 of 100 assumed in [`RESEARCH.md`](RESEARCH.md).
+- False alarms are rare for people who go to their limit: one exercise in seven a year. Light weeks and holidays cause hardly any.
+- A fall of 10 % is nearly always seen, after four to six weeks.
+
+**Not good:**
+
+- **Whoever stops at the planned repetitions** gets a false "it worked" in 13 of 100 tests, and is asked "why weaker" nearly once a year **for each exercise**. With ten exercises that is almost once a month. Their log only moves in steps of 2.5 kg, so a few bad days look like weeks with less weight. The app can't tell that from getting weaker.
+- **Whoever has bad days in long rows** is asked about as often, with 9 of 100 false "it worked".
+- **Whoever gets stronger anyway often gets a wrong "it worked".** At 1 % a month in 31 of 100 tests for people who go to their limit, and in **57 of 100** for those who stop at the plan; a second simulation with other made-up people gave 60. At 2 % a month in 86 and 97 of 100. They are better than before, but not because of the change.
+- **"No change" is said to people who do get stronger:** in 26 % of the looks at 1 % a month, in 6.5 % at 2 % a month. Over a year of looking after every workout nearly all of them see it at least once.
+- Seen over a whole year, about half of the people for whom nothing changes, or more, also see "getting stronger" at least once.
+- Whoever has very different results often gets no answer: a gain of 5 % is seen in 36 of 100 tests, and "not enough data" is the usual answer. Whoever plans every fourth week lighter gets nearly only that.
+
+**So the pages have to** say "no clear change" rather than "no progress", talk about the logged weights when they ask about a fall, and show the dots next to every statement.
+
+### Limits of this measurement
+
+- The made-up people follow the same formula the app uses. Real ones don't, so for them it will be somewhat worse.
+- How real logs scatter is not known. Studies measure tested maximums, not training sets.
+- We tried three versions of the rules: the first asked those who stop at the plan about twice a year, and those with long, very different sets about three times, although nothing had changed. Counting similar neighbours as fewer, and the second look at long sets, came from that; the first of the two was then weakened, because it hid a step up that was kept for six weeks. The limits of chance were not moved afterwards.
+
+## Known limits
+
+- Lighter and heavier plans for the same exercise are one trend. That makes the scatter larger, so the app says "not enough data" more often.
+- Own exercises and those with bands are not judged at all, see the top.
+- Whoever logs help under an exercise without help, such as assisted pull-ups as "Pull-up" or an assisted machine as "Dip Machine", is misread. The app can't notice that.
+- For plates on a belt without any day at 0 kg, percent means the plates alone, so 5 to 10 kg reads as double.
+- A changed body weight is not taken into account for exercises with the own body.
+- "Weaker" is about what was logged. Whoever trains less hard on purpose is asked why.
+
+## Sources of this page
+
+- **[A]** Mayhew JL, Johnson BD, LaMonte MJ, Lauber D, Kemmler W: Accuracy of prediction equations for determining one repetition maximum bench press in women before and after resistance training. Journal of Strength and Conditioning Research, 2008, 22(5):1570-1577. [doi:10.1519/JSC.0b013e31817b02ad](https://doi.org/10.1519/JSC.0b013e31817b02ad). 103 women, bench press only; more exact with fewer than 10 repetitions. Epley's formula is not named in it.
+- **[B]** The formula and where it comes from: [preprint by a fitness app company](https://arxiv.org/pdf/2603.17495), the same as in [13]. Not peer reviewed. It compares formulas by how well sets of one person agree, not with tested maximums.
+- **[C]** Nuzzo JL, Pinto MD, Nosaka K, Steele J: Maximal Number of Repetitions at Percentages of the One Repetition Maximum: A Meta-Regression and Moderator Analysis of Sex, Age, Training Status, and Exercise. Sports Medicine, 2024, 54:303-321. [doi:10.1007/s40279-023-01937-7](https://doi.org/10.1007/s40279-023-01937-7). 269 studies. At 80 % of the maximum about 9 repetitions in the bench press and 13 in the leg press.
+- **[D]** [Muscular characteristics of detraining in humans](https://pubmed.ncbi.nlm.nih.gov/11474330/). Medicine & Science in Sports & Exercise, 2001, 33(8):1297-1303. A review; abstract read. Strength holds for up to 4 weeks without training; special abilities of athletes may fall earlier.
