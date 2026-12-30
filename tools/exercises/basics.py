@@ -47,29 +47,74 @@ BASICS = {
     "leg_press": movement(
         "Leg press", "Beinpresse", "Wyciskanie na suwnicy", "Leg_Press",
         "Narrow_Stance_Leg_Press Smith_Machine_Leg_Press",
+        checked={
+            "front_thighs": MAIN,
+            "glutes": MAIN,
+            "inner_thighs": HELPING,
+            "back_thighs": LIGHT,
+            "calves": LIGHT,
+        },
     ),
     "lunge": movement(
         "Lunge", "Ausfallschritt", "Wykroki", "Dumbbell_Lunges",
         """Barbell_Lunge Barbell_Walking_Lunge Bodyweight_Walking_Lunge
         Dumbbell_Rear_Lunge""",
+        checked={
+            "front_thighs": MAIN,
+            "glutes": MAIN,
+            "back_thighs": LIGHT,
+            "inner_thighs": LIGHT,
+            "lower_back": LIGHT,
+        },
     ),
     "deadlift": movement(
         "Deadlift", "Kreuzheben", "Martwy ciąg", "Barbell_Deadlift",
         """Axle_Deadlift Deadlift_with_Bands Deadlift_with_Chains Deficit_Deadlift
         Reverse_Band_Deadlift""",
+        checked={
+            "back_thighs": MAIN,
+            "front_thighs": MAIN,
+            "glutes": MAIN,
+            "lower_back": HELPING,
+            "upper_back": HELPING,
+            "forearms": HELPING,
+            "calves": LIGHT,
+            "inner_thighs": LIGHT,
+            "lats": LIGHT,
+        },
     ),
     "romanian_deadlift": movement(
         "Romanian deadlift", "Rumänisches Kreuzheben", "Rumuński martwy ciąg",
         "Romanian_Deadlift", "Romanian_Deadlift_from_Deficit",
+        checked={
+            "back_thighs": MAIN,
+            "glutes": HELPING,
+            "lower_back": HELPING,
+            "forearms": LIGHT,
+        },
     ),
-    "hip_thrust": movement("Hip thrust", "Hip Thrust", "Hip thrust", "Barbell_Hip_Thrust"),
+    "hip_thrust": movement(
+        "Hip thrust", "Hip Thrust", "Hip thrust", "Barbell_Hip_Thrust",
+        checked={
+            "glutes": MAIN,
+            "back_thighs": LIGHT,
+            "front_thighs": LIGHT,
+        },
+    ),
     "leg_curl": movement(
         "Leg curl", "Beinbeuger", "Uginanie nóg", "Lying_Leg_Curls",
         "Seated_Leg_Curl Standing_Leg_Curl",
+        checked={
+            "back_thighs": MAIN,
+            "inner_thighs": LIGHT,
+        },
     ),
     "leg_extension": movement(
         "Leg extension", "Beinstrecker", "Prostowanie nóg", "Leg_Extensions",
         "Single-Leg_Leg_Extension",
+        checked={
+            "front_thighs": MAIN,
+        },
     ),
     "calf_raise": movement(
         "Calf raise", "Wadenheben", "Wspięcia na palce", "Standing_Calf_Raises",
@@ -77,6 +122,9 @@ BASICS = {
         Donkey_Calf_Raises Dumbbell_Seated_One-Leg_Calf_Raise Rocking_Standing_Calf_Raise
         Seated_Calf_Raise Smith_Machine_Calf_Raise Standing_Barbell_Calf_Raise
         Standing_Dumbbell_Calf_Raise""",
+        checked={
+            "calves": MAIN,
+        },
     ),
     # Chest
     "bench_press": movement(

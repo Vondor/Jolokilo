@@ -4,4 +4,4 @@
 // Written by tools/convert_exercises.py, never by hand.
 
 /// Changes whenever the list changes, so that the app reads the list only then.
-const exerciseListVersion = '6525907abe05f696';
+const exerciseListVersion = 'd48ab5cf004236b3';
