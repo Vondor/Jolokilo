@@ -3,15 +3,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The training moves from "Jolokilo Test" to the app from the store.
 
-    python3 tools/check_move_to_store.py test.apk store.apk screenshots/
+    python3 tools/check_move_to_store.py test.apk store.apk screenshots/ [--all]
 
 Goes the way of docs/TEST_BUILD.md on a running emulator, with two apps that
 have different ids and keys: weeks of made-up training in the test build, a
 backup into a new folder, the store version beside it, the backup back into
-that one. Then every row of both databases is compared, and what the pages say.
-Both go on with the same folder for a while. At last the test build is removed,
-and the store version has to go on alone. Needs an emulator that allows
-`adb root`.
+that one. Then every row of both databases is compared, the test build is
+removed, and the store version has to go on alone. With --all it also compares
+what the pages say, and lets both go on with the same folder for a while. That
+takes four minutes more, so CI leaves it out: tests of the app look at the same
+in test/data/backup/backups_test.dart. Needs an emulator that allows `adb root`.
 """
 
 import json
@@ -114,8 +115,10 @@ class AppCheck(PagesCheck):
         """The numbers of the backups of one app."""
         return sorted(number for it, number in map(series, self.backups()) if it == whose)
 
-    def newest(self, whose):
-        return max(self.backups(), key=lambda it: (series(it)[0] == whose, series(it)[1]))
+    def header(self, whose):
+        """What the newest backup of one app says about itself in its second line."""
+        name = max(self.backups(), key=lambda it: (series(it)[0] == whose, series(it)[1]))
+        return json.loads(shell(f"head -n 2 '/data/media/0/{FOLDER}/{name}' | tail -n 1"))
 
     def back_up_now(self, times):
         self.start_anew()
@@ -160,14 +163,16 @@ class AppCheck(PagesCheck):
 
 
 class MoveCheck:
-    def __init__(self, api, pictures, store_apk):
+    def __init__(self, api, pictures, store_apk, is_all):
         self.test = AppCheck(TEST, api, pictures, "test")
         self.store = AppCheck(STORE, api, pictures, "store")
         self.store_apk = store_apk
+        self.is_all = is_all
 
     def run(self):
         started = time.monotonic()
-        for part in (self.move_out, self.move_in, self.same_folder, self.alone):
+        parts = [self.move_out, self.move_in, self.same_folder, self.alone]
+        for part in parts if self.is_all else [self.move_out, self.move_in, self.alone]:
             part()
             print(f"--- {part.__name__}: done after {time.monotonic() - started:.0f} s")
         self.store.expect_no_crash()
@@ -178,7 +183,8 @@ class MoveCheck:
         # has to show something. Android 7 makes them only when they are needed.
         shell("mkdir -p /sdcard/Documents /sdcard/Download")
         test.fill()
-        self.pages = test.pages()
+        if self.is_all:
+            self.pages = test.pages()
         test.start_anew()
         test.open_backup()
         test.tap(r"^A folder on this phone")
@@ -216,7 +222,8 @@ class MoveCheck:
         store.wait_for_backups(2)
         (self.of_store,) = {it for it, _ in map(series, store.backups())} - {self.of_test}
         self.expect_training("everything has moved")
-        expect("the pages say the same", store.pages(), self.pages)
+        if self.is_all:
+            expect("the pages say the same", store.pages(), self.pages)
 
     def expect_training(self, what):
         stored = self.store.snapshot()
@@ -236,7 +243,6 @@ class MoveCheck:
 
     def same_folder(self):
         test, store = self.test, self.store
-        expect("nothing new, no new backup", store.own(self.of_store), [1])
         test.train("later in the test build")
         test.start()
         test.wait_for_backups(3)
@@ -250,7 +256,6 @@ class MoveCheck:
         own = workouts(rows[1])[0]
         expect("the newest one is not its own", workouts(rows[0]), [own + 1])
         expect("its own one is offered", workouts(question), [own, own])
-        self.counted = own
 
         store.back_up_now(KEPT)
         last_ten = list(range(2, KEPT + 2))
@@ -268,22 +273,24 @@ class MoveCheck:
         self.expect_training("everything is still there")
         store.start()
         store.screen.wait_for(r"^Past workouts\n")
+        store.screen.picture("alone")
+        expect("nothing new, no new backup", store.backups(), before)
 
         stored = len(store.stored()[0])
+        counted = store.header(self.of_store)["workouts"]
         store.train("the first one without the test build")
         number = max(store.own(self.of_store)) + 1
         store.start()
         wait_for("its backup", lambda: number in store.own(self.of_store), 90)
         expect("the workouts now", len(store.stored()[0]), stored + 1)
-        newest = store.newest(self.of_store)
-        head = shell(f"head -n 2 '/data/media/0/{FOLDER}/{newest}' | tail -n 1")
-        expect("the new one is in it", json.loads(head)["workouts"], self.counted + 1)
+        expect("the new one is in it", store.header(self.of_store)["workouts"], counted + 1)
 
 
 def main():
     # So that the lines are in the right order beside those of a failure.
     sys.stdout.reconfigure(line_buffering=True)
-    if len(sys.argv) != 4:
+    is_all = sys.argv[4:] == ["--all"]
+    if len(sys.argv) != 4 + is_all:
         sys.exit(__doc__)
     test_apk, store_apk, pictures = sys.argv[1], sys.argv[2], Path(sys.argv[3])
     pictures.mkdir(parents=True, exist_ok=True)
@@ -291,7 +298,7 @@ def main():
     become_root(adb)
     shell("logcat -c; true")
     api = int(shell("getprop ro.build.version.sdk"))
-    check = MoveCheck(api, pictures, store_apk)
+    check = MoveCheck(api, pictures, store_apk, is_all)
     try:
         check.run()
     except BaseException:

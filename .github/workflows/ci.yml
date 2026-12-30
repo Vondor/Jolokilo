@@ -319,8 +319,7 @@ jobs:
   emulator-move-to-store:
     # How the training gets from the test build into the store version, with two
     # ids and two keys (docs/TEST_BUILD.md). Left out like the two above, and only
-    # on the newest Android: the two above try the same pages on the oldest. It
-    # passes there, too (tried 2026-12-30).
+    # on the newest Android: the two above try the same pages on the oldest.
     name: Moving to the store version (Android API 36)
     needs: [changes, apk]
     # Not again after the merge: the pull request was tested merged with main.
