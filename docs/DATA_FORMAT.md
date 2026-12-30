@@ -234,6 +234,8 @@ A question the app asked, about an exercise or a muscle.
 
 `rest_starts_by_itself` and `rest_vibrates` are `"true"` or `"false"`, and on as long as they have no row. `asked_for_rest_signal` and `asked_for_exact_rest` say that the app has asked for these permissions and never does again.
 
+`ai` says whether the user's own AI is on and what it may see: `"off"`, or `"on"` followed by any of `plans`, `workouts`, `body`, such as `"on,plans,workouts"`. Without a row it is off. It belongs to the phone: restoring a backup keeps what it says here (D-055).
+
 `exercise_list_version` is not a setting of the user either; it says which exercise list was stored last.
 
 `backup_series` is about the backups, see "[The backup file](#the-backup-file)": `series`, `last_number`, and `unchecked`, the names of backups that were not read back yet; it is missing if there are none.

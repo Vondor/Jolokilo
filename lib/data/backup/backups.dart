@@ -201,6 +201,8 @@ final class Backups {
   /// restored database keeps what they say here. The questions for permissions
   /// would otherwise never be asked on a new phone.
   static const settingsOfPhone = [
+    // Whether an AI may see anything is decided on each phone (D-055).
+    'ai',
     'asked_for_rest_signal',
     'asked_for_exact_rest',
   ];

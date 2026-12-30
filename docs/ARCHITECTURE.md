@@ -93,3 +93,5 @@ A new table or column shows up in the file: a column by itself, a table when it 
 ## Boundaries
 
 The app works fully without a network. Only the backup and the AI access may use it, and both are off by default.
+
+**AI:** show anything that mentions it only while `context.settings.aiOn`, and use only what `aiSees` allows. `test/features/ai/hidden_test.dart` opens every page with AI off and lists the files that may mention it (D-055).
