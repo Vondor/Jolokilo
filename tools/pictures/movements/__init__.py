@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The movement pictures: the project's own drawings, not traced from any picture.
 
-Each exercise has two steps, each on a sheet of 460 x 430. Every file in this
+Each exercise has two steps, each on a sheet of 460 x 430. One that is held has
+the same drawing for both and becomes a single picture. Every file in this
 folder is one batch and becomes a Dart file and two test images of its own, so
 several batches can be drawn at the same time. After a change run
 

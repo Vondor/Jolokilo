@@ -90,6 +90,15 @@
       }
     }
   },
+  "pictureHeld": "{exercise}: the position to hold",
+  "@pictureHeld": {
+    "description": "Read aloud, for an exercise without a movement.",
+    "placeholders": {
+      "exercise": {
+        "type": "String"
+      }
+    }
+  },
   "@@x-picture-end": "",
 
   "@@x-settings": "settings: settings, language and look, M2.3",
