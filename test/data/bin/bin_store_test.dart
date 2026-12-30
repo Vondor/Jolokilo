@@ -576,6 +576,51 @@ void main() {
         }
       },
     );
+
+    for (final (what, stored) in [
+      ('is no JSON', '{"last_look_utc_ms": 17'),
+      ('is empty', ''),
+      (
+        'is too late for a date',
+        '{"last_look_utc_ms": 8640000000000001, "things": {}}',
+      ),
+      (
+        'is too early for a date',
+        '{"last_look_utc_ms": -8640000000000001, "things": {}}',
+      ),
+    ]) {
+      test('a stored time that $what counts as new in the bin', () async {
+        await plans.binPlan('arms');
+        await bin.look();
+        await database.write(
+          (it) => it.run('UPDATE setting SET value_json = ? WHERE key = ?', [
+            stored,
+            binSetting,
+          ]),
+        );
+        expect(await left(), 28);
+        clock.forward(days: 2);
+        await bin.look();
+        expect(await left(), 26);
+        // From here on it is counted as always.
+        await openDaily(bin, clock, 25);
+        expect(await left(), 1);
+        await openDaily(bin, clock, 1);
+        expect(await bin.keys(), isEmpty);
+      });
+    }
+
+    test('a stored time that is no JSON does not stop the emptying', () async {
+      await plans.binPlan('arms');
+      await bin.look();
+      await database.write(
+        (it) => it.run("UPDATE setting SET value_json = 'x' WHERE key = ?", [
+          binSetting,
+        ]),
+      );
+      await bin.empty(await bin.read());
+      expect(await bin.keys(), isEmpty);
+    });
   });
 
   group('empty now', () {
@@ -586,6 +631,33 @@ void main() {
       await plans.binPlan('push');
       await bin.empty(asked);
       expect(await bin.keys(), ['plan push']);
+    });
+
+    test('workouts that lost all their sets: the archive stays as it '
+        'was', () async {
+      await plans.archivePlan('push');
+      await plans.archivePlan('chest');
+      Future<List<(String, String?)>> archive() async => [
+        for (final it in (await plans.read()).archive)
+          (it.plan.id, it.lastDone),
+      ];
+      final [_, chest, push, ...] = await past();
+      expect(await archive(), [
+        ('chest', (await workouts.workout(chest))!.workout.started.day),
+        ('push', (await workouts.workout(push))!.workout.started.day),
+      ]);
+      final view = (await workouts.workout(chest))!;
+      for (final exercise in view.exercises) {
+        for (final it in exercise.sets) {
+          await workouts.removeSet(it.set.id);
+        }
+      }
+      // What the bin still has counts nowhere.
+      final before = await archive();
+      expect(before.map((it) => it.$1), ['push', 'chest']);
+      await bin.empty(await bin.read());
+      expect(await workouts.workout(chest), isNull);
+      expect(await archive(), before);
     });
 
     test('a removed set of the workout that runs', () async {

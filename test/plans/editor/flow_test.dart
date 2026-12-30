@@ -7,11 +7,14 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/routes.dart';
 import 'package:jolokilo/app/services.dart';
+import 'package:jolokilo/data/exercises/exercise_library.dart';
 import 'package:jolokilo/data/plans/plan_editor.dart';
 import 'package:jolokilo/data/plans/plan_store.dart';
 import 'package:jolokilo/data/tables.dart';
+import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/domain/plans/plan_content.dart';
+import 'package:jolokilo/features/exercises/pick_exercise_page.dart';
 import 'package:jolokilo/features/plans/change_plan_page.dart';
 import 'package:jolokilo/features/plans/plan_page.dart';
 import 'package:jolokilo/features/plans/plans_page.dart';
@@ -168,6 +171,33 @@ void main() {
     await tapText(tester, 'Done, 2 exercises chosen');
     expect(find.text(own.nameIn('en')), findsOneWidget);
     expect(await exercises('empty'), ['overhead_press', own.id]);
+  });
+
+  testWidgets('an own exercise that goes to the bin right after it was chosen '
+      'is not chosen any more, and with "Undo" it is again', (tester) async {
+    await open(tester, AppRoute.changePlan, argument: 'empty');
+    final id = await services.database.addOwnExercise(
+      name: 'Garage press',
+      kind: ExerciseKind.weightAndReps,
+      muscles: {TrainedMuscle.chest: MuscleRole.main},
+    );
+    await tapText(tester, 'Add exercise');
+    await tapText(tester, 'Garage press');
+    await tapText(tester, 'Take this exercise');
+    expect(await exercises('empty'), [id]);
+
+    await tapText(tester, 'Garage press');
+    await tapText(tester, 'Change exercise');
+    await tapText(tester, 'Move to the bin');
+    expect(find.byType(PickExercisePage), findsOneWidget);
+    expect(find.textContaining('Done, '), findsNothing);
+    expect(await exercises('empty'), isEmpty);
+
+    await tapText(tester, 'Undo');
+    expect(find.text('Done, 1 exercise chosen'), findsOneWidget);
+    expect(await exercises('empty'), [id]);
+    await tapText(tester, 'Done, 1 exercise chosen');
+    expect(find.text('Garage press'), findsOneWidget);
   });
 
   testWidgets('an empty plan can’t be started and says why', (tester) async {

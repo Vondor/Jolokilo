@@ -82,7 +82,8 @@ final class BinStore {
 
   /// Brings [thing] back with everything that was deleted together with it.
   /// `folder` is where a plan is now; null for one without a folder, also
-  /// because its folder is gone. Null if the thing is not in the bin any more.
+  /// because its folder is gone or still in the bin. Null if the thing is not
+  /// in the bin any more.
   Future<({Undo undo, Folder? folder})?> bringBack(BinThing thing) async {
     // The workouts have their own rules for sets.
     final workouts = WorkoutService(_database, now: _now);
@@ -403,8 +404,14 @@ final class BinStore {
 
   // The time
 
-  static Future<_Times> _timesOf(Reader reader) async =>
-      _Times.read(await reader.setting(binSetting));
+  static Future<_Times> _timesOf(Reader reader) async {
+    try {
+      return _Times.read(await reader.setting(binSetting));
+    } on FormatException {
+      // No JSON.
+      return const _Times(null, {});
+    }
+  }
 
   static Future<void> _store(
     Writer writer,
@@ -430,7 +437,9 @@ final class _Times {
   /// Anything that can't be read counts as not stored.
   factory _Times.read(Object? stored) => switch (stored) {
     {
-      'last_look_utc_ms': final int look,
+      // The first and the last date there is.
+      'last_look_utc_ms':
+          final int look && >= -8640000000000000 && <= 8640000000000000,
       'things': final Map<String, Object?> it,
     } =>
       _Times(DateTime.fromMillisecondsSinceEpoch(look, isUtc: true), {
