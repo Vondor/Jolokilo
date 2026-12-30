@@ -71,6 +71,7 @@ class Pose(NamedTuple):
     hip: tuple
     legs: tuple
     waist: tuple = ()  # only where the back is round: the point where it bends
+    hollow: bool = False  # the trunk has a chest and a hollow lower back
 
 
 def at(start, angle, length):
@@ -98,19 +99,48 @@ def leg(hip, ankle, foot=-9, side=1):
     return Leg(joint(hip, ankle, THIGH, SHIN, side), ankle, at(ankle, foot, FOOT))
 
 
-def pose(hip, lean, hand, *legs, elbow=1, neck=None, low=None):
+def pose(hip, lean, hand, *legs, elbow=1, neck=None, low=None, hollow=False):
     """`lean` is the angle of the back; `neck` that of the head and `low` that of
-    the lower half of the back, if they differ."""
+    the lower half of the back, if they differ. `hollow` is for every figure that
+    holds a weight bent forward: see `trunk`."""
     waist = () if low is None else at(hip, low, TORSO / 2)
     shoulder = at(waist, lean, TORSO / 2) if waist else at(hip, lean, TORSO)
     head = at(shoulder, lean if neck is None else neck, NECK)
     arm = joint(shoulder, hand, UPPER_ARM, FOREARM, elbow)
-    return Pose(head, shoulder, arm, hand, hip, legs, waist)
+    return Pose(head, shoulder, arm, hand, hip, legs, waist, hollow)
 
 
 def hang(hip, lean, angle):
     """The hand at the end of a straight arm."""
     return at(at(hip, lean, TORSO), angle, UPPER_ARM + FOREARM - 0.1)
+
+
+# The trunk from the side: how far along from the hip to the shoulder, and how far
+# out from that line, to the front of the body or (below zero) to its back.
+TRUNK = [
+    (-20, -13), (-4, -24), (16, -22), (42, -11), (68, -16), (92, -21), (114, -18),
+    (123, -3), (118, 14), (98, 26), (72, 27), (44, 23), (16, 20), (-8, 18), (-21, 5),
+]
+
+
+def trunk(hip, shoulder):
+    """Bottom, hollow lower back, straight upper back and chest.
+
+    A plain line can't show whether a back is held or round, so a lift with the
+    trunk bent forward would look as if one simply went down (D-039).
+    """
+    share = math.dist(hip, shoulder) / TORSO
+    lean = -math.degrees(math.atan2(shoulder[1] - hip[1], shoulder[0] - hip[0]))
+    return [at(at(hip, lean, along * share), lean - 90, out) for along, out in TRUNK]
+
+
+def back_shapes(hip, shoulder, waist=(), hollow=False):
+    """The gap around the trunk, which lies below the legs, and the trunk."""
+    if hollow:
+        outline = trunk(hip, shoulder)
+        return line([*outline, outline[0]], 10, CARD), curve(outline, FIGURE)
+    spine = [hip, *([waist] if waist else []), shoulder]
+    return line(spine, 52, CARD), line(spine, 42, FIGURE)
 
 
 def draw(pose, behind=(), near=(), front=()):
@@ -125,14 +155,14 @@ def draw(pose, behind=(), near=(), front=()):
         )
     ]
     arm = [pose.shoulder, pose.elbow, pose.hand]
-    back = [pose.hip, *([pose.waist] if pose.waist else []), pose.shoulder]
+    gap, back = back_shapes(pose.hip, pose.shoulder, pose.waist, pose.hollow)
     return [
         FLOOR,
         *behind,
-        line(back, 52, CARD),
+        gap,
         dot(pose.head, 29, CARD),
         *limbs,
-        line(back, 42, FIGURE),
+        back,
         dot(pose.head, 24, FIGURE),
         *near,
         line(arm, 30, CARD),
@@ -372,6 +402,11 @@ def moving(points, forward):
 def swing(centre, radius, start, end):
     """Points on part of a circle, for `moving`."""
     return [at(centre, start + (end - start) * i / 8, radius) for i in range(9)]
+
+
+def hips(x, y, back):
+    """The way of the hips, behind the body: back, or forward again."""
+    return moving([(x + 33, y), (x - 33, y)], back)
 
 
 def up_down(x, lowered, middle=250):

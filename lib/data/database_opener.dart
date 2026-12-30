@@ -20,16 +20,28 @@ const settingsAfterLoss = <String, Object?>{
   'backup': {'on': false, 'ask': true},
 };
 
+/// The setting that says whether AI is on and what it may see, see
+/// `AppSettings`.
+const aiSetting = 'ai';
+
+/// What every stored state is told that comes back, from wherever: a copy, a
+/// backup, the state before a restore. It can be from a time when AI was still
+/// on, so AI is off until the user turns it on again (D-055).
+const settingsOfReturned = <String, Object?>{aiSetting: null};
+
 /// Opens the database, creates it at the first start and updates its layout.
 /// Whatever goes wrong, the user's data stays as it was.
 final class DatabaseOpener {
   /// [folder] is where the database lies, on Android `getDatabasesPath()`.
-  DatabaseOpener(this._factory, String folder, {this.layout = jolokiloLayout})
-    : files = DatabaseFiles(folder);
+  DatabaseOpener(this._factory, this._folder, {this.layout = jolokiloLayout});
 
   final DatabaseFactory _factory;
+  final String _folder;
   final Layout layout;
-  final DatabaseFiles files;
+  late final files = DatabaseFiles(
+    _folder,
+    beforeExchange: (file) => _tell(file, settingsOfReturned),
+  );
 
   /// For the app itself. Throws a [DatabaseProblem].
   Future<JolokiloDatabase> open() async {
@@ -117,7 +129,7 @@ final class DatabaseOpener {
       }
       await files.putCopyInPlace(
         await _newestGoodCopy(),
-        change: _tellOfLoss,
+        change: (file) => _tell(file, settingsAfterLoss),
         keepOld: insteadOfDamaged,
       );
     } on DatabaseProblem {
@@ -132,22 +144,24 @@ final class DatabaseOpener {
     }
   }
 
-  /// Writes [settingsAfterLoss] into a checked copy, whatever its version.
-  Future<void> _tellOfLoss(File file) => _using(file.path, (database) async {
-    // Everything ends up in the one file, and on the disk.
-    await database.rawQuery('PRAGMA journal_mode = DELETE');
-    await database.execute('PRAGMA synchronous = FULL');
-    await database.transaction((it) async {
-      for (final MapEntry(:key, :value) in settingsAfterLoss.entries) {
-        await it.delete('setting', where: 'key = ?', whereArgs: [key]);
-        if (value == null) continue;
-        await it.insert('setting', {
-          'key': key,
-          'value_json': jsonEncode(value),
+  /// Writes [settings] into a checked database that is not in use, whatever its
+  /// version. Null removes one.
+  Future<void> _tell(File file, Map<String, Object?> settings) =>
+      _using(file.path, (database) async {
+        // Everything ends up in the one file, and on the disk.
+        await database.rawQuery('PRAGMA journal_mode = DELETE');
+        await database.execute('PRAGMA synchronous = FULL');
+        await database.transaction((it) async {
+          for (final MapEntry(:key, :value) in settings.entries) {
+            await it.delete('setting', where: 'key = ?', whereArgs: [key]);
+            if (value == null) continue;
+            await it.insert('setting', {
+              'key': key,
+              'value_json': jsonEncode(value),
+            });
+          }
         });
-      }
-    });
-  });
+      });
 
   /// A second connection for a part that runs beside the app, for example the
   /// buttons of a notification. It never creates or updates the database, so
@@ -241,7 +255,8 @@ final class DatabaseOpener {
   }
 
   /// Puts [ready], a checked database of the layout of this app, in the place
-  /// of the one there, once a copy of that one is in [copies]. No connection
+  /// of the one there, once a copy of that one is in [copies], and leaves AI off
+  /// in it. No connection
   /// may be open. If it throws, the database is what it was, unless
   /// [DatabaseFiles.isPuttingBack] says that [open] will finish the exchange.
   Future<void> replaceWith(File ready, {required DatabaseFiles copies}) async {
@@ -308,7 +323,7 @@ final class DatabaseOpener {
         throw StateError('Version $updated after the update');
       }
     } catch (error) {
-      await files.putBack(copy);
+      await files.undoUpdate(copy);
       throw DatabaseProblem(
         isPhoneFull(error)
             ? DatabaseProblemKind.phoneFull

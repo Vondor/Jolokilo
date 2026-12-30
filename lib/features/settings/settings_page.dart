@@ -10,6 +10,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_messages.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
+import '../ai/ai_texts.dart';
 import 'language_page.dart';
 import 'look_page.dart';
 
@@ -55,6 +56,11 @@ class SettingsPage extends StatelessWidget {
           title: texts.restVibrates,
           on: settings.restVibrates,
           onChanged: (on) => _save(context, settings.setRestVibrates(on)),
+        ),
+        AppRow(
+          title: texts.aiSettings,
+          sub: aiState(settings, texts),
+          onTap: () => AppRoute.ai.open<void>(context),
           last: true,
         ),
       ],

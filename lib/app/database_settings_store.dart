@@ -11,12 +11,16 @@ class DatabaseSettingsStore implements SettingsStore {
   final JolokiloDatabase _database;
 
   @override
-  Future<String?> read(String name) async =>
-      switch (await _database.read.setting(name)) {
-        final String value => value,
-        // Not written by this class, so nothing it could understand.
-        _ => null,
-      };
+  Future<String?> read(String name) async {
+    try {
+      final value = await _database.read.setting(name);
+      // Anything else was not written by this class.
+      return value is String ? value : null;
+    } on FormatException {
+      // Not even JSON: as if it was never changed, rather than no app at all.
+      return null;
+    }
+  }
 
   @override
   Future<void> write(String name, String value) =>

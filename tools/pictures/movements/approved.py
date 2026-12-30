@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Jolokilo contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The two pictures the maintainer approved as the style (D-006). Placed by hand."""
+"""The two pictures the maintainer approved as the style (D-006). Placed by hand.
+
+The squat got the trunk with a hollow lower back later (D-039)."""
 
 from ..parts import (
     ARROW,
@@ -9,6 +11,7 @@ from ..parts import (
     FLOOR,
     SUPPORT,
     WEIGHT,
+    back_shapes,
     bar,
     curve,
     dot,
@@ -59,13 +62,14 @@ def squat(lowered):
         knee, hip, shoulder = (206, 298), (198, 206), (209, 104)
         head, barbell, elbow = (222, 60), (198, 106), (166, 150)
     toes = (ankle[0] + 30, ankle[1] + 5)
+    gap, back = back_shapes(hip, shoulder, hollow=True)
     return [
         FLOOR,
         dot(barbell, 50, WEIGHT),
-        line([hip, shoulder], 52, CARD),
+        gap,
         line([ankle, knee, hip], 36, CARD),
         dot(head, 29, CARD),
-        line([hip, shoulder], 42, FIGURE),
+        back,
         line([hip, knee], 28, FIGURE),
         line([knee, ankle, toes], 24, FIGURE),
         dot(head, 24, FIGURE),
