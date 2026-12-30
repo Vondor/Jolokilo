@@ -8,7 +8,7 @@
 | M3 | Safe: automatic backup, restore, bin | Alpha | in progress |
 | M4 | Muscles: how well plans and training cover them; pictures of the basic movements | Alpha | in progress |
 | M5 | Progress: charts, trends, body data | Alpha | in progress |
-| M6 | Any AI, only if the user turns it on | Alpha | open |
+| M6 | Any AI, only if the user turns it on | Alpha | in progress |
 
 The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
@@ -68,7 +68,7 @@ The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
 - M3.2b A folder on the phone as a place for backups. Status: done. PR: #53
 
-- M3.2c Pages for backup and restore. Status: open
+- M3.2c Pages for backup and restore. Status: done; most states have no approved picture and wait for the maintainer's judgement. PR: #76
 
 ## M4: muscles
 
@@ -90,12 +90,18 @@ The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
 - M5.1 Trend rules and test result. Status: done. PR: #69
 
-- M5.2 True-timeline chart, exercise overview and detail. Status: open
+- M5.2 True-timeline chart, exercise overview and detail. Status: done; some states have no approved picture and wait for the maintainer's judgement. PR: #82
 
 - M5.3 Body data. Status: entering the body weight is done, the rest is open. PR: #67
 
 ## M6: any AI
 
-- M6.1 AI switches, questions, hidden while off. Status: open
+- M6.1 AI switches, questions, hidden while off. Status: done. PR: #85
+
+## M7: ready for other people
+
+- M7.0 Google Play's internal test, filled by itself after every merge that changes the app ([`GOOGLE_PLAY.md`](GOOGLE_PLAY.md)). Status: done. PR: #91
+
+- M7.4a Before the first tester from outside: other testers get only versions the maintainer releases by hand; the automatic uploads stay in the internal test (D-058). Status: open
 
 <!-- One line per step with a blank line between items, so parallel steps setting their own status never touch neighbouring lines. -->
