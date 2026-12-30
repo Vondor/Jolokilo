@@ -194,16 +194,20 @@ def split_squat_with_dumbbells(lowered):
     ) + up_down(370, lowered)
 
 
-def dumbbell_step_ups(lowered):
+def dumbbell_step_ups(lowered, load=dumbbell, on_shoulders=False):
     """The whole foot on the box; the leg on the box lifts the body."""
     step = (258, 314)
     hip = (176, 214) if lowered else (256, 314 - 182.9)
     other = leg(hip, (160, 386) if lowered else step)
-    hand = hang(hip, 80 if lowered else 88, -90)
+    lean = 80 if lowered else 88
+    hand = on_back(hip, lean) if on_shoulders else hang(hip, lean, -90)
+    held = load(hand)
+    elbow = 1 if on_shoulders else -1
     shapes = draw(
-        pose(hip, 80 if lowered else 88, hand, other, leg(hip, step), elbow=-1),
-        [bar(216, 332, 100, 72, 4, SUPPORT)],
-        dumbbell(hand).near,
+        pose(hip, lean, hand, other, leg(hip, step), elbow=elbow),
+        [bar(216, 332, 100, 72, 4, SUPPORT), *held[0]],
+        held[1],
+        held[2],
     )
     return smaller(shapes, 0.8) + up_down(380, lowered, 220)
 

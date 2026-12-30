@@ -37,7 +37,7 @@ class Pictures(unittest.TestCase):
 
     def test_only_a_held_exercise_has_a_single_step(self):
         held = [key for key, draw in movements.MOVEMENTS.items() if len(c.steps(draw)) == 1]
-        self.assertEqual(held, ["plank"])
+        self.assertEqual(held, ["plank", "side_bridge"])
 
     def test_a_closed_curve_passes_through_every_point_and_ends_at_the_start(self):
         points = [(0, 0), (10, 0), (10, 10), (0, 10)]
@@ -108,6 +108,16 @@ class Movements(unittest.TestCase):
         "dumbbell_bench_press_with_neutral_grip": 30,
         "smith_machine_bench_press": 30,
         "squat": 5,
+        # Here, too, arms or thighs point at the viewer in one of the steps.
+        "pushups": 50,
+        "incline_push_up": 50,
+        "decline_push_up": 50,
+        "butterfly": 40,
+        "reverse_machine_flyes": 40,
+        "arnold_dumbbell_press": 15,
+        "face_pull": 55,
+        "thigh_abductor": 60,
+        "thigh_adductor": 60,
     }
 
     def steps(self):
@@ -146,6 +156,8 @@ class Movements(unittest.TestCase):
                 "good_morning", "bent_over_two_dumbbell_row_with_palms_in",
                 "smith_machine_bent_over_row", "one_arm_dumbbell_row", "seated_cable_rows",
                 "t_bar_row_with_handle", "straight_arm_pulldown", "tricep_dumbbell_kickback",
+                "box_squat", "pull_through", "one_arm_kettlebell_swings",
+                "bent_over_two_dumbbell_row",
             },
         )
 
@@ -201,7 +213,7 @@ class Movements(unittest.TestCase):
             self.assertAlmostEqual(plates[0][0], plates[1][0], delta=1.5, msg=name)
             for plate, rail in zip(plates, rails):
                 self.assertAlmostEqual(plate[0], rail[0][0], msg=name)
-        self.assertEqual(found, 5)
+        self.assertEqual(found, 7)
 
     def test_in_the_romanian_deadlift_the_hips_go_back_and_the_bar_stays_close(self):
         def places(step):

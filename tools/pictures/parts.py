@@ -107,6 +107,13 @@ def leg(hip, ankle, foot=-9, side=1):
     return Leg(joint(hip, ankle, THIGH, SHIN, side), ankle, at(ankle, foot, FOOT))
 
 
+def kneeling(hip, knee=None):
+    """The shin on the floor behind the knee, which is below or in front of the hip."""
+    knee = knee or (hip[0] + math.sqrt(THIGH**2 - (386 - hip[1]) ** 2), 386)
+    ankle = (knee[0] - math.sqrt(SHIN**2 - 4), 388)
+    return Leg(knee, ankle, at(ankle, 180, FOOT))
+
+
 def pose(hip, lean, hand, *legs, elbow=1, neck=None, low=None, hollow=False):
     """`lean` is the angle of the back; `neck` that of the head and `low` that of
     the lower half of the back, if they differ. `hollow` is for every figure that
@@ -237,11 +244,12 @@ def sitting_legs(x, low):
     ]
 
 
-def front(hip, arms, lift=0, feet=22, sitting=False, behind=(), near=(), over=()):
+def front(hip, arms, lift=0, feet=22, sitting=False, legs=(), behind=(), near=(), over=()):
     """Standing, hanging or sitting, seen from the front.
 
     `lift` is how far the shoulders are pulled up, `feet` how far each foot is
-    from the middle. `near` lies between the body and the hands.
+    from the middle; `legs` gives all their points instead. `near` lies between
+    the body and the hands.
     """
     x, low = hip
     top = low - TORSO - lift
@@ -250,7 +258,7 @@ def front(hip, arms, lift=0, feet=22, sitting=False, behind=(), near=(), over=()
         (31, low - 40), (31, low + 8), (16, low + 18),
     ]
     body = [(x + dx, y) for dx, y in half] + [(x - dx, y) for dx, y in half[::-1]]
-    legs = sitting_legs(x, low) if sitting else front_legs(x, low, feet)
+    legs = legs or (sitting_legs(x, low) if sitting else front_legs(x, low, feet))
     head = (x, low - TORSO - NECK)
     return [
         FLOOR,
@@ -451,6 +459,45 @@ def low_tower(load, lifted, pulley=(330, 380), stack=376):
     )
 
 
+def low_bar(x, y, lifted):
+    """From the front: a short bar on a cable from a pulley between the feet."""
+    pulley, post = (x, 384), 392
+    return Load(
+        [
+            line([(post, 90), (post, 400)], 10, SUPPORT),
+            line([(post, 394), (x, 394)], 10, SUPPORT),
+            *(bar(post - 26, 330 - 17 * i - lifted, 52, 14, 3, WEIGHT) for i in range(4)),
+        ],
+        [
+            line([(x, y), pulley], 13, CARD),
+            line([(x, y), pulley], 5, WEIGHT),
+            dot(pulley, 10, SUPPORT),
+            dot(pulley, 4, CARD),
+            line([(x - 62, y), (x + 62, y)], 10, WEIGHT),
+        ],
+        [],
+    )
+
+
+def two_towers(hands, lifted):
+    """From the front: a cable for each hand, the left one first, from pulleys far
+    apart at the height of the head."""
+    y = 34
+    shapes = []
+    for side, hand in zip((-1, 1), hands):
+        post, pulley = 230 + side * 158, (230 + side * 134, y)
+        shapes += [
+            line([(post, 34), (post, 400)], 10, SUPPORT),
+            line([(post, y), pulley], 10, SUPPORT),
+            line([hand, pulley], 5, WEIGHT),
+            dot(pulley, 12, SUPPORT),
+            dot(pulley, 5, CARD),
+            *(bar(post - 22, 380 - 17 * i - lifted, 44, 14, 3, WEIGHT) for i in range(4)),
+        ]
+    grips = [dot(hand, size, ink) for hand in hands for size, ink in ((14, CARD), (10, WEIGHT))]
+    return Load(shapes, [], grips)
+
+
 def rope(held, hand, angle):
     """The same cable with a rope: its end sticks out of the fist."""
     end = at(hand, angle, 24)
@@ -501,6 +548,14 @@ def machine(pivot, hand, *frame, stack=None, lifted=0):
     )
 
 
+def pivot_of(first, second, away):
+    """Where the arm of a machine turns whose handle goes from `first` to `second`:
+    equally far from both; `away` is the distance from the middle between them."""
+    middle = between(first, second, 0.5)
+    way = -math.degrees(math.atan2(second[1] - first[1], second[0] - first[0]))
+    return at(middle, way + 90, away)
+
+
 def plate_machine(pivot, hand, plate, *frame, radius=30):
     """A machine that is loaded with plates: `plate` is where they sit on the arm
     that turns around the pivot, so they go up when the handle is pushed."""
@@ -514,6 +569,14 @@ def plate_machine(pivot, hand, plate, *frame, radius=30):
             *held.behind[-2:],
         ]
     )
+
+
+def beside(elbow, hand, side):
+    """The arm of a machine that turns around the elbow: it runs beside the
+    forearm, where it can be seen."""
+    turn = -math.degrees(math.atan2(hand[1] - elbow[1], hand[0] - elbow[0])) + side * 90
+    low, high = at(elbow, turn, 19), at(hand, turn, 19)
+    return [line([low, high, hand], 8, WEIGHT), dot(low, 9, SUPPORT)]
 
 
 def lever(knee, pad):
@@ -549,6 +612,17 @@ def hips(x, y, back):
 
 def up_down(x, lowered, middle=250):
     return moving([(x, middle + 33), (x, middle - 33)], not lowered)
+
+
+def clock(middle):
+    """For a position that is held and not moved."""
+    x, y = middle
+    return [
+        dot(middle, 40, ARROW),
+        dot(middle, 34, CARD),
+        line([(x, y - 20), middle, (x + 14, y + 10)], 6, ARROW),
+        line([(x, y - 44), (x, y - 52)], 8, ARROW),
+    ]
 
 
 def drawn(*movements):
