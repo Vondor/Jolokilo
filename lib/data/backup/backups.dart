@@ -354,18 +354,29 @@ final class Backups {
 
   /// Copies the database into [folder] and checks the copy: all of it is in one
   /// file and can be read. [take] is called with what does the copying.
+  ///
+  /// [isLocked] if [take] does that inside a transaction. On Android it locks
+  /// everybody else out, readers too (`SQLiteSession` makes `BEGIN EXCLUSIVE`
+  /// out of every `BEGIN`), so no other connection can count the rows. But
+  /// nobody can write either: then the copy has to be the same byte for byte.
   Future<({File file, ExportCounts counts})> _copy(
     Directory folder,
-    Future<void> Function(Future<void> Function() copying) take,
-  ) async {
+    Future<void> Function(Future<void> Function() copying) take, {
+    required bool isLocked,
+  }) async {
     await _makeEmpty(folder);
     final copy = DatabaseOpener(_factory, folder.path, layout: _layout);
     final files = _opener.files;
     try {
-      late String rows;
+      String? rows;
       await take(() async {
-        rows = await _beside(_countRows);
-        await files.copyForLooking(_who);
+        if (!isLocked) rows = await _beside(_countRows);
+        final copied = await files.copyForLooking(_who);
+        // Not locked, the caller compares them.
+        if (isLocked &&
+            !await DatabaseFiles.sameBytes(files.database, copied)) {
+          throw StateError('Changed although it is locked');
+        }
       });
       final copied = files.fileForLooking(_who).path;
       for (final suffix in ['-journal', '-wal', '']) {
@@ -377,7 +388,7 @@ final class Backups {
       final database = await copy.open();
       final ExportCounts counts;
       try {
-        if (await _countRows(database.read) != rows) {
+        if (rows != null && await _countRows(database.read) != rows) {
           throw StateError('The copy holds something else');
         }
         counts = await countForExport(database);
@@ -407,7 +418,7 @@ final class Backups {
           if (!await DatabaseFiles.sameBytes(files.database, copied)) {
             throw StateError('Somebody wrote meanwhile');
           }
-        })).file;
+        }, isLocked: false)).file;
       } catch (error) {
         if (isPhoneFull(error)) rethrow;
         if (attempt < 3) continue;
@@ -418,6 +429,7 @@ final class Backups {
         copy = (await _copy(
           folder,
           (copying) => _database.write((_) => copying()),
+          isLocked: true,
         )).file;
       }
     }
@@ -440,6 +452,7 @@ final class Backups {
             .next(there, when);
         await writer.setSetting(seriesSetting, numbers.toJson());
       }),
+      isLocked: true,
     );
     final header = BackupHeader(
       layout: _layout.version,
