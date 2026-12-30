@@ -98,7 +98,18 @@ class BackupJob extends ChangeNotifier {
 
   /// One failed since the app started, or the last one before that was cut off.
   var _failedHere = false;
-  ({BackupContent content, DateTime at})? _tried;
+
+  /// What the last one tried to back up; null if it failed before that was
+  /// known.
+  ({BackupContent? content, DateTime at})? _tried;
+
+  /// The last one since the app started, if it was good, and its name in the
+  /// folder.
+  ({BackupContent content, String name})? _made;
+
+  /// Goes up when one begins and when one ends. What was read across that is
+  /// not compared: it can be from before and what is covered from after it.
+  var _turns = 0;
 
   /// For the next try by itself.
   Timer? _timer;
@@ -218,6 +229,7 @@ class BackupJob extends ChangeNotifier {
 
   Future<void> _lookOnce() async {
     final backups = this.backups!;
+    final turns = _turns;
     var stored = await _read();
     if (stored.isChoosing && !_isChoosing) {
       // Android had ended the app behind its window. No folder was picked
@@ -245,13 +257,21 @@ class BackupJob extends ChangeNotifier {
     BackupContent? content;
     if (stored.isOn) {
       // Counting is not worth it after each set: it is something new anyway.
-      if (!isTraining) content = await backups.content();
-      isDue = isTraining || stored.covers != content!.text;
+      // Nor while a backup runs: at its end the app looks again.
+      if (!isTraining && _running == null) content = await backups.content();
+      if (turns != _turns) {
+        _looksAgain = true;
+        return;
+      }
+      isDue = switch (content) {
+        null => isTraining || _isDue || stored.covers == null,
+        final content => stored.covers != content.text,
+      };
       final since = stored.waitingSince;
       if (!isDue) {
         // What was new is as it was before, so nothing waits.
-        if (since != null) {
-          final covers = content!.text;
+        if (since != null && content != null) {
+          final covers = content.text;
           stored = await _store((it) => it.isOn ? it.covered(covers) : it);
         }
       } else if (since == null || since.isAfter(_now().utc)) {
@@ -270,6 +290,9 @@ class BackupJob extends ChangeNotifier {
     if (content == null) return;
     if (_seen case final seen? when seen != content) _isChanging = true;
     _seen = content;
+    if (_tried case (content: null, :final at)) {
+      _tried = (content: content, at: at);
+    }
     if (!isDue || _running != null) return;
     final wait = _waitFor(content);
     if (wait > Duration.zero) {
@@ -293,7 +316,7 @@ class BackupJob extends ChangeNotifier {
     final covers = _stored.covers;
     if (covers == null || BackupContent(covers).newest != content.newest) {
       // A workout goes at once, and again only after a while.
-      return _tried?.content.newest == content.newest
+      return _tried?.content?.newest == content.newest
           ? rest(_tried!.at)
           : Duration.zero;
     }
@@ -321,29 +344,53 @@ class BackupJob extends ChangeNotifier {
     }
   }
 
-  /// Backs up now, once the one that may be running is done.
-  Future<void> backUp() {
+  /// Backs up now. Does nothing more if one is running: what is stored after it
+  /// began is looked at when it ends.
+  Future<void> backUp() => _running ?? _backUp();
+
+  /// The first one into the folder that was just picked, once the one that may
+  /// be running is done. If the same is in that folder already, because the
+  /// backup was turned on twice, or off and on again, it needs no other one.
+  Future<void> _backUpFirst() => _backUp(unless: _isInFolder);
+
+  Future<bool> _isInFolder() async {
+    final made = _made;
+    if (made == null) return false;
+    try {
+      if (await backups!.content() != made.content) return false;
+    } catch (error, trace) {
+      // Perhaps it is damaged. The backup finds that out.
+      _report(error, trace);
+      return false;
+    }
+    if (!await backups!.has(folder, made.name)) return false;
+    await _store((it) => it.isOn ? it.covered(made.content.text) : it);
+    return true;
+  }
+
+  Future<void> _backUp({Future<bool> Function()? unless}) {
     final before = _running;
+    _turns++;
     late final Future<void> mine;
     mine = () async {
       if (before != null) await before;
       if (_isOver) return;
       try {
+        if (unless != null && await unless()) return;
         final folders = _folders;
-        try {
-          final content = await backups!.content();
-          _tried = (content: content, at: _now().utc);
-        } catch (error, trace) {
-          // Perhaps it is damaged. The backup finds that out.
-          _report(error, trace);
-        }
+        _tried = (content: _seen, at: _now().utc);
         _isChanging = false;
+        _made = null;
         // What was entered while it began can be in it already.
         BackupContent? held;
         final run = await backups!.backUp(
           folder,
           placeName: _place,
-          onGood: (content) => held = content,
+          onGood: (content, name) {
+            held = content;
+            _tried = (content: content, at: _tried!.at);
+            _made = (content: content, name: name);
+          },
         );
         final failure = BackupFailure.of(run);
         _failedHere = failure != null;
@@ -364,6 +411,7 @@ class BackupJob extends ChangeNotifier {
     if (!_isOver) notifyListeners();
     return mine.whenComplete(() async {
       if (_running == mine) _running = null;
+      _turns++;
       if (_isOver) return;
       if (_damaged != null) return notifyListeners();
       _isEnding = true;
@@ -422,7 +470,7 @@ class BackupJob extends ChangeNotifier {
               ? it.turnedOn
               : it.choosing(isChoosing: false),
         );
-        if (choice == FolderChoice.chosen) unawaited(backUp());
+        if (choice == FolderChoice.chosen) unawaited(_backUpFirst());
       }
       if (!_isOver) notifyListeners();
       return choice;
@@ -449,7 +497,7 @@ class BackupJob extends ChangeNotifier {
   /// For the folder that is picked already.
   Future<void> turnOnHere() async {
     _stored = await _store((it) => it.turnedOn);
-    unawaited(backUp());
+    unawaited(_backUpFirst());
   }
 
   /// The files stay. Android gets the right to use the folder back.
