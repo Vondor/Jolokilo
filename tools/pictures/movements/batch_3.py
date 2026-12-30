@@ -6,6 +6,7 @@ import math
 
 from ..parts import (
     ARROW,
+    BENT_TORSO,
     CARD,
     FIGURE,
     FOOT,
@@ -85,10 +86,11 @@ def side_raise(lowered):
 
 def reverse_fly(lowered):
     """Bent forward: the arms, slightly bent, open from below the chest."""
-    x, y = 230, 186
-    arms = front_arms(x, y, (30, 119) if lowered else (156, 10), -1)
+    hip = x, low = 230, 200
+    y = low - BENT_TORSO
+    arms = front_arms(x, y, (36, 121) if lowered else (156, 14), -1)
     held = [shape for *_, hand in arms for shape in disc(hand, 20).front]
-    return front_bent(x, y, arms, held) + sideways(x, y, lowered)
+    return front_bent(hip, arms, held) + sideways(x, y, lowered)
 
 
 def upright_row(lowered):
