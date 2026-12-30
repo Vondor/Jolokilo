@@ -1,0 +1,208 @@
+// SPDX-FileCopyrightText: 2026 Jolokilo contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+/// What the app asks after a workout, at most one question, and what it may
+/// suggest. In words: `docs/PROGRESS_RULES.md`.
+library;
+
+import '../model/choices.dart';
+import '../model/day.dart';
+import '../model/moment.dart';
+import '../model/records.dart';
+import '../workout/effort_rules.dart';
+import 'trend.dart';
+
+enum QuestionKind implements Stored {
+  /// A test is over: look at the result.
+  testResult('test_result'),
+
+  /// "You're getting weaker here. Do you know why?"
+  whyWeaker('why_weaker'),
+
+  /// "You're not getting stronger here. Try ...?"
+  tryChange('try_change');
+
+  const QuestionKind(this.stored);
+  @override
+  final String stored;
+}
+
+/// What the user can answer to [QuestionKind.whyWeaker].
+enum WeakerReason implements Stored {
+  pain('pain'),
+  illOrBreak('ill_or_break'),
+  sleepStressFood('sleep_stress_food'),
+  onPurpose('on_purpose'),
+  unknown('unknown');
+
+  const WeakerReason(this.stored);
+  @override
+  final String stored;
+
+  /// Whether the trend starts afresh that day, because the reason explains
+  /// what was before and says nothing about what comes.
+  bool get startsAfresh => this == illOrBreak || this == onPurpose;
+
+  /// Only while performance falls, never as a routine, and not where the
+  /// reason is known to be something else.
+  bool get maySuggestLighterWeek => this == sleepStressFood || this == unknown;
+}
+
+/// What can be tried for eight weeks. One at a time.
+enum ProgressChange implements Stored {
+  moreSets('more_sets'),
+  moreWeight('more_weight'),
+
+  /// More repetitions, or longer for an exercise in seconds.
+  longerSets('longer_sets'),
+  fewerSets('fewer_sets');
+
+  const ProgressChange(this.stored);
+  @override
+  final String stored;
+}
+
+/// What is needed to ask about one exercise.
+final class AskedExercise {
+  const AskedExercise({
+    required this.exerciseId,
+    required this.trend,
+    this.tests = const [],
+    this.answers = const [],
+    this.isCareful = false,
+    this.hasManySets = false,
+  });
+
+  final String exerciseId;
+  final Trend trend;
+
+  /// Tests and answers of this exercise, in any order.
+  final List<ProgressTest> tests;
+  final List<ProgressAnswer> answers;
+
+  /// It loads a body part that hurts.
+  final bool isCareful;
+
+  /// Its main muscle already gets "a lot" of sets.
+  final bool hasManySets;
+}
+
+final class ProgressQuestion {
+  const ProgressQuestion._(
+    this.kind,
+    this.exercise, {
+    this.test,
+    this.changes = const [],
+  });
+
+  final QuestionKind kind;
+  final AskedExercise exercise;
+
+  /// For [QuestionKind.testResult].
+  final ProgressTest? test;
+
+  /// For [QuestionKind.tryChange]: the first is suggested, the next ones come
+  /// with "Suggest something else".
+  final List<ProgressChange> changes;
+}
+
+/// The one question after a workout, or null. [exercises] are those of the
+/// workout in their order, and any other with a test that is over.
+///
+/// A test that is over comes first, then the exercise that fell most, then the
+/// first that stands still. The others wait for another workout.
+ProgressQuestion? questionAfterWorkout(
+  List<AskedExercise> exercises, {
+  required Moment now,
+}) {
+  for (final it in exercises) {
+    for (final test in it.tests) {
+      if (test.ended == null && daysSince(test.endsDay, today: now.day) >= 0) {
+        return ProgressQuestion._(QuestionKind.testResult, it, test: test);
+      }
+    }
+  }
+  final falling = [
+    for (final it in exercises)
+      if (it.trend.state == TrendState.falling &&
+          _mayAsk(QuestionKind.whyWeaker, it, now))
+        it,
+  ];
+  if (falling.isNotEmpty) {
+    return ProgressQuestion._(
+      QuestionKind.whyWeaker,
+      falling.reduce((a, b) => b.trend.percent < a.trend.percent ? b : a),
+    );
+  }
+  for (final it in exercises) {
+    if (it.trend.state != TrendState.flat ||
+        it.tests.any((test) => test.ended == null) ||
+        !_mayAsk(QuestionKind.tryChange, it, now)) {
+      continue;
+    }
+    final changes = changesToTry(it);
+    if (changes.isNotEmpty) {
+      return ProgressQuestion._(QuestionKind.tryChange, it, changes: changes);
+    }
+  }
+  return null;
+}
+
+/// What may be suggested for an exercise that stands still, the best first.
+/// Nothing if it loads a body part that hurts. What was tried before comes
+/// last.
+List<ProgressChange> changesToTry(AskedExercise exercise) {
+  if (exercise.isCareful) return const [];
+  final newest = exercise.trend.from.lastOrNull?.best;
+  // Within what the user does: long sets stay long sets (D-010).
+  final heavier =
+      newest?.weightGrams == null || SetWord.of(newest!.reps) == .endurance
+      ? ProgressChange.longerSets
+      : ProgressChange.moreWeight;
+  final changes = exercise.hasManySets
+      ? [ProgressChange.fewerSets, heavier]
+      : [ProgressChange.moreSets, heavier, ProgressChange.fewerSets];
+  final tried = {for (final it in exercise.tests) it.change};
+  return [
+    ...changes.where((it) => !tried.contains(it.stored)),
+    ...changes.where((it) => tried.contains(it.stored)),
+  ];
+}
+
+bool _mayAsk(QuestionKind kind, AskedExercise it, Moment now) {
+  ProgressAnswer? newest;
+  for (final answer in it.answers) {
+    if (answer.question == kind.stored &&
+        (newest == null || answer.asked.utc.isAfter(newest.asked.utc))) {
+      newest = answer;
+    }
+  }
+  if (newest == null) return true;
+  final again = newest.askAgainDay;
+  return again != null && daysSince(again, today: now.day) >= 0;
+}
+
+/// How long the same question about the same exercise rests after an answer.
+/// It is long enough that the next one stands on mostly new workouts.
+int restingDays(QuestionKind kind) => switch (kind) {
+  QuestionKind.testResult || QuestionKind.whyWeaker => recentDays,
+  QuestionKind.tryChange => longDays,
+};
+
+/// The day from which [trendOf] counts, or null: the newest day on which the
+/// user said that a fall was on purpose, or came from being ill or a break.
+String? countFromDay(Iterable<ProgressAnswer> answers) {
+  final fresh = {
+    for (final it in WeakerReason.values)
+      if (it.startsAfresh) it.stored,
+  };
+  ProgressAnswer? newest;
+  for (final it in answers) {
+    if (it.question == QuestionKind.whyWeaker.stored &&
+        fresh.contains(it.answer) &&
+        (newest == null || it.asked.utc.isAfter(newest.asked.utc))) {
+      newest = it;
+    }
+  }
+  return newest?.asked.day;
+}

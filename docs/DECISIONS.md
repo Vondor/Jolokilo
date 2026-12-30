@@ -58,7 +58,7 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | D-049 | Reserved | spare | |
 | D-050 | Reserved | for M4.2 | |
 | D-051 | Reserved | spare | |
-| D-052 | Reserved | for M5.1 | |
+| D-052 | Decided | **How the app sees progress, no change and decline,** in [`PROGRESS_RULES.md`](PROGRESS_RULES.md), which says for every rule whether a source or our own choice stands behind it, and how often the rules are wrong; decided by Claude (claude-opus-5-6), 2026-12-30, all easy to change. (1) The estimated maximum is weight × (1 + repetitions ÷ 30), only up to 10 repetitions. (2) A trend is said only if it is larger than the user's own ups and downs and stays without any single workout. (3) "Weaker" needs more proof than "stronger", because a question follows. (4) "No change" needs about 3 months, for a beginner 6 weeks; as the app does not know who is a beginner, it waits the longer time until it does. (5) After 21 days without the exercise the trend starts afresh. (6) A test that shows no clear difference ends with "can't tell yet", never with "it did not help", and "better" does not claim that the change was the reason. (7) At most one question after a workout; where something hurts, nothing is suggested. | [`BUILD_PLAN.md`](BUILD_PLAN.md) M5.1 |
 | D-053 | Reserved | spare | |
 | D-054 | Reserved | for M4.4 | |
 | D-055 | Reserved | spare | |
