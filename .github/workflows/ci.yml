@@ -76,7 +76,7 @@ jobs:
     # because a job that is left out has no result under the names of its
     # matrix. A new job belongs into this list.
     name: All checks
-    needs: [dco, reuse, build-version, shellcheck, changes, app, apk, emulator, emulator-long-rest, emulator-backup-folder, emulator-backup-pages]
+    needs: [dco, reuse, build-version, shellcheck, changes, app, apk, emulator, emulator-long-rest, emulator-backup-folder, emulator-backup-pages, emulator-move-to-store]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -150,6 +150,22 @@ jobs:
           grep 'package=' "$manifest"
           grep -q 'package="io.github.vondor.jolokilo.test"' "$manifest"
           grep -q 'android:label="Jolokilo Test"' "$manifest"
+      # After the upload above, too. As in test-build.yml, and only for this step.
+      - name: APK of the test build, for the move to the store version
+        if: github.event_name == 'pull_request' && needs.changes.outputs.folder == 'true'
+        run: |
+          init="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init"
+          cp tools/test-build/* "$init"
+          flutter build apk --release --build-name "$(sh tools/build-version.sh)-test"
+          (cd tools/test-build && for file in *; do rm "$init/$file"; done)
+          mv build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/test-build.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'pull_request' && needs.changes.outputs.folder == 'true'
+        with:
+          name: apk-for-the-move-check-only
+          path: ${{ runner.temp }}/test-build.apk
+          retention-days: 1
       # The same Android part with a small program instead of the pages, because
       # it can ask for more than any page does. After the upload above, because
       # it takes the place of the APK.
@@ -300,3 +316,61 @@ jobs:
           name: backup-pages-screens-api${{ matrix.api }}
           path: ${{ runner.temp }}/screens
           retention-days: 7
+  emulator-move-to-store:
+    # How the training gets from the test build into the store version, with two
+    # ids and two keys (docs/TEST_BUILD.md). Left out like the two above.
+    name: Moving to the store version (Android API ${{ matrix.api }})
+    needs: [changes, apk]
+    # Not again after the merge: the pull request was tested merged with main.
+    if: github.event_name == 'pull_request' && needs.changes.outputs.folder == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The lowest version the app supports and the one it targets.
+        include:
+          - api: 24
+            image: system-images;android-24;default;x86_64
+            memory: 2048
+          - api: 36
+            image: system-images;android-36;google_apis;x86_64
+            memory: 4096
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-for-the-emulator-only
+          path: store
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-for-the-move-check-only
+          path: test-build
+      - name: Two throwaway keys, one for each app
+        run: |
+          sh tools/ci-sign-test-build.sh store/app-release.apk
+          sh tools/ci-sign-test-build.sh test-build/test-build.apk
+          if cmp store/certificate.sha256 test-build/certificate.sha256; then exit 1; fi
+      - run: sh tools/ci-start-emulator.sh "${{ matrix.image }}" ${{ matrix.memory }}
+      - name: Out of the test build, into the store version, and on without the test build
+        run: python3 tools/check_move_to_store.py test-build/test-build.apk store/app-release.apk "$RUNNER_TEMP/screens"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: move-to-store-screens-api${{ matrix.api }}
+          path: ${{ runner.temp }}/screens
+          retention-days: 7
+      - name: TEMPORARY, small pictures into the log
+        if: always()
+        run: |
+          pip install -q pillow
+          python3 - <<'PY'
+          import base64, io, os, pathlib
+          from PIL import Image
+          for file in sorted(pathlib.Path(os.environ["RUNNER_TEMP"], "screens").glob("*.png")):
+              picture = Image.open(file).convert("RGB")
+              picture.thumbnail((400, 900))
+              out = io.BytesIO()
+              picture.save(out, "WEBP", quality=45)
+              print("PICTURE", file.name, base64.b64encode(out.getvalue()).decode())
+          PY
