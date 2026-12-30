@@ -16,7 +16,8 @@ import 'package:material_ui/material_ui.dart';
 import 'examples.dart';
 
 void main() {
-  test('every movement is drawn in two steps, for a known exercise', () {
+  test('every movement is drawn for a known exercise, in two steps unless '
+      'it is held', () {
     final list = File('assets/exercises/exercises.json').readAsStringSync();
     final exercises = (jsonDecode(list) as Map)['exercises'] as List;
     expect(
@@ -26,7 +27,9 @@ void main() {
     expect({
       for (final exercise in exercises) (exercise as Map)['key'],
     }, containsAll(movements.keys));
-    expect(movements.values, everyElement(hasLength(2)));
+    for (final MapEntry(key: exercise, value: steps) in movements.entries) {
+      expect(steps, hasLength(exercise == 'plank' ? 1 : 2), reason: exercise);
+    }
     expect(ExercisePicture.hasMovement('squat'), isTrue);
     expect(ExercisePicture.hasMovement(null), isFalse);
   });
@@ -47,15 +50,41 @@ void main() {
         expect(decoration.color, PictureColours.card);
         expect(find.byType(BodyPicture), findsNothing);
         expect(
-          find.bySemanticsLabel('Name: the movement in two steps'),
+          find.bySemanticsLabel(
+            exercise == 'plank'
+                ? 'Name: the position to hold'
+                : 'Name: the movement in two steps',
+          ),
           findsOneWidget,
         );
       });
     }
   }
 
+  testWidgets('a held position is as large as one step, in the middle', (
+    tester,
+  ) async {
+    Future<(Size, Rect)> sizes(String exercise) async {
+      await tester.pumpWidget(
+        page(ExercisePicture(exercise: exercise, name: '', muscles: squat)),
+      );
+      final card = find.byType(ExercisePicture);
+      final step = find.descendant(
+        of: card,
+        matching: find.byType(AspectRatio),
+      );
+      return (tester.getSize(card), tester.getRect(step.first));
+    }
+
+    final (card, step) = await sizes('squat');
+    final (heldCard, held) = await sizes('plank');
+    expect(heldCard, card);
+    expect(held.size, step.size);
+    expect(held.center.dx, tester.getCenter(find.byType(ExercisePicture)).dx);
+  });
+
   for (final (what, exercise, muscles) in [
-    ('without a drawing', 'side_raise', push),
+    ('without a drawing', 'not_drawn_yet', push),
     ('of the user', null, push),
     ('of the user without muscles', null, <Muscle, MuscleMark>{}),
   ]) {

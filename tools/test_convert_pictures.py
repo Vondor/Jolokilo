@@ -35,6 +35,10 @@ class Pictures(unittest.TestCase):
         keys = [key for drawings in movements.BATCHES.values() for key in drawings]
         self.assertEqual(len(keys), len(set(keys)))
 
+    def test_only_a_held_exercise_has_a_single_step(self):
+        held = [key for key, draw in movements.MOVEMENTS.items() if len(c.steps(draw)) == 1]
+        self.assertEqual(held, ["plank"])
+
     def test_a_closed_curve_passes_through_every_point_and_ends_at_the_start(self):
         points = [(0, 0), (10, 0), (10, 10), (0, 10)]
         numbers = c.closed_curve(points, 0.17)

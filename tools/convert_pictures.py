@@ -107,15 +107,21 @@ def dart_name(batch):
     return first + "".join(word.capitalize() for word in others)
 
 
+def steps(movement):
+    """Weight down, then up; a position that is held has only one step."""
+    down, up = movement(True), movement(False)
+    return [down] if down == up else [down, up]
+
+
 def batch_file(batch, drawings):
     yield "import '../shapes.dart';"
     yield ""
     yield f"const {dart_name(batch)} = <String, List<List<PictureShape>>>{{"
-    for key, step in drawings.items():
+    for key, movement in drawings.items():
         yield f"  '{key}': ["
-        for lowered in (True, False):
+        for shapes in steps(movement):
             yield "    ["
-            yield from (f"      {dart_shape(shape)}," for shape in step(lowered))
+            yield from (f"      {dart_shape(shape)}," for shape in shapes)
             yield "    ],"
         yield "  ],"
     yield "};"
@@ -135,8 +141,9 @@ def list_file(batches):
         *(f"  '{batch}': {dart_name(batch)}," for batch in batches),
         "};",
         "",
-        "/// The two steps of each exercise that has a movement picture. An exercise",
-        "/// drawn in two batches does not compile.",
+        "/// The two steps of each exercise that has a movement picture, or the one",
+        "/// position of an exercise that is held. An exercise drawn in two batches does",
+        "/// not compile.",
         "const movements = <String, List<List<PictureShape>>>{",
         *(f"  ...{dart_name(batch)}," for batch in batches),
         "};",

@@ -54,7 +54,10 @@ class Exercises(unittest.TestCase):
             self.assertEqual(len(set(names)), len(names), language)
 
     def test_every_movement_with_a_picture_is_in_the_list(self):
-        self.assertLessEqual(set(MOVEMENTS), set(BASICS))
+        self.assertLessEqual(set(MOVEMENTS), set(self.list))
+
+    def test_every_basic_movement_has_a_picture(self):
+        self.assertLessEqual(set(BASICS), set(MOVEMENTS))
 
     def test_only_muscles_from_studies_are_called_checked(self):
         for e in self.list.values():
