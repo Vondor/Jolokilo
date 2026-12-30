@@ -10,6 +10,7 @@ import 'package:jolokilo/data/workouts/workout_service.dart';
 import 'package:jolokilo/domain/cardio/cardio_activity.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
+import 'package:jolokilo/platform/backup/backup_folder.dart';
 import 'package:jolokilo/platform/rest/rest_signal.dart';
 
 import '../../support/services.dart';
@@ -124,6 +125,7 @@ Future<(AppServices, Clock)> openSplit(
   bool past = true,
   String folder = 'Push Pull Legs',
   RestSignal? restSignal,
+  BackupFolder? backupFolder,
 }) async {
   final clock = Clock(evening(29));
   final services = await openServices(
@@ -131,6 +133,7 @@ Future<(AppServices, Clock)> openSplit(
     fill: (writer) => addSplit(writer, folder: folder),
     now: clock.call,
     restSignal: restSignal,
+    backupFolder: backupFolder,
   );
   if (past) {
     for (final (month, day, plan, minutes) in [

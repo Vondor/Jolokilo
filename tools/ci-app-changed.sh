@@ -12,7 +12,8 @@
 # takes longest: every file counts unless it belongs to another part of the app.
 # `folder` says it for the folder for backups. Its check does not start the app
 # but test/platform/backup/app_on_a_phone.dart, so pages, texts and the like are
-# not even in there. Whatever has "backup" in its place counts all the same.
+# not even in there. Whatever has "backup" in its place counts all the same,
+# also for the check that goes through the pages of the finished app.
 
 set -eu
 
@@ -31,7 +32,7 @@ if echo "$changed" | grep -qvE '^docs/|\.md$|^\.github/ISSUE_TEMPLATE/|^CODEOWNE
 else
     echo rest=false
 fi
-if echo "$changed" | grep -qE '^(lib|test)/([a-z_]+/)*backup/|^tools/.*backup'; then
+if echo "$changed" | grep -qE '^(lib|test)/([a-z_]+/)*backup/|^lib/app/(backup_job|database_gate)\.dart$|^tools/.*backup'; then
     echo folder=true
 elif echo "$changed" | grep -qvE '^docs/|\.md$|^\.github/ISSUE_TEMPLATE/|^CODEOWNERS$|^$|^test/|^lib/main\.dart$|^lib/(app|domain|features|l10n|pictures|widgets)/|^lib/data/(bin|cardio|exercises|export|history|home|plans|workouts)/|^lib/platform/rest/|^assets/exercises/|^tools/(exercises|pictures)/|^tools/(test_)?convert_'; then
     echo folder=true

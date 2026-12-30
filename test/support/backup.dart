@@ -1,0 +1,86 @@
+// SPDX-FileCopyrightText: 2026 Jolokilo contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jolokilo/platform/backup/backup_folder.dart';
+import 'package:jolokilo/platform/backup/backup_place.dart';
+
+import '../data/backup/support.dart';
+
+/// Android's folders and its window to pick one, without Android.
+final class FoldersOfTest implements BackupFolder {
+  final folders = <String, MemoryPlace>{'Gym copies': MemoryPlace()};
+
+  /// The one the app has the right to use.
+  String? picked;
+
+  /// What the user does in Android's window: picks this one, or goes back if
+  /// it is null.
+  String? next = 'Gym copies';
+
+  /// Instead of what the user does.
+  FolderChoice? answer;
+
+  /// Runs while the window is open.
+  Future<void> Function()? whileOpen;
+
+  /// False as after the memory card was taken out.
+  var isThere = true;
+
+  int choices = 0;
+
+  MemoryPlace get first => folders['Gym copies']!;
+
+  @override
+  Future<FolderChoice> choose() async {
+    choices++;
+    await whileOpen?.call();
+    if (answer case final answer?) return answer;
+    if (next == null) return FolderChoice.cancelled;
+    picked = next;
+    isThere = true;
+    return FolderChoice.chosen;
+  }
+
+  @override
+  Future<String?> name() async => picked;
+
+  @override
+  Future<void> forget() async => picked = null;
+
+  MemoryPlace get _place => isThere && picked != null
+      ? folders[picked]!
+      : throw const PlaceException(PlaceProblem.gone);
+
+  @override
+  Future<List<PlacedFile>> list() async => _place.list();
+  @override
+  Future<void> write(String name, File from) async => _place.write(name, from);
+  @override
+  Future<void> read(String name, File to) async => _place.read(name, to);
+  @override
+  Future<void> delete(String name) async => _place.delete(name);
+}
+
+/// Files are read and written outside the made-up time of a widget test.
+Future<void> waitUntil(
+  WidgetTester tester,
+  bool Function() condition, {
+  String? reason,
+}) async {
+  for (var i = 0; i < 1000 && !condition(); i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump(const Duration(milliseconds: 1));
+  }
+  expect(condition(), isTrue, reason: reason ?? 'waited 10 seconds');
+}
+
+Future<void> waitForText(WidgetTester tester, String text) => waitUntil(
+  tester,
+  () => find.text(text).evaluate().isNotEmpty,
+  reason: 'waited for: $text',
+);

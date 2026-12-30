@@ -14,6 +14,7 @@ class AppRadioRow extends StatelessWidget {
     required this.sub,
     required this.chosen,
     required this.onTap,
+    this.canBeUsed = true,
     super.key,
   });
 
@@ -21,18 +22,20 @@ class AppRadioRow extends StatelessWidget {
   final String sub;
   final bool chosen;
 
-  /// Null if it can't be chosen: then [sub] says why.
+  /// Null if it can't be chosen, or not now.
   final VoidCallback? onTap;
+
+  /// If false, it never can: then [sub] says why.
+  final bool canBeUsed;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final canChoose = onTap != null;
     return MergeSemantics(
       child: Semantics(
         inMutuallyExclusiveGroup: true,
         checked: chosen,
-        enabled: canChoose,
+        enabled: onTap != null,
         child: InkWell(
           onTap: onTap,
           child: Container(
@@ -44,7 +47,7 @@ class AppRadioRow extends StatelessWidget {
             child: Row(
               spacing: 14,
               children: [
-                if (canChoose)
+                if (canBeUsed)
                   Container(
                     width: 26,
                     height: 26,
@@ -65,7 +68,7 @@ class AppRadioRow extends StatelessWidget {
                     children: [
                       FitText(
                         title,
-                        style: canChoose
+                        style: canBeUsed
                             ? context.text.rowTitle
                             : context.text.rowTitle.copyWith(
                                 color: colors.muted,

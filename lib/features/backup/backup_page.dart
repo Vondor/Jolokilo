@@ -108,7 +108,7 @@ class _BackupPageState extends State<BackupPage> {
             AppRow(
               title: texts.backupGetBack,
               sub: texts.backupGetBackSub,
-              icon: AppIcons.back,
+              icon: AppIcons.archive,
               height: 78,
               last: true,
               onTap: () => AppRoute.restore.open<void>(context),

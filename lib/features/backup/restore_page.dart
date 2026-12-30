@@ -392,6 +392,7 @@ class _RestorePageState extends State<RestorePage> {
         null => texts.backupRowNotRead,
       },
       chosen: _chosen?.backup == it,
+      canBeUsed: it.state == BackupState.good,
       onTap: it.state != BackupState.good || _isChecking
           ? null
           : () => setState(() => _chosen = (backup: it, earlier: null)),
@@ -422,6 +423,7 @@ class _RestorePageState extends State<RestorePage> {
                   ? texts.backupRowDamaged
                   : texts.backupHolds(it.workouts!, it.plans!),
               chosen: _chosen?.earlier == it,
+              canBeUsed: it.plans != null,
               onTap: it.plans == null || _isChecking
                   ? null
                   : () => setState(() => _chosen = (backup: null, earlier: it)),

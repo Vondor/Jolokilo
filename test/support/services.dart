@@ -9,10 +9,12 @@ import 'package:jolokilo/data/database.dart';
 import 'package:jolokilo/data/exercises/exercise_list.dart';
 import 'package:jolokilo/data/exercises/exercise_store.dart';
 import 'package:jolokilo/domain/model/moment.dart';
+import 'package:jolokilo/platform/backup/backup_folder.dart';
 import 'package:jolokilo/platform/files/save_window.dart';
 import 'package:jolokilo/platform/rest/rest_signal.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../data/backup/support.dart' show backupsOf;
 import '../data/support.dart';
 
 /// The services as `main` makes them, with a real database in [folder] that
@@ -20,21 +22,29 @@ import '../data/support.dart';
 ///
 /// Reads the list as a file: `rootBundle` decodes it on another thread, and
 /// the made-up time of a widget test never waits for that.
+///
+/// Only with a [backupFolder] can the app make backups, see `backup.dart`.
 Future<AppServices> servicesIn(
   Directory folder, {
   DatabaseFactory? factory,
   SaveWindow saveWindow = const SaveWindow(),
   RestSignal? restSignal,
   Moment Function() now = Moment.now,
+  BackupFolder? backupFolder,
 }) async {
   Future<String> loadList() async =>
       File(ExerciseList.asset).readAsStringSync();
+  final database = await openWithExercises(
+    openerFor(folder, factory: factory),
+    loadList: loadList,
+    onListProblem: (error, trace) => fail('$error'),
+  );
   return AppServices(
-    database: await openWithExercises(
-      openerFor(folder, factory: factory),
-      loadList: loadList,
-      onListProblem: (error, trace) => fail('$error'),
-    ),
+    database: database,
+    backups: backupFolder == null
+        ? null
+        : backupsOf(folder, database, factory: factory, now: now),
+    backupFolder: backupFolder ?? const BackupFolder(),
     loadExerciseList: loadList,
     saveWindow: saveWindow,
     restSignal: restSignal,
@@ -61,6 +71,7 @@ Future<AppServices> openServices(
   RestSignal? restSignal,
   Moment Function() now = Moment.now,
   DatabaseFactory? factory,
+  BackupFolder? backupFolder,
 }) async {
   final folder = Directory.systemTemp.createTempSync('jolokilo');
   final services = (await tester.runAsync(() async {
@@ -70,6 +81,7 @@ Future<AppServices> openServices(
       saveWindow: saveWindow,
       restSignal: restSignal,
       now: now,
+      backupFolder: backupFolder,
     );
     if (fill != null) await services.database.write(fill);
     return services;

@@ -240,6 +240,8 @@ A question the app asked, about an exercise or a muscle.
 
 `bin_time` is the time things have been in the bin, see "[The bin](#the-bin)". It is there only while something is in the bin.
 
+`backup` says whether this phone backs up by itself, see [`backup_job.dart`](../lib/app/backup_job.dart): `on`; `covers`, the newest finished workout and cardio entry in the last good backup; `waiting_since_utc_ms`, since when something newer waits; `choosing`, only while Android's window for the folder is open. No row means off.
+
 ### `backup_run`
 
 | Column | Meaning |
@@ -312,7 +314,11 @@ Then, while nobody can write, the database and what SQLite keeps beside it are c
 
 Then, after the user's yes, the database is closed and copied to `copies-before-restore/`, and the new one takes its place with a rename. If the app is killed before that rename, the old one is there, after it the new one. The last 12 copies stay, so all ten backups can be tried and the way back still exists. Restoring is refused while a workout runs.
 
-These stay as they are on the phone: `backup_run`, and the settings `asked_for_rest_signal` and `asked_for_exact_rest`, since a new phone has to be asked again.
+These stay as they are on the phone: `backup_run`, and the settings `asked_for_rest_signal`, `asked_for_exact_rest` and `backup`, since a new phone has to be asked again and has no right to the folder.
+
+**Without a database.** If the database can't be opened, a backup or the newest good copy can still take its place. The old file is not deleted: the empty file `jolokilo.db.keep-old` says so during the exchange, and the old one goes to `damaged/` with what SQLite kept beside it. The last three stay there, and nothing in the app reads them. If the app is killed on the way, the next start finishes the exchange.
+
+A file in the folder whose name ends in `.part` is not finished yet and is never offered.
 
 ## Changing the layout
 

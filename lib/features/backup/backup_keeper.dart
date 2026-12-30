@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/backup_job.dart';
 import '../../app/services.dart';
 import '../../app/theme.dart';
-import '../../domain/model/moment.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_icon.dart';
@@ -72,7 +71,7 @@ class _BackupKeeperState extends State<BackupKeeper> {
             Text(
               texts.backupBackText(
                 texts.backupHolds(note.workouts, note.plans),
-                backupTime(context, note.made, now: Moment.now()),
+                backupTime(context, note.made, now: _services.now()),
               ),
               style: context.text.body,
             ),
@@ -108,7 +107,7 @@ class _BackupKeeperState extends State<BackupKeeper> {
   @override
   void dispose() {
     _phone.dispose();
-    _backup.dispose();
+    _backup.stop();
     super.dispose();
   }
 

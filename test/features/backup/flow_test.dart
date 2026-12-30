@@ -1,0 +1,498 @@
+// SPDX-FileCopyrightText: 2026 Jolokilo contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+/// The whole way with the real parts: the app as `main` starts it, a database
+/// on a phone that deletes damaged files, real backups. Only Android's window
+/// and its folders are made up.
+@TestOn('linux')
+library;
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jolokilo/app/app.dart';
+import 'package:jolokilo/app/backup_job.dart';
+import 'package:jolokilo/app/database_gate.dart';
+import 'package:jolokilo/app/services.dart';
+import 'package:jolokilo/app/tabs_page.dart';
+import 'package:jolokilo/data/backup/backups.dart';
+import 'package:jolokilo/data/tables.dart';
+import 'package:jolokilo/domain/model/records.dart';
+import 'package:jolokilo/features/backup/restore_page.dart';
+import 'package:jolokilo/platform/backup/backup_place.dart';
+import 'package:jolokilo/widgets/app_radio_row.dart';
+import 'package:jolokilo/widgets/tap_guard.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/backup/support.dart' show finishWorkout, training;
+import '../../data/support.dart';
+import '../../support/backup.dart';
+import '../../support/looks.dart';
+import '../../support/services.dart';
+
+void main() {
+  late FoldersOfTest folders;
+  late Directory phone;
+  late AndroidLikeFactory android;
+  final phones = <Directory>[];
+  AppServices? services;
+
+  Directory newPhone() {
+    final phone = Directory.systemTemp.createTempSync('jolokilo');
+    phones.add(phone);
+    return phone;
+  }
+
+  setUp(() {
+    folders = FoldersOfTest();
+    android = AndroidLikeFactory();
+    phone = newPhone();
+  });
+  tearDown(() {
+    for (final it in phones) {
+      it.deleteSync(recursive: true);
+    }
+    phones.clear();
+  });
+
+  File database() => openerFor(phone).files.database;
+
+  /// Puts training on the phone without the app.
+  Future<void> train(WidgetTester tester, {bool finished = true}) =>
+      tester.runAsync(() async {
+        final database = await openerFor(phone).open();
+        await fill(database);
+        await database.write((writer) => writer.setSetting('language', null));
+        if (finished) await finishWorkout(database);
+        await database.close();
+      });
+
+  Future<void> change(WidgetTester tester, String folder) => tester.runAsync(
+    () => services!.database.write(
+      (writer) => writer.add(
+        Folders.table,
+        Folder(id: folder, name: folder, position: 7),
+      ),
+    ),
+  );
+
+  /// Lets the app end what it does with the database. Otherwise it would wait
+  /// for the made-up time and the test for the app.
+  Future<void> rest(WidgetTester tester) async {
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+  }
+
+  Future<String> stored(WidgetTester tester) async {
+    await rest(tester);
+    return (await tester.runAsync(() => training(services!.database)))!;
+  }
+
+  Future<void> start(WidgetTester tester) async {
+    setPhone(tester, size: const Size(390, 1400));
+    await tester.pumpWidget(
+      DatabaseGate(
+        key: UniqueKey(),
+        open: () async => services = await servicesIn(
+          phone,
+          factory: android,
+          backupFolder: folders,
+        ),
+        takeCopy: ({required insteadOfDamaged}) => openerFor(
+          phone,
+          factory: android,
+        ).takeNewestCopy(insteadOfDamaged: insteadOfDamaged),
+        rescue: () async => (
+          Backups(factory: android, folder: phone.path, database: null),
+          folders,
+        ),
+        app: (services, settings) =>
+            JolokiloApp(services: services, settings: settings),
+      ),
+    );
+  }
+
+  Future<void> quiet(WidgetTester tester) => waitUntil(
+    tester,
+    () => services!.backup.isRead && !services!.backup.isRunning,
+  );
+
+  /// The user swipes the app away.
+  Future<void> end(WidgetTester tester) async {
+    await rest(tester);
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+  }
+
+  Future<void> tap(WidgetTester tester, String text) async {
+    await waitForText(tester, text);
+    await lookAt(tester);
+    await tester.ensureVisible(find.text(text).last);
+    await tester.tap(find.text(text).last);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openBackup(WidgetTester tester) async {
+    await waitUntil(tester, () => find.byType(TabsPage).evaluate().isNotEmpty);
+    await tap(tester, 'More');
+    await tap(tester, 'Backup');
+  }
+
+  Future<void> turnOn(WidgetTester tester) async {
+    await openBackup(tester);
+    await tap(tester, 'A folder on this phone');
+    await waitForText(tester, 'Backed up');
+    await quiet(tester);
+  }
+
+  /// Until the list is there: the button for the chosen one.
+  Future<void> openList(WidgetTester tester) async {
+    await tap(tester, 'Get a backup back');
+    await waitForText(tester, 'Use this backup');
+  }
+
+  Finder rows() => find.byType(AppRadioRow);
+
+  testWidgets('a new phone: install, pick the backup, everything is back, and '
+      'it goes on backing up if wanted', (tester) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    final before = await stored(tester);
+    expect(folders.first.files, hasLength(1));
+    await end(tester);
+
+    // The other phone: no plan, no right to any folder.
+    phone = newPhone();
+    folders.picked = null;
+    await start(tester);
+    await tap(tester, 'I have a backup');
+    await waitForText(tester, 'Where are your backups?');
+    await tap(tester, 'Pick the folder');
+    await waitForText(tester, 'Use this backup');
+    // Nothing can be lost here, so nothing is asked.
+    await tap(tester, 'Use this backup');
+    await waitForText(tester, 'Everything is back');
+    expect(find.byType(TabsPage), findsOneWidget);
+    expect(await stored(tester), before);
+    expect(services!.backup.isOn, isFalse);
+    await tap(tester, 'Yes, turn backup on');
+    await waitUntil(tester, () => folders.first.files.length == 2);
+    await quiet(tester);
+    expect(services!.backup.isOn, isTrue);
+    expect(services!.backup.failure, isNull);
+    await end(tester);
+  });
+
+  testWidgets('"Not now" on the new phone gives the folder back', (
+    tester,
+  ) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    await end(tester);
+    phone = newPhone();
+    await start(tester);
+    await tap(tester, 'I have a backup');
+    await tap(tester, 'Use this backup');
+    await tap(tester, 'Not now');
+    expect((services!.backup.isOn, folders.picked), (false, null));
+    expect(folders.first.files, hasLength(1));
+    await end(tester);
+  });
+
+  testWidgets('replacing asks first: no changes nothing, yes replaces, and '
+      'there is a way back', (tester) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    final backedUp = await stored(tester);
+    await change(tester, 'later');
+    final later = await stored(tester);
+    expect(later, isNot(backedUp));
+
+    await openList(tester);
+    expect(find.text('Copies on this phone'), findsNothing);
+    await tap(tester, 'Use this backup');
+    await waitForText(tester, 'Replace everything in the app?');
+    await tap(tester, 'No, leave it as it is');
+    await waitForText(tester, 'Use this backup');
+    expect(await stored(tester), later);
+
+    await tap(tester, 'Use this backup');
+    await tap(tester, 'Yes, replace everything');
+    await waitForText(tester, 'Everything is back');
+    // The backup is on already, so nothing is asked.
+    expect(find.text('Yes, turn backup on'), findsNothing);
+    await tap(tester, 'Done');
+    await quiet(tester);
+    expect(await stored(tester), backedUp);
+    expect(services!.backup.isOn, isTrue);
+    expect(folders.first.files, hasLength(1), reason: 'nothing is new');
+
+    // The way back.
+    await openBackup(tester);
+    await openList(tester);
+    expect(find.text('Copies on this phone'), findsOneWidget);
+    expect(rows(), findsNWidgets(2));
+    await lookAt(tester);
+    await tester.tap(rows().last);
+    await tester.pumpAndSettle();
+    await tap(tester, 'Use this backup');
+    await tap(tester, 'Yes, replace everything');
+    await waitForText(tester, 'Everything is back');
+    expect(await stored(tester), later);
+    await tap(tester, 'Done');
+    await quiet(tester);
+    await end(tester);
+  });
+
+  testWidgets('a quick second tap never replaces anything', (tester) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    await change(tester, 'later');
+    final later = await stored(tester);
+    await openList(tester);
+    await lookAt(tester);
+    final use = tester.getCenter(find.text('Use this backup'));
+    await tester.tapAt(use);
+    for (var i = 0; i < 300; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      // A finger that goes on tapping all over the lower half.
+      await tester.tapAt(use);
+      await tester.tapAt(use - Offset(0, 70.0 * (i % 5)));
+      await tester.pump(const Duration(milliseconds: 1));
+      if (find.text('Replace everything in the app?').evaluate().isNotEmpty) {
+        break;
+      }
+    }
+    expect(find.text('Replace everything in the app?'), findsOneWidget);
+    await tester.tap(find.text('Yes, replace everything'), warnIfMissed: false);
+    await tester.pump(TapGuard.everywhere ~/ 2);
+    expect(find.text('Replace everything in the app?'), findsOneWidget);
+    expect(await stored(tester), later);
+    await tap(tester, 'No, leave it as it is');
+    // Twice "yes" is one yes.
+    await tap(tester, 'Use this backup');
+    await waitForText(tester, 'Yes, replace everything');
+    await lookAt(tester);
+    final yes = tester.getCenter(find.text('Yes, replace everything'));
+    await tester.tapAt(yes);
+    await tester.tapAt(yes);
+    await waitForText(tester, 'Everything is back');
+    await tap(tester, 'Done');
+    await quiet(tester);
+    await end(tester);
+  });
+
+  testWidgets('not while a workout runs, and says why', (tester) async {
+    await train(tester, finished: false);
+    folders.picked = 'Gym copies';
+    await start(tester);
+    await openBackup(tester);
+    await tap(tester, 'Get a backup back');
+    await waitForText(tester, 'Finish your workout first');
+    expect(find.text('Use this backup'), findsNothing);
+    await end(tester);
+  });
+
+  testWidgets('a workout that starts behind the question is not lost', (
+    tester,
+  ) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    await openList(tester);
+    await tap(tester, 'Use this backup');
+    await waitForText(tester, 'Yes, replace everything');
+    // By the notification, say.
+    await rest(tester);
+    await tester.runAsync(
+      () => services!.database.write(
+        (writer) => writer.change(Workouts.table, 'w2', [Workouts.ended(null)]),
+      ),
+    );
+    final before = await stored(tester);
+    await tap(tester, 'Yes, replace everything');
+    await waitForText(tester, 'The backup was not used');
+    expect(await stored(tester), before);
+    await tap(tester, 'Done');
+    expect(find.byType(TabsPage), findsOneWidget);
+    await end(tester);
+  });
+
+  testWidgets('a backup that is damaged or gone since the list was made', (
+    tester,
+  ) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    final before = await stored(tester);
+    await openList(tester);
+    final name = folders.first.files.keys.single;
+    folders.first.files[name] = folders.first.files[name]!.sublist(0, 900);
+    await tap(tester, 'Use this backup');
+    await waitForText(tester, 'This backup is damaged. Take another one.');
+    await tap(tester, 'Done');
+    await waitForText(tester, 'Damaged, can’t be used');
+    expect(find.text('Use this backup'), findsNothing);
+    expect(await stored(tester), before);
+    await end(tester);
+  });
+
+  testWidgets('the folder is gone: said, picked again, there', (tester) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    folders.isThere = false;
+    await tap(tester, 'Back up now');
+    await waitForText(tester, 'The last backup didn’t work');
+    await tap(tester, 'Get a backup back');
+    await waitForText(tester, 'Can’t look into the folder');
+    await tap(tester, 'Pick the folder again');
+    await waitForText(tester, 'Use this backup');
+    await quiet(tester);
+    expect(services!.backup.failure, isNull);
+    await end(tester);
+  });
+
+  group('a damaged database', () {
+    /// From the second page on: the file still says that it is a database.
+    void damage() {
+      final access = database().openSync(mode: FileMode.append)
+        ..setPositionSync(100)
+        ..writeFromSync(List.filled(9000, 0xAB));
+      access.closeSync();
+    }
+
+    List<File> kept() => [
+      ...Directory('${phone.path}/damaged').listSync().whereType<File>(),
+    ];
+
+    testWidgets('a backup from the folder takes its place, without cleared '
+        'app data', (tester) async {
+      await train(tester);
+      await start(tester);
+      await turnOn(tester);
+      final before = await stored(tester);
+      await end(tester);
+      damage();
+      final damaged = database().readAsBytesSync();
+
+      await start(tester);
+      await waitForText(tester, 'Your training can’t be opened');
+      expect(find.text('Use this copy'), findsNothing);
+      await openList(tester);
+      await tap(tester, 'Use this backup');
+      await waitForText(tester, 'Use this backup?');
+      await tap(tester, 'Cancel');
+      expect(database().readAsBytesSync(), damaged);
+      await tap(tester, 'Use this backup');
+      await waitForText(tester, 'Use this backup?');
+      await tap(tester, 'Use this backup');
+      await waitForText(tester, 'Everything is back');
+      expect(await stored(tester), before);
+      expect(kept().single.readAsBytesSync(), damaged);
+      // Whether the backup was on could not be read, so it is asked.
+      await tap(tester, 'Yes, turn backup on');
+      await waitUntil(tester, () => folders.first.files.length == 2);
+      await quiet(tester);
+      await end(tester);
+    });
+
+    testWidgets('the copy beside it: with its date, and only after a yes', (
+      tester,
+    ) async {
+      await train(tester);
+      await tester.runAsync(() => openerFor(phone).files.makeCopy(1));
+      damage();
+      final damaged = database().readAsBytesSync();
+      await start(tester);
+      await waitForText(tester, 'Use this copy');
+      expect(
+        find.textContaining('There is still a good copy from'),
+        findsOneWidget,
+      );
+      await tap(tester, 'Use this copy');
+      await waitForText(tester, 'Use the copy?');
+      await tap(tester, 'Cancel');
+      expect(database().readAsBytesSync(), damaged);
+      await tap(tester, 'Use this copy');
+      await waitForText(tester, 'Use the copy?');
+      await tap(tester, 'Use this copy');
+      await waitUntil(
+        tester,
+        () => find.byType(TabsPage).evaluate().isNotEmpty,
+      );
+      expect(kept().single.readAsBytesSync(), damaged);
+      await quiet(tester);
+      await end(tester);
+    });
+
+    testWidgets('no backup there, and one that can’t be read now', (
+      tester,
+    ) async {
+      await train(tester);
+      damage();
+      await start(tester);
+      await tap(tester, 'Get a backup back');
+      await tap(tester, 'Pick the folder');
+      await waitForText(tester, 'No backup here: Folder “Gym copies”');
+      folders.first.before = (_, _) =>
+          throw const PlaceException(PlaceProblem.failed);
+      await tap(tester, 'Pick another folder');
+      await waitForText(tester, 'Can’t look into the folder');
+      folders.first.before = null;
+      await tap(tester, 'Try again');
+      await waitForText(tester, 'No backup here: Folder “Gym copies”');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RestorePage), findsNothing);
+      expect(find.text('Your training can’t be opened'), findsOneWidget);
+      await end(tester);
+    });
+
+    testWidgets('found while the app is open: said at once', (tester) async {
+      await train(tester);
+      await start(tester);
+      await turnOn(tester);
+      damage();
+      await tap(tester, 'Back up now');
+      await waitForText(tester, 'The file with your training is damaged');
+      expect(services!.backup.failure, BackupFailure.databaseDamaged);
+      expect(android.deleted, isNot(contains(database().path)));
+      await end(tester);
+      expect(database().existsSync(), isTrue);
+    });
+  });
+
+  testWidgets('a workout is finished at once, however long the folder takes, '
+      'and closing the app right after loses nothing', (tester) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    folders.first.silent = 'write';
+    await rest(tester);
+    await tester.runAsync(
+      () => services!.database.write((writer) async {
+        await writer.change(Workouts.table, 'w2', [Workouts.ended(null)]);
+      }),
+    );
+    final time = Stopwatch()..start();
+    await tester.runAsync(() => finishWorkout(services!.database));
+    expect(time.elapsedMilliseconds, lessThan(2000));
+    expect(services!.backup.isOn, isTrue);
+    expect(find.byType(RestorePage), findsNothing);
+    expect(BackupJob.patience.inDays, 7);
+    await end(tester);
+  });
+}

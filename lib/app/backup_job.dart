@@ -133,6 +133,7 @@ class BackupJob extends ChangeNotifier {
   /// Called once, when the app is there.
   Future<void> start({RestoreNote? after}) async {
     if (backups == null) return;
+    _isOver = false;
     try {
       if (after != null && after.problem == null && after.isFromFolder) {
         final key = await _newest();
@@ -142,15 +143,16 @@ class BackupJob extends ChangeNotifier {
       _report(error, trace);
     }
     if (_isOver) return;
+    await _changes?.cancel();
     _changes = _database.changes.listen((_) => unawaited(look()));
     await look();
   }
 
-  @override
-  void dispose() {
+  /// With the app, before its database closes.
+  void stop() {
     _isOver = true;
     unawaited(_changes?.cancel());
-    super.dispose();
+    _changes = null;
   }
 
   var _isLooking = false;
