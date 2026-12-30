@@ -300,7 +300,7 @@
   "@exercisesLeaveOut": {"description": "Button, takes back that the exercise was chosen."},
   "exercisesChange": "Change exercise",
   "exercisesSureLikely": "How sure are we? Likely",
-  "exercisesSureLikelyText": "{count, plural, =1{Small studies and experienced lifters agree. Most of the work is done by one muscle: {muscles}.} other{Small studies and experienced lifters agree. {muscles} do most of the work.}}",
+  "exercisesSureLikelyText": "{count, plural, =1{Most of the work is done by one muscle: {muscles}. There is little research on this so far. It supports this, but it is not certain.} other{{muscles} do most of the work. There is little research on this so far. It supports this, but it is not certain.}}",
   "@exercisesSureLikelyText": {"description": "muscles is a list such as: Front thighs, inner thighs and glutes.", "placeholders": {"count": {"type": "int"}, "muscles": {"type": "String"}}},
   "exercisesMusclesAnd": "{muscles} and {last}",
   "@exercisesMusclesAnd": {"description": "muscles is one muscle or several with commas.", "placeholders": {"muscles": {"type": "String"}, "last": {"type": "String"}}},

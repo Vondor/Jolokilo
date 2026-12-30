@@ -210,7 +210,7 @@
   "exercisesLeaveOut": "Doch nicht nehmen",
   "exercisesChange": "Übung ändern",
   "exercisesSureLikely": "Wie sicher ist das? Wahrscheinlich",
-  "exercisesSureLikelyText": "{count, plural, =1{Kleine Studien und erfahrene Kraftsportler sind sich einig. Die meiste Arbeit macht ein Muskel: {muscles}.} other{Kleine Studien und erfahrene Kraftsportler sind sich einig. {muscles} machen die meiste Arbeit.}}",
+  "exercisesSureLikelyText": "{count, plural, =1{Die meiste Arbeit macht ein Muskel: {muscles}. Dazu gibt es bisher wenig Forschung. Sie spricht dafür, sicher ist es aber nicht.} other{{muscles} machen die meiste Arbeit. Dazu gibt es bisher wenig Forschung. Sie spricht dafür, sicher ist es aber nicht.}}",
   "exercisesMusclesAnd": "{muscles} und {last}",
   "exercisesSureNotChecked": "Wie sicher ist das? Noch nicht geprüft",
   "exercisesSureNotCheckedText": "Diese Muskeln stammen aus einer freien Übungsliste. Wir haben sie noch nicht mit Studien verglichen. Es geht nur um die Muskeln, nicht um die Übung.",

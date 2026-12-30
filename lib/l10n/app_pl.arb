@@ -210,7 +210,7 @@
   "exercisesLeaveOut": "Jednak nie wybieraj",
   "exercisesChange": "Zmień ćwiczenie",
   "exercisesSureLikely": "Czy to pewne? Prawdopodobnie tak",
-  "exercisesSureLikelyText": "{count, plural, =1{Małe badania i doświadczeni ćwiczący są zgodni. Najwięcej pracuje jeden mięsień: {muscles}.} other{Małe badania i doświadczeni ćwiczący są zgodni. Najwięcej pracują: {muscles}.}}",
+  "exercisesSureLikelyText": "{count, plural, =1{Najwięcej pracuje jeden mięsień: {muscles}. Badań na ten temat jest na razie niewiele. Przemawiają za tym, ale nie jest to pewne.} other{Najwięcej pracują: {muscles}. Badań na ten temat jest na razie niewiele. Przemawiają za tym, ale nie jest to pewne.}}",
   "exercisesMusclesAnd": "{muscles} i {last}",
   "exercisesSureNotChecked": "Czy to pewne? Jeszcze niesprawdzone",
   "exercisesSureNotCheckedText": "Te mięśnie pochodzą z wolno dostępnej listy ćwiczeń. Jeszcze nie porównaliśmy ich z badaniami. Chodzi tylko o mięśnie, nie o samo ćwiczenie.",

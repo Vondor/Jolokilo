@@ -114,7 +114,9 @@ def convert(taken, basics=None):
         key = basic_of.get(entry["id"])
         parent = variation_of.get(entry["id"])
         checked = basics[key or parent]["checked"] if key or parent else None
-        muscles = checked or rules.muscles(entry)
+        muscles = dict(checked or rules.muscles(entry))
+        if parent and checked and entry["id"] in basics[parent]["without"]:
+            del muscles[basics[parent]["without"][entry["id"]]]
         result = {
             "key": key or key_of(entry["id"]),
             "names": basics[key]["names"] if key else {"en": entry["name"]},

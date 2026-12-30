@@ -185,9 +185,13 @@ void main() {
     expect(kinds.muscles[TrainedMuscle.biceps], MuscleRole.helping);
     expect(kinds.muscles[TrainedMuscle.neck], MuscleRole.main);
     expect(kinds.muscles[TrainedMuscle.chest], isNull);
-    // Not the user's own one, and not the squat, which was checked.
-    expect(kinds.notChecked, 2);
-    expect((await content('full')).notChecked, 2);
+    // Not the user's own one, and not the basic movements, which were checked.
+    expect(kinds.notChecked, 0);
+    expect((await content('full')).notChecked, 0);
+    // Nobody checked the leg raise. A variation is a guess, which is not counted.
+    await editor.addExercise('full', 'leg_raise', id: newId());
+    await editor.addExercise('full', 'lying_t_bar_row', id: newId());
+    expect((await content('full')).notChecked, 1);
   });
 
   test('add, remove, undo and sort', () async {
