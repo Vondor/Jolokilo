@@ -306,8 +306,10 @@ void main() {
       await expectAsked(database);
       expect(await contents(database), later);
       await database.close();
-      expect(opener.files.finishedCopies().single.path, copy.path);
-      expect(filesIn(copies), hasLength(1));
+      // It stays, beside the one from before the update of what took its place.
+      expect(opener.files.finishedCopies().first.path, copy.path);
+      expect(copy.readAsBytesSync(), bytes);
+      expect(filesIn(copies), hasLength(2));
 
       // A second time it leaves what is there alone.
       final now = file.readAsBytesSync();

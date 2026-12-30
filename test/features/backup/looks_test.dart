@@ -100,6 +100,10 @@ void main() {
   AppLocalizations texts(WidgetTester tester, Type page) =>
       AppLocalizations.of(tester.element(find.byType(page)));
 
+  AppLocalizations onHome(WidgetTester tester) => AppLocalizations.of(
+    tester.element(find.byType(AppTabBar, skipOffstage: false)),
+  );
+
   // The pages for backing up.
 
   looks('backup_off', page: BackupPage.new, services: empty);
@@ -144,12 +148,7 @@ void main() {
       return services;
     },
     prepare: (tester) async {
-      await waitForText(
-        tester,
-        AppLocalizations.of(
-          tester.element(find.byType(AppTabBar, skipOffstage: false)),
-        ).backupAskTitle,
-      );
+      await waitForText(tester, onHome(tester).backupAskTitle);
       await done(tester);
     },
   );
@@ -475,9 +474,20 @@ void main() {
       );
   }
 
-  looks('restored', services: after);
+  looks(
+    'restored',
+    services: after,
+    prepare: (tester) async {
+      await waitForText(tester, onHome(tester).backupBackTitle);
+      await known(tester);
+    },
+  );
   looks(
     'not_restored',
     services: (tester) => after(tester, problem: RestoreProblemKind.phoneFull),
+    prepare: (tester) async {
+      await waitForText(tester, onHome(tester).backupNotUsed);
+      await known(tester);
+    },
   );
 }
