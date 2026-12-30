@@ -196,6 +196,26 @@ void main() {
     expect(await stored(services), before);
   });
 
+  testWidgets('an entry that is opened again has no old "Undo" on it', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, text('81.35 kg'));
+    await tap(tester, find.byType(TextField));
+    await press(tester, '80');
+    await tap(tester, find.text('Save change'));
+    final changed = await stored(services);
+    expect(find.text('Undo'), findsOneWidget);
+    await tap(tester, text('80 kg'));
+    expect(find.text('Undo'), findsNothing);
+    // What was stored before is what the next "Undo" brings back.
+    await tap(tester, find.byType(TextField));
+    await press(tester, '79');
+    await tap(tester, find.text('Save change'));
+    await tap(tester, find.text('Undo'));
+    expect(await stored(services), changed);
+  });
+
   testWidgets('into the bin, back with "Undo" and from the bin', (
     tester,
   ) async {

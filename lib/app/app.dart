@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/home/start_page.dart';
 import '../features/workout/rest/rest_keeper.dart';
 import '../l10n/generated/app_localizations.dart';
+import '../widgets/app_messages.dart';
 import '../widgets/tap_guard.dart';
 import 'routes.dart';
 import 'services.dart';
@@ -29,6 +30,7 @@ class JolokiloApp extends StatefulWidget {
 
 class _JolokiloAppState extends State<JolokiloApp> {
   final _taps = TapGuard();
+  final _undo = UndoGuard();
 
   @override
   void dispose() {
@@ -55,7 +57,7 @@ class _JolokiloAppState extends State<JolokiloApp> {
           supportedLocales: AppLocalizations.supportedLocales,
           home: const RestKeeper(child: StartPage()),
           onGenerateRoute: AppRoute.generate,
-          navigatorObservers: [_taps],
+          navigatorObservers: [_taps, _undo],
           builder: (_, pages) => TapGuardArea(guard: _taps, child: pages),
         ),
       ),
