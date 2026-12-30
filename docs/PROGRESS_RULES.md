@@ -4,6 +4,20 @@ How the app sees whether somebody gets stronger, stands still or gets weaker, al
 
 Every rule says where it comes from: **study** means that a source supports it, numbers from [`RESEARCH.md`](RESEARCH.md), letters from the end of this page; **ours** means that we chose it. **How often the rules are wrong is measured** and stands [below](#how-often-this-is-wrong). It is not always good.
 
+## Which exercises are judged
+
+Only those where more certainly means stronger. On a machine that takes weight off (assisted pull-ups) less is progress, and nobody logs how thick a band is. A wrong "you're getting weaker" is worse than none, so **where the direction isn't known the app says nothing** (ours): no trend, no question, no suggestion, and a test ends with "can't tell yet". The workouts can still be shown as dots, without a statement. Code: [`direction_known.dart`](../lib/domain/progress/direction_known.dart); trend and test can't be computed without its answer.
+
+| Exercise | Judged |
+|---|---|
+| The app's own, with equipment whose number is all there is to lift: barbell, dumbbell, cable, machine, kettlebell, curl bar, balls, own body, "other" | yes, 707 of 741 |
+| The app's own with a band (equipment `bands`, or `band` in the key), such as the band-assisted pull-up and the bench press with a band that helps | no, 34 |
+| The app's own with `assist` or `assisted` in the key | no; none at the moment |
+| Equipment the app does not know, or none given | no |
+| **The user's own exercises** | **no.** The app knows only their name, what is logged and the muscles. A name is no proof |
+
+**Proposed, not built:** a field for each exercise that says what the logged number does: *makes it harder*, *helps*, or *not known*. In the app's list it would replace the look at the key. For an own exercise the app would ask once, when it is made: "Do the kilos make it harder, or do they help you?" Then own exercises can be judged, too. It changes the exercise list and the database, so it is a step of its own.
+
 ## One number for each workout
 
 | The exercise | What is compared | From |
@@ -41,16 +55,17 @@ A straight line through the dots, on the **real days**: two workouts a week apar
 - **Good and bad days come in rows.** If neighbouring workouts are alike, they count as fewer. The usual correction for this is used, up to a limit, so that a step up that is kept is still seen.
 - **Percent of strength:** for kilos one percent is one percent. For repetitions one repetition is a thirtieth of the weight, as in the formula, so at 12 repetitions 5 % are about 2 repetitions. Seconds count a third, because they vary more. Both are ours.
 
-**Reasons for "not enough data":** too few workouts; none for three weeks; not long enough; results too different; more weight with fewer repetitions, or the other way round.
+**Reasons for "not enough data":** the direction isn't known (see above; more workouts won't help, so the page must not promise that); too few workouts; none for three weeks; not long enough; results too different; more weight with fewer repetitions, or the other way round.
 
 ### Changed training
 
 - **Other repetitions.** From 10 repetitions to 5 the formula alone makes a difference: people differ in how many repetitions they manage at the same share of their maximum, and exercises do, too [C]. If the usual repetitions change by 3 or more, 5 % of the change is not believed (ours).
 - **From short to long sets** the app changes from estimated maximum to weight and repetitions, once half of the newest six workouts are long.
 - **Long sets:** "stronger" needs more weight or more repetitions, and the other one must not fall clearly. Both as one number must rise as well. This number is never shown.
+- **0 kg now and then,** such as dips with a plate on some days: the load is the own body, which these rules don't know. To say how much a plate is in percent they assume 60 kg (ours), so 5 kg are about 8 %, not thousands. The line is never drawn below 0 kg.
 - **A long break:** after 21 days without the exercise the trend starts afresh. Strength itself mostly holds for about 4 weeks [D]; 21 days are ours, on the safe side.
 - **After an answer:** "I was ill or had a break" and "I lowered it on purpose" start the trend afresh that day.
-- **A wrong clock:** a workout from the future is left out until that day has come. One dated far back lies outside the 91 days. If the phone itself is ahead, the app says that there was nothing lately, not that somebody got weaker. A workout with a wrong day inside the 91 days can't be recognised.
+- **A wrong clock:** a workout from the future is left out until that day has come. One dated far back lies outside the 91 days. An answer given while the phone's clock was ahead doesn't count either, except "never ask again"; so the question may come once more. If the phone itself is ahead, the app says that there was nothing lately, not that somebody got weaker. A workout with a wrong day inside the 91 days can't be recognised.
 
 ## After eight weeks: did it help?
 
@@ -122,7 +137,10 @@ Measured with 150 made-up people for each line (for tests up to 600), whose true
 | no effect, stops at the plan | 13.3 % | 14.3 % | 72.3 % |
 | no effect, one more set | 2.2 % | 2.8 % | 95.0 % |
 | no effect, bad days in rows, a lot | 9.0 % | 13.0 % | 78.0 % |
-| no effect, but 1 % a month anyway | 31.3 % | 0.0 % | 68.7 % |
+| no effect, to the limit, but 1 % a month anyway | 31.3 % | 0.0 % | 68.7 % |
+| no effect, to the limit, but 2 % a month anyway | 86.2 % | 0.0 % | 13.8 % |
+| no effect, stops at the plan, but 1 % a month anyway | 56.7 % | 0.7 % | 42.7 % |
+| no effect, stops at the plan, but 2 % a month anyway | 97.3 % | 0.0 % | 2.7 % |
 | 2.5 % more, scatter 2.0 % | 36.8 % | 0.0 % | 63.2 % |
 | 5.0 % more, scatter 2.0 % | 88.8 % | 0.0 % | 11.2 % |
 | 10.0 % more, scatter 2.0 % | 93.7 % | 0.0 % | 6.3 % |
@@ -142,7 +160,7 @@ Measured with 150 made-up people for each line (for tests up to 600), whose true
 
 - **Whoever stops at the planned repetitions** gets a false "it worked" in 13 of 100 tests, and is asked "why weaker" nearly once a year **for each exercise**. With ten exercises that is almost once a month. Their log only moves in steps of 2.5 kg, so a few bad days look like weeks with less weight. The app can't tell that from getting weaker.
 - **Whoever has bad days in long rows** is asked about as often, with 9 of 100 false "it worked".
-- **"It worked" is wrong in 31 of 100 tests of people who gain 1 % a month anyway.** They are better than before, but not because of the change.
+- **Whoever gets stronger anyway often gets a wrong "it worked".** At 1 % a month in 31 of 100 tests for people who go to their limit, and in **57 of 100** for those who stop at the plan; a second simulation with other made-up people gave 60. At 2 % a month in 86 and 97 of 100. They are better than before, but not because of the change.
 - **"No change" is said to people who do get stronger:** in 26 % of the looks at 1 % a month, in 6.5 % at 2 % a month. Over a year of looking after every workout nearly all of them see it at least once.
 - Seen over a whole year, about half of the people for whom nothing changes, or more, also see "getting stronger" at least once.
 - Whoever has very different results often gets no answer: a gain of 5 % is seen in 36 of 100 tests, and "not enough data" is the usual answer. Whoever plans every fourth week lighter gets nearly only that.
@@ -158,7 +176,9 @@ Measured with 150 made-up people for each line (for tests up to 600), whose true
 ## Known limits
 
 - Lighter and heavier plans for the same exercise are one trend. That makes the scatter larger, so the app says "not enough data" more often.
-- On a machine that helps (assisted pull-ups), less weight is progress. The app sees it the wrong way round. "I lowered it on purpose" ends the question only for that time.
+- Own exercises and those with bands are not judged at all, see the top.
+- Whoever logs help under an exercise without help, such as assisted pull-ups as "Pull-up" or an assisted machine as "Dip Machine", is misread. The app can't notice that.
+- For plates on a belt without any day at 0 kg, percent means the plates alone, so 5 to 10 kg reads as double.
 - A changed body weight is not taken into account for exercises with the own body.
 - "Weaker" is about what was logged. Whoever trains less hard on purpose is asked why.
 

@@ -34,6 +34,7 @@ final class YearOfLooks {
         final state = trendOf(
           values.sublist(0, i + 1),
           now: it.started,
+          moreIsStronger: true,
           experience: experience ?? Experience.experienced,
         ).state;
         looks++;
@@ -93,7 +94,11 @@ final class YearOfLooks {
       for (final (i, it) in values.indexed) {
         final day = it.started.utc.difference(onDay(0).utc).inDays;
         if (day >= firstLook - daysMissingForFlat &&
-            trendOf(values.sublist(0, i + 1), now: it.started).state ==
+            trendOf(
+                  values.sublist(0, i + 1),
+                  now: it.started,
+                  moreIsStronger: true,
+                ).state ==
                 TrendState.flat) {
           start = day;
           break;
@@ -107,6 +112,7 @@ final class YearOfLooks {
       valuesOf(make(seed, start).train(end + 1), now: onDay(end + 1)),
       startDay: onDay(start).day,
       endsDay: onDay(end).day,
+      moreIsStronger: true,
     ).outcome;
     counted[outcome] = counted[outcome]! + 1;
   }
@@ -135,7 +141,11 @@ final class YearOfLooks {
     for (final (i, it) in values.indexed) {
       final day = it.started.utc.difference(onDay(0).utc).inDays;
       if (day > from &&
-          trendOf(values.sublist(0, i + 1), now: it.started).state ==
+          trendOf(
+                values.sublist(0, i + 1),
+                now: it.started,
+                moreIsStronger: true,
+              ).state ==
               TrendState.falling) {
         after.add(day - from);
         break;

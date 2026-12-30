@@ -37,6 +37,10 @@ enum TrendState { rising, flat, falling, notEnough }
 
 /// Why nothing can be said.
 enum Missing {
+  /// Nobody knows whether more means stronger here, for example with help
+  /// from a machine or a band. More workouts will not change that.
+  direction,
+
   /// Too few workouts since the start, a break or a fresh start.
   workouts,
 
@@ -86,9 +90,12 @@ final class Trend {
 
 /// The trend up to [now]. [values] come from [valuesOf]; [countFrom] is the
 /// day of a fresh start (`countFromDay` in `questions.dart`).
+/// [moreIsStronger] comes from `moreMeansStronger`; without it the trend has
+/// only the workouts, no line and no statement.
 Trend trendOf(
   List<WorkoutValue> values, {
   required Moment now,
+  required bool moreIsStronger,
   Experience experience = Experience.experienced,
   String? countFrom,
 }) {
@@ -99,6 +106,7 @@ Trend trendOf(
   ]);
   Trend cannotSay(Missing missing) =>
       Trend._(TrendState.notEnough, missing: missing, from: since);
+  if (!moreIsStronger) return cannotSay(Missing.direction);
   if (since.isEmpty) return cannotSay(Missing.workouts);
   if (daysSince(since.last.day, today: today) >= breakDays) {
     return cannotSay(Missing.recentWorkouts);

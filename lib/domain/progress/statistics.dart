@@ -135,11 +135,12 @@ double _scatterOf(List<double> off, int freedom, double smallestScatter) =>
 final class TrendLine {
   const TrendLine._(this.start, this.end, this.change);
 
-  /// The line at the first and at the last dot.
+  /// The line at the first and at the last dot. Nobody lifts less than
+  /// nothing, so it is drawn from zero where it would lie below.
   final Dot start;
   final Dot end;
 
-  /// From [start] to [end].
+  /// From the first to the last dot.
   final Change change;
 
   /// Null for fewer than three dots, or if all are on one day.
@@ -177,8 +178,8 @@ final class TrendLine {
     final first = dots.map((it) => it.day).reduce(min);
     final last = dots.map((it) => it.day).reduce(max);
     return TrendLine._(
-      (day: first, value: at(first)),
-      (day: last, value: at(last)),
+      (day: first, value: max(0, at(first))),
+      (day: last, value: max(0, at(last))),
       Change(
         slope * (last - first),
         scatter / sqrt(spread) * (last - first),

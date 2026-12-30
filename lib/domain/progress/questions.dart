@@ -170,16 +170,30 @@ List<ProgressChange> changesToTry(AskedExercise exercise) {
 }
 
 bool _mayAsk(QuestionKind kind, AskedExercise it, Moment now) {
-  ProgressAnswer? newest;
-  for (final answer in it.answers) {
-    if (answer.question == kind.stored &&
-        (newest == null || answer.asked.utc.isAfter(newest.asked.utc))) {
-      newest = answer;
-    }
-  }
+  final answers = it.answers.where((it) => it.question == kind.stored);
+  final newest = _newest(answers);
   if (newest == null) return true;
-  final again = newest.askAgainDay;
+  // "Never again" stays, also if the clock was ahead when it was said.
+  if (newest.askAgainDay == null) return false;
+  final counting = _newest(_notFromTheFuture(answers, now));
+  if (counting == null) return true;
+  final again = counting.askAgainDay;
   return again != null && daysSince(again, today: now.day) >= 0;
+}
+
+/// An answer from the future was given while the phone's clock was ahead. Its
+/// days are wrong and could silence an exercise for years.
+Iterable<ProgressAnswer> _notFromTheFuture(
+  Iterable<ProgressAnswer> answers,
+  Moment now,
+) => answers.where((it) => !it.asked.utc.isAfter(now.utc));
+
+ProgressAnswer? _newest(Iterable<ProgressAnswer> answers) {
+  ProgressAnswer? newest;
+  for (final it in answers) {
+    if (newest == null || it.asked.utc.isAfter(newest.asked.utc)) newest = it;
+  }
+  return newest;
 }
 
 /// How long the same question about the same exercise rests after an answer.
@@ -191,18 +205,16 @@ int restingDays(QuestionKind kind) => switch (kind) {
 
 /// The day from which [trendOf] counts, or null: the newest day on which the
 /// user said that a fall was on purpose, or came from being ill or a break.
-String? countFromDay(Iterable<ProgressAnswer> answers) {
+String? countFromDay(Iterable<ProgressAnswer> answers, {required Moment now}) {
   final fresh = {
     for (final it in WeakerReason.values)
       if (it.startsAfresh) it.stored,
   };
-  ProgressAnswer? newest;
-  for (final it in answers) {
-    if (it.question == QuestionKind.whyWeaker.stored &&
-        fresh.contains(it.answer) &&
-        (newest == null || it.asked.utc.isAfter(newest.asked.utc))) {
-      newest = it;
-    }
-  }
-  return newest?.asked.day;
+  return _newest(
+    _notFromTheFuture(answers, now).where(
+      (it) =>
+          it.question == QuestionKind.whyWeaker.stored &&
+          fresh.contains(it.answer),
+    ),
+  )?.asked.day;
 }

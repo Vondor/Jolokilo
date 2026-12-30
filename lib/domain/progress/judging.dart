@@ -24,11 +24,16 @@ const repsThatMatter = 3;
 /// ... and so much of it is not believed, in percent.
 const formulaPercent = 5.0;
 
+/// With 0 kg (dips, a plate on a belt later) the own body is the load, and the
+/// app does not know it here. So much is assumed instead, only to say how much
+/// a plate is in percent. Rather too light, so that a real change is not lost.
+const assumedBodyGrams = 60000.0;
+
 enum Direction { up, down, unclear }
 
 /// By estimated maximum if at least half of the workouts, and half of the
-/// newest six, have one, and none was done with 0 kg. Otherwise by weight and repetitions, or by the one
-/// number the exercise has.
+/// newest six, have one, and none was done with 0 kg. Otherwise by weight and
+/// repetitions, or by the one number the exercise has.
 List<Measure> measuresFor(List<WorkoutValue> values) {
   final best = values.last.best;
   if (best.seconds != null) return const [Measure.seconds];
@@ -49,12 +54,11 @@ List<WorkoutValue> having(Measure measure, Iterable<WorkoutValue> values) => [
 ];
 
 double onePercentOf(Measure measure, Iterable<WorkoutValue> values) {
-  final one = measure.onePercentAt(
-    medianOf([for (final it in values) measure.of(it)!]),
+  final numbers = [for (final it in values) measure.of(it)!];
+  final withBody = measure == Measure.weight && numbers.contains(0);
+  return measure.onePercentAt(
+    medianOf(numbers) + (withBody ? assumedBodyGrams : 0),
   );
-  // Only a weight can be zero, usually a belt without a plate: then any
-  // plate is a change.
-  return one > 0 ? one : 1;
 }
 
 /// How much of a change is not believed, because the repetitions changed too.

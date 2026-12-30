@@ -9,12 +9,17 @@ import 'package:jolokilo/domain/progress/trend.dart';
 
 import 'made_up_people.dart';
 
-Trend _trend(double Function(int day) weight, {int reps = 8}) => trendOf(
+Trend _trend(
+  double Function(int day) weight, {
+  int reps = 8,
+  bool moreIsStronger = true,
+}) => trendOf(
   valuesOf([
     for (var day = 2; day <= 90; day += 4)
       workoutOn(day, [kilos(weight(day), reps)]),
   ], now: onDay(90)),
   now: onDay(90),
+  moreIsStronger: moreIsStronger,
 );
 
 final _flat = _trend((_) => 80);
@@ -125,6 +130,45 @@ void main() {
     );
   });
 
+  test('an answer given while the clock was ahead does not silence', () {
+    ProgressQuestion? after(int? again) => _question([
+      _asked(
+        'a',
+        _fallingMuch,
+        answers: [_answer(QuestionKind.whyWeaker, asked: 900, again: again)],
+      ),
+    ]);
+    expect(after(942), isNotNull);
+    // But "never again" is meant, whatever the clock said.
+    expect(after(null), isNull);
+    // And what was answered before with the right clock still rests.
+    expect(
+      _question([
+        _asked(
+          'a',
+          _fallingMuch,
+          answers: [
+            _answer(QuestionKind.whyWeaker, again: 102),
+            _answer(QuestionKind.whyWeaker, asked: 900, again: 942),
+          ],
+        ),
+      ]),
+      isNull,
+    );
+  });
+
+  test('with help nothing is asked and nothing suggested', () {
+    for (final weight in <double Function(int)>[
+      (day) => 80 - day / 5,
+      (_) => 80,
+    ]) {
+      expect(
+        _question([_asked('a', _trend(weight, moreIsStronger: false))]),
+        isNull,
+      );
+    }
+  });
+
   test('what may be suggested', () {
     expect(changesToTry(_asked('a', _flat)), [
       ProgressChange.moreSets,
@@ -164,7 +208,7 @@ void main() {
   });
 
   test('a fall on purpose starts afresh', () {
-    expect(countFromDay(const []), isNull);
+    expect(countFromDay(const [], now: onDay(90)), isNull);
     expect(
       countFromDay([
         _answer(
@@ -178,7 +222,13 @@ void main() {
           reason: WeakerReason.illOrBreak,
         ),
         _answer(QuestionKind.whyWeaker, asked: 80, reason: WeakerReason.pain),
-      ]),
+        // The phone's clock was ahead.
+        _answer(
+          QuestionKind.whyWeaker,
+          asked: 900,
+          reason: WeakerReason.onPurpose,
+        ),
+      ], now: onDay(90)),
       onDay(70).day,
     );
   });

@@ -4,7 +4,7 @@
 /// How often the rules are wrong. A normal run takes few people and only
 /// guards the limits; the numbers in `docs/PROGRESS_RULES.md` come from
 /// `flutter test --dart-define=people=150 test/domain/progress/rates_test.dart`,
-/// which prints them.
+/// which also measures the lines without a limit and prints everything.
 library;
 
 import 'dart:math';
@@ -18,6 +18,7 @@ import 'made_up_people.dart';
 import 'rates.dart';
 
 const _people = int.fromEnvironment('people', defaultValue: 12);
+const _measuresAll = bool.hasEnvironment('people');
 
 double _steady(int day) => 100;
 double Function(int day) _aMonth(double percent) =>
@@ -60,7 +61,8 @@ final Map<String, Make> _somethingChanges = {
   '1 % a month stronger': (it) => Person(it, strength: _aMonth(1)),
   '2 % a month stronger': (it) => Person(it, strength: _aMonth(2)),
   '4 % a month stronger': (it) => Person(it, strength: _aMonth(4)),
-  '1 % a month weaker': (it) => Person(it, strength: _aMonth(-1)),
+  if (_measuresAll)
+    '1 % a month weaker': (it) => Person(it, strength: _aMonth(-1)),
 };
 
 final Map<String, Person Function(int seed, int start)> _tests = {
@@ -76,12 +78,21 @@ final Map<String, Person Function(int seed, int start)> _tests = {
       Person(it, strength: _steady, setsOn: (day) => day > start ? 4 : 3),
   'no effect, bad days in rows, a lot': (it, _) =>
       Person(it, strength: _steady, badSpells: 0.6),
-  'no effect, but 1 % a month anyway': (it, _) =>
-      Person(it, strength: _aMonth(1)),
-  for (final scatter in [2.0, 4.2])
-    for (final percent in [2.5, 5.0, 10.0])
-      '$percent % more, scatter $scatter %': (it, start) =>
-          Person(it, strength: _gain(percent, start), scatter: scatter),
+  if (_measuresAll)
+    for (final (word, style) in [
+      ('to the limit', Style.toTheLimit),
+      ('stops at the plan', Style.asPlanned),
+    ])
+      for (final percent in [1.0, 2.0])
+        'no effect, $word, but $percent % a month anyway': (it, _) =>
+            Person(it, strength: _aMonth(percent), style: style),
+  for (final (percent, scatter) in [
+    if (_measuresAll) ...[(2.5, 2.0), (5.0, 2.0)],
+    (10.0, 2.0),
+    if (_measuresAll) ...[(2.5, 4.2), (5.0, 4.2), (10.0, 4.2)],
+  ])
+    '$percent % more, scatter $scatter %': (it, start) =>
+        Person(it, strength: _gain(percent, start), scatter: scatter),
 };
 
 void main() {
@@ -106,8 +117,7 @@ void main() {
 
   test('a fall is seen', () {
     for (final (percent, days, scatter) in [
-      (5, 42, 2.0),
-      (5, 42, 4.2),
+      if (_measuresAll) ...[(5, 42, 2.0), (5, 42, 4.2)],
       (10, 42, 2.0),
       (10, 42, 4.2),
       (10, 21, 3.0),

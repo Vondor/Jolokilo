@@ -50,11 +50,13 @@ Trend _trend(
   ExerciseKind kind = ExerciseKind.weightAndReps,
   Experience experience = Experience.experienced,
   String? countFrom,
+  bool moreIsStronger = true,
 }) => trendOf(
   _values(sessions, on: on ?? sessions.last.$1, kind: kind),
   now: onDay(on ?? sessions.last.$1),
   experience: experience,
   countFrom: countFrom,
+  moreIsStronger: moreIsStronger,
 );
 
 /// Twice a week from day 0 on.
@@ -80,7 +82,10 @@ void main() {
 
   test('two workouts are not enough, and none is neither', () {
     expect(_trend(_flat.take(2)).missing, Missing.workouts);
-    expect(trendOf(const [], now: onDay(1)).missing, Missing.workouts);
+    expect(
+      trendOf(const [], now: onDay(1), moreIsStronger: true).missing,
+      Missing.workouts,
+    );
   });
 
   test('exactly the same numbers for 3 months are "no change"', () {
@@ -212,6 +217,39 @@ void main() {
         TrendState.rising,
       );
     });
+  });
+
+  test('mostly 0 kg and a few plates: no absurd percent, no line below 0', () {
+    for (final (from, to, state) in [
+      (0.0, 5.0, TrendState.rising),
+      (5.0, 0.0, TrendState.falling),
+    ]) {
+      final trend = _trend(
+        _every(89, (day, i) => (day, i < 14 ? from : to, 8)),
+      );
+      expect(trend.state, state);
+      expect(trend.percent.abs(), inInclusiveRange(5, 15));
+      expect(trend.line!.start.value, greaterThanOrEqualTo(0));
+      expect(trend.line!.end.value, greaterThanOrEqualTo(0));
+    }
+  });
+
+  test('help: nothing is said, whichever way the numbers go', () {
+    // 40 kg of help down to 20 is stronger, up from 20 is weaker.
+    for (final kilosOf in <double Function(int)>[
+      (i) => 40.0 - 2.5 * (i ~/ 3),
+      (i) => 20.0 + 2.5 * (i ~/ 3),
+      (_) => 30,
+    ]) {
+      final trend = _trend(
+        _every(89, (day, i) => (day, kilosOf(i), 8)),
+        moreIsStronger: false,
+      );
+      expect(trend.state, TrendState.notEnough);
+      expect(trend.missing, Missing.direction);
+      expect(trend.line, isNull);
+      expect(trend.from, isNotEmpty);
+    }
   });
 
   test('repetitions and seconds without weight', () {

@@ -36,7 +36,8 @@ final class TestResult {
   final TestOutcome outcome;
 
   /// The unit of [before] and [now]; all three are null if there were too few
-  /// workouts, a break, or no number to compare.
+  /// workouts, a break, no number to compare, or if nobody knows whether more
+  /// means stronger.
   final Measure? measure;
   final double? before;
   final double? now;
@@ -49,13 +50,17 @@ String endOfTest(String startDay) => _daysAfter(startDay, testDays);
 /// [endsDay]. The workout on [startDay] still counts as before, because the
 /// question comes after it. Later workouts change nothing.
 ///
+/// Without [moreIsStronger] (`moreMeansStronger`) nothing can be told.
+///
 /// "Better" means better than before, not that the change was the reason.
 TestResult resultOfTest(
   List<WorkoutValue> values, {
   required String startDay,
   required String endsDay,
+  required bool moreIsStronger,
 }) {
   const nothing = TestResult._(TestOutcome.cannotTell);
+  if (!moreIsStronger) return nothing;
   List<WorkoutValue> between(String after, String until) => [
     for (final it in values)
       if (daysSince(after, today: it.day) > 0 &&
