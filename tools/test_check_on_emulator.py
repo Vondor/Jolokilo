@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from check_on_emulator import app_lines, install  # noqa: E402
+from check_on_emulator import app_lines, install, installed_version  # noqa: E402
 
 LOG = """\
 --------- beginning of main
@@ -27,6 +27,12 @@ class AppLinesTest(unittest.TestCase):
             app_lines(LOG, "org.example.app"),
             [lines[1], lines[2], lines[4], lines[5], lines[6]],
         )
+
+
+class VersionTest(unittest.TestCase):
+    def test_the_name_exactly_as_built(self):
+        package = "    versionCode=7 minSdk=24 targetSdk=36\n    versionName=0.261230.21-test\n"
+        self.assertEqual(installed_version(package), "0.261230.21-test")
 
 
 class InstallTest(unittest.TestCase):

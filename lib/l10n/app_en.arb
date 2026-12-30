@@ -118,6 +118,8 @@
   "settingsLookLight": "Light",
   "settingsLookDark": "Dark",
   "settingsNotSaved": "This could not be saved. It only lasts until you close the app. Please try again later.",
+  "settingsVersion": "Version",
+  "@settingsVersion": {"description": "The last row of the settings, above a number such as 0.261230.21."},
   "@@x-settings-end": "",
 
   "@@x-tabs": "tabs: the four tabs and More, M2.3",

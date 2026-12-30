@@ -36,7 +36,7 @@ A Flutter app (D-016) with one database on the phone. [`SCOPE.md`](SCOPE.md) des
 | `lib/data/home/`, `history/`, `cardio/` | What the first page and the list of past workouts ask; `CardioStore`, the one way to change a cardio entry |
 | `lib/data/backup/`, `lib/app/backup_job.dart` | `Backups` makes, checks and restores backups; `BackupJob` decides when one is made and when the app warns. Only `DatabaseGate` puts a backup in the place of the database, because every page has to be closed for it |
 | `lib/data/` | The database: layout, opening, updating, reading and writing. No rules, no Flutter. `export/` writes everything into one file for other programs ([`EXPORT_FORMAT.md`](EXPORT_FORMAT.md)) |
-| `lib/platform/` | What needs Android itself, one folder per part, each with a small Kotlin half in `android/`. `files/`: Android's window for saving a file. `rest/`: the signal at the end of a rest |
+| `lib/platform/` | What needs Android itself, one folder per part, each with a small Kotlin half in `android/`. `files/`: Android's window for saving a file. `rest/`: the signal at the end of a rest. `version/`: which version is installed |
 | `assets/exercises/` | The app's exercise list with its names, written by `tools/convert_exercises.py` ([`EXERCISES.md`](EXERCISES.md)); never edit it by hand |
 | `lib/pictures/` | Body picture, its key and the movement pictures (D-027). `picture_colours.dart` holds the colours only they have and takes the others from the theme. The `.g.dart` files are written by `tools/convert_pictures.py`; change the drawing in `tools/pictures/`, never those files |
 | `assets/fonts/` | IBM Plex Sans, see [`THIRD_PARTY.md`](THIRD_PARTY.md) |

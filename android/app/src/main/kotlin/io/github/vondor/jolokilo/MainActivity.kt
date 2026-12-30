@@ -20,6 +20,7 @@ class MainActivity : FlutterActivity() {
         saveWindow.listenTo(messenger)
         backupFolder.listenTo(messenger)
         restQuestions.listenTo(messenger)
+        AppVersion(this).listenTo(messenger)
         RestButtons.app = RestSignal(this).listenTo(messenger)
     }
 

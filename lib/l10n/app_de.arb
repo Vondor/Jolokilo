@@ -79,6 +79,7 @@
   "settingsLookLight": "Hell",
   "settingsLookDark": "Dunkel",
   "settingsNotSaved": "Das konnte nicht gespeichert werden. Es gilt nur, bis du die App schließt. Versuche es später noch einmal.",
+  "settingsVersion": "Version",
   "@@x-settings-end": "",
 
   "@@x-tabs": "tabs: the four tabs and More, M2.3",

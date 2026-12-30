@@ -7,6 +7,7 @@ import '../../app/routes.dart';
 import '../../app/settings.dart';
 import '../../app/theme.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../platform/version/app_version.dart';
 import '../../widgets/app_messages.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
@@ -16,8 +17,28 @@ import 'look_page.dart';
 
 /// Picture 7.2. A step adds its row when the function works, in the order of
 /// the picture.
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  /// Null until Android has answered, and for good if it can't say. The row is
+  /// the last one, so nothing moves when it comes.
+  String? _version;
+
+  @override
+  void initState() {
+    super.initState();
+    _readVersion().ignore();
+  }
+
+  Future<void> _readVersion() async {
+    final version = await const AppVersion().name();
+    if (mounted) setState(() => _version = version);
+  }
 
   static Future<void> _save(BuildContext context, Future<void> saved) async {
     try {
@@ -32,6 +53,7 @@ class SettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final settings = context.settings;
+    final version = _version;
     return AppPage(
       title: texts.settingsTitle,
       gap: 0,
@@ -61,8 +83,17 @@ class SettingsPage extends StatelessWidget {
           title: texts.aiSettings,
           sub: aiState(settings, texts),
           onTap: () => AppRoute.ai.open<void>(context),
-          last: true,
+          last: version == null,
         ),
+        if (version != null)
+          // Read out as one: the word and the number.
+          MergeSemantics(
+            child: AppRow(
+              title: texts.settingsVersion,
+              sub: version,
+              last: true,
+            ),
+          ),
       ],
     );
   }

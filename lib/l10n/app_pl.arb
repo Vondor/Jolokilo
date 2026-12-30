@@ -79,6 +79,7 @@
   "settingsLookLight": "Jasny",
   "settingsLookDark": "Ciemny",
   "settingsNotSaved": "Nie udało się tego zapisać. Będzie tak tylko do zamknięcia aplikacji. Spróbuj ponownie później.",
+  "settingsVersion": "Wersja",
   "@@x-settings-end": "",
 
   "@@x-tabs": "tabs: the four tabs and More, M2.3",
