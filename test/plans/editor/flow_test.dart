@@ -328,8 +328,9 @@ void main() {
       await openBench(tester);
       await tap(tester, plus('Sets'));
       await back(tester);
-      await tapText(tester, 'Bench press');
       expect(find.text('Undo'), findsOneWidget);
+      await tapText(tester, 'Bench press');
+      expect(find.text('Undo'), findsNothing);
       await tap(tester, plus('Weight'));
       await tapText(tester, 'Save');
       expect(find.byType(SnackBar), findsNothing);

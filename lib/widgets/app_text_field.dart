@@ -114,7 +114,8 @@ class AppTextField extends StatelessWidget {
                 hintMaxLines: 3,
                 errorText: error,
                 errorStyle: context.text.sub.copyWith(color: colors.warning),
-                errorMaxLines: 5,
+                // German with the largest text on a phone 320 wide needs 7.
+                errorMaxLines: 10,
                 isDense: true,
                 constraints: const BoxConstraints(minHeight: 54),
                 contentPadding: const EdgeInsets.symmetric(
