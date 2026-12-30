@@ -215,7 +215,8 @@ void main() {
       ('squat', true),
       ('bench_press', true),
       ('front_barbell_squat', false),
-      ('row', false),
+      ('row', true),
+      ('plank', false),
       (ownId, false),
     ]) {
       AppRoute.exercise.open<void>(context, argument: id).ignore();
