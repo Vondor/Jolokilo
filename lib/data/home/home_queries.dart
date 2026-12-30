@@ -22,6 +22,7 @@ final class HomeContent {
     required this.lastDone,
     required this.unfinished,
     required this.newestPast,
+    this.reminderPutOffOn,
   });
 
   final PlanLibrary library;
@@ -38,6 +39,27 @@ final class HomeContent {
   /// it.
   final WorkoutView? unfinished;
   final PastEntry? newestPast;
+
+  /// The day on which the user put off "No backup for a week", as stored.
+  final Object? reminderPutOffOn;
+}
+
+/// The setting with the day of [putOffBackupReminder].
+const backupReminderSetting = 'backup_reminder_put_off';
+
+/// "Remind me in a week", said [on] this day.
+Future<void> putOffBackupReminder(
+  JolokiloDatabase database, {
+  required String on,
+}) => database.write((writer) => writer.setSetting(backupReminderSetting, on));
+
+Future<Object?> _reminderPutOff(Reader reader) async {
+  try {
+    return await reader.setting(backupReminderSetting);
+  } on FormatException {
+    // Not even JSON: as if it was never put off, rather than no first page.
+    return null;
+  }
 }
 
 /// Whether the user has never made or done anything. Something in the bin
@@ -65,6 +87,7 @@ Future<HomeContent> readHome(JolokiloDatabase database) async {
       lastDone: {for (final it in trained) it.planId: it.day},
       unfinished: view == null || view.isEmpty ? null : view,
       newestPast: await reader.newestPast(),
+      reminderPutOffOn: await _reminderPutOff(reader),
     );
   });
 }

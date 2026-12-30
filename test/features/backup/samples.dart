@@ -78,9 +78,13 @@ Future<AppServices> openWithBackup(
   /// `newest` if the last workout is in it, but something else is not.
   String? covers,
   Moment? waitingSince,
+
+  /// Gets the clock of the app, which stands still at 18:00 on 29 December.
+  void Function(Clock clock)? clock,
 }) async {
   folders.picked = 'Gym copies';
-  final (services, _) = await openSplit(tester, backupFolder: folders);
+  final (services, itsClock) = await openSplit(tester, backupFolder: folders);
+  clock?.call(itsClock);
   await services.database.write((writer) async {
     for (final (index, (time, failure)) in runs.indexed) {
       await writer.add(

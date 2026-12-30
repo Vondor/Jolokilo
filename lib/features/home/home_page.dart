@@ -26,6 +26,7 @@ import '../../widgets/app_row.dart';
 import '../../widgets/fit_text.dart';
 import '../backup/backup_warning.dart';
 import '../history/history_texts.dart';
+import '../muscles/today.dart';
 import '../workout/parts/workout_texts.dart';
 import '../workout/start_workout.dart';
 
@@ -87,7 +88,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   @override
-  Widget build(BuildContext context) => Stored(
+  Widget build(BuildContext context) =>
+      Today(builder: (context, _) => _home(context));
+
+  Widget _home(BuildContext context) => Stored(
     read: (services) => readHome(services.database),
     onError: (context) => AppPage(
       title: AppLocalizations.of(context).tabsTrain,
@@ -159,7 +163,7 @@ class _HomePageState extends State<HomePage> {
         ),
         cardio,
       ] else ...[
-        if (BackupWarning.isNeeded(context)) const BackupWarning(),
+        ?BackupWarning.ifNeeded(context, putOffOn: content.reminderPutOffOn),
         if (content.next case final next?)
           _Next(next.plan, content)
         else

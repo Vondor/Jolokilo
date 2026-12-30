@@ -531,6 +531,7 @@
   "backupPick": "Wybierz folder",
   "backupPickAgain": "Wybierz folder ponownie",
   "backupPickOther": "Wybierz inny folder",
+  "backupRemindLater": "Przypomnij za tydzień",
   "backupDaysWithout": "{days, plural, =1{Od 1 dnia bez kopii} few{Od {days} dni bez kopii} many{Od {days} dni bez kopii} other{Od {days} dnia bez kopii}}",
   "backupCutOff": "Nigdy nie dobiegła końca. Spróbuj ponownie i zostaw aplikację otwartą, aż zobaczysz „Kopia zrobiona”.",
   "backupPlaceFull": "Nie ma tam już miejsca. Usuń coś, czego już nie potrzebujesz, na przykład filmy, albo wybierz folder w innym miejscu.",

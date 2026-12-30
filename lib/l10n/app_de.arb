@@ -531,6 +531,7 @@
   "backupPick": "Ordner aussuchen",
   "backupPickAgain": "Ordner neu aussuchen",
   "backupPickOther": "Anderen Ordner aussuchen",
+  "backupRemindLater": "In einer Woche erinnern",
   "backupDaysWithout": "{days, plural, =1{Seit 1 Tag kein Backup} other{Seit {days} Tagen kein Backup}}",
   "backupCutOff": "Es wurde nie fertig. Versuche es noch einmal und lass die App offen, bis dort „Gesichert“ steht.",
   "backupPlaceFull": "Dort ist kein Platz mehr. Lösche etwas, das du nicht mehr brauchst, zum Beispiel Videos, oder such einen Ordner an einem anderen Ort aus.",
