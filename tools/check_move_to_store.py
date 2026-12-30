@@ -92,7 +92,7 @@ class AppCheck(PagesCheck):
         self.start()
         self.tap(r"^Make my first plan$")
         self.tap(r"^Push, pull, legs")
-        self.screen.wait_for(r"^Push\n")
+        self.screen.wait_for(r"^Start workout$")
         file = self.database.pull("filled.db")
         made_up_training.fill(file, int(shell("date +%s")) * 1000)
         self.database.push(file)
@@ -100,11 +100,16 @@ class AppCheck(PagesCheck):
     def pages(self):
         """What the history and a plan say."""
         self.start_anew()
+        # The last row of the first page can lie below the edge.
+        self.screen.wait_for(r"^Start workout$")
+        shell("input swipe 540 1600 540 800 400")
         self.tap(r"^Past workouts\n")
         self.screen.wait_for(r"^Past workouts$")
         history = self.says()
         self.screen.picture("history")
         shell("input keyevent KEYCODE_BACK")
+        self.screen.wait_for(r"^Past workouts\n")
+        shell("input swipe 540 800 540 1600 400")
         self.tap(r"^Plans and folders$")
         self.tap(r"^Push\n")
         self.screen.wait_for(r"^Start workout$")
