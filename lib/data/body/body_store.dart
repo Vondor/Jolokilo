@@ -50,6 +50,8 @@ final class BodyStore {
 
   static Future<List<BodyPart>> _parts(Reader reader) => reader.all(
     BodyParts.table,
+    // The app never puts one there, and what was measured has to be seen.
+    bin: Bin.included,
     orderBy: 'own_name IS NOT NULL, position, rowid',
   );
 

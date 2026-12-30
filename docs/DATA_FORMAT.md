@@ -283,7 +283,7 @@ So one wrong setting never empties the bin: whatever has been in it for less tha
 
 If `bin_time` can't be read, everything counts as new in the bin: from when it was deleted, at most 7 days.
 
-**What waits.** An own exercise does not go, and its time does not run, while a plan outside the bin has it. It runs from the last look at which such a plan had it. If only plans in the bin have it, it goes with the last of them. A workout does not go before the sets that were removed from it on their own. Body parts the user added and their measurements are neither listed nor erased yet; that comes with their page (M5.3).
+**What waits.** An own exercise does not go, and its time does not run, while a plan outside the bin has it. It runs from the last look at which such a plan had it. If only plans in the bin have it, it goes with the last of them. A workout does not go before the sets that were removed from it on their own. A body part the user added has no line of its own in the bin; it goes with the last of its measurements.
 
 **What stays of an erased plan or exercise.** Workouts have their own copies of names, numbers and muscles, but "last time" and the next plan need to know that two workouts had the same plan or exercise. So as long as a workout leads to it, an empty row stays: the id, `-` as name, `erased` in `deleted_with`, and for a plan its folder and place. Its exercises, muscles, tests and answers are gone. The row is on no page and not in "Save as a file", and goes when the last such workout is erased.
 
