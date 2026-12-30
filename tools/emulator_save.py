@@ -4,8 +4,8 @@
 
 Android's own window for choosing a place, and what happens behind it, exists
 only there. With ten years of made-up training: saves, closes the window without
-saving, saves after Android has ended the app behind the window, and saves with
-no room left. Every time it looks at the file, or that there is none. Runs after
+saving, saves after Android has ended the app behind the window, saves with no
+room left, and once more with room again. Every time it looks at the file, or that there is none. Runs after
 DatabaseCheck, which has made adb root.
 """
 
@@ -130,6 +130,9 @@ class SaveCheck:
         self.start()
         self.tap(r"^More\b")
         self.tap(r"^My data")
+        return self.open_window_from_page()
+
+    def open_window_from_page(self):
         self.tap(r"^Save as a file$")
         started = time.monotonic()
         self.wait_for(r"^Jolokilo-.*\.json$")
@@ -250,6 +253,9 @@ class SaveCheck:
 
         # A small disk in the place of Downloads: room for the empty file of the
         # window, not for the 15 MB that go in.
+        # (Filling the phone itself ends half of Android's other apps.) Removing
+        # the file too soon after writing ends Android's list of downloads, and the
+        # app with it: before the pause in SaveWindow.kt in about 1 of 5 tries.
         print(
             self.shell(
                 f"(mount -t tmpfs -o size=2m tmpfs {DOWNLOADS} && "
@@ -262,6 +268,7 @@ class SaveCheck:
             print(f"small disk: {self.shell('df -k /sdcard/Download | tail -n 1').strip()}")
             before = self.saved()
             self.open_window()
+            process = self.shell(f"pidof {self.app_id}")
             self.tap_save()
             self.wait_for("not enough room")
             self.picture("full")
@@ -269,6 +276,19 @@ class SaveCheck:
         finally:
             self.shell(f"umount -l {DOWNLOADS}")
         print("no room left: the app says so, and there is no half file")
+
+        # There is room again, and the app goes on without a new start.
+        before = self.saved()
+        self.open_window_from_page()
+        self.tap_save()
+        self.wait_for(r"\bSaved\b")
+        new = self.saved() - before
+        if len(new) != 1:
+            sys.exit(f"FAILED  with room again: expected one new file, found {new}")
+        self.expect_whole(*new, database)
+        if self.shell(f"pidof {self.app_id}") != process:
+            sys.exit("FAILED  the app was ended when there was no room")
+        print("room again: the same app saves everything")
 
         log = self.shell("logcat -d")
         crashes = [
