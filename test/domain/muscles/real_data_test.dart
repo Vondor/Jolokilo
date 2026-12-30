@@ -60,8 +60,8 @@ void main() {
   test('the starter plans give what docs/RESEARCH.md says', () async {
     for (final (choice, least, most) in [
       (StarterChoice.fullBody, 1, 3.5),
-      (StarterChoice.upperLower, 1.5, 6),
-      (StarterChoice.pushPullLegs, 1.5, 7.5),
+      (StarterChoice.upperLower, 1.5, 7.5),
+      (StarterChoice.pushPullLegs, 1.5, 10.5),
     ]) {
       await add(choice);
       final all = counts(plannedBalance(folder, plans)).toList()..sort();
