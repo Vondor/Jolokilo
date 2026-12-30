@@ -170,6 +170,12 @@ class _MusclesPageState extends State<MusclesPage> {
         text: texts.musclesNeverTrainedText,
       );
     }
+    if (balance.isEmpty && balance.hasSets) {
+      return _Note(
+        title: texts.musclesOthersOnly(_period.days),
+        text: texts.musclesOthersOnlyText,
+      );
+    }
     if (balance.isEmpty) {
       return _Note(
         title: texts.musclesPause(_period.days),
