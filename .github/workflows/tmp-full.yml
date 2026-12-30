@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2026 Jolokilo contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Temporary full disk
+on:
+  push:
+    branches: [claude/move-check]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: sh tools/ci-install-flutter.sh
+      - run: flutter pub get --enforce-lockfile
+      - run: |
+          flutter build apk --release
+          mv build/app/outputs/flutter-apk/app-release.apk new.apk
+          git checkout origin/main -- android/app/src/main/kotlin
+          flutter build apk --release
+          mv build/app/outputs/flutter-apk/app-release.apk old.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tmp-apks
+          path: "*.apk"
+          retention-days: 1
+  try:
+    name: try ${{ matrix.arm }} ${{ matrix.n }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [old mount, old file, new mount, new file]
+        n: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tmp-apks
+      - run: sh tools/ci-start-emulator.sh "system-images;android-36;google_apis;x86_64" 4096
+      - run: |
+          set -- ${{ matrix.arm }}
+          python3 -u tools/tmp_full.py $1.apk $2 900 "$1 $2"
