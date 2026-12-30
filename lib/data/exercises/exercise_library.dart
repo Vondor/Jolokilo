@@ -24,10 +24,7 @@ extension ExerciseLibrary on JolokiloDatabase {
         await reader.all(MuscleUses.ofExercises),
       ),
     );
-    final muscles = _byOwner(uses);
-    final byId = {
-      for (final it in stored) it.id: _known(it, list, muscles[it.id]),
-    };
+    final byId = knownFrom(stored, uses, list);
     final own = [
       for (final it in byId.values)
         if (it.isOwn) it,
@@ -157,6 +154,17 @@ Map<String, Map<TrainedMuscle, MuscleRole>> _byOwner(List<MuscleUse> uses) {
     (byOwner[use.ownerId] ??= {})[use.muscle] = use.role;
   }
   return byOwner;
+}
+
+/// Stored exercises with their muscles and names, by id. For a question that
+/// has to read them together with something else.
+Map<String, KnownExercise> knownFrom(
+  List<Exercise> stored,
+  List<MuscleUse> uses,
+  ExerciseList list,
+) {
+  final muscles = _byOwner(uses);
+  return {for (final it in stored) it.id: _known(it, list, muscles[it.id])};
 }
 
 KnownExercise _known(

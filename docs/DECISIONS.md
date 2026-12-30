@@ -56,7 +56,7 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | D-047 | Reserved | spare | |
 | D-048 | Reserved | for M3.2c | |
 | D-049 | Reserved | spare | |
-| D-050 | Reserved | for M4.2 | |
+| D-050 | Decided | **How the page of the planned muscles works,** within D-008, D-013 and D-046; decided by Claude (claude-opus-5-6), 2026-12-30, all easy to change. (1) Until M4.3 it has no choice "Planned / Really trained" and no tap on a muscle, because neither would lead anywhere. (2) How often a week a plan is done is stored with the plan, from 0 to 14; the place for it was in the layout from the start, so nothing in it changes. As everywhere in a plan, going back stores the numbers, too, and offers "Undo". (3) "Show exercises" first asks which plan they go into, if there are several, and then opens the list at the first muscle that is missing. (4) If nothing is missing the page says so and names what gets only a little. (5) Exercises that are not checked yet are named below, all of them. (6) If the plans differ, the line names each one: "Push twice, Pull once". (7) No marked folder, no plan, no exercises and every plan at 0 each have a sentence that says what to do; they, the question for the plan and the end of the page have no approved picture. | [`MUSCLE_RULES.md`](MUSCLE_RULES.md) |
 | D-051 | Reserved | spare | |
 | D-052 | Reserved | for M5.1 | |
 | D-053 | Reserved | spare | |
