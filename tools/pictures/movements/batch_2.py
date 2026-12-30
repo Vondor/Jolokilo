@@ -140,43 +140,45 @@ def pullover(lowered):
     """On a flat bench: the almost straight arms bring the weight over the head."""
     hip = (284, 288)
     shoulder = at(hip, 180, TORSO)
-    hand = at(shoulder, 158 if lowered else 90, 121)
-    held = dumbbell((hand[0], hand[1] + 19), 90, 1.5)
+    hand = at(shoulder, 158, 121) if lowered else at(shoulder, 90, 121.9)
+    # Held by its upper end, so the arms are in front of it.
+    held = dumbbell((hand[0], hand[1] + 26), 90, 1.8)
     return draw(
         pose(hip, 180, hand, leg(hip, (372, 386)), elbow=-1),
         bench((150, 320), (300, 320), 170, 280),
-        front=held.near,
+        held.near,
     ) + moving(swing(shoulder, 164, 108, 142)[::-1], not lowered)
 
 
-def curl(lowered, load):
-    """The upper arm stays at the side, only the elbow bends."""
+def biceps_curl(lowered):
+    """Seen from the front, palms forward: the upper arms stay at the sides."""
+    hip = (200, 200)
+    elbow = (45, 61.6)
+    hand = at(elbow, -88 if lowered else 70, FOREARM)
+    arms = front_arms(hip[0], hip[1] - TORSO, hand, -1)
+    held = [shape for *_, end in arms for shape in dumbbell(end, size=0.9).near]
+    return front(hip, arms, over=held) + up_down(400, lowered, 170)
+
+
+def hammer_curl(lowered):
+    """Seen from the side, thumbs up: only the elbow bends."""
     hip = (180, 203.05)
     shoulder = at(hip, 88, TORSO)
     elbow = at(shoulder, -94, UPPER_ARM)
     turn = -80 if lowered else 42
     hand = at(elbow, turn, FOREARM)
     body = pose(hip, 88, hand, leg(hip, (178, 386)), elbow=-1)
-    return draw(body, front=load(hand, turn)) + moving(swing(elbow, 118, -48, 12), not lowered)
-
-
-def biceps_curl(lowered):
-    """Palms up, so the dumbbell is seen from its end."""
-    return curl(lowered, lambda hand, turn: disc(hand).front)
-
-
-def hammer_curl(lowered):
-    """Thumbs up, so the dumbbell is seen from its side."""
-    return curl(lowered, lambda hand, turn: dumbbell(hand, turn + 90).near)
+    held = dumbbell(hand, turn + 90).near
+    return draw(body, front=held) + moving(swing(elbow, 118, -48, 12), not lowered)
 
 
 def triceps_pushdown(lowered):
-    """At a high pulley: the elbows stay at the sides, the bar goes down."""
+    """At a high pulley: from level forearms down, the elbows stay at the sides."""
     hip = (180, 203.05)
     shoulder = at(hip, 84, TORSO)
     elbow = at(shoulder, -98, UPPER_ARM)
-    hand = at(elbow, 38 if lowered else -72, FOREARM)
-    held = cable_tower(hand, 0 if lowered else 95)
+    hand = at(elbow, 8 if lowered else -72, FOREARM)
+    held = cable_tower(hand, 0 if lowered else 60)
     body = pose(hip, 84, hand, leg(hip, (178, 386)), elbow=-1)
     return draw(body, *held) + up_down(310, not lowered, 230)
 

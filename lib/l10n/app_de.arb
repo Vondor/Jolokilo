@@ -66,6 +66,7 @@
   "pictureBody": "Körper von vorn und hinten. {marks}",
   "pictureBodyNoMark": "Kein Muskel ist markiert.",
   "pictureMovement": "{exercise}: die Bewegung in zwei Schritten",
+  "pictureHeld": "{exercise}: die Position, die du hältst",
   "@@x-picture-end": "",
 
   "@@x-settings": "settings: settings, language and look, M2.3",

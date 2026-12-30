@@ -9,9 +9,10 @@ person pushes.
 
 Say where the hip, the feet and the hands are and how far the body leans; `pose`
 finds the knees and elbows, so every limb keeps its length. `draw` paints it from
-the side. A movement to the side is drawn from the front: `front`, or
-`front_lying` on a bench, with `front_arms`. Equipment is a function of its own:
-a variation is the same movement with another `load`.
+the side. A movement to the side is drawn from the front: `front`, `front_bent`
+with the back leaning forward, or `front_lying` on a bench, with `front_arms`.
+Equipment is a function of its own: a variation is the same movement with
+another `load`.
 
 Angles are in degrees: 0 points right, 90 up.
 """
@@ -68,6 +69,7 @@ class Pose(NamedTuple):
     hand: tuple
     hip: tuple
     legs: tuple
+    waist: tuple = ()  # only where the back is round: the point where it bends
 
 
 def at(start, angle, length):
@@ -95,11 +97,14 @@ def leg(hip, ankle, foot=-9, side=1):
     return Leg(joint(hip, ankle, THIGH, SHIN, side), ankle, at(ankle, foot, FOOT))
 
 
-def pose(hip, lean, hand, *legs, elbow=1, neck=None):
-    """`lean` is the angle of the back, `neck` that of the head if it differs."""
-    shoulder = at(hip, lean, TORSO)
+def pose(hip, lean, hand, *legs, elbow=1, neck=None, low=None):
+    """`lean` is the angle of the back; `neck` that of the head and `low` that of
+    the lower half of the back, if they differ."""
+    waist = () if low is None else at(hip, low, TORSO / 2)
+    shoulder = at(waist, lean, TORSO / 2) if waist else at(hip, lean, TORSO)
     head = at(shoulder, lean if neck is None else neck, NECK)
-    return Pose(head, shoulder, joint(shoulder, hand, UPPER_ARM, FOREARM, elbow), hand, hip, legs)
+    arm = joint(shoulder, hand, UPPER_ARM, FOREARM, elbow)
+    return Pose(head, shoulder, arm, hand, hip, legs, waist)
 
 
 def hang(hip, lean, angle):
@@ -119,13 +124,14 @@ def draw(pose, behind=(), near=(), front=()):
         )
     ]
     arm = [pose.shoulder, pose.elbow, pose.hand]
+    back = [pose.hip, *([pose.waist] if pose.waist else []), pose.shoulder]
     return [
         FLOOR,
         *behind,
-        line([pose.hip, pose.shoulder], 52, CARD),
+        line(back, 52, CARD),
         dot(pose.head, 29, CARD),
         *limbs,
-        line([pose.hip, pose.shoulder], 42, FIGURE),
+        line(back, 42, FIGURE),
         dot(pose.head, 24, FIGURE),
         *near,
         line(arm, 30, CARD),
@@ -172,8 +178,28 @@ def front_limbs(limbs, width):
     ]
 
 
-def front(hip, arms, lift=0, feet=22, behind=(), near=(), over=()):
-    """Standing or hanging, seen from the front.
+def front_legs(x, low, feet, floor=None):
+    """From the hip at the height `low`, straight or, down to `floor`, bent."""
+    legs = []
+    for side in (-1, 1):
+        start = (x + side * 16, low)
+        reach = math.sqrt((SHIN + THIGH - 0.1) ** 2 - (feet - 16) ** 2)
+        ankle = (x + side * feet, floor or low + reach)
+        knee = joint(start, ankle, THIGH, SHIN, side if floor else -side)
+        legs.append([start, knee, ankle, (ankle[0] + side * 7, ankle[1] + 5)])
+    return legs
+
+
+def sitting_legs(x, low):
+    """The thighs point at the viewer, so they look short."""
+    return [
+        [(x + side * dx, low + dy) for dx, dy in ((16, 0), (44, 12), (44, 12 + SHIN), (51, 17 + SHIN))]
+        for side in (-1, 1)
+    ]
+
+
+def front(hip, arms, lift=0, feet=22, sitting=False, behind=(), near=(), over=()):
+    """Standing, hanging or sitting, seen from the front.
 
     `lift` is how far the shoulders are pulled up, `feet` how far each foot is
     from the middle. `near` lies between the body and the hands.
@@ -185,12 +211,7 @@ def front(hip, arms, lift=0, feet=22, behind=(), near=(), over=()):
         (31, low - 40), (31, low + 8), (16, low + 18),
     ]
     body = [(x + dx, y) for dx, y in half] + [(x - dx, y) for dx, y in half[::-1]]
-    legs = []
-    for side in (-1, 1):
-        start = (x + side * 16, low)
-        ankle = (x + side * feet, low + math.sqrt((SHIN + THIGH - 0.1) ** 2 - (feet - 16) ** 2))
-        knee = joint(start, ankle, THIGH, SHIN, -side)
-        legs.append([start, knee, ankle, (ankle[0] + side * 7, ankle[1] + 5)])
+    legs = sitting_legs(x, low) if sitting else front_legs(x, low, feet)
     head = (x, low - TORSO - NECK)
     return [
         FLOOR,
@@ -203,6 +224,22 @@ def front(hip, arms, lift=0, feet=22, behind=(), near=(), over=()):
         dot(head, 24, FIGURE),
         *near,
         *(dot(hand, 11, FIGURE) for *_, hand in arms),
+        *over,
+    ]
+
+
+def front_bent(x, y, arms, over=()):
+    """Bent forward with an almost level back, the shoulders at the height y."""
+    half = [(20, y - 34), (40, y - 18), (48, y), (34, y + 22), (26, y + 46), (12, y + 52)]
+    body = [(x + dx, py) for dx, py in half] + [(x - dx, py) for dx, py in half[::-1]]
+    return [
+        FLOOR,
+        *front_limbs(front_legs(x, y + 21, 32, 383), 24),
+        curve(body, FIGURE),
+        *front_limbs(arms, 20),
+        line([(x - SHOULDERS, y), (x + SHOULDERS, y)], 22, FIGURE),
+        dot((x, y + 4), 29, CARD),
+        dot((x, y + 4), 24, FIGURE),
         *over,
     ]
 
