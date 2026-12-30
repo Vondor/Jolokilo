@@ -6,6 +6,7 @@ import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/body/body_store.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/domain/body/body_measure.dart';
+import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/widgets/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,6 +47,37 @@ Future<(AppServices, Clock)> openBody(
   ]) {
     await store.addWeight(grams, when: berlin(time));
   }
+  return (services, clock);
+}
+
+/// The numbers of picture 4.7, and [more] than one week with daily entries.
+Future<(AppServices, Clock)> openBodyOfPicture(
+  WidgetTester tester, {
+  bool more = false,
+}) async {
+  final (services, clock) = await openBody(tester, filled: false);
+  final store = BodyStore(services.database);
+  Moment on(int day) => Moment.here(DateTime(2026, 10, 2 + day, 7));
+  for (final (day, grams) in [
+    (0, 84200), (5, 84000), (9, 84300), (16, 83600), (23, 83400), //
+    (28, 83100), (60, 81900), (64, 81700), (71, 81800), (78, 81200),
+    if (more) ...[
+      (80, 81900), (81, 80900), (82, 81500), (83, 80700), (84, 81300), //
+      (85, 81200), (86, 80600), (87, 81400),
+    ],
+    (88, 80900),
+  ]) {
+    await store.addWeight(grams, when: on(day));
+  }
+  await store.add([
+    (BodyMeasure.waist.part, 880),
+    (BodyMeasure.bodyFat.part, 1960),
+  ], when: on(3));
+  await store.add([
+    (BodyMeasure.waist.part, 860),
+    (BodyMeasure.upperArm.part, 380),
+    (BodyMeasure.bodyFat.part, 1750),
+  ], when: on(80));
   return (services, clock);
 }
 

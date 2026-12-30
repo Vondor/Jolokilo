@@ -10,7 +10,6 @@ import '../../app/stored.dart';
 import '../../app/theme.dart';
 import '../../data/bin/bin_store.dart';
 import '../../domain/bin/bin_content.dart';
-import '../../domain/body/body_measure.dart';
 import '../../domain/cardio/cardio_activity.dart';
 import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
@@ -296,12 +295,14 @@ class _BinListState extends State<_BinList> {
         ),
         gone,
       ),
-      BinMeasurement(:final entry, :final measure) => (
-        texts.binDated(switch (measure) {
-          BodyMeasure.weight => texts.bodyWeightNamed(
-            texts.bodyWeightOf(entry.value, Formats.of(context)),
+      BinMeasurement(:final entry, :final part) => (
+        texts.binDated(
+          texts.bodyNamed(
+            texts.bodyPartName(part),
+            texts.bodyValueOf(part.unit, entry.value, Formats.of(context)),
           ),
-        }, _date(context, entry.when)),
+          _date(context, entry.when),
+        ),
         gone,
       ),
     };

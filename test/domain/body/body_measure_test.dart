@@ -3,7 +3,9 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/domain/body/body_measure.dart';
+import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/moment.dart';
+import 'package:jolokilo/domain/model/records.dart';
 
 void main() {
   test('comma and point, exactly to the gram', () {
@@ -17,7 +19,7 @@ void main() {
       ('20', 20000),
       ('500', 500000),
     ]) {
-      expect(bodyGramsFrom(text), grams, reason: text);
+      expect(BodyMeasure.weight.part.valueFrom(text), grams, reason: text);
     }
   });
 
@@ -26,7 +28,32 @@ void main() {
       '', ' ', ',', '.', '0', '8,09', '19.999', '500.001', '809', '1234567', //
       '80.9.1', '80,9,', '80.9001', '-80', 'eighty',
     ]) {
-      expect(bodyGramsFrom(text), isNull, reason: text);
+      expect(BodyMeasure.weight.part.valueFrom(text), isNull, reason: text);
+    }
+  });
+
+  test('centimetres and percent, each with its own places and limits', () {
+    const own = BodyPart(
+      id: 'random',
+      ownName: 'Thigh',
+      unit: BodyUnit.millimetres,
+      position: 5,
+    );
+    for (final (part, text, value) in [
+      (BodyMeasure.waist.part, '86', 860),
+      (BodyMeasure.waist.part, '86,5', 865),
+      (BodyMeasure.waist.part, '86.55', null),
+      (BodyMeasure.waist.part, '865', null),
+      (BodyMeasure.bodyFat.part, '17.5', 1750),
+      (BodyMeasure.bodyFat.part, '17,05', 1705),
+      (BodyMeasure.bodyFat.part, '175', null),
+      (BodyMeasure.muscleMass.part, '35,2', 35200),
+      (BodyMeasure.upperArm.part, '38.', 380),
+      (own, '55.5', 555),
+      (own, '0.9', null),
+      (own, '301', null),
+    ]) {
+      expect(part.valueFrom(text), value, reason: '${part.id} $text');
     }
   });
 
@@ -68,7 +95,13 @@ void main() {
         for (final it in BodyMeasure.values)
           (it.id, it.unit.stored, it.position),
       ],
-      [('weight', 'g', 0)],
+      [
+        ('weight', 'g', 0),
+        ('body_fat', 'hundredth_percent', 1),
+        ('muscle_mass', 'g', 2),
+        ('waist', 'mm', 3),
+        ('upper_arm', 'mm', 4),
+      ],
     );
     expect(BodyMeasure.of('weight'), BodyMeasure.weight);
     expect(BodyMeasure.of('something'), isNull);
