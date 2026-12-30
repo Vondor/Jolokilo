@@ -7,7 +7,7 @@ import '../l10n/generated/app_localizations.dart';
 import 'body_key.dart';
 import 'body_picture.dart';
 import 'body_shapes.dart';
-import 'drawings.g.dart';
+import 'movements.g.dart';
 import 'muscle.dart';
 import 'picture_colours.dart';
 import 'shapes.dart';
@@ -23,7 +23,7 @@ class ExercisePicture extends StatelessWidget {
     this.colours,
   });
 
-  /// The permanent key of the exercise, as in tools/pictures/movements.py.
+  /// The permanent key of the exercise, as in tools/pictures/movements/.
   /// Null for the user's own exercise.
   final String? exercise;
 

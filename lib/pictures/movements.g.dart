@@ -1,0 +1,29 @@
+// SPDX-FileCopyrightText: 2026 Jolokilo contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Written by tools/convert_pictures.py from tools/pictures/. Do not edit.
+// dart format off
+
+import 'dart:ui';
+
+import 'movements/approved.g.dart';
+import 'movements/batch_1.g.dart';
+import 'movements/batch_2.g.dart';
+import 'shapes.dart';
+
+const movementSheet = Size(460, 430);
+
+/// The movement pictures by the file in tools/pictures/movements/ they come from.
+const movementBatches = <String, Map<String, List<List<PictureShape>>>>{
+  'approved': approved,
+  'batch_1': batch1,
+  'batch_2': batch2,
+};
+
+/// The two steps of each exercise that has a movement picture. An exercise
+/// drawn in two batches does not compile.
+const movements = <String, List<List<PictureShape>>>{
+  ...approved,
+  ...batch1,
+  ...batch2,
+};
