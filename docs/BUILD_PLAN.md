@@ -78,7 +78,7 @@ Separate agents build and test. The first milestone is planned in detail; each l
 | **M7.1** | About, licences, privacy text, studies | 7.1, 7.2, 7.8 (complete) | M3 to M6 | standard | - |
 | **M7.2** | Accessibility, large text, language check | all | M7.1 | standard | - |
 | **M7.3** | Icon, store texts and pictures, drafts of the store forms | - | M7.1 | standard | - |
-| **M7.4** | Signed release build, GitHub download | - | M7.2 | strong, signing | S, R |
+| **M7.4** | Signed release build, GitHub download; a release for outside testers that the maintainer starts by hand (D-058) | - | M7.2 | strong, signing | S, R |
 | **M7.5** | Closed test, fixes, store release | - | M7.3, M7.4 | standard | R |
 | **M8.1** | MCP server inside the app | - | M6.3 | strong, opens a network port | D, S |
 | **M8.2** | Screen and safety for the expert connection | 7.4 | M8.1 | strong | S |
