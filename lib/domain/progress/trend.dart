@@ -55,6 +55,10 @@ enum Missing {
 
   /// More weight and fewer repetitions, or the other way round.
   sameWay,
+
+  /// Fewer repetitions or seconds in an exercise that logs no kilos: the user
+  /// may have added weight (`loadIsHidden`).
+  hiddenLoad,
 }
 
 final class Trend {
@@ -133,6 +137,9 @@ Trend trendOf(
   final direction = recent.direction == Direction.unclear
       ? long.direction
       : recent.direction;
+  if (direction == Direction.down && loadIsHidden(since)) {
+    return cannotSay(Missing.hiddenLoad);
+  }
   if (direction != Direction.unclear) {
     return say(
       direction == Direction.up ? TrendState.rising : TrendState.falling,

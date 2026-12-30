@@ -10,11 +10,14 @@ Only those where more certainly means stronger. On a machine that takes weight o
 
 | Exercise | Judged |
 |---|---|
-| The app's own, with equipment whose number is all there is to lift: barbell, dumbbell, cable, machine, kettlebell, curl bar, balls, own body, "other" | yes, 707 of 741 |
+| The app's own, with equipment whose number is all there is to lift: barbell, dumbbell, cable, machine, kettlebell, curl bar, balls, own body, "other" | yes, 700 of 741 |
 | The app's own with a band (equipment `bands`, or `band` in the key), such as the band-assisted pull-up and the bench press with a band that helps | no, 34 |
+| The app's own that log only seconds although a weight is held or carried: Farmer's Walk, Yoke Walk, Rickshaw Carry, Conan's Wheel, Plate Pinch, Crucifix, Standing Olympic Plate Hand Squeeze. Heavier but shorter is progress, too, and the app can't see the weight | no, 7 |
 | The app's own with `assist` or `assisted` in the key | no; none at the moment |
 | Equipment the app does not know, or none given | no |
 | **The user's own exercises** | **no.** The app knows only their name, what is logged and the muscles. A name is no proof |
+
+**No kilos, no "weaker"** (ours). Dips, pull-ups or the plank log only repetitions or seconds. Whoever adds a plate does fewer of them, and the app can't see why. So for exercises without logged kilos a fall is never said, and a test never ends with "worse"; the page says that the numbers go down and that added weight would explain it. "Stronger" is still said.
 
 **Proposed, not built:** a field for each exercise that says what the logged number does: *makes it harder*, *helps*, or *not known*. In the app's list it would replace the look at the key. For an own exercise the app would ask once, when it is made: "Do the kilos make it harder, or do they help you?" Then own exercises can be judged, too. It changes the exercise list and the database, so it is a step of its own.
 
@@ -55,7 +58,7 @@ A straight line through the dots, on the **real days**: two workouts a week apar
 - **Good and bad days come in rows.** If neighbouring workouts are alike, they count as fewer. The usual correction for this is used, up to a limit, so that a step up that is kept is still seen.
 - **Percent of strength:** for kilos one percent is one percent. For repetitions one repetition is a thirtieth of the weight, as in the formula, so at 12 repetitions 5 % are about 2 repetitions. Seconds count a third, because they vary more. Both are ours.
 
-**Reasons for "not enough data":** the direction isn't known (see above; more workouts won't help, so the page must not promise that); too few workouts; none for three weeks; not long enough; results too different; more weight with fewer repetitions, or the other way round.
+**Reasons for "not enough data":** the direction isn't known (see above; more workouts won't help, so the page must not promise that); too few workouts; none for three weeks; not long enough; results too different; more weight with fewer repetitions, or the other way round; fewer repetitions or seconds in an exercise without kilos.
 
 ### Changed training
 
@@ -84,6 +87,7 @@ After a workout, at most one:
 2. The exercise that fell most: "Do you know why?"
 3. The first exercise without change: one suggestion.
 
+- A test that was started while the phone's clock was ahead does not count as running until that day has come. So it does not block suggestions (ours). M5.4 has to clear such a test away when a new one starts.
 - During a test no other change of that exercise is suggested. Falling performance is still asked about.
 - After an answer the same question about the same exercise rests: 42 days for "why weaker", 91 for a suggestion (ours). An answer can also end it for good.
 - **What is suggested:** one more set, then a little more weight, then fewer sets. More sets bring more growth, but less and less per set (study [2]); the order is ours. For sets of 21 or more repetitions, and exercises without kilos, longer sets take the place of more weight. If the main muscle already gets "a lot" of sets, fewer sets come first and more sets not at all. What was tried before comes last.
@@ -173,12 +177,21 @@ Measured with 150 made-up people for each line (for tests up to 600), whose true
 - How real logs scatter is not known. Studies measure tested maximums, not training sets.
 - We tried three versions of the rules: the first asked those who stop at the plan about twice a year, and those with long, very different sets about three times, although nothing had changed. Counting similar neighbours as fewer, and the second look at long sets, came from that; the first of the two was then weakened, because it hid a step up that was kept for six weeks. The limits of chance were not moved afterwards.
 
+## What the pages show
+
+- **The chart** has the real days from left to right, up to today. Every workout is one dot, two on one day are two dots above each other. Thin lines lead from dot to dot, dashed after more than 14 days without the exercise (ours). The trend is one thick line over the days it was computed from; it can be switched off.
+- **The numbers** at the side never cover less than about 15 % of strength (ours), so a tiny change looks tiny.
+- **The dots are the number the trend was seen in.** Without a known direction the logged weight is shown, not an estimated maximum. Workouts without such a number (longer sets) are counted below the chart.
+- **How far back:** 3 months as the trend does, 1 year, or all; offered only if it shows more.
+- **The list** says the same as the page of the exercise. It reads only the last 92 days and one line per exercise: with 23,400 sets in five years it took about 0.05 seconds on a computer.
+
 ## Known limits
 
 - Lighter and heavier plans for the same exercise are one trend. That makes the scatter larger, so the app says "not enough data" more often.
 - Own exercises and those with bands are not judged at all, see the top.
 - Whoever logs help under an exercise without help, such as assisted pull-ups as "Pull-up" or an assisted machine as "Dip Machine", is misread. The app can't notice that.
 - For plates on a belt without any day at 0 kg, percent means the plates alone, so 5 to 10 kg reads as double.
+- Whoever takes a plate off for dips does more repetitions and reads as "stronger".
 - A changed body weight is not taken into account for exercises with the own body.
 - "Weaker" is about what was logged. Whoever trains less hard on purpose is asked why.
 

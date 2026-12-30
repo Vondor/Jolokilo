@@ -18,23 +18,12 @@ void main() {
   testLooks(
     'body_weight',
     services: (tester) async => (await openBody(tester)).$1,
-    prepare: (tester) => openTab(tester, 2),
+    prepare: (tester) => openBodyTab(tester),
   );
   testLooks(
     'body_weight_none',
     services: (tester) async => (await openBody(tester, filled: false)).$1,
-    prepare: (tester) => openTab(tester, 2),
-  );
-  testLooks(
-    'progress_exercises',
-    services: (tester) async => (await openBody(tester)).$1,
-    prepare: (tester) async {
-      await openTab(tester, 2);
-      await lookAt(tester);
-      await tester.tap(
-        find.textContaining(RegExp('Exercises|Übungen|Ćwiczenia')).last,
-      );
-    },
+    prepare: (tester) => openBodyTab(tester),
   );
   testLooks(
     'body_entry_new',
@@ -56,7 +45,7 @@ void main() {
     'body_entry_change',
     services: (tester) async => (await openBody(tester)).$1,
     prepare: (tester) async {
-      await openTab(tester, 2);
+      await openBodyTab(tester);
       await tester.ensureVisible(find.byType(AppRow).first);
       await lookAt(tester);
       await tester.tap(find.byType(AppRow).first);

@@ -20,6 +20,8 @@ Plain-language term map: the word users see, the internal term, and a one-line e
 | Muscle building | training type | Sets of 7 to 20 repetitions |
 | Endurance | training type | Sets of 21 or more repetitions; not the same as Cardio |
 | Cardio | cardio entry | Running, cycling and the like, logged as one simple entry |
+| Estimated max | estimated maximum | What you could probably lift once, worked out from weight and repetitions |
+| Trend line | trend | A straight line worked out from the dots of a chart; it is no workout itself |
 | Body weight | measurement of `weight` | What you weigh, entered whenever you like under Progress, My body |
 | Save as a file | export | Everything you stored in one file that other programs can read; the app itself can’t read it back in |
 | Main muscle | primary muscle | The muscle an exercise trains most |
