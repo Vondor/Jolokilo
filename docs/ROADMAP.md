@@ -4,8 +4,11 @@
 |---|---|---|---|
 | M0 | Project setup: rules, docs, CI, repository settings | Alpha | in progress |
 | M1 | Product description approved, open questions answered, two sample pictures | Alpha | in progress |
-| M2 | Train: plan, train, log and rest with the app in the gym; save everything as a file | Alpha | in progress |
+| M2 | Train: plan, train, log and rest with the app in the gym; save everything as a file | Alpha | all steps done; some screens wait for the maintainer's judgement |
 | M3 | Safe: automatic backup, restore, bin | Alpha | in progress |
+| M4 | Muscles: how well plans and training cover them; pictures of the basic movements | Alpha | in progress |
+| M5 | Progress: charts, trends, body data | Alpha | in progress |
+| M6 | Any AI, only if the user turns it on | Alpha | open |
 
 The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
@@ -29,44 +32,70 @@ The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
 ## M2: train
 
-- M2.1 App skeleton, CI, first test on an emulator. Status: in review. PR: #27
+- M2.1 App skeleton, CI, first test on an emulator. Status: done. PR: #27
 
-- M2.2 Database, migrations, copy before each one. Status: in review. PR: #30
+- M2.2 Database, migrations, copy before each one. Status: done. PR: #30
 
-- M2.3 Theme, shared parts, four tabs, languages, settings page. Status: in review. PR: #29
+- M2.3 Theme, shared parts, four tabs, languages, settings page. Status: done. PR: #29
 
-- M2.4 Body picture and movement pictures as reusable parts. Status: in review. PR: #28
+- M2.4 Body picture and movement pictures as reusable parts. Status: done. PR: #28
 
-- M2.5 Exercise list as data, with muscles and three languages. Status: in review. PR: #31
+- M2.5 Exercise list as data, with muscles and three languages. Status: done. PR: #31
 
-- M2.6 Pick, add and explain exercises. Status: in review. PR: #35
+- M2.6 Pick, add and explain exercises. Status: done. PR: #35
 
-- M2.7 Folders, plan list, archive, plan menu. Status: in review; the screens N1 to N8 wait for the maintainer's judgement. PR: #33
+- M2.7 Folders, plan list, archive, plan menu. Status: done; the screens N1 to N8 wait for the maintainer's judgement. PR: #33
 
-- M2.8 Make, show and change a plan; starter plans. Status: in review. PR: #38
+- M2.8 Make, show and change a plan; starter plans. Status: done. PR: #38
 
-- M2.9 Workout rules without screens ([`WORKOUT_RULES.md`](WORKOUT_RULES.md)). Status: in review. PR: #32
+- M2.9 Workout rules without screens ([`WORKOUT_RULES.md`](WORKOUT_RULES.md)). Status: done. PR: #32
 
-- M2.10 Workout screens. Status: in review; the screens N9 to N14 wait for the maintainer's judgement. PR: #39
+- M2.10 Workout screens. Status: done; the screens N9 to N14 wait for the maintainer's judgement. PR: #39
 
-- M2.11 Rest timer and notification. Status: in review; the screens N15 and N16 wait for the maintainer's judgement. PR: #42
+- M2.11 Rest timer and notification. Status: done; the screens N15 and N16 wait for the maintainer's judgement. PR: #42
 
-- M2.12 First start, home, cardio, past workouts. Status: in review; the screens N17 to N20 wait for the maintainer's judgement. PR: #41
+- M2.12 First start, home, cardio, past workouts. Status: done; the screens N17 to N20 wait for the maintainer's judgement. PR: #41
 
 - M2.13 Save everything as a file. Status: done. PR: #34
 
-- M2.14 Test build for a phone, tester round 1 ([`TEST_BUILD.md`](TEST_BUILD.md)). Status: in review; tester round 1 is done, its findings are fixed in #44. PR: #43
+- M2.14 Test build for a phone, tester round 1 ([`TEST_BUILD.md`](TEST_BUILD.md)). Status: done; tester round 1 is done, its findings are fixed in #44. PR: #43
 
 ## M3: safe
 
 - M3.1 The bin. Status: done; "Removed sets", the question before emptying and "Move to the bin" of an own exercise have no approved picture and wait for the maintainer's judgement. PR: #47
 
-- M3.2a Backup file: make, check, keep ten, restore. Status: open
+- M3.2a Backup file: make, check, keep ten, restore. Status: done. PR: #56
 
-- M3.2b A folder on the phone as a place for backups. Status: open
+- M3.2b A folder on the phone as a place for backups. Status: done. PR: #53
 
 - M3.2c Pages for backup and restore. Status: open
 
-- M4.1 Counting rules for muscles (runs beside M3). Status: open
+## M4: muscles
+
+- M4.1 Counting rules for muscles ([`MUSCLE_RULES.md`](MUSCLE_RULES.md)). Status: done. PR: #54
+
+- M4.2 Planned balance of the current folder. Status: done. PR: #68
+
+- M4.3 Really trained, one muscle, limits. Status: done. PR: #81
+
+- M4.4 Muscles of the 30 basic movements, checked against studies ([`RESEARCH.md`](RESEARCH.md)). Status: done. PR: #63
+
+- M4.5 Movement pictures, first batch. Status: done. PR: #62
+
+- M4.6 Movement pictures, second batch. Status: done. PR: #72
+
+- M4.7 Movement pictures, third batch. Status: done. PR: #78
+
+## M5: progress
+
+- M5.1 Trend rules and test result. Status: done. PR: #69
+
+- M5.2 True-timeline chart, exercise overview and detail. Status: open
+
+- M5.3 Body data. Status: entering the body weight is done, the rest is open. PR: #67
+
+## M6: any AI
+
+- M6.1 AI switches, questions, hidden while off. Status: open
 
 <!-- One line per step with a blank line between items, so parallel steps setting their own status never touch neighbouring lines. -->
