@@ -31,15 +31,22 @@ import 'own_exercise_page.dart';
 ///
 /// [onChoose] hears of every choice at once, so that the caller can store it
 /// before Android ends the app; `chosen` is false when one is taken back.
+/// With [muscle] the list starts with the exercises that mainly train it.
 ///
 /// This and [pickExercise] are the only ways to open the page.
 Future<List<KnownExercise>> pickExercises(
   BuildContext context, {
   String? title,
+  TrainedMuscle? muscle,
   OnChoose? onChoose,
 }) => _pick(
   context,
-  _PickRequest(title: title, onlyOne: false, onChoose: onChoose),
+  _PickRequest(
+    title: title,
+    onlyOne: false,
+    muscle: muscle,
+    onChoose: onChoose,
+  ),
 );
 
 typedef OnChoose = void Function(
@@ -71,12 +78,14 @@ final class _PickRequest {
   const _PickRequest({
     required this.title,
     required this.onlyOne,
+    this.muscle,
     this.onChoose,
   });
 
   /// "Add exercise" if left out.
   final String? title;
   final bool onlyOne;
+  final TrainedMuscle? muscle;
   final OnChoose? onChoose;
 }
 
@@ -127,6 +136,13 @@ class _PickExercisePageState extends State<PickExercisePage> {
         ? argument
         : const _PickRequest(title: null, onlyOne: false);
     final language = AppLocalizations.of(context).localeName;
+    if (_language == null) {
+      // Only when it opens: from then on the user chooses.
+      _muscle = _request.muscle;
+      _group = BodyPartGroup.values
+          .where((it) => it.muscles.contains(_muscle))
+          .firstOrNull;
+    }
     if (language != _language) {
       _language = language;
       _prepareSearch();

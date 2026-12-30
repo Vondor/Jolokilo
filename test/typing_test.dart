@@ -15,6 +15,7 @@ import 'package:jolokilo/widgets/app_icon.dart';
 import 'package:jolokilo/widgets/number_stepper.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'features/muscles/sample_split.dart';
 import 'features/workout/samples.dart';
 import 'plans/editor/samples.dart';
 import 'support/keyboard.dart';
@@ -230,10 +231,33 @@ void main() {
     expect((entry.durationSeconds, entry.distanceMetres), (105 * 60, 12750));
   });
 
+  testWidgets('how often a week a plan is done', (tester) async {
+    setPhone(tester);
+    services = await openServices(tester, fill: fillSplit);
+    await startApp(tester, services: services);
+    await tap(tester, text('Muscles'));
+    await tap(tester, text('Change'));
+    await type(tester, 'Push, times a week', erase, shows: '');
+    await press(tester, '14');
+    // More than twice a day is not taken.
+    await type(tester, 'Pull, times a week', '15', shows: '1');
+    // An empty field is no answer: the number stays.
+    await type(tester, 'Legs, times a week', erase, shows: '');
+    await tap(tester, text('Save'));
+    expect(
+      {
+        for (final it in await services.database.read.all(Plans.table))
+          it.id: it.timesPerWeek,
+      },
+      {'push': 14, 'pull': 1, 'legs': 2},
+    );
+  });
+
   test('no other page has a number field without a test here', () {
     // Names and notes are plain texts and have their own tests.
     expect(numberFieldFiles(), [
       'lib/features/cardio/cardio_page.dart',
+      'lib/features/muscles/often_page.dart',
       'lib/features/plans/plan_exercise_page.dart',
       'lib/features/workout/parts/effort_entry.dart',
     ]);
