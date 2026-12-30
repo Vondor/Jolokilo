@@ -8,6 +8,7 @@ puts the database of the finished app into the states that matter and looks at
 the file after the next start. Needs an emulator that allows `adb root`.
 """
 
+import hashlib
 import json
 import shutil
 import sqlite3
@@ -48,6 +49,14 @@ def become_root(adb):
     sys.exit("FAILED  adb does not become root")
 
 
+def difference(before, after):
+    """Where two files differ, for the log of a failure."""
+    pairs = zip(before, after)
+    places = [i for i, (old, new) in enumerate(pairs) if old != new]
+    first = f", first at byte {places[0]}" if places else ""
+    return f"{len(before)} bytes before, {len(after)} after, {len(places)} differ{first}"
+
+
 class DatabaseCheck:
     def __init__(self, adb, app_id, start):
         """`start` starts the app and waits until it shows something."""
@@ -75,8 +84,16 @@ class DatabaseCheck:
         """The stopped app's file as a file here."""
         self.shell(f"am force-stop {self.app_id}")
         file = self.folder / name
-        file.write_bytes(self.adb("exec-out", f"cat {self.path}", text=False))
-        return file
+        # What arrives here must be what lies there. Otherwise a copy that broke
+        # on the way would look like a file that the app has changed.
+        for _ in range(5):
+            there = self.shell(f"md5sum {self.path}").split()[0]
+            data = self.adb("exec-out", f"cat {self.path}", text=False)
+            if hashlib.md5(data).hexdigest() == there:
+                file.write_bytes(data)
+                return file
+            print(f"{name}: {len(data)} bytes arrived, not what the phone has; once more")
+        sys.exit(f"FAILED  {name} does not arrive as it lies on the phone")
 
     def push(self, file, suffix=""):
         target = self.path + suffix
@@ -132,7 +149,9 @@ class DatabaseCheck:
         print(f"{problem}: the app says {said}, files {self.files()}")
         if said != [problem]:
             sys.exit(f"FAILED  the app does not say that the file is {problem}")
-        if after != file.read_bytes():
+        before = file.read_bytes()
+        if after != before:
+            print(difference(before, after))
             sys.exit(f"FAILED  the app changed a file that is {problem}")
 
     def run(self):

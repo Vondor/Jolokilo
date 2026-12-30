@@ -52,6 +52,7 @@ PLATE = 50  # radius
 SHIN, THIGH, FOOT, TORSO, NECK = 90, 93, 30, 102, 46
 UPPER_ARM, FOREARM = 62, 60
 SHOULDERS = 38  # from the middle line to each shoulder, seen from the front
+BENT_TORSO = 72  # the height of a back that leans forward by 45 degrees
 
 
 class Leg(NamedTuple):
@@ -178,14 +179,14 @@ def front_limbs(limbs, width):
     ]
 
 
-def front_legs(x, low, feet, floor=None):
-    """From the hip at the height `low`, straight or, down to `floor`, bent."""
+def front_legs(x, low, feet):
+    """Straight, from the hip at the height `low`."""
     legs = []
     for side in (-1, 1):
         start = (x + side * 16, low)
         reach = math.sqrt((SHIN + THIGH - 0.1) ** 2 - (feet - 16) ** 2)
-        ankle = (x + side * feet, floor or low + reach)
-        knee = joint(start, ankle, THIGH, SHIN, side if floor else -side)
+        ankle = (x + side * feet, low + reach)
+        knee = joint(start, ankle, THIGH, SHIN, -side)
         legs.append([start, knee, ankle, (ankle[0] + side * 7, ankle[1] + 5)])
     return legs
 
@@ -228,18 +229,27 @@ def front(hip, arms, lift=0, feet=22, sitting=False, behind=(), near=(), over=()
     ]
 
 
-def front_bent(x, y, arms, over=()):
-    """Bent forward with an almost level back, the shoulders at the height y."""
-    half = [(20, y - 34), (40, y - 18), (48, y), (34, y + 22), (26, y + 46), (12, y + 52)]
-    body = [(x + dx, py) for dx, py in half] + [(x - dx, py) for dx, py in half[::-1]]
+def front_bent(hip, arms, over=()):
+    """Standing, the back at about 45 degrees and the face to the floor.
+
+    From the front the back looks shorter. Its upper end shows above the head,
+    the chest below it, and a gap parts the chest from the hip farther behind.
+    """
+    x, low = hip
+    y = low - BENT_TORSO
+    half = [(20, y - 34), (42, y - 26), (47, y + 2), (39, y + 30), (25, y + 57), (9, y + 66)]
+    trunk = [(x + dx, py) for dx, py in half] + [(x - dx, py) for dx, py in half[::-1]]
+    head = (x, y + 2)
     return [
         FLOOR,
-        *front_limbs(front_legs(x, y + 21, 32, 383), 24),
-        curve(body, FIGURE),
+        *front_limbs(front_legs(x, low, 30), 24),
+        line([(x - 18, low - 2), (x + 18, low - 2)], 36, FIGURE),
+        line([*trunk, trunk[0]], 10, CARD),
+        curve(trunk, FIGURE),
         *front_limbs(arms, 20),
         line([(x - SHOULDERS, y), (x + SHOULDERS, y)], 22, FIGURE),
-        dot((x, y + 4), 29, CARD),
-        dot((x, y + 4), 24, FIGURE),
+        dot(head, 29, CARD),
+        dot(head, 24, FIGURE),
         *over,
     ]
 
