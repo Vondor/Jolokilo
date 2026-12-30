@@ -60,9 +60,23 @@ void main() {
   BackupJob job(WidgetTester tester) =>
       tester.widget<ServicesScope>(find.byType(ServicesScope)).services.backup;
 
-  /// Until the backup that started by itself is done.
-  Future<void> done(WidgetTester tester) =>
-      waitUntil(tester, () => job(tester).isRead && !job(tester).isRunning);
+  /// Until the app knows how things are, and is done with every look into the
+  /// database. One that is left half done would keep the test from closing it.
+  Future<void> known(WidgetTester tester) async {
+    await waitUntil(tester, () => job(tester).isRead);
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+  }
+
+  /// The same, once the backup that started by itself is done.
+  Future<void> done(WidgetTester tester) async {
+    await waitUntil(tester, () => job(tester).isRead && !job(tester).isRunning);
+    await known(tester);
+  }
 
   Future<void> count(int files) async {
     for (var i = 0; i < files; i++) {
@@ -97,7 +111,63 @@ void main() {
       await count(10);
       return openWithBackup(tester, folders, runs: [(at(29, 17, 42), null)]);
     },
-    prepare: (tester) => waitUntil(tester, () => job(tester).count == 10),
+    prepare: (tester) async {
+      await waitUntil(tester, () => job(tester).count == 10);
+      await done(tester);
+    },
+  );
+
+  looks(
+    'backup_not_all',
+    page: BackupPage.new,
+    services: (tester) => openWithBackup(
+      tester,
+      folders,
+      runs: [(at(29, 18, 42), null)],
+      covers: 'newest',
+    ),
+    prepare: done,
+  );
+
+  // An older state took the place of a lost one: at the start, and then on the
+  // page.
+  Future<void> ask(AppServices services) => services.database.write(
+    (writer) => writer.setSetting(BackupJob.setting, {'ask': true}),
+  );
+
+  looks(
+    'home_backup_asks',
+    services: (tester) async {
+      folders.picked = 'Gym copies';
+      final services = await used(tester);
+      await ask(services);
+      return services;
+    },
+    prepare: (tester) async {
+      await waitForText(
+        tester,
+        AppLocalizations.of(
+          tester.element(find.byType(AppTabBar, skipOffstage: false)),
+        ).backupAskTitle,
+      );
+      await done(tester);
+    },
+  );
+
+  looks(
+    'backup_asks',
+    page: BackupPage.new,
+    services: used,
+    prepare: (tester) async {
+      await done(tester);
+      folders.picked = 'Gym copies';
+      final services = tester
+          .widget<ServicesScope>(find.byType(ServicesScope))
+          .services;
+      await tester.runAsync(() => ask(services));
+      await waitUntil(tester, () => services.backup.asks);
+      await done(tester);
+    },
   );
 
   looks(
@@ -116,6 +186,7 @@ void main() {
       });
       return services;
     },
+    prepare: known,
   );
 
   looks(
@@ -141,12 +212,14 @@ void main() {
       folders,
       runs: [(at(29, 17, 42), BackupFailure.placeFull.stored)],
     ),
+    prepare: done,
   );
 
   looks(
     'backup_cut_off',
     page: BackupPage.new,
     services: (tester) => openWithBackup(tester, folders),
+    prepare: done,
   );
 
   looks(
@@ -155,7 +228,12 @@ void main() {
     services: (tester) =>
         openWithBackup(tester, folders, runs: [(at(29, 17, 42), null)]),
     prepare: (tester) async {
+      await done(tester);
+      // The page has just learned that the backup is on.
+      await lookAt(tester);
       await reach(tester, texts(tester, BackupPage).backupTurnOff, BackupPage);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
     },
   );
 
@@ -163,14 +241,17 @@ void main() {
     'more_backed_up',
     services: (tester) =>
         openWithBackup(tester, folders, runs: [(at(29, 17, 42), null)]),
-    prepare: (tester) => tester.tap(
-      find
-          .descendant(
-            of: find.byType(AppTabBar),
-            matching: find.byType(InkWell),
-          )
-          .at(3),
-    ),
+    prepare: (tester) async {
+      await done(tester);
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(AppTabBar),
+              matching: find.byType(InkWell),
+            )
+            .at(3),
+      );
+    },
   );
 
   looks(
@@ -222,6 +303,31 @@ void main() {
     services: (tester) async {
       await tester.runAsync(() => putFiles(folders, ten));
       return openWithBackup(tester, folders, runs: [(at(29, 18, 42), null)]);
+    },
+    prepare: listed,
+  );
+
+  looks(
+    'restore_two_phones',
+    page: RestorePage.new,
+    services: (tester) async {
+      final own = 'a' * 32;
+      await tester.runAsync(() async {
+        await putFiles(folders, ten);
+        await putFiles(folders, [(at(23, 9, 5), 30, 4)], series: own);
+      });
+      final services = await openWithBackup(
+        tester,
+        folders,
+        runs: [(at(23, 9, 5), null)],
+      );
+      await services.database.write(
+        (writer) => writer.setSetting(Backups.seriesSetting, {
+          'series': own,
+          'last_number': 1,
+        }),
+      );
+      return services;
     },
     prepare: listed,
   );

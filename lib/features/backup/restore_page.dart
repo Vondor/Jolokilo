@@ -74,6 +74,9 @@ class _RestorePageState extends State<RestorePage> {
   var _found = <FoundBackup>[];
   var _earlier = <EarlierState>[];
 
+  /// The backups of this phone, if there are others too.
+  String? _ownSeries;
+
   _Choice? _chosen;
   var _showsAll = false;
   var _isChecking = false;
@@ -96,6 +99,7 @@ class _RestorePageState extends State<RestorePage> {
     PlaceProblem? problem;
     var found = <FoundBackup>[];
     var earlier = <EarlierState>[];
+    String? ownSeries;
     try {
       if (_services case final services?) {
         isEmptyPhone = await isFirstStart(services.database);
@@ -105,6 +109,7 @@ class _RestorePageState extends State<RestorePage> {
         earlier = await _backups.earlierStates();
         name = await _folder.name();
         if (name != null) found = await _backups.list(_folder);
+        ownSeries = await _backups.ownSeries();
       }
     } on PlaceException catch (error, trace) {
       reportToConsole(error, trace);
@@ -115,6 +120,8 @@ class _RestorePageState extends State<RestorePage> {
     }
     if (!mounted || load != _loads) return;
     TapGuard.of(context)?.changed();
+    final good = found.where((it) => it.state == BackupState.good);
+    final own = good.where((it) => it.series == ownSeries).firstOrNull;
     setState(() {
       _isLoading = false;
       _isEmptyPhone = isEmptyPhone;
@@ -124,9 +131,11 @@ class _RestorePageState extends State<RestorePage> {
       _found = found;
       _earlier = earlier;
       _showsAll = false;
-      _chosen = switch (found
-          .where((it) => it.state == BackupState.good)
-          .firstOrNull) {
+      _ownSeries = own != null && good.any((it) => it.series != ownSeries)
+          ? ownSeries
+          : null;
+      // Never by itself one of another phone if there is one of this.
+      _chosen = switch (own ?? good.firstOrNull) {
         null => null,
         final newest => (backup: newest, earlier: null),
       };
@@ -163,7 +172,7 @@ class _RestorePageState extends State<RestorePage> {
     final backups = _backups!;
     try {
       final ReadyRestore ready;
-      ({int plans, int workouts})? here;
+      ({int plans, int workouts, int weights})? here;
       try {
         ready = switch (choice) {
           (earlier: final earlier?, backup: _) => await backups.prepareEarlier(
@@ -200,17 +209,22 @@ class _RestorePageState extends State<RestorePage> {
     }
   }
 
-  Future<bool> _ask(ReadyRestore ready, ({int plans, int workouts})? here) {
+  Future<bool> _ask(
+    ReadyRestore ready,
+    ({int plans, int workouts, int weights})? here,
+  ) {
     final texts = AppLocalizations.of(context);
     return askFirst(
       context,
       title: _isRescue ? texts.backupUseTitle : texts.backupReplaceTitle,
       text: [
         if (here != null)
-          texts.backupReplaceHere(texts.backupHolds(here.workouts, here.plans)),
+          texts.backupReplaceHere(
+            texts.backupHolds(here.workouts, here.plans, here.weights),
+          ),
         texts.backupReplaceBy(
           exactTime(context, ready.made),
-          texts.backupHolds(ready.workouts, ready.plans),
+          texts.backupHolds(ready.workouts, ready.plans, ready.weights),
         ),
         texts.backupReplaceNewer,
         if (_isRescue) texts.backupKeepsDamaged else texts.backupKeepsCopy,
@@ -364,7 +378,7 @@ class _RestorePageState extends State<RestorePage> {
         _found.indexWhere((it) => it.state == BackupState.good && ++good == 3);
     final shown = _showsAll || few == 0
         ? _found.length
-        : min(few, _found.length);
+        : min(max(few, _firstOwn + 1), _found.length);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -379,6 +393,13 @@ class _RestorePageState extends State<RestorePage> {
     );
   }
 
+  /// The one that is chosen at first is never hidden. -1 without.
+  int get _firstOwn => _ownSeries == null
+      ? -1
+      : _found.indexWhere(
+          (it) => it.state == BackupState.good && it.series == _ownSeries,
+        );
+
   Widget _row(BuildContext context, AppLocalizations texts, FoundBackup it) {
     final now = _services?.now() ?? Moment.now();
     return AppRadioRow(
@@ -386,6 +407,9 @@ class _RestorePageState extends State<RestorePage> {
           ? it.name
           : backupTime(context, it.made!, now: now),
       sub: switch (it.state) {
+        BackupState.good when _ownSeries != null && it.series != _ownSeries =>
+          '${texts.backupHolds(it.workouts!, it.plans!)}\n'
+              '${texts.backupFromElsewhere}',
         BackupState.good => texts.backupHolds(it.workouts!, it.plans!),
         BackupState.newer => texts.backupIsNewer,
         BackupState.damaged => texts.backupRowDamaged,
@@ -421,7 +445,7 @@ class _RestorePageState extends State<RestorePage> {
               title: backupTime(context, Moment.here(it.made), now: now),
               sub: it.plans == null
                   ? texts.backupRowDamaged
-                  : texts.backupHolds(it.workouts!, it.plans!),
+                  : texts.backupHolds(it.workouts!, it.plans!, it.weights!),
               chosen: _chosen?.earlier == it,
               canBeUsed: it.plans != null,
               onTap: it.plans == null || _isChecking

@@ -23,12 +23,14 @@ final class RestoreNote {
     required this.plans,
     required this.workouts,
     required this.isFromFolder,
+    this.weights = 0,
     this.problem,
   });
 
   final Moment made;
   final int plans;
   final int workouts;
+  final int weights;
 
   /// Not one of the copies on the phone: then there is nothing in the app now
   /// that the folder does not have.
@@ -42,20 +44,26 @@ final class RestoreNote {
 /// knows how that went. Off until the user turns it on.
 ///
 /// Nothing waits for it, and nothing it does can fail a workout: it looks only
-/// after something was stored. It compares the newest finished workout with
-/// the one the last good backup had. So a backup that was cut off, because the
-/// app was closed right after the workout, is made at the next start.
+/// after something was stored. It compares what is there with what the last
+/// good backup had. So a backup that was cut off, because the app was closed
+/// right after the workout, is made at the next start.
+///
+/// A finished workout or cardio entry is backed up at once. Anything else, such
+/// as a body weight or a plan, waits until nothing was changed for [quiet], and
+/// comes at most once an hour, or at the next start.
 class BackupJob extends ChangeNotifier {
   BackupJob({
     required this._database,
     required this._now,
     this.backups,
     this.folder = const BackupFolder(),
+    this.quiet = const Duration(seconds: 20),
   });
 
-  /// `on`, `covers`: the newest workout and cardio entry in the last good
-  /// backup, `waiting_since_utc_ms`: since when something waits to be backed
-  /// up, `choosing`: Android's window was opened to turn it on or to move it.
+  /// `on`, `covers`: what was in the last good backup, as [BackupContent],
+  /// `waiting_since_utc_ms`: since when something waits to be backed up,
+  /// `choosing`: Android's window was opened to turn it on or to move it,
+  /// `ask`: see [asks].
   static const setting = 'backup';
 
   /// What a run in this folder is called in `backup_run`.
@@ -64,8 +72,11 @@ class BackupJob extends ChangeNotifier {
   /// After so long without a good backup the first page says so.
   static const patience = Duration(days: 7);
 
-  /// How soon the same is tried again by itself while the app stays open.
-  static const _tryAgainAfter = Duration(hours: 1);
+  /// How soon the same is tried again by itself, and how often small changes
+  /// are backed up.
+  static const _atMostEvery = Duration(hours: 1);
+
+  final Duration quiet;
 
   final JolokiloDatabase _database;
   final Moment Function() _now;
@@ -84,8 +95,19 @@ class BackupJob extends ChangeNotifier {
 
   /// The database is damaged. That is not stored, nothing is any more.
   BackupRun? _damaged;
+
+  /// One failed since the app started, or the last one before that was cut off.
   var _failedHere = false;
-  (String key, DateTime at)? _tried;
+  ({BackupContent content, DateTime at})? _tried;
+
+  /// For the next try by itself.
+  Timer? _timer;
+  BackupContent? _seen;
+  var _isChanging = false;
+
+  /// Goes up when another folder is picked: what was backed up then is not in
+  /// this one.
+  var _folders = 0;
 
   /// False until the first look into the database.
   bool get isRead => _isRead;
@@ -93,12 +115,22 @@ class BackupJob extends ChangeNotifier {
 
   bool get isOn => _stored.isOn;
 
+  /// Something is not in the last good backup.
+  bool get isWaiting => isOn && _isDue;
+
+  /// The backup is off because the database was lost and an older one took its
+  /// place, but the folder is still known: the user has to say whether it goes
+  /// on. Until then the app asks at each start.
+  bool get asks => !isOn && _stored.asks && _folderName != null;
+
   /// Also of a folder that was picked only to get a backup back.
   String? get folderName => _folderName;
   String? _folderName;
   var _knowsName = false;
 
-  bool get isRunning => _running != null;
+  /// Until it is known how it went.
+  bool get isRunning => _running != null || _isEnding;
+  var _isEnding = false;
   Future<void>? _running;
 
   /// How many are in the folder, by their names. Null if nobody knows.
@@ -116,6 +148,9 @@ class BackupJob extends ChangeNotifier {
     null => null,
     final run => BackupFailure.of(run),
   };
+
+  /// Also if it was cut off, then there is no [failure].
+  bool get hasFailed => _failedHere || failure != null;
 
   bool get isDatabaseDamaged => _damaged != null;
 
@@ -135,9 +170,10 @@ class BackupJob extends ChangeNotifier {
     if (backups == null) return;
     _isOver = false;
     try {
+      _failedHere = backups!.wasCutOff;
       if (after != null && after.problem == null && after.isFromFolder) {
-        final key = await _newest();
-        await _store((it) => it.isOn ? it.covered(key) : it);
+        final content = await backups!.content();
+        await _store((it) => it.isOn ? it.covered(content.text) : it);
       }
     } catch (error, trace) {
       _report(error, trace);
@@ -151,19 +187,23 @@ class BackupJob extends ChangeNotifier {
   /// With the app, before its database closes.
   void stop() {
     _isOver = true;
+    _timer?.cancel();
     unawaited(_changes?.cancel());
     _changes = null;
   }
 
-  var _isLooking = false;
+  Future<void>? _looking;
   var _looksAgain = false;
 
-  /// Reads how things are, and backs up if something waits for it.
+  /// Reads how things are, and backs up if something waits for it. Ends when
+  /// all that was stored before the call is known.
   Future<void> look() async {
     if (backups == null || _isOver) return;
     _looksAgain = true;
-    if (_isLooking) return;
-    _isLooking = true;
+    await (_looking ??= _lookAll());
+  }
+
+  Future<void> _lookAll() async {
     try {
       while (_looksAgain && !_isOver) {
         _looksAgain = false;
@@ -172,7 +212,7 @@ class BackupJob extends ChangeNotifier {
     } catch (error, trace) {
       _report(error, trace);
     } finally {
-      _isLooking = false;
+      _looking = null;
     }
   }
 
@@ -180,24 +220,42 @@ class BackupJob extends ChangeNotifier {
     final backups = this.backups!;
     var stored = await _read();
     if (stored.isChoosing && !_isChoosing) {
-      // Android had ended the app behind its window. The folder is stored
-      // there if the user picked one.
+      // Android had ended the app behind its window. No folder was picked
+      // before it opened, see [choose], so one that is there was picked in it.
       await _readName();
       stored = await _store(
-        (it) => it.isOn || _folderName != null ? it.turnedOn : const _Stored(),
+        (it) => it.isOn
+            ? it.turnedOn
+            : it.asks
+            ? it.choosing(isChoosing: false)
+            : _folderName != null
+            ? it.turnedOn
+            : const _Stored(),
       );
     }
-    if (stored.isOn && !_knowsName) await _readName();
+    if ((stored.isOn || stored.asks) && !_knowsName) await _readName();
+    if (stored.asks && _knowsName && _folderName == null) {
+      // The backup was off, or there is nowhere to go on.
+      stored = await _store((it) => it.asks ? const _Stored() : it);
+    }
     final last = await backups.lastRun(place: _place);
     final lastGood = await backups.lastGoodRun(place: _place);
+    final isTraining = stored.isOn && await _isTraining();
     var isDue = false;
-    String? key;
+    BackupContent? content;
     if (stored.isOn) {
-      key = await _newest();
-      isDue = stored.covers != key;
+      // Counting is not worth it after each set: it is something new anyway.
+      if (!isTraining) content = await backups.content();
+      isDue = isTraining || stored.covers != content!.text;
       final since = stored.waitingSince;
-      // Also if the clock was wrong and is right now.
-      if (isDue && (since == null || since.isAfter(_now().utc))) {
+      if (!isDue) {
+        // What was new is as it was before, so nothing waits.
+        if (since != null) {
+          final covers = content!.text;
+          stored = await _store((it) => it.isOn ? it.covered(covers) : it);
+        }
+      } else if (since == null || since.isAfter(_now().utc)) {
+        // Also if the clock was wrong and is right now.
         stored = await _store((it) => it.isOn ? it.waiting(_now().utc) : it);
       }
     }
@@ -208,16 +266,42 @@ class BackupJob extends ChangeNotifier {
     _lastGood = lastGood;
     _isRead = true;
     notifyListeners();
-    if (isDue && _running == null && _mayTry(key!) && !await _isTraining()) {
-      if (!_isOver && _running == null) unawaited(backUp());
+    _timer?.cancel();
+    if (content == null) return;
+    if (_seen case final seen? when seen != content) _isChanging = true;
+    _seen = content;
+    if (!isDue || _running != null) return;
+    final wait = _waitFor(content);
+    if (wait > Duration.zero) {
+      _timer = Timer(wait, () {
+        _isChanging = false;
+        unawaited(look());
+      });
+    } else {
+      unawaited(backUp());
     }
   }
 
-  bool _mayTry(String key) => switch (_tried) {
-    (final tried, final at) when tried == key =>
-      _now().utc.difference(at).abs() >= _tryAgainAfter,
-    _ => true,
-  };
+  /// How long until [content] is backed up by itself.
+  Duration _waitFor(BackupContent content) {
+    final now = _now().utc;
+    // Either way, in case the clock was changed.
+    Duration rest(DateTime? since) => switch (since) {
+      null => Duration.zero,
+      _ => _atMostEvery - now.difference(since).abs(),
+    };
+    final covers = _stored.covers;
+    if (covers == null || BackupContent(covers).newest != content.newest) {
+      // A workout goes at once, and again only after a while.
+      return _tried?.content.newest == content.newest
+          ? rest(_tried!.at)
+          : Duration.zero;
+    }
+    // Somebody who changes a plan does it with many taps, and ten backups of
+    // one evening would push out those of ten workouts.
+    final wait = rest(_tried?.at ?? _lastGood?.when.utc);
+    return _isChanging && wait < quiet ? quiet : wait;
+  }
 
   /// The next one comes at its end anyway.
   Future<bool> _isTraining() async => (await _database.read.sql(
@@ -226,18 +310,8 @@ class BackupJob extends ChangeNotifier {
     "WHERE w.state = 'running' LIMIT 1",
   )).isNotEmpty;
 
-  /// The newest finished workout and cardio entry, by the order they were
-  /// stored in, not by the clock.
-  Future<String> _newest() async =>
-      (await _database.read.sql(
-            "SELECT coalesce((SELECT id FROM workout WHERE state = 'finished' "
-            "ORDER BY rowid DESC LIMIT 1), '') || ' ' || "
-            'coalesce((SELECT id FROM cardio_entry '
-            "ORDER BY rowid DESC LIMIT 1), '') AS newest",
-          )).single.columns['newest']!
-          as String;
-
   Future<void> _readName() async {
+    _knowsName = false;
     try {
       _folderName = await folder.name();
       _knowsName = true;
@@ -255,15 +329,26 @@ class BackupJob extends ChangeNotifier {
       if (before != null) await before;
       if (_isOver) return;
       try {
-        final key = await _newest();
-        _tried = (key, _now().utc);
+        final folders = _folders;
+        BackupContent? content;
+        try {
+          content = await backups!.content();
+          _tried = (content: content, at: _now().utc);
+        } catch (error, trace) {
+          // Perhaps it is damaged. The backup finds that out.
+          _report(error, trace);
+        }
+        _isChanging = false;
         final run = await backups!.backUp(folder, placeName: _place);
         final failure = BackupFailure.of(run);
         _failedHere = failure != null;
         _damaged = failure == BackupFailure.databaseDamaged ? run : null;
-        // Not if it was turned off meanwhile.
-        if (failure == null) {
-          await _store((it) => it.isOn ? it.covered(key) : it);
+        // Not if it was turned off or moved meanwhile.
+        if (failure == null && content != null) {
+          await _store(
+            (it) =>
+                it.isOn && folders == _folders ? it.covered(content!.text) : it,
+          );
         }
       } catch (error, trace) {
         _failedHere = true;
@@ -276,7 +361,13 @@ class BackupJob extends ChangeNotifier {
       if (_running == mine) _running = null;
       if (_isOver) return;
       if (_damaged != null) return notifyListeners();
-      await look();
+      _isEnding = true;
+      try {
+        await look();
+      } finally {
+        _isEnding = false;
+        if (!_isOver) notifyListeners();
+      }
       if (_running == null) await countThem();
     });
   }
@@ -304,9 +395,19 @@ class BackupJob extends ChangeNotifier {
     _isChoosing = true;
     try {
       final goesThere = turnOn || isOn;
-      if (goesThere) await _store((it) => it.choosing(isChoosing: true));
+      var canTell = true;
+      if (goesThere && !isOn && !asks && await hasFolder()) {
+        // Picked only to get a backup back. If Android ends the app behind the
+        // window, nobody could tell it from one that is picked now.
+        await forgetFolder();
+        canTell = _folderName == null;
+      }
+      if (goesThere && canTell) {
+        await _store((it) => it.choosing(isChoosing: true));
+      }
       final choice = await _choice();
       if (choice == FolderChoice.chosen) {
+        _folders++;
         await _readName();
         _count = null;
       }
@@ -393,6 +494,7 @@ final class _Stored {
     this.covers,
     this.waitingSince,
     this.isChoosing = false,
+    this.asks = false,
   });
 
   /// Whatever can't be read means off.
@@ -409,6 +511,7 @@ final class _Stored {
         _ => null,
       },
       isChoosing: json['choosing'] == true,
+      asks: json['ask'] == true,
     ),
     _ => const _Stored(),
   };
@@ -417,8 +520,11 @@ final class _Stored {
   final String? covers;
   final DateTime? waitingSince;
   final bool isChoosing;
+  final bool asks;
 
-  _Stored get turnedOn => const _Stored(isOn: true);
+  /// In a folder that was just picked nothing is backed up yet. What waited
+  /// goes on waiting: only a good backup ends that.
+  _Stored get turnedOn => _Stored(isOn: true, waitingSince: waitingSince);
   _Stored covered(String key) =>
       _Stored(isOn: isOn, covers: key, isChoosing: isChoosing);
   _Stored waiting(DateTime since) => _Stored(
@@ -432,15 +538,17 @@ final class _Stored {
     covers: covers,
     waitingSince: waitingSince,
     isChoosing: isChoosing,
+    asks: asks,
   );
 
   /// Null, which is no row at all, if it was never turned on.
-  Map<String, Object?>? get json => !isOn && !isChoosing
+  Map<String, Object?>? get json => !isOn && !isChoosing && !asks
       ? null
       : {
           'on': isOn,
           'covers': ?covers,
           'waiting_since_utc_ms': ?waitingSince?.millisecondsSinceEpoch,
           if (isChoosing) 'choosing': true,
+          if (asks) 'ask': true,
         };
 }

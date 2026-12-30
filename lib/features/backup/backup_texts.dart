@@ -37,9 +37,12 @@ String exactTime(BuildContext context, Moment moment) =>
     '${Formats.time(context, _local(moment))}';
 
 extension BackupTexts on AppLocalizations {
-  /// "412 workouts, 17 plans"
-  String backupHolds(int workouts, int plans) =>
-      '${backupWorkouts(workouts)}, ${commonPlans(plans)}';
+  /// "412 workouts, 17 plans", and the entries of body weight if there are any.
+  String backupHolds(int workouts, int plans, [int weights = 0]) => [
+    backupWorkouts(workouts),
+    commonPlans(plans),
+    if (weights > 0) backupWeights(weights),
+  ].join(', ');
 
   String folderNamed(String? name) =>
       name == null ? backupFolder : backupFolderNamed(name);

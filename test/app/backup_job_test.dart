@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/backup_job.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/backup/backups.dart';
+import 'package:jolokilo/data/body/body_store.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/moment.dart';
@@ -36,14 +37,22 @@ void main() {
   Moment now() => Moment(clock, offsetMinutes: 60);
 
   /// As the app at its start.
-  Future<void> open({bool start = true}) async {
+  Future<void> open({bool start = true, Duration? quiet}) async {
     services = await servicesIn(
       folder,
       factory: databaseFactoryFfiNoIsolate,
       now: now,
       backupFolder: folders,
     );
-    job = services.backup;
+    job = quiet == null
+        ? services.backup
+        : BackupJob(
+            database: services.database,
+            now: now,
+            backups: services.backup.backups,
+            folder: folders,
+            quiet: quiet,
+          );
     if (start) await job.start();
   }
 
@@ -108,6 +117,9 @@ void main() {
     });
   }
 
+  Future<String> weigh(int grams) =>
+      BodyStore(services.database, now: now).addWeight(grams, when: now());
+
   Future<void> workout() => addWorkout(WorkoutState.finished);
 
   Future<void> turnOn() async {
@@ -152,6 +164,79 @@ void main() {
       expect((job.count, job.failure, job.daysWithout), (10, null, null));
     },
   );
+
+  test('a body weight or a plan: soon, once for many changes, and never '
+      '"backed up" before that', () async {
+    await close();
+    await open(quiet: const Duration(milliseconds: 150));
+    await turnOn();
+    expect(job.isWaiting, isFalse);
+    clock = clock.add(const Duration(hours: 2));
+    for (var i = 1; i <= 5; i++) {
+      await weigh(80000 + i);
+      await job.look();
+      expect((job.isWaiting, job.isRunning, made()), (true, false, 1));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await settle();
+    expect((made(), job.isWaiting), (2, false));
+
+    // At most once an hour, or ten backups of one evening push out the others.
+    await services.database.write(
+      (writer) =>
+          writer.add(Folders.table, Folder(id: 'f', name: 'A', position: 0)),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await settle();
+    expect((made(), job.isWaiting, job.hasFailed), (2, true, false));
+    clock = clock.add(const Duration(minutes: 61));
+    await job.look();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await settle();
+    expect((made(), job.isWaiting), (3, false));
+  });
+
+  test('a body weight and then the app is closed: at the next start', () async {
+    await turnOn();
+    clock = clock.add(const Duration(hours: 9));
+    await weigh(80000);
+    await settle();
+    expect((made(), job.isWaiting), (1, true));
+    await close();
+    await open();
+    await settle();
+    expect((made(), job.isWaiting), (2, false));
+  });
+
+  test('a change that is taken back leaves nothing waiting', () async {
+    await turnOn();
+    final slip = await weigh(80000);
+    await settle();
+    expect(job.isWaiting, isTrue);
+    await services.database.write(
+      (writer) => writer.erase(Measurements.table, slip),
+    );
+    await services.database.write(
+      (writer) => writer.erase(BodyParts.table, 'weight'),
+    );
+    await settle();
+    expect(job.isWaiting, isFalse);
+    expect(
+      await services.database.read.setting(BackupJob.setting),
+      isNot(contains('waiting_since_utc_ms')),
+    );
+  });
+
+  test('the sets of the workout that runs are not backed up yet', () async {
+    await turnOn();
+    await addWorkout(WorkoutState.running, id: 'empty', withSet: false);
+    await settle();
+    expect(job.isWaiting, isFalse, reason: 'nothing would be lost');
+    await services.workouts.finish('empty');
+    await addWorkout(WorkoutState.running, id: 'now');
+    await settle();
+    expect((job.isWaiting, made()), (true, 1));
+  });
 
   test(
     'only after something new: not for other changes, not at each start',
@@ -287,6 +372,60 @@ void main() {
       },
     );
 
+    test('stays when the folder is picked again and it fails again, also after '
+        'a restart; only a good backup ends it', () async {
+      await turnOn();
+      folders.first.before = (step, _) {
+        if (step == 'write') throw const PlaceException(PlaceProblem.full);
+      };
+      await workout();
+      await settle();
+      clock = clock.add(const Duration(days: 10));
+      await job.look();
+      await settle();
+      expect((job.failure, job.daysWithout), (BackupFailure.placeFull, 10));
+      folders
+        ..folders['Card'] = MemoryPlace()
+        ..folders['Card']!.before = folders.first.before;
+      for (final folder in ['Gym copies', 'Card']) {
+        folders.next = folder;
+        expect(await job.choose(), FolderChoice.chosen);
+        await settle();
+        expect(job.daysWithout, 10, reason: folder);
+      }
+      await close();
+      await open();
+      await settle();
+      expect(job.daysWithout, 10);
+      folders.folders['Card']!.before = null;
+      await job.backUp();
+      await settle();
+      expect((job.daysWithout, job.isWaiting), (null, false));
+    });
+
+    test('a folder that never answers, and the app is always closed before '
+        'that is certain', () async {
+      await turnOn();
+      folders.first.silent = 'write';
+      await workout();
+      final old = <Directory>[];
+      for (final (days, warned) in [(1, null), (7, 8)]) {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        expect(job.isRunning, isTrue);
+        await close();
+        // Another folder, because in this one the old app still waits.
+        old.add(folder);
+        folder = Directory.systemTemp.createTempSync('jolokilo');
+        Process.runSync('cp', ['-r', '${old.last.path}/.', folder.path]);
+        clock = clock.add(Duration(days: days));
+        await open();
+        expect((job.daysWithout, job.failure), (warned, null));
+      }
+      for (final it in old) {
+        it.deleteSync(recursive: true);
+      }
+    });
+
     test('not after a month without training: nothing was lost', () async {
       await turnOn();
       clock = clock.add(const Duration(days: 30));
@@ -351,9 +490,11 @@ void main() {
     test('Android ends the app behind the window: a folder that was picked '
         'turns it on, none does not', () async {
       for (final picks in [false, true]) {
-        folders.picked = picks ? 'Gym copies' : null;
         final never = Completer<void>();
-        folders.whileOpen = () => never.future;
+        folders.whileOpen = () {
+          if (picks) folders.picked = 'Gym copies';
+          return never.future;
+        };
         unawaited(job.choose(turnOn: true));
         await Future<void>.delayed(const Duration(milliseconds: 50));
         await job.look();
@@ -364,6 +505,21 @@ void main() {
         await settle();
         expect((job.isOn, made()), (picks, picks ? 1 : 0));
       }
+    });
+
+    test('cancelled while Android ends the app: a folder that was picked only '
+        'to get a backup back does not turn it on', () async {
+      expect(await job.choose(), FolderChoice.chosen);
+      final never = Completer<void>();
+      folders.whileOpen = () => never.future;
+      unawaited(job.choose(turnOn: true));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await close();
+      folders.whileOpen = null;
+      await open();
+      await settle();
+      expect((job.isRead, job.isOn, made()), (true, false, 0));
+      expect(await services.database.read.setting(BackupJob.setting), isNull);
     });
 
     test('moving: the next go there, the old ones stay', () async {

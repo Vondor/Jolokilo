@@ -582,6 +582,12 @@
   "backupKeepOnYes": "Ja, Backup einschalten",
   "backupNotNow": "Jetzt nicht",
   "backupNotUsed": "Das Backup wurde nicht genommen",
+  "backupNotAll": "Noch nicht alles gesichert",
+  "backupNotAllText": "Das Neue wird bald von selbst gesichert, ein Training, sobald du es beendest.",
+  "backupWeights": "{count, plural, =1{1 Eintrag zum Körpergewicht} other{{count} Einträge zum Körpergewicht}}",
+  "backupFromElsewhere": "Von einem anderen Handy oder bevor du ein Backup zurückgeholt hast",
+  "backupAskTitle": "Das Backup ist gerade aus",
+  "backupAskText": "Die Datei mit deinem Training war beschädigt oder weg. Seit eine ältere an ihrer Stelle ist, weiß die App nicht, ob das Backup an war.",
   "backupNothingChanged": "Auf diesem Handy hat sich nichts geändert.",
   "@@x-backup-end": "",
 

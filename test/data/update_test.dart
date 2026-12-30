@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jolokilo/data/database.dart';
 import 'package:jolokilo/data/database_problem.dart';
 import 'package:jolokilo/data/layout.dart';
 import 'package:jolokilo/data/layout_v1.dart';
@@ -278,6 +279,12 @@ void main() {
       await database.close();
     });
 
+    /// The one thing that is different: nobody knows whether the backup was on.
+    Future<void> expectAsked(JolokiloDatabase database) async {
+      expect(await database.read.setting('backup'), {'on': false, 'ask': true});
+      await database.write((writer) => writer.setSetting('backup', null));
+    }
+
     Future<void> check({DatabaseFactory? factory}) async {
       final opener = openerFor(folder, layout: version2, factory: factory);
       final copy = opener.files.finishedCopies().single;
@@ -296,6 +303,7 @@ void main() {
       await opener.takeNewestCopy();
       expect(copy.readAsBytesSync(), bytes);
       final database = await opener.open();
+      await expectAsked(database);
       expect(await contents(database), later);
       await database.close();
       expect(opener.files.finishedCopies().single.path, copy.path);
@@ -339,6 +347,7 @@ void main() {
       );
       await opener.takeNewestCopy();
       final database = await opener.open();
+      await expectAsked(database);
       expect(await contents(database), later);
       await database.close();
     });

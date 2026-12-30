@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/backup_job.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/backup/backup_file.dart';
+import 'package:jolokilo/data/backup/content.dart';
 import 'package:jolokilo/data/layout.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/domain/model/moment.dart';
@@ -28,6 +29,7 @@ Future<void> putFiles(
   FoldersOfTest folders,
   List<(Moment made, int workouts, int plans)> backups, {
   int? layout,
+  String series = '0123456789abcdef0123456789abcdef',
 }) async {
   final folder = Directory.systemTemp.createTempSync('jolokilo');
   try {
@@ -40,7 +42,7 @@ Future<void> putFiles(
         BackupHeader(
           layout: layout ?? jolokiloLayout.version,
           made: made,
-          series: '0123456789abcdef0123456789abcdef',
+          series: series,
           number: backups.length - index,
           plans: plans,
           workouts: workouts,
@@ -48,8 +50,8 @@ Future<void> putFiles(
         ),
         inside,
       );
-      folders.first.files['jolokilo-$layout-$index.jolokilo'] = file
-          .readAsBytesSync();
+      folders.first.files['jolokilo-$layout-$index-${series[0]}.jolokilo'] =
+          file.readAsBytesSync();
     }
   } finally {
     folder.deleteSync(recursive: true);
@@ -72,6 +74,9 @@ Future<AppServices> openWithBackup(
   FoldersOfTest folders, {
   List<(Moment, String?)> runs = const [],
   bool upToDate = true,
+
+  /// `newest` if the last workout is in it, but something else is not.
+  String? covers,
   Moment? waitingSince,
 }) async {
   folders.picked = 'Gym copies';
@@ -83,13 +88,14 @@ Future<AppServices> openWithBackup(
         BackupRun(id: 'r$index', place: 'folder', when: time, failure: failure),
       );
     }
-    final newest = await writer.sql(
-      "SELECT (SELECT id FROM workout ORDER BY rowid DESC LIMIT 1) || ' ' || "
-      '(SELECT id FROM cardio_entry ORDER BY rowid DESC LIMIT 1) AS newest',
-    );
+    final content = await readContent(writer);
     await writer.setSetting(BackupJob.setting, {
       'on': true,
-      'covers': upToDate ? newest.single.columns['newest'] : 'something else',
+      'covers': covers == 'newest'
+          ? '${content.newest} 0'
+          : upToDate
+          ? content.text
+          : 'something else',
       'waiting_since_utc_ms': ?waitingSince?.utc.millisecondsSinceEpoch,
     });
   });

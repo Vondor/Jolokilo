@@ -123,16 +123,26 @@ final class DatabaseFiles {
   }
 
   /// Puts the same as [copy] in the place of the database and keeps [copy].
-  Future<void> putCopyInPlace(File copy, {bool keepOld = false}) async {
+  /// Before that [change] can write into the new one; it leaves it in one piece.
+  Future<void> putCopyInPlace(
+    File copy, {
+    required Future<void> Function(File file) change,
+    bool keepOld = false,
+  }) async {
     await copies.create(recursive: true);
     final unfinished = File('${copies.path}/unfinished');
     try {
+      // From a [change] that was cut off.
+      await deleteNotes(unfinished);
       await _copy(copy, unfinished);
       if (!await sameBytes(copy, unfinished)) {
         throw FileSystemException('The copy differs', unfinished.path);
       }
+      await change(unfinished);
+      await deleteNotes(unfinished);
       await putBack(unfinished, keepOld: keepOld);
     } finally {
+      await deleteNotes(unfinished);
       await _delete(unfinished);
     }
   }

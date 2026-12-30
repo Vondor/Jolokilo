@@ -34,11 +34,12 @@ class BackupPage extends StatefulWidget {
 
 class _BackupPageState extends State<BackupPage> {
   late final BackupJob _backup = context.services.backup;
-  late var _wasOn = _backup.isOn;
+  late bool _wasOn;
 
   @override
   void initState() {
     super.initState();
+    _wasOn = _backup.isOn;
     _backup.addListener(_change);
     unawaited(_backup.countThem());
   }
@@ -47,6 +48,8 @@ class _BackupPageState extends State<BackupPage> {
   void _change() {
     if (_wasOn == _backup.isOn) return;
     _wasOn = _backup.isOn;
+    // Perhaps the page was there before anybody knew.
+    if (_wasOn) unawaited(_backup.countThem());
     if (mounted) TapGuard.of(context)?.changed();
   }
 
@@ -91,6 +94,22 @@ class _BackupPageState extends State<BackupPage> {
         _Note(AppIcons.info, texts.backupNoPassword),
       ],
       children: [
+        if (_backup.asks)
+          AppBox(
+            gap: 10,
+            children: [
+              WarningTitle(texts.backupAskTitle),
+              Text(texts.backupAskText, style: context.text.body),
+              Text(
+                texts.backupKeepOn(texts.folderNamed(_backup.folderName)),
+                style: context.text.body,
+              ),
+              AppButton.primary(
+                texts.backupKeepOnYes,
+                onPressed: () => unawaited(_backup.turnOnHere()),
+              ),
+            ],
+          ),
         Semantics(
           header: true,
           child: FitText(texts.backupHeadline, style: context.text.headline),
@@ -198,7 +217,18 @@ class _State extends StatelessWidget {
           Text(texts.backupRunningText, style: context.text.body),
         ],
       );
-    } else if (backup.failure == null && good != null) {
+    } else if (!backup.hasFailed && good != null && backup.isWaiting) {
+      box = AppBox(
+        children: [
+          Semantics(
+            header: true,
+            child: FitText(texts.backupNotAll, style: context.text.boxTitle),
+          ),
+          Text(texts.backupNotAllText, style: context.text.body),
+          Text(lastGood, style: context.text.label),
+        ],
+      );
+    } else if (!backup.hasFailed && good != null) {
       box = AppBox.strong(
         builder: (context) => [
           Row(
@@ -274,7 +304,9 @@ class BackupRow extends StatelessWidget {
           BackupJob(isRead: false) => null,
           BackupJob(isOn: false) => texts.backupOff,
           BackupJob(isRunning: true) => texts.backupRunning,
-          BackupJob(failure: null, :final lastGood?) => backupTime(
+          BackupJob(hasFailed: false, isWaiting: true, lastGood: _?) =>
+            texts.backupNotAll,
+          BackupJob(hasFailed: false, :final lastGood?) => backupTime(
             context,
             lastGood.when,
             now: context.services.now(),

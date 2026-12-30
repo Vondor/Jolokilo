@@ -240,7 +240,7 @@ A question the app asked, about an exercise or a muscle.
 
 `bin_time` is the time things have been in the bin, see "[The bin](#the-bin)". It is there only while something is in the bin.
 
-`backup` says whether this phone backs up by itself, see [`backup_job.dart`](../lib/app/backup_job.dart): `on`; `covers`, the newest finished workout and cardio entry in the last good backup; `waiting_since_utc_ms`, since when something newer waits; `choosing`, only while Android's window for the folder is open. No row means off.
+`backup` says whether this phone backs up by itself, see [`backup_job.dart`](../lib/app/backup_job.dart): `on`; `covers`, what was in the last good backup: the ids of the newest finished workout and cardio entry, and a checksum of all training, plans and body data ([`content.dart`](../lib/data/backup/content.dart)); `waiting_since_utc_ms`, since when something newer waits; `choosing`, only while Android's window for the folder is open; `ask`, after an older state took the place of a lost database, until the user has said whether the backup goes on. No row means off.
 
 ### `backup_run`
 
@@ -304,7 +304,7 @@ Lines end with one byte, 10. With a password later, `protection` gets another va
 
 Then, while nobody can write, the database and what SQLite keeps beside it are copied; that takes a moment, everything after it happens on the copy. The copy is checked and it is the same as the original, byte for byte (no other connection may even read then: on Android every transaction locks readers out). The file goes to the place, is read back and compared byte by byte. If anything is wrong, no older good backup is touched. A backup that could not be read back stays, because it may be good, but only the last 3 of those do. A place that does not answer within 2 minutes, and 10 seconds more for each MB, has failed.
 
-**Which ones go.** Not by the clock. The setting `backup_series` holds a random `series` and the last number. After a good backup, the ten newest good ones of the same series stay, by number, and older good ones are deleted. Each is read whole before that. Damaged files, other series and everything else stay, whatever they are called. A new database starts a new series, and so does a restored one. So an app that lost its data can't push out the backups of it, and two phones can use one place. The price: after a restore, up to ten older backups stay until the user deletes them.
+**Which ones go.** Not by the clock. The setting `backup_series` holds a random `series` and the last number. After a good backup, the ten newest good ones of the same series stay, by number, and older good ones are deleted. Each is read whole before that. Damaged files, other series and everything else stay, whatever they are called. A new database starts a new series, and so does every older state that takes over: a restored backup, a copy from before a restore, and a copy that replaces a damaged or missing database. So an app that lost its data can't push out the backups of it, and two phones can use one place. The price: after a restore, up to ten older backups stay until the user deletes them.
 
 **Restoring.** First everything is prepared beside the database in use, in the folder `backup/`:
 
@@ -316,7 +316,7 @@ Then, after the user's yes, the database is closed and copied to `copies-before-
 
 These stay as they are on the phone: `backup_run`, and the settings `asked_for_rest_signal`, `asked_for_exact_rest` and `backup`, since a new phone has to be asked again and has no right to the folder.
 
-**Without a database.** If the database can't be opened, a backup or the newest good copy can still take its place. The old file is not deleted: the empty file `jolokilo.db.keep-old` says so during the exchange, and the old one goes to `damaged/` with what SQLite kept beside it. The last three stay there, and nothing in the app reads them. If the app is killed on the way, the next start finishes the exchange.
+**Without a database.** If the database can't be opened, a backup or the newest good copy can still take its place. The old file is not deleted: the empty file `jolokilo.db.keep-old` says so during the exchange, and the old one goes to `damaged/` with what SQLite kept beside it. The last three stay there, and nothing in the app reads them. What takes the place loses `backup_series`, and its `backup` becomes `ask`. If the app is killed on the way, the next start finishes the exchange.
 
 A file in the folder whose name ends in `.part` is not finished yet and is never offered.
 

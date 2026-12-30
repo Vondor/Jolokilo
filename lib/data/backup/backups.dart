@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:sqflite/sqlite_api.dart';
 
+import '../../domain/body/body_measure.dart';
 import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
 import '../../platform/backup/backup_place.dart';
@@ -20,9 +21,11 @@ import '../new_id.dart';
 import '../patience.dart';
 import '../tables.dart';
 import 'backup_file.dart';
+import 'content.dart';
 import 'rebuild.dart';
 
 export 'backup_file.dart' show BackupState;
+export 'content.dart' show BackupContent;
 
 /// Why a backup failed, as stored in `backup_run`. A stored name never
 /// changes.
@@ -63,6 +66,7 @@ final class FoundBackup {
     this.made,
     this.plans,
     this.workouts,
+    this.series,
     this._number = 0,
   });
 
@@ -76,12 +80,21 @@ final class FoundBackup {
   final Moment? made;
   final int? plans;
   final int? workouts;
+
+  /// Of the database it was made from, see [Backups.ownSeries].
+  final String? series;
   final int _number;
 }
 
 /// A copy of what was on the phone before a backup was restored.
 final class EarlierState {
-  const EarlierState._(this._file, this.made, this.plans, this.workouts);
+  const EarlierState._(
+    this._file,
+    this.made,
+    this.plans,
+    this.workouts,
+    this.weights,
+  );
 
   final File _file;
   final DateTime made;
@@ -89,6 +102,7 @@ final class EarlierState {
   /// Null if the copy can't be read.
   final int? plans;
   final int? workouts;
+  final int? weights;
 }
 
 enum RestoreProblemKind {
@@ -131,6 +145,7 @@ final class ReadyRestore {
     required this.made,
     required this.plans,
     required this.workouts,
+    required this.weights,
   });
 
   final Directory _folder;
@@ -139,6 +154,7 @@ final class ReadyRestore {
   /// Counted in the data itself.
   final int plans;
   final int workouts;
+  final int weights;
 }
 
 /// Makes backups at a [BackupPlace], looks at them and restores them.
@@ -252,7 +268,7 @@ final class Backups {
         final answering = _AnsweringPlace(place, _answerWithin);
         BackupFailure? failure;
         // What the place reads or writes too late must not hit the next one.
-        final all = Directory('${_work.path}/making');
+        final all = _making;
         final folder = Directory('${all.path}/${newId()}');
         var isWhole = false;
         var checked = <String>{};
@@ -310,6 +326,26 @@ final class Backups {
         }
         return result;
       });
+
+  /// Exists only while a backup is made.
+  late final _making = Directory('${_work.path}/making');
+
+  /// Whether the last backup never got to its end, because the app was closed.
+  /// Only before the first one is made: after that it can be the one that runs.
+  bool get wasCutOff => _making.existsSync();
+
+  /// What is on the phone now, to compare. It can be asked while a backup is
+  /// made, and it does no harm to a damaged database.
+  Future<BackupContent> content() => _beside(readContent);
+
+  /// Which backups in a list come from this database. Those of another phone
+  /// don't, and neither do those from before a backup was restored. Null if
+  /// there is none yet.
+  Future<String?> ownSeries() async =>
+      switch (await _inUse?.read.setting(seriesSetting)) {
+        {'series': final String series} => series,
+        _ => null,
+      };
 
   /// Keeps the copies for looking apart from those of others.
   static const _who = 'backup';
@@ -624,10 +660,23 @@ final class Backups {
   });
 
   /// What is on the phone now, counted as in the backups.
-  Future<({int plans, int workouts})> contentHere() async {
+  Future<({int plans, int workouts, int weights})> contentHere() async {
     final counts = await countForExport(_database);
-    return (plans: counts.plans, workouts: counts.workouts);
+    return (
+      plans: counts.plans,
+      workouts: counts.workouts,
+      weights: await _weights(_database),
+    );
   }
+
+  static Future<int> _weights(JolokiloDatabase database) async =>
+      (await database.read.sql(_weightsSql, [
+            BodyMeasure.weight.id,
+          ])).single.columns['n']!
+          as int;
+  static const _weightsSql =
+      'SELECT count(*) AS n FROM measurement '
+      'WHERE body_part_id = ? AND deleted_utc_ms IS NULL';
 
   /// The backups at the place, the newest first, those without a time last. Each
   /// file is read whole. Damaged ones are in the list too. Files without our
@@ -655,6 +704,7 @@ final class Backups {
             made: check?.header?.made,
             plans: check?.header?.plans,
             workouts: check?.header?.workouts,
+            series: check?.header?.series,
             number: check?.header?.number ?? 0,
           ),
         );
@@ -769,6 +819,7 @@ final class Backups {
       final file = File('${received.path}/database');
       final made = await get(received, file);
       final ExportCounts counts;
+      final int weights;
       try {
         final database = await rebuildFrom(
           file,
@@ -778,6 +829,7 @@ final class Backups {
         );
         try {
           counts = await countForExport(database);
+          weights = await _weights(database);
         } finally {
           await database.close();
         }
@@ -802,6 +854,7 @@ final class Backups {
         made: made,
         plans: counts.plans,
         workouts: counts.workouts,
+        weights: weights,
       );
     } catch (error) {
       await _tidy(all);
@@ -872,7 +925,8 @@ final class Backups {
         ? (
             <BackupRun>[],
             <String, Object?>{
-              for (final it in [...settingsOfPhone, seriesSetting]) it: null,
+              for (final it in settingsOfPhone) it: null,
+              ...settingsAfterLoss,
             },
           )
         : await _beside(
@@ -947,6 +1001,7 @@ final class Backups {
     for (final file in _earlier.finishedCopies().reversed) {
       int? plans;
       int? workouts;
+      int? weights;
       try {
         final database = await _factory.openDatabase(
           file.path,
@@ -962,6 +1017,11 @@ final class Backups {
                   as int;
           final counted = await count('plan');
           workouts = await count('workout') + await count('cardio_entry');
+          weights =
+              (await database.rawQuery(_weightsSql, [
+                    BodyMeasure.weight.id,
+                  ])).single['n']!
+                  as int;
           plans = counted;
         } finally {
           await database.close();
@@ -970,7 +1030,7 @@ final class Backups {
         // Damaged. It stays in the list and on the phone.
       }
       states.add(
-        EarlierState._(file, file.lastModifiedSync(), plans, workouts),
+        EarlierState._(file, file.lastModifiedSync(), plans, workouts, weights),
       );
     }
     return states;

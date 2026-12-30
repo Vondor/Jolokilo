@@ -137,6 +137,124 @@ void main() {
     expect(await openAndRead(), before);
   });
 
+  /// Ten more workouts, each backed up, by whatever took the place.
+  Future<void> trainOn() async {
+    final database = await openerFor(folder).open();
+    final backups = backupsOf(folder, database);
+    for (var i = 0; i < 10; i++) {
+      final run = await backups.backUp(place, placeName: 'folder');
+      expect(run.failure, isNull);
+    }
+    await database.close();
+  }
+
+  for (final way in [
+    'damaged',
+    'missing',
+    'version 0',
+    'from before a '
+        'backup',
+    'restored',
+    'restored without a database',
+    'back again',
+  ]) {
+    test('an older state that takes over ($way) never pushes out the backups '
+        'of what was lost', () async {
+      final older = file.readAsBytesSync();
+      // Ten better ones.
+      final database = await opener.open();
+      final backups = backupsOf(folder, database);
+      for (var i = 0; i < 9; i++) {
+        await backups.backUp(place, placeName: 'folder');
+      }
+      final better = {...place.files.keys};
+      expect(better, hasLength(10));
+      Future<void> restoreFirst() async => backups.restore(
+        await backups.prepare(place, (await backups.list(place)).last.name),
+      );
+      if (way == 'restored') await restoreFirst();
+      if (way == 'back again') {
+        await restoreFirst();
+        final next = await openerFor(folder).open();
+        final later = backupsOf(folder, next);
+        await later.restore(
+          await later.prepareEarlier((await later.earlierStates()).single),
+        );
+        await next.close();
+      }
+      await database.close();
+      final isCopy = ['damaged', 'missing', 'version 0'].contains(way);
+      if (isCopy) {
+        opener.files.copies.createSync();
+        File('${opener.files.copies.path}/000001-version-1.db')
+            .writeAsBytesSync(older);
+      }
+      switch (way) {
+        case 'damaged':
+          damage();
+          await opener.takeNewestCopy(insteadOfDamaged: true);
+        case 'missing':
+          file.deleteSync();
+          await opener.takeNewestCopy();
+        case 'version 0':
+          file.writeAsBytesSync([]);
+          await opener.takeNewestCopy();
+        case 'from before a backup':
+          opener.files.beforeBackup.writeAsBytesSync(older);
+          damage();
+          await opener.takeNewestCopy(insteadOfDamaged: true);
+        case 'restored without a database':
+          damage();
+          final backups = rescue();
+          await backups.restore(await backups.prepare(place, better.first));
+      }
+      await trainOn();
+      expect(place.files.keys, containsAll(better));
+      expect(place.files, hasLength(20));
+    });
+  }
+
+  test('whoever takes over does not know whether the backup was on, and says '
+      'so', () async {
+    Future<Object?> stored() async {
+      final database = await openerFor(folder).open();
+      try {
+        return await database.read.setting('backup');
+      } finally {
+        await database.close();
+      }
+    }
+
+    final database = await opener.open();
+    await database.write(
+      (writer) => writer.setSetting('backup', {'on': true, 'covers': 'x'}),
+    );
+    await database.close();
+    await opener.files.makeCopy(1);
+    damage();
+    await opener.takeNewestCopy(insteadOfDamaged: true);
+    expect(await stored(), {'on': false, 'ask': true});
+    damage();
+    final backups = rescue();
+    await backups.restore(
+      await backups.prepare(place, place.files.keys.single),
+    );
+    expect(await stored(), {'on': false, 'ask': true});
+  });
+
+  test(
+    'what a cut-off try left beside the copy does not get into it',
+    () async {
+      final copy = await opener.files.makeCopy(1);
+      File('${copy.parent.path}/unfinished-journal')
+          .writeAsBytesSync(List.filled(9000, 0xAB));
+      damage();
+      await opener.takeNewestCopy(insteadOfDamaged: true);
+      expect(await openAndRead(), before);
+      expect(copy.parent.listSync(), hasLength(1));
+    },
+  );
+
   test('one that can be read after all is the way back', () async {
     final backups = rescue();
     await backups.restore(

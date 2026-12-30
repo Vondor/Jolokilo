@@ -811,6 +811,13 @@
   "backupKeepOnYes": "Yes, turn backup on",
   "backupNotNow": "Not now",
   "backupNotUsed": "The backup was not used",
+  "backupNotAll": "Not everything is backed up yet",
+  "backupNotAllText": "What is new gets backed up by itself soon, a workout when you finish it.",
+  "backupWeights": "{count, plural, =1{1 body weight entry} other{{count} body weight entries}}",
+  "@backupWeights": {"placeholders": {"count": {"type": "int"}}},
+  "backupFromElsewhere": "From another phone, or from before you got a backup back",
+  "backupAskTitle": "The backup is off right now",
+  "backupAskText": "The file with your training was damaged or gone. Since an older one took its place, the app doesn’t know whether the backup was on.",
   "backupNothingChanged": "Nothing on this phone has changed.",
   "@@x-backup-end": "",
 

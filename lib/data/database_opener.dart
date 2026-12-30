@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:sqflite/sqlite_api.dart';
@@ -10,6 +11,14 @@ import 'database_files.dart';
 import 'database_problem.dart';
 import 'layout.dart';
 import 'patience.dart';
+
+/// What a database is told that takes the place of one that was lost. It is
+/// older than what was lost: with the same series of backups, its new ones
+/// would push out the better ones. And nobody knows whether the backup was on.
+const settingsAfterLoss = <String, Object?>{
+  'backup_series': null,
+  'backup': {'on': false, 'ask': true},
+};
 
 /// Opens the database, creates it at the first start and updates its layout.
 /// Whatever goes wrong, the user's data stays as it was.
@@ -108,6 +117,7 @@ final class DatabaseOpener {
       }
       await files.putCopyInPlace(
         await _newestGoodCopy(),
+        change: _tellOfLoss,
         keepOld: insteadOfDamaged,
       );
     } on DatabaseProblem {
@@ -121,6 +131,23 @@ final class DatabaseOpener {
       );
     }
   }
+
+  /// Writes [settingsAfterLoss] into a checked copy, whatever its version.
+  Future<void> _tellOfLoss(File file) => _using(file.path, (database) async {
+    // Everything ends up in the one file, and on the disk.
+    await database.rawQuery('PRAGMA journal_mode = DELETE');
+    await database.execute('PRAGMA synchronous = FULL');
+    await database.transaction((it) async {
+      for (final MapEntry(:key, :value) in settingsAfterLoss.entries) {
+        await it.delete('setting', where: 'key = ?', whereArgs: [key]);
+        if (value == null) continue;
+        await it.insert('setting', {
+          'key': key,
+          'value_json': jsonEncode(value),
+        });
+      }
+    });
+  });
 
   /// A second connection for a part that runs beside the app, for example the
   /// buttons of a notification. It never creates or updates the database, so

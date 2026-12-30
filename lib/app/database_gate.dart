@@ -171,6 +171,7 @@ class _DatabaseGateState extends State<DatabaseGate> {
       made: ready.made,
       plans: ready.plans,
       workouts: ready.workouts,
+      weights: ready.weights,
       isFromFolder: isFromFolder,
       problem: problem,
     );

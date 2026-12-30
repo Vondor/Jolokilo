@@ -43,17 +43,61 @@ class _BackupKeeperState extends State<BackupKeeper> {
     final note = _services.restoreNote;
     _services.restoreNote = null;
     await _backup.start(after: note);
-    if (note == null || !mounted) return;
-    await _tell(note);
+    if (!mounted) return;
+    if (note != null) return await _tell(note);
+    if (_backup.asks) await _ask();
+  }
+
+  /// An older state took the place of a lost one, and nobody was asked yet.
+  Future<void> _ask() async => _answer(
+    await showAppSheet<bool>(
+      context,
+      title: AppLocalizations.of(context).backupAskTitle,
+      icon: AppIcons.warning,
+      children: (context) => [
+        Text(
+          AppLocalizations.of(context).backupAskText,
+          style: context.text.body,
+        ),
+        ..._question(context),
+      ],
+    ),
+  );
+
+  List<Widget> _question(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    return [
+      Text(
+        texts.backupKeepOn(texts.folderNamed(_backup.folderName)),
+        style: context.text.body,
+      ),
+      AppButton.primary(
+        texts.backupKeepOnYes,
+        onPressed: () => Navigator.pop(context, true),
+      ),
+      AppButton.quiet(
+        texts.backupNotNow,
+        onPressed: () => Navigator.pop(context, false),
+      ),
+    ];
+  }
+
+  Future<void> _answer(bool? turnOn) async {
+    if (turnOn ?? false) {
+      await _backup.turnOnHere();
+    } else if (turnOn == false || !_backup.asks) {
+      await _backup.turnOff();
+    }
+    // Without an answer it is asked again, and the page says so.
   }
 
   Future<void> _tell(RestoreNote note) async {
-    // Only if the folder with the backup was picked for that.
+    // Only if the folder with the backup was picked for that, or was in use
+    // before the database was lost.
     final mayTurnOn =
         note.problem == null &&
-        note.isFromFolder &&
         !_backup.isOn &&
-        await _backup.hasFolder();
+        (_backup.asks || note.isFromFolder && await _backup.hasFolder());
     if (!mounted) return;
     final turnOn = await showAppSheet<bool>(
       context,
@@ -70,25 +114,14 @@ class _BackupKeeperState extends State<BackupKeeper> {
           ] else
             Text(
               texts.backupBackText(
-                texts.backupHolds(note.workouts, note.plans),
+                texts.backupHolds(note.workouts, note.plans, note.weights),
                 backupTime(context, note.made, now: _services.now()),
               ),
               style: context.text.body,
             ),
-          if (mayTurnOn) ...[
-            Text(
-              texts.backupKeepOn(texts.folderNamed(_backup.folderName)),
-              style: context.text.body,
-            ),
-            AppButton.primary(
-              texts.backupKeepOnYes,
-              onPressed: () => Navigator.pop(context, true),
-            ),
-            AppButton.quiet(
-              texts.backupNotNow,
-              onPressed: () => Navigator.pop(context, false),
-            ),
-          ] else
+          if (mayTurnOn)
+            ..._question(context)
+          else
             AppButton.primary(
               texts.commonDone,
               onPressed: () => Navigator.pop(context, false),
@@ -96,12 +129,7 @@ class _BackupKeeperState extends State<BackupKeeper> {
         ];
       },
     );
-    if (!mayTurnOn) return;
-    if (turnOn ?? false) {
-      await _backup.turnOnHere();
-    } else {
-      await _backup.forgetFolder();
-    }
+    if (mayTurnOn) await _answer(turnOn);
   }
 
   @override
