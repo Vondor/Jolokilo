@@ -216,7 +216,10 @@ class FolderCheck:
         which can still lie over it."""
         self.screen.wait_for(step)
         for _ in range(6):
-            self.finger(*self.screen.wait_for(step))
+            # The last one: the title behind the list of storages can be the same.
+            found = [middle for words, middle, _ in self.settled() if re.search(step, words)]
+            if found:
+                self.finger(*found[-1])
             time.sleep(1)
             after = self.settled()
             words = [words for words, _, _ in after if words]
