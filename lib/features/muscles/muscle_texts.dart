@@ -95,11 +95,7 @@ extension MuscleTexts on AppLocalizations {
         period.days,
         [
           for (final it in less)
-            musclesInsteadOf(
-              it.plan.name,
-              musclesTimes(it.done),
-              musclesTimes(it.wanted),
-            ),
+            musclesInsteadOf(it.plan.name, it.done, it.wanted),
         ].join(', '),
       ),
     );
