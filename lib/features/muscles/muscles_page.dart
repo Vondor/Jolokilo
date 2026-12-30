@@ -5,21 +5,28 @@ import 'package:intl/intl.dart' show toBeginningOfSentenceCase;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
+import '../../app/services.dart';
 import '../../app/stored.dart';
 import '../../app/theme.dart';
 import '../../data/muscles/current_split.dart';
+import '../../data/muscles/limits_store.dart';
+import '../../data/muscles/trained_workouts.dart';
 import '../../domain/model/choices.dart' hide Stored;
+import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
 import '../../domain/muscles/muscle_balance.dart';
 import '../../domain/muscles/planned_sets.dart';
 import '../../domain/muscles/set_limits.dart';
+import '../../domain/muscles/trained_sets.dart';
 import '../../domain/plans/plan_content.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../pictures/body_key.dart';
 import '../../pictures/body_picture.dart';
 import '../../pictures/muscle.dart';
+import '../../pictures/trained_marks.dart';
 import '../../widgets/app_box.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/app_choices.dart';
 import '../../widgets/app_messages.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
@@ -28,85 +35,223 @@ import '../exercises/exercise_texts.dart';
 import '../plans/editor/add_exercises.dart';
 import '../plans/list/plan_actions.dart';
 import '../workout/parts/workout_texts.dart';
+import 'muscle_page.dart';
 import 'muscle_texts.dart';
 import 'often_page.dart';
+import 'today.dart';
 
-/// Picture 3.1 (dark: 8.3): what the plans of the current folder train in a
-/// week. The choice between "Planned" and "Really trained" comes with M4.3,
-/// together with the user's own limits.
-class MusclesPage extends StatelessWidget {
+/// Pictures 3.1 (dark: 8.3) and 3.3: what the plans of the current folder train
+/// in a week, and what was really trained lately.
+class MusclesPage extends StatefulWidget {
   const MusclesPage({super.key});
 
   @override
-  Widget build(BuildContext context) => Stored(
-    read: (services) async =>
-        services.database.currentSplit(await services.exerciseList),
-    onError: (context) => _page(context, [
-      Text(
-        AppLocalizations.of(context).musclesNotRead,
-        style: context.text.bodyMuted,
+  State<MusclesPage> createState() => _MusclesPageState();
+}
+
+/// What both halves of the page need, read together.
+typedef _Read = ({
+  CurrentSplit split,
+  List<TrainedWorkout> workouts,
+  bool hasTrained,
+  MuscleLimits limits,
+});
+
+class _MusclesPageState extends State<MusclesPage> {
+  var _showsTrained = false;
+  var _period = TrainedPeriod.sevenDays;
+
+  static Future<_Read> _read(AppServices services) async {
+    final database = services.database;
+    final list = await services.exerciseList;
+    return (
+      split: await database.currentSplit(list),
+      workouts: await database.trainedWorkouts(
+        list,
+        now: services.now(),
+        weeks: TrainedPeriod.fourteenDays.weeks,
       ),
-    ]),
-    builder: (context, split) => _page(context, switch (split) {
-      null => const [],
-      CurrentSplit(folder: null, :final hasPlans) => [_NoFolder(hasPlans)],
-      CurrentSplit(folder: final folder?, plans: []) => [_NoPlan(folder)],
-      CurrentSplit(folder: final folder?, :final plans) => _balance(
-        context,
-        folder,
-        plans,
-      ),
-    }),
+      hasTrained: await database.hasTrained(),
+      limits: await database.muscleLimits(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Today(
+    builder: (context, now) => Stored(
+      read: _read,
+      onError: (context) => _page(context, [
+        Text(
+          AppLocalizations.of(context).musclesNotRead,
+          style: context.text.bodyMuted,
+        ),
+      ]),
+      builder: (context, stored) => _page(context, [
+        AppSegments(
+          choices: {
+            false: AppLocalizations.of(context).musclesPlanned,
+            true: AppLocalizations.of(context).musclesTrained,
+          },
+          chosen: _showsTrained,
+          onChosen: (it) => setState(() => _showsTrained = it),
+        ),
+        if (stored != null)
+          ..._showsTrained
+              ? _trained(context, stored, now)
+              : _planned(context, stored),
+      ]),
+    ),
   );
 
   Widget _page(BuildContext context, List<Widget> children) => AppPage(
     title: AppLocalizations.of(context).tabsMuscles,
     back: false,
+    gap: 12,
     // So that the message with "Undo" does not lie on the last lines.
     bottom: [if (hasLargeText(context)) const NoticeRoom()],
     children: children,
   );
 
-  List<Widget> _balance(
-    BuildContext context,
-    Folder folder,
-    List<PlanContent> plans,
-  ) {
-    final texts = AppLocalizations.of(context);
+  List<Widget> _planned(BuildContext context, _Read stored) {
+    final folder = stored.split.folder;
+    final plans = stored.split.plans;
+    if (folder == null) return [_NoFolder(stored.split.hasPlans)];
+    if (plans.isEmpty) return [_NoPlan(folder)];
     final balance = plannedBalance(folder, plans);
-    const limits = MuscleLimits();
-    final notChecked = balance.notChecked;
     return [
-      Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 304),
-          child: BodyPicture(marks: balanceMarks(balance, limits)),
-        ),
-      ),
-      BodyKey(
-        marks: MuscleMark.trainedKey,
-        style: context.text.tab.copyWith(color: context.colors.ink),
-      ),
-      _Result(balance, limits, plans),
+      ..._picture(context, balance, stored.limits, width: 304),
+      _Result(balance, stored.limits, plans),
       _Counted(folder, [for (final it in plans) it.plan]),
-      if (notChecked.isNotEmpty)
-        Text(
-          texts.musclesNotChecked(
-            notChecked.length,
-            [for (final it in notChecked) it.nameIn(texts.localeName)]
-                .join(', '),
-          ),
-          style: context.text.sub,
-        ),
+      ..._notChecked(context, balance),
     ];
   }
+
+  List<Widget> _trained(BuildContext context, _Read stored, Moment now) {
+    final balance = trainedBalance(stored.workouts, period: _period, now: now);
+    final texts = AppLocalizations.of(context);
+    return [
+      Center(
+        child: AppChips(
+          children: [
+            for (final it in TrainedPeriod.values)
+              AppChip(
+                texts.musclesLastDays(it.days),
+                chosen: it == _period,
+                onTap: () => setState(() => _period = it),
+              ),
+          ],
+        ),
+      ),
+      ..._picture(
+        context,
+        balance,
+        stored.limits,
+        width: 322,
+        onTap: (it) => openPlanPage<void>(
+          context,
+          MusclePage(trainedMuscleOf(it), _period),
+        ).ignore(),
+      ),
+      _trainedNote(context, stored, balance, now),
+      ..._notChecked(context, balance),
+    ];
+  }
+
+  Widget _trainedNote(
+    BuildContext context,
+    _Read stored,
+    MuscleBalance balance,
+    Moment now,
+  ) {
+    final texts = AppLocalizations.of(context);
+    if (!stored.hasTrained) {
+      return _Note(
+        title: texts.musclesNeverTrained,
+        text: texts.musclesNeverTrainedText,
+      );
+    }
+    if (balance.isEmpty) {
+      return _Note(
+        title: texts.musclesPause(_period.days),
+        text: texts.musclesPauseText,
+      );
+    }
+    final every = switch (_period) {
+      TrainedPeriod.sevenDays => texts.musclesEverySet,
+      TrainedPeriod.fourteenDays => texts.musclesEverySetPerWeek,
+    };
+    final less = switch (stored.split.folder) {
+      null => null,
+      final folder => texts.doneLess(
+        timesOfPlans(
+          folder,
+          stored.split.plans,
+          stored.workouts,
+          period: _period,
+          now: now,
+        ),
+        _period,
+      ),
+    };
+    if (less case (final title, final line)) {
+      return _Note(title: title, line: line, text: every);
+    }
+    final missing = balance.withLevel(MuscleLevel.nothing, stored.limits);
+    return _Note(
+      title: missing.isEmpty
+          ? texts.musclesAllDone
+          : texts.musclesNotTrained(
+              texts.musclesAnd(missing, inSentence: true),
+            ),
+      text: every,
+    );
+  }
+
+  List<Widget> _picture(
+    BuildContext context,
+    MuscleBalance balance,
+    MuscleLimits limits, {
+    required double width,
+    ValueChanged<Muscle>? onTap,
+  }) => [
+    Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: width),
+        child: BodyPicture(
+          marks: balanceMarks(balance, limits),
+          onMuscleTap: onTap,
+        ),
+      ),
+    ),
+    BodyKey(
+      marks: MuscleMark.trainedKey,
+      style: context.text.tab.copyWith(color: context.colors.ink),
+    ),
+  ];
+
+  List<Widget> _notChecked(BuildContext context, MuscleBalance balance) => [
+    if (balance.notChecked.isNotEmpty)
+      Text(
+        AppLocalizations.of(context).notCheckedOnes(balance.notChecked),
+        style: context.text.sub,
+      ),
+  ];
 }
 
 /// A box that says one thing, with one button for what to do next.
 class _Note extends StatelessWidget {
-  const _Note({required this.title, this.text, this.button, this.onPressed});
+  const _Note({
+    required this.title,
+    this.line,
+    this.text,
+    this.button,
+    this.onPressed,
+  });
 
   final String title;
+
+  /// Belongs to the title, above [text].
+  final String? line;
   final String? text;
   final String? button;
   final VoidCallback? onPressed;
@@ -115,6 +260,7 @@ class _Note extends StatelessWidget {
   Widget build(BuildContext context) => AppBox(
     children: [
       FitText(title, style: context.text.boxTitle),
+      if (line case final line?) FitText(line, style: context.text.body),
       if (text case final text?) Text(text, style: context.text.bodyMuted),
       if (button case final button?)
         AppButton.primary(button, onPressed: onPressed),

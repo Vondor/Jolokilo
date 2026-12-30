@@ -57,7 +57,7 @@ That one pair of numbers holds for all muscles, although studies looked at few o
 
 - 9.75 is still "a little" and 20.25 already "a lot".
 - "Not trained" also stands for a muscle that is only lightly used.
-- **The user's own limits** (ours): two whole numbers, "enough" from and "enough" up to, for all muscles. A single muscle can have its own pair, which wins and stays when the pair for all changes. "Enough" starts at 1 or more and does not end before it starts; both may be the same number.
+- **The user's own limits** (ours): two whole numbers, "enough" from and "enough" up to, for all muscles. The rules also know a pair for a single muscle, which wins and stays when the pair for all changes; the app has no page for it yet. "Enough" starts at 1 or more and does not end before it starts; both may be the same number. So the page says "Enough starts at 10" and "A lot starts **above** 20". Numbers that contradict each other can't be saved.
 - **"Maybe too much" is not decided here.** It also needs falling performance and comes with M5.6.
 
 ## Where it comes from
@@ -79,4 +79,4 @@ Most exercises have the muscles of their source, not compared with studies ([`EX
 
 ## Less often than wanted
 
-For "Pull and Legs only once this week" the app compares how often each plan of the current folder was done with how often the user wants to do it, for 14 days twice as often. A workout counts if it has at least one set that counts. A plan without exercises is left out.
+For "Pull and Legs only once this week" the app compares how often each plan of the current folder was done with how often the user wants to do it, for 14 days twice as often. The page says "in 7 days" instead of "this week", because these are not the days from Monday on. A workout counts if it has at least one set that counts. A plan without exercises is left out.
