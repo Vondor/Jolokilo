@@ -22,6 +22,7 @@ from ..parts import (
     line,
     machine,
     moving,
+    plate_machine,
     pose,
     seat,
     smaller,
@@ -31,6 +32,7 @@ from ..parts import (
 )
 from .approved import bench_press
 from .batch_2 import dips, incline_press, triceps_pushdown
+from .batch_3 import overhead_triceps_extension
 
 
 def dumbbell_bench_press(lowered):
@@ -82,21 +84,30 @@ def decline_barbell_bench_press(lowered, load=barbell):
     ) + up_down(410, lowered, 150)
 
 
-def machine_bench_press(lowered):
-    """Sitting upright, the back at the pad: the handles go straight forward."""
-    hip, lean = (150, 292), 94
+def machine_bench_press(lowered, plates=False):
+    """Sitting upright, the back at the pad: from level forearms with the elbows
+    behind the body straight forward."""
+    hip, lean = (166, 292), 94
     shoulder = at(hip, lean, TORSO)
-    hand = (shoulder[0] + 46, shoulder[1] + 20) if lowered else at(shoulder, -8, 121.9)
-    pivot = ((shoulder[0] + 46 + shoulder[0] + 120.7) / 2, 62)
-    held = machine(
-        pivot, hand, (92, 398), (92, 62), pivot, stack=92, lifted=0 if lowered else 40
-    )
+    elbow = at(shoulder, -120, UPPER_ARM)
+    hand = at(elbow, 0, FOREARM) if lowered else at(shoulder, -14, 121.9)
+    pivot = (shoulder[0] + 36, 62)
+    frame = (90, 398), (90, 62), pivot
+    if plates:
+        held = plate_machine(pivot, hand, at(pivot, -52 if lowered else -22, 104), *frame)
+    else:
+        held = machine(pivot, hand, *frame, stack=90, lifted=0 if lowered else 40)
     return draw(
-        pose(hip, lean, hand, leg(hip, (240, 386)), elbow=-1),
+        pose(hip, lean, hand, leg(hip, (256, 386)), elbow=-1),
         [*held.behind, *seat(hip, lean)],
         held.near,
         held.front,
-    ) + moving([(330, 210), (396, 210)], not lowered)
+    ) + moving([(346, 210), (412, 210)], not lowered)
+
+
+def leverage_chest_press(lowered):
+    """The same press on a machine that is loaded with plates."""
+    return machine_bench_press(lowered, plates=True)
 
 
 def dumbbells_overhead(lowered, load, hip=(200, 200), **figure):
@@ -154,22 +165,36 @@ def smith_machine_overhead_shoulder_press(lowered):
     return seated_barbell_military_press(lowered, smith, 30)
 
 
-def machine_shoulder_military_press(lowered):
-    hip, lean = (190, 292), 92
+def machine_shoulder_military_press(lowered, plates=False):
+    """From the height of the chin, the elbows under the hands, to straight arms."""
+    hip, lean = (225 if plates else 190, 292), 92
     shoulder = at(hip, lean, TORSO)
-    hand = (shoulder[0] + 26, shoulder[1] - 14) if lowered else at(shoulder, 84, 121.9)
-    pivot = (92, 122)
-    held = machine(pivot, hand, (92, 398), pivot, stack=92, lifted=0 if lowered else 50)
+    hand = (shoulder[0] + 41.6, shoulder[1] - 14) if lowered else at(shoulder, 84, 121.9)
+    pivot = (84 if plates else 92, 155)
+    frame = (pivot[0], 398), pivot
+    if plates:
+        held = plate_machine(pivot, hand, at(pivot, -8 if lowered else 32, 72), *frame)
+    else:
+        held = machine(pivot, hand, *frame, stack=92, lifted=0 if lowered else 50)
     return draw(
-        pose(hip, lean, hand, leg(hip, (280, 386)), elbow=-1),
-        [*held.behind, *seat(hip, lean)],
+        pose(hip, lean, hand, leg(hip, (hip[0] + 90, 386)), elbow=-1),
+        [*seat(hip, lean), *held.behind],
         held.near,
         held.front,
-    ) + up_down(360, lowered, 190)
+    ) + up_down(hip[0] + 170, lowered, 190)
+
+
+def leverage_shoulder_press(lowered):
+    """The same press on a machine that is loaded with plates."""
+    return machine_shoulder_military_press(lowered, plates=True)
 
 
 def triceps_pushdown_rope_attachment(lowered):
     return triceps_pushdown(lowered, roped=True)
+
+
+def cable_rope_overhead_triceps_extension(lowered):
+    return overhead_triceps_extension(lowered, roped=True)
 
 
 def lying_triceps_press(lowered):
@@ -187,8 +212,9 @@ def lying_triceps_press(lowered):
 
 
 def one_above(hand):
-    """One dumbbell in both hands, held by its upper end."""
-    return dumbbell((hand[0], hand[1] + 14), 90, 1.15, 20)
+    """One dumbbell in both hands, which lie under its upper end: that end stays
+    visible above them."""
+    return dumbbell((hand[0], hand[1] - 1), 90, 1.35, 16, 26)
 
 
 def standing_dumbbell_triceps_extension(lowered):
@@ -241,13 +267,16 @@ MOVEMENTS = drawn(
     incline_dumbbell_bench_with_palms_facing_in,
     decline_barbell_bench_press,
     machine_bench_press,
+    leverage_chest_press,
     standing_dumbbell_press,
     standing_palms_in_dumbbell_press,
     seated_dumbbell_press,
     seated_barbell_military_press,
     smith_machine_overhead_shoulder_press,
     machine_shoulder_military_press,
+    leverage_shoulder_press,
     triceps_pushdown_rope_attachment,
+    cable_rope_overhead_triceps_extension,
     lying_triceps_press,
     standing_dumbbell_triceps_extension,
     bench_dips,

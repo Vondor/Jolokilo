@@ -19,6 +19,7 @@ from ..parts import (
     UPPER_ARM,
     WEIGHT,
     Leg,
+    Load,
     at,
     bar,
     barbell,
@@ -36,6 +37,7 @@ from ..parts import (
     line,
     moving,
     pose,
+    rope,
     smaller,
     swing,
     up_down,
@@ -102,7 +104,7 @@ def upright_row(lowered):
     return front(hip, arms, near=barbell_front(hip[0], top + hand[1])) + up_down(400, lowered, 170)
 
 
-def overhead_triceps_extension(lowered):
+def overhead_triceps_extension(lowered, roped=False):
     """With the back to a low pulley: the elbows stay up beside the head."""
     hip = (202, 203.05)
     lean = 86
@@ -111,8 +113,7 @@ def overhead_triceps_extension(lowered):
     hand = at(elbow, 215 if lowered else 92, FOREARM)
     post, pulley = 74, (112, 380)
     lifted = 0 if lowered else 70
-    shapes = draw(
-        pose(hip, lean, hand, leg(hip, (200, 386)), elbow=-1, neck=66),
+    held = Load(
         [
             line([(post, 90), (post, 400)], 10, SUPPORT),
             line([(post, 380), pulley], 10, SUPPORT),
@@ -121,9 +122,13 @@ def overhead_triceps_extension(lowered):
             dot(pulley, 5, CARD),
             *(bar(post - 26, 330 - 17 * i - lifted, 52, 14, 3, WEIGHT) for i in range(4)),
         ],
-        front=[dot(hand, 14, CARD), dot(hand, 10, WEIGHT)],
+        [],
+        [dot(hand, 14, CARD), dot(hand, 10, WEIGHT)],
     )
-    return smaller(shapes, 0.8) + up_down(350, lowered, 160)
+    if roped:
+        held = rope(held, hand, 215 if lowered else 92)
+    body = pose(hip, lean, hand, leg(hip, (200, 386)), elbow=-1, neck=66)
+    return smaller(draw(body, *held), 0.8) + up_down(350, lowered, 160)
 
 
 def wrist_curl(lowered):

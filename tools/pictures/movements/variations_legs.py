@@ -12,6 +12,7 @@ from ..parts import (
     SUPPORT,
     THIGH,
     TORSO,
+    UPPER_ARM,
     WEIGHT,
     Leg,
     at,
@@ -45,11 +46,15 @@ NOTHING = [], [], []
 
 
 def squatting(lowered, hold, load, lean=66, low=(162, 332), behind=()):
-    """The deep squat; `hold` says where the hands are, from hip and lean."""
+    """The deep squat; `hold` says, from hip and lean, where the hands are and to
+    which side the elbow bends, or where it is."""
     hip, lean = (low, lean) if lowered else ((198, 206), 86)
     hand, elbow = hold(hip, lean)
     held = load(hand) if load else NOTHING
-    body = pose(hip, lean, hand, leg(hip, (200, 386)), elbow=elbow, hollow=True)
+    side = elbow if isinstance(elbow, int) else 1
+    body = pose(hip, lean, hand, leg(hip, (200, 386)), elbow=side, hollow=True)
+    if side != elbow:
+        body = body._replace(elbow=elbow)
     return draw(body, [*behind, *held[0]], held[1], held[2]) + up_down(
         350, lowered, 310 if lowered else 200
     )
@@ -60,8 +65,13 @@ def on_shoulders(hip, lean):
 
 
 def on_chest(hip, lean):
-    """The bar lies on the front of the shoulders, the elbows point forward."""
-    return at(at(hip, lean, TORSO), 72, 24), -1
+    """The bar lies on the front of the shoulders, below the chin.
+
+    The elbows point forward. The hands are wider apart than the elbows, so from
+    the side the forearm looks shorter than it is.
+    """
+    shoulder = at(hip, lean, TORSO)
+    return at(shoulder, lean - 68, 29), at(shoulder, lean - 95, UPPER_ARM)
 
 
 def front_barbell_squat(lowered):
