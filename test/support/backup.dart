@@ -70,9 +70,11 @@ Future<void> waitUntil(
   bool Function() condition, {
   String? reason,
 }) async {
-  for (var i = 0; i < 1000 && !condition(); i++) {
+  // Each step of the app needs a turn of its own, so many short ones.
+  final waiting = Stopwatch()..start();
+  while (!condition() && waiting.elapsed < const Duration(seconds: 10)) {
     await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      () => Future<void>.delayed(const Duration(milliseconds: 1)),
     );
     await tester.pump(const Duration(milliseconds: 1));
   }

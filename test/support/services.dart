@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/services.dart';
@@ -64,6 +65,8 @@ Future<AppServices> servicesIn(
 ///
 /// It answers without another thread, so `pumpAndSettle` is enough to wait for
 /// a page that reads or writes.
+///
+/// With [from], a file of [storedBy], it starts with what is in there.
 Future<AppServices> openServices(
   WidgetTester tester, {
   Future<void> Function(Writer writer)? fill,
@@ -72,8 +75,12 @@ Future<AppServices> openServices(
   Moment Function() now = Moment.now,
   DatabaseFactory? factory,
   BackupFolder? backupFolder,
+  Uint8List? from,
 }) async {
   final folder = Directory.systemTemp.createTempSync('jolokilo');
+  if (from != null) {
+    openerFor(folder).files.database.writeAsBytesSync(from);
+  }
   final services = (await tester.runAsync(() async {
     final services = await servicesIn(
       folder,
@@ -92,6 +99,30 @@ Future<AppServices> openServices(
   });
   return services;
 }
+
+/// The file of a database that [fill] filled and that is closed, for tests that
+/// all start with the same: filling it again for each takes most of their time.
+Future<Uint8List> storedBy(
+  WidgetTester tester,
+  Future<void> Function(AppServices services) fill, {
+  required Moment Function() now,
+}) async => (await tester.runAsync(() async {
+  final folder = Directory.systemTemp.createTempSync('jolokilo');
+  try {
+    final services = await servicesIn(
+      folder,
+      factory: databaseFactoryFfiNoIsolate,
+      now: now,
+    );
+    await fill(services);
+    await services.database.close();
+    final files = openerFor(folder).files;
+    expect(files.isInOnePiece, isTrue);
+    return files.database.readAsBytesSync();
+  } finally {
+    folder.deleteSync(recursive: true);
+  }
+}))!;
 
 /// For pages without stored data. Whoever asks the database gets an error.
 AppServices noServices() => AppServices(
