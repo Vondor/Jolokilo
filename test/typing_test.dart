@@ -8,8 +8,10 @@ import 'package:jolokilo/app/routes.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/app/tabs_page.dart';
 import 'package:jolokilo/data/history/history_queries.dart';
+import 'package:jolokilo/data/muscles/limits_store.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/domain/model/records.dart';
+import 'package:jolokilo/domain/muscles/set_limits.dart';
 import 'package:jolokilo/features/workout/start_workout.dart';
 import 'package:jolokilo/widgets/app_icon.dart';
 import 'package:jolokilo/widgets/number_stepper.dart';
@@ -253,10 +255,32 @@ void main() {
     );
   });
 
+  testWidgets('my limits', (tester) async {
+    setPhone(tester);
+    services = await openServices(tester);
+    await startApp(tester, services: services);
+    AppRoute.limits
+        .open<void>(tester.element(find.byType(Scaffold).first))
+        .ignore();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 1100));
+    await type(tester, 'Enough starts at', '8', shows: '8');
+    await type(tester, 'A lot starts above', erase, shows: '');
+    // The third digit is not taken.
+    await press(tester, '160');
+    expect(typed(tester), '16');
+    await tap(tester, text('Save'));
+    expect(
+      (await services.database.muscleLimits()).forAll,
+      SetLimits.of(enoughFrom: 8, enoughUpTo: 16),
+    );
+  });
+
   test('no other page has a number field without a test here', () {
     // Names and notes are plain texts and have their own tests.
     expect(numberFieldFiles(), [
       'lib/features/cardio/cardio_page.dart',
+      'lib/features/muscles/limits_page.dart',
       'lib/features/muscles/often_page.dart',
       'lib/features/plans/plan_exercise_page.dart',
       'lib/features/workout/parts/effort_entry.dart',

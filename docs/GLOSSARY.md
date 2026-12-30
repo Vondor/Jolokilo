@@ -13,6 +13,8 @@ Plain-language term map: the word users see, the internal term, and a one-line e
 | Not finished yet | running workout | A workout with sets that you have not ended; you can continue it or finish it here |
 | Past workouts | history | Everything you trained, by day, with cardio in between |
 | Bin | `deleted_utc_ms` | Deleted things, which can be brought back for 4 weeks |
+| Really trained | trained balance | The sets you did in the last 7 or 14 days, from any plan, counted for each muscle |
+| My limits | `muscle_limits` | From how many sets a week a muscle has enough, and above how many it is a lot |
 | Set | set | One round of an exercise: a weight and how often you lifted it |
 | Rest | running rest | The time between two sets; the app counts it down and gives a signal at the end |
 | Warm-up | warm-up | A lighter set before the first heavy one; not counted |
