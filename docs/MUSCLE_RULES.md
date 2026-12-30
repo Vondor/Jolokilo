@@ -16,7 +16,7 @@ Every rule says where it comes from: **study** means that [`RESEARCH.md`](RESEAR
 
 - **Warm-ups count 0** (study, indirectly [16]). Which set is one: [`WORKOUT_RULES.md`](WORKOUT_RULES.md), "Warm-ups"; what the user says wins. The sets of a plan are all without warm-ups.
 - **Every other set counts the same,** with few or many repetitions (study, but only for hard sets: muscle grows about equally with light and heavy weights if light sets come close to the point where no more repetition is possible [8] [9]), in kilos or seconds (ours). The app does not ask how hard a set was, so easy sets are counted too generously (a known limit of [`RESEARCH.md`](RESEARCH.md)).
-- **Neck and outer hips** are stored with the exercises but not counted, because the body picture does not have them (ours). A set on the abductor machine is therefore not seen here.
+- **Neck and outer hips** are stored with the exercises but not counted, because the body picture does not have them (ours). A set on the abductor machine is therefore not seen here; whoever did nothing else is told so, not that it was a break.
 - **Nothing is rounded.** Halves are added as whole numbers. An average of two weeks can have quarters, and the screen writes 20.25, not 20: otherwise it would say "20" and "a lot" at once.
 
 ## Planned

@@ -23,6 +23,43 @@ import 'sample_split.dart';
 import 'sample_training.dart';
 
 var _now = tuesday;
+var _askedForNow = 0;
+
+/// Moves the clock and lets the same time pass in the app.
+Future<void> _wait(WidgetTester tester, Duration time) async {
+  _now = Moment(_now.utc.add(time), offsetMinutes: _now.offsetMinutes);
+  await tester.pump(time);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _background(WidgetTester tester) async {
+  for (final state in [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+  await tester.pump();
+}
+
+Future<void> _comeBack(WidgetTester tester) async {
+  for (final state in [
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+  await tester.pumpAndSettle();
+}
+
+/// 30 Dec 2026, 23:59:30 in Berlin. After midnight the older of the two
+/// workouts with the chest is 7 days ago.
+final _beforeMidnight = Moment(
+  DateTime.utc(2026, 12, 30, 22, 59, 30),
+  offsetMinutes: 60,
+);
 
 Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.ensureVisible(target);
@@ -41,9 +78,17 @@ Finder get _reallyTrained => find
 Future<AppServices> _open(
   WidgetTester tester, {
   Future<void> Function(Writer writer) fill = fillTraining,
+  Moment? now,
 }) async {
-  _now = tuesday;
-  final services = await openServices(tester, fill: fill, now: () => _now);
+  _now = now ?? tuesday;
+  final services = await openServices(
+    tester,
+    fill: fill,
+    now: () {
+      _askedForNow++;
+      return _now;
+    },
+  );
   await startApp(tester, services: services);
   await openMuscles(tester);
   await _tap(tester, _reallyTrained);
@@ -133,6 +178,78 @@ void main() {
     await comeBack(days: 6);
     expect(find.text('No muscle trained in the last 7 days'), findsOneWidget);
     expect(_mark(tester, Muscle.chest), MuscleMark.notTrained);
+  });
+
+  testWidgets('midnight is noticed while the app is open', (tester) async {
+    await _open(tester, now: _beforeMidnight);
+    await _wait(tester, const Duration(seconds: 29));
+    expect(_mark(tester, Muscle.chest), MuscleMark.enough);
+    await _openChest(tester);
+    expect(find.text('2 workouts'), findsNWidgets(2));
+    await _wait(tester, const Duration(seconds: 2));
+    expect(find.text('2 workouts'), findsNothing);
+    expect(find.text('1 workout'), findsNWidgets(2));
+    await tester.binding.handlePopRoute();
+    await lookAt(tester);
+    expect(_mark(tester, Muscle.chest), MuscleMark.little);
+    // And the next one, when the newer workout is 7 days ago, too.
+    for (var hour = 0; hour < 4 * 24; hour++) {
+      await _wait(tester, const Duration(hours: 1));
+    }
+    expect(_mark(tester, Muscle.chest), MuscleMark.notTrained);
+  });
+
+  testWidgets('no clock runs in the background', (tester) async {
+    await _open(tester, now: _beforeMidnight);
+    await _background(tester);
+    final asked = _askedForNow;
+    await _wait(tester, const Duration(hours: 5));
+    expect(_askedForNow, asked);
+    await _comeBack(tester);
+    expect(_mark(tester, Muscle.chest), MuscleMark.little);
+  });
+
+  testWidgets('another time zone or summer time moves midnight', (
+    tester,
+  ) async {
+    // 18:00 in Berlin; the phone notices the zone where it is 02:00 already.
+    await _open(
+      tester,
+      now: Moment(DateTime.utc(2026, 12, 30, 17), offsetMinutes: 60),
+    );
+    expect(_mark(tester, Muscle.chest), MuscleMark.enough);
+    _now = Moment(_now.utc, offsetMinutes: 9 * 60);
+    await _wait(tester, const Duration(hours: 1));
+    expect(_mark(tester, Muscle.chest), MuscleMark.little);
+  });
+
+  testWidgets('a clock that was ahead and is set right', (tester) async {
+    await _open(
+      tester,
+      now: Moment(DateTime.utc(2027, 3, 29, 17), offsetMinutes: 60),
+    );
+    expect(_mark(tester, Muscle.chest), MuscleMark.notTrained);
+    await _background(tester);
+    _now = tuesday;
+    await _comeBack(tester);
+    expect(_mark(tester, Muscle.chest), MuscleMark.enough);
+  });
+
+  testWidgets('sets for muscles that are not on the page are no break', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      fill: (writer) async {
+        await fillSplit(writer);
+        await fillOthers(writer);
+      },
+    );
+    expect(
+      find.text('None of these muscles trained in the last 7 days'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('A break is fine'), findsNothing);
   });
 
   testWidgets('the running workout shows up at once', (tester) async {
