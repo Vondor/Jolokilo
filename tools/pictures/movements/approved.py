@@ -11,11 +11,13 @@ from ..parts import (
     FLOOR,
     SUPPORT,
     WEIGHT,
+    Load,
     back_shapes,
     bar,
     curve,
     dot,
     drawn,
+    fold,
     line,
 )
 
@@ -30,9 +32,21 @@ def arrow(lowered, dx=0, dy=0):
     ]
 
 
-def bench_press(lowered):
+def hub_barbell(at):
+    return Load([dot(at, 50, WEIGHT), dot(at, 17, CARD)], [], [dot(at, 7, CARD)])
+
+
+def bench_press(lowered, load=hub_barbell, close=False, rail=False):
+    """With `close`, the elbows stay at the ribs instead of pointing at
+    the viewer; on a `rail` the bar moves straight up."""
     elbow, hand = ((196, 318), (196, 226)) if lowered else ((172, 205), (178, 138))
     shoulder = (166, 268)
+    if close:
+        hand = (212, 228) if lowered else (178, 147)
+        elbow = fold(shoulder, hand, -1)
+    if rail:  # the bar stays above the same place
+        hand = (190, 226 if lowered else 140)
+    held = load(hand)
     body = [(140, 258), (170, 247), (215, 247), (262, 257), (306, 263),
             (320, 280), (306, 296), (150, 296), (137, 280)]
     return [
@@ -40,16 +54,16 @@ def bench_press(lowered):
         line([(120, 318), (120, 400)], 10, SUPPORT),
         line([(290, 318), (290, 400)], 10, SUPPORT),
         bar(72, 298, 246, 20, 8, SUPPORT),
-        dot(hand, 50, WEIGHT),
-        dot(hand, 17, CARD),
+        *held.behind,
         dot((98, 271), 24, FIGURE),
         line([(306, 282), (388, 262), (388, 386), (410, 390)], 30, CARD),
         curve(body, FIGURE),
         line([(300, 280), (388, 264), (388, 388), (412, 391)], 24, FIGURE),
+        *held.near,
         line([shoulder, elbow, hand], 33, CARD),
         line([shoulder, elbow, hand], 22, FIGURE),
-        dot(hand, 7, CARD),
-        *arrow(lowered),
+        *held.front,
+        *arrow(lowered, 52 if close or rail else 0),
     ]
 
 

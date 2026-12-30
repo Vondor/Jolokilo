@@ -11,6 +11,7 @@ import 'movements.g.dart';
 import 'muscle.dart';
 import 'picture_colours.dart';
 import 'shapes.dart';
+import 'shared_movements.dart';
 
 /// The movement of an exercise in two steps, the position of one that is held,
 /// or, as long as nobody has drawn it, the muscles it uses.
@@ -35,13 +36,17 @@ class ExercisePicture extends StatelessWidget {
   /// Follows the theme's light or dark if left out.
   final PictureColours? colours;
 
+  /// The drawing of [exercise], its own or a shared one.
+  static List<List<PictureShape>>? _movement(String? exercise) =>
+      movements[sharedMovements[exercise] ?? exercise];
+
   /// Whether the movement of [exercise] is drawn.
-  static bool hasMovement(String? exercise) => movements.containsKey(exercise);
+  static bool hasMovement(String? exercise) => _movement(exercise) != null;
 
   @override
   Widget build(BuildContext context) {
     final colours = this.colours ?? PictureColours.of(context);
-    if (movements[exercise] case final steps?) {
+    if (_movement(exercise) case final steps?) {
       return _MovementCard(steps: steps, name: name, colours: colours);
     }
     return Column(

@@ -27,6 +27,7 @@ from ..parts import (
     lever,
     line,
     moving,
+    on_back,
     pose,
     smaller,
     swing,
@@ -54,12 +55,13 @@ def leg_press(lowered):
     ) + moving([(330, 340), (375, 295)], not lowered)
 
 
-def lunge(lowered, load=dumbbell):
+def lunge(lowered, load=dumbbell, on_shoulders=False):
     """The feet stay where they are; below, the back knee is just above the floor."""
     hip = (186, 300) if lowered else (178, 238)
     legs = leg(hip, (62, 364), -65), leg(hip, (283, 386))
-    hand = hang(hip, 88, -90)
-    return draw(pose(hip, 88, hand, *legs, elbow=-1), *load(hand)) + up_down(370, lowered)
+    hand = on_back(hip, 88) if on_shoulders else hang(hip, 88, -90)
+    elbow = 1 if on_shoulders else -1
+    return draw(pose(hip, 88, hand, *legs, elbow=elbow), *load(hand)) + up_down(370, lowered)
 
 
 def deadlift(lowered, load=barbell):
@@ -134,32 +136,46 @@ def leg_extension(lowered):
     ) + moving(swing(knee, 132, -62, -22), not lowered)
 
 
-def calf_raise(lowered):
-    """Only the ankles move: the heels sink below the block, then rise high."""
+def on_toes(lowered):
+    """The ball of the foot on a block: heels below it, then high. Gives the hip,
+    the leg, and the block with the toes."""
     ball, foot = (218, 354), 24 if lowered else -52
     ankle = at(ball, foot + 180, FOOT)
     hip = at(ankle, 90, SHIN + THIGH - 0.05)
-    shoulder = at(hip, 88, TORSO)
     feet = Leg(joint(hip, ankle, THIGH, SHIN, 1), ankle, ball)
+    toes = line([ball, (236, 354)], 22, FIGURE)  # they stay flat
+    return hip, feet, [bar(204, 367, 66, 37, 4, SUPPORT), toes]
+
+
+def heels(lowered):
+    return moving([(130, 385), (130, 335)], not lowered)
+
+
+def calf_raise(lowered):
+    """Only the ankles move: the heels sink below the block, then rise high."""
+    hip, feet, block = on_toes(lowered)
+    shoulder = at(hip, 88, TORSO)
     pad = [at(shoulder, turn, 27) for turn in (145, 35)]
     shapes = draw(
         pose(hip, 88, at(shoulder, 8, 52), feet, elbow=-1),
         [
             line([(330, 60), (330, 400)], 10, SUPPORT),
-            bar(204, 367, 66, 37, 4, SUPPORT),
-            line([ball, (236, 354)], 22, FIGURE),  # the toes stay flat
+            *block,
             line([pad[1], (330, 75)], 10, WEIGHT),
         ],
         [],
         [line(pad, 22, CARD), line(pad, 14, WEIGHT)],
     )
-    return smaller(shapes, 0.88) + moving([(130, 385), (130, 335)], not lowered)
+    return smaller(shapes, 0.88) + heels(lowered)
 
 
-def row(lowered, load=barbell):
-    """The back stays still at a slant, the bar comes to the belly."""
+def row(lowered, load=barbell, straight=False):
+    """The back stays still at a slant, the bar comes to the belly; on a rail it
+    can only move `straight` up."""
     hip, lean = (146, 226), 32
     hand = hang(hip, lean, -92) if lowered else (204, 236)
+    if straight:
+        hand = hang(hip, lean, -99) if lowered else (hang(hip, lean, -99)[0], 238)
     body = pose(hip, lean, hand, leg(hip, (200, 386)), elbow=-1, hollow=True)
     return draw(body, *load(hand)) + up_down(350, lowered)
 

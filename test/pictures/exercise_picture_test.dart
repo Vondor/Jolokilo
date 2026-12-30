@@ -11,27 +11,85 @@ import 'package:jolokilo/pictures/exercise_picture.dart';
 import 'package:jolokilo/pictures/movements.g.dart';
 import 'package:jolokilo/pictures/muscle.dart';
 import 'package:jolokilo/pictures/picture_colours.dart';
+import 'package:jolokilo/pictures/shared_movements.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'examples.dart';
 
+final exercises = [
+  for (final exercise
+      in (jsonDecode(File('assets/exercises/exercises.json').readAsStringSync())
+              as Map)['exercises']
+          as List)
+    exercise as Map,
+];
+
 void main() {
   test('every movement is drawn for a known exercise, in two steps unless '
       'it is held', () {
-    final list = File('assets/exercises/exercises.json').readAsStringSync();
-    final exercises = (jsonDecode(list) as Map)['exercises'] as List;
     expect(
       movements.keys,
       movementBatches.values.expand((batch) => batch.keys),
     );
     expect({
-      for (final exercise in exercises) (exercise as Map)['key'],
+      for (final exercise in exercises) exercise['key'],
     }, containsAll(movements.keys));
     for (final MapEntry(key: exercise, value: steps) in movements.entries) {
       expect(steps, hasLength(exercise == 'plank' ? 1 : 2), reason: exercise);
     }
     expect(ExercisePicture.hasMovement('squat'), isTrue);
     expect(ExercisePicture.hasMovement(null), isFalse);
+  });
+
+  test('every basic movement is drawn', () {
+    final basic = [
+      for (final exercise in exercises)
+        if (exercise['basic'] == true) exercise['key'] as String,
+    ];
+    expect(basic, hasLength(31));
+    expect(basic.where((key) => !movements.containsKey(key)), isEmpty);
+  });
+
+  test('a shared drawing is one of an exercise with the same equipment', () {
+    final equipment = {
+      for (final exercise in exercises)
+        exercise['key']: exercise['equipment'] as String,
+    };
+    // Listed as something else, but from its end each looks like the barbell.
+    const bars = {'axle_deadlift', 'close_grip_ez_bar_press'};
+    for (final MapEntry(key: exercise, value: drawn)
+        in sharedMovements.entries) {
+      expect(equipment, contains(exercise));
+      expect(movements, isNot(contains(exercise)), reason: 'has its own');
+      expect(movements, contains(drawn), reason: exercise);
+      expect(
+        bars.contains(exercise) ? 'barbell' : equipment[exercise],
+        equipment[drawn],
+        reason: exercise,
+      );
+      expect(ExercisePicture.hasMovement(exercise), isTrue);
+    }
+  });
+
+  testWidgets('a shared drawing is read aloud with the name of the exercise', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      page(
+        const ExercisePicture(
+          exercise: 'wide_stance_barbell_squat',
+          name: 'Wide Stance Barbell Squat',
+          muscles: squat,
+        ),
+      ),
+    );
+    expect(find.byType(BodyPicture), findsNothing);
+    expect(
+      find.bySemanticsLabel(
+        'Wide Stance Barbell Squat: the movement in two steps',
+      ),
+      findsOneWidget,
+    );
   });
 
   for (final brightness in Brightness.values) {

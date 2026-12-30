@@ -13,6 +13,9 @@ To add exercises, make a new file here: one function per exercise, named after
 its permanent key, that takes `lowered` (True for step 1, the weight down), and
 `MOVEMENTS = drawn(...)` at the end. The parts are in ../parts.py. Only the short
 list lib/pictures/movements.g.dart is shared: after a merge write it again.
+
+An exercise that looks the same as one drawn here needs no function, only a line
+in lib/pictures/shared_movements.dart.
 """
 
 import importlib

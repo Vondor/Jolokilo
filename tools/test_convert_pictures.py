@@ -65,20 +65,9 @@ class Pictures(unittest.TestCase):
         self.assertEqual(drawn, set(names))
 
 
-def seated_cable_row(lowered):
-    """Not in the app yet: shows how little a new movement needs."""
-    hip = (150, 312)
-    hand = m.hang(hip, 88, -12) if lowered else (212, 258)
-    body = m.pose(hip, 88, hand, m.leg(hip, (326, 330), 80), elbow=-1)
-    held = m.cable((430, 236), hand)
-    seat = m.bench((120, 345), (250, 345), 140, 230)
-    return m.draw(body, [*seat, *held.behind], front=held.front)
-
-
 VARIATIONS = {
     "with dumbbells": lambda lowered: romanian_deadlift(lowered, load=m.dumbbell),
     "with a small plate": lambda lowered: row(lowered, load=lambda at: m.barbell(at, 30)),
-    "seated cable row": seated_cable_row,
 }
 
 
@@ -113,7 +102,13 @@ def depth(start, end, point):
 class Movements(unittest.TestCase):
     # Approved as they are (D-006): in the bench press the elbows point at the
     # viewer, so the arms look shorter, and the squat was placed by hand.
-    ROUNDED = {"bench_press": 30, "squat": 5}
+    ROUNDED = {
+        "bench_press": 30,
+        "dumbbell_bench_press": 30,
+        "dumbbell_bench_press_with_neutral_grip": 30,
+        "smith_machine_bench_press": 30,
+        "squat": 5,
+    }
 
     def steps(self):
         for drawings in (*movements.BATCHES.values(), VARIATIONS):
@@ -143,8 +138,34 @@ class Movements(unittest.TestCase):
                         self.assertGreater(depth(seat, blades, point), 3, name)
         self.assertEqual(
             found & set(movements.MOVEMENTS),
-            {"squat", "deadlift", "romanian_deadlift", "row", "back_extension"},
+            {
+                "squat", "deadlift", "romanian_deadlift", "row", "back_extension",
+                "front_barbell_squat", "goblet_squat", "dumbbell_squat", "bodyweight_squat",
+                "smith_machine_squat", "barbell_squat_to_a_bench", "trap_bar_deadlift",
+                "stiff_legged_barbell_deadlift", "stiff_legged_dumbbell_deadlift",
+                "good_morning", "bent_over_two_dumbbell_row_with_palms_in",
+                "smith_machine_bent_over_row", "one_arm_dumbbell_row", "seated_cable_rows",
+                "t_bar_row_with_handle", "straight_arm_pulldown", "tricep_dumbbell_kickback",
+            },
         )
+
+    def test_in_a_smith_machine_the_bar_stays_on_its_rail(self):
+        found = 0
+        for name, *steps in self.steps():
+            if not name.startswith("smith_"):
+                continue
+            found += 1
+            plates = [
+                next(place for kind, ink, place, _ in step if (kind, ink) == ("dot", m.WEIGHT))
+                for step in steps
+            ]
+            rails = [next(place for kind, ink, place, _ in step[1:] if ink == m.SUPPORT
+                          and kind == "line" and place[0][0] == place[1][0]
+                          and place[1][1] - place[0][1] > 300) for step in steps]
+            self.assertAlmostEqual(plates[0][0], plates[1][0], delta=1.5, msg=name)
+            for plate, rail in zip(plates, rails):
+                self.assertAlmostEqual(plate[0], rail[0][0], msg=name)
+        self.assertEqual(found, 5)
 
     def test_in_the_romanian_deadlift_the_hips_go_back_and_the_bar_stays_close(self):
         def places(step):
