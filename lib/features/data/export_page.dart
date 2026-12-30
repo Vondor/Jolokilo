@@ -57,7 +57,7 @@ class _ExportPageState extends State<ExportPage> {
     final reading = ++_reading;
     final ExportCounts counts;
     try {
-      counts = await countForExport(_services.database);
+      counts = await _services.database.readTogetherBeside(countForExport);
     } catch (error, trace) {
       // The page works without the numbers, and saving says what is wrong.
       FlutterError.reportError(

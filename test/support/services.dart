@@ -84,7 +84,7 @@ Future<AppServices> openServices(
   final services = (await tester.runAsync(() async {
     final services = await servicesIn(
       folder,
-      factory: factory ?? databaseFactoryFfiNoIsolate,
+      factory: factory ?? const QuickFactory(),
       saveWindow: saveWindow,
       restSignal: restSignal,
       now: now,
@@ -98,6 +98,49 @@ Future<AppServices> openServices(
     folder.deleteSync(recursive: true);
   });
   return services;
+}
+
+/// SQLite in this thread. Before it opens a file that is only read, sqflite
+/// asks whether the file is there, on another thread, for which the made-up
+/// time of a widget test never waits. Here it hears at once.
+final class QuickFactory implements DatabaseFactory {
+  const QuickFactory();
+
+  @override
+  Future<Database> openDatabase(String path, {OpenDatabaseOptions? options}) =>
+      IOOverrides.runWithIOOverrides(
+        () => databaseFactoryFfiNoIsolate.openDatabase(path, options: options),
+        _QuickFiles(),
+      );
+
+  @override
+  Future<void> deleteDatabase(String path) =>
+      databaseFactoryFfiNoIsolate.deleteDatabase(path);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _QuickFiles extends IOOverrides {
+  @override
+  File createFile(String path) => _QuickFile(super.createFile(path));
+}
+
+final class _QuickFile implements File {
+  _QuickFile(this._file);
+  final File _file;
+
+  @override
+  String get path => _file.path;
+  @override
+  Directory get parent => _file.parent;
+  @override
+  bool existsSync() => _file.existsSync();
+  @override
+  Future<bool> exists() async => existsSync();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// The file of a database that [fill] filled and that is closed, for tests that
@@ -126,7 +169,10 @@ Future<Uint8List> storedBy(
 
 /// For pages without stored data. Whoever asks the database gets an error.
 AppServices noServices() => AppServices(
-  database: JolokiloDatabase(_NoDatabase()),
+  database: JolokiloDatabase(
+    _NoDatabase(),
+    openToRead: () => throw StateError(_noServices),
+  ),
   loadExerciseList: () => throw StateError(_noServices),
   restSignal: null,
 );

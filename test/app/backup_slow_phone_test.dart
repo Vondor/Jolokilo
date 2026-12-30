@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/backup_job.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/database.dart';
+import 'package:jolokilo/data/export/export_file.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/moment.dart';
@@ -123,6 +124,35 @@ void main() {
       await settle();
     });
     expect((made(), job.isOn, job.isWaiting), (1, true, false));
+    expectNoWaiting();
+  });
+
+  test('saving everything as a file meanwhile: no lock holds up the thread, '
+      'and a set and the backup have their turn', () async {
+    await services.database.write((it) => _workout(it, 'now', now, null));
+    final file = File('${folder.path}/export.json');
+    final exercises = await services.exerciseList;
+    await slowly(() async {
+      expect(await job.choose(turnOn: true), FolderChoice.chosen);
+      final writing = writeExport(
+        services.database,
+        file: file,
+        exercises: exercises,
+        language: 'en',
+        now: now.utc,
+      );
+      for (var i = 50; i < 55; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await services.database.write(
+          (it) => it.add(LoggedSets.table, _set('now-$i', 'now', i, now)),
+        );
+        await services.database.readTogether((it) => it.all(Folders.table));
+      }
+      await writing;
+      await settle();
+    });
+    expect((made(), job.failure), (1, null), reason: '$problems');
+    expect(file.lengthSync(), greaterThan(0));
     expectNoWaiting();
   });
 

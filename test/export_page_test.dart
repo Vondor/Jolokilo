@@ -18,6 +18,7 @@ import 'package:jolokilo/platform/files/save_window.dart';
 import 'package:jolokilo/widgets/app_button.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/support.dart' show AndroidLikeFactory;
 import 'support/looks.dart';
 import 'support/services.dart';
 
@@ -197,6 +198,40 @@ void main() {
     await tester.tap(find.text('My data'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a damaged database: says so, and the file stays as it is', (
+    tester,
+  ) async {
+    final android = AndroidLikeFactory(const QuickFactory());
+    final window = answering(SaveOutcome.saved);
+    addTearDown(() => window.folder.deleteSync(recursive: true));
+    final services = await openServices(
+      tester,
+      fill: _fill,
+      saveWindow: window,
+      factory: android,
+    );
+    final file = File(
+      (await services.database.read.sql('PRAGMA database_list'))
+              .single
+              .columns['file']!
+          as String,
+    );
+    setPhone(tester);
+    await startApp(tester, services: services);
+    await openPage(tester, const ExportPage());
+    final damaged = file.readAsBytesSync()
+      ..fillRange(4096, file.lengthSync(), 0x55);
+    file.writeAsBytesSync(damaged);
+
+    await _save(tester);
+    expect('${tester.takeException()}', startsWith('Saving as a file: '));
+    expect(find.text('Not saved'), findsOneWidget);
+    expect(find.textContaining('could not be made'), findsOneWidget);
+    expect(window.opened, 0);
+    expect(android.deleted, isEmpty);
+    expect(file.readAsBytesSync(), damaged);
+  });
 
   testWidgets('from More to a saved file that holds what the page says', (
     tester,
