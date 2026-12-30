@@ -5,6 +5,7 @@
 /// here, the child that gets killed runs without it.
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -35,12 +36,16 @@ final class MemoryPlace implements BackupPlace {
   /// Runs after each step that worked.
   void Function(String step, String? name)? after;
 
+  /// This step never answers.
+  String? silent;
+
   /// Changes what arrives, as a bad card would.
   Uint8List Function(Uint8List bytes)? spoil;
 
   Future<R> _do<R>(String step, String? name, Future<R> Function() act) async {
     log.add(step);
     before?.call(step, name);
+    if (step == silent) await Completer<void>().future;
     final result = await act();
     after?.call(step, name);
     return result;
@@ -109,12 +114,14 @@ Backups backupsOf(
   DatabaseFactory? factory,
   Moment Function() now = Moment.now,
   void Function(Object error, StackTrace trace)? onProblem,
+  Duration answerWithin = const Duration(minutes: 2),
 }) => Backups(
   factory: factory ?? databaseFactoryFfi,
   folder: folder.path,
   database: database,
   layout: layout,
   now: now,
+  answerWithin: answerWithin,
   onProblem: onProblem ?? (error, trace) => problems.add('$error\n$trace'),
 );
 

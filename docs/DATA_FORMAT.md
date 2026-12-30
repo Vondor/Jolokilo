@@ -236,7 +236,7 @@ A question the app asked, about an exercise or a muscle.
 
 `exercise_list_version` is not a setting of the user either; it says which exercise list was stored last.
 
-`backup_series` is about the backups, see "[The backup file](#the-backup-file)": `series` and `last_number`.
+`backup_series` is about the backups, see "[The backup file](#the-backup-file)": `series`, `last_number`, and `unchecked`, the names of backups that were not read back yet; it is missing if there are none.
 
 `bin_time` is the time things have been in the bin, see "[The bin](#the-bin)". It is there only while something is in the bin.
 
@@ -281,7 +281,7 @@ If `bin_time` can't be read, everything counts as new in the bin: from when it w
 
 **What stays of an erased plan or exercise.** Workouts have their own copies of names, numbers and muscles, but "last time" and the next plan need to know that two workouts had the same plan or exercise. So as long as a workout leads to it, an empty row stays: the id, `-` as name, `erased` in `deleted_with`, and for a plan its folder and place. Its exercises, muscles, tests and answers are gone. The row is on no page and not in "Save as a file", and goes when the last such workout is erased.
 
-A copy made before an update, in `copies-before-update/`, can still hold what was erased since.
+A copy made before an update, in `copies-before-update/`, or `jolokilo.db.before-backup` after a backup that was cut off, can still hold what was erased since.
 
 ## The backup file
 
@@ -298,7 +298,9 @@ A copy made before an update, in `copies-before-update/`, can still hold what wa
 
 Lines end with one byte, 10. With a password later, `protection` gets another value and the database part is locked; an app that does not know the value says "newer" and changes nothing. The checksum finds damage. It can't show that somebody changed the file on purpose, so nothing is trusted because of it. Files over 500 MB are neither made nor read.
 
-**Making.** While nobody can write, the database and what SQLite keeps beside it are copied; that takes a moment, everything after it happens on the copy. The copy is checked and its rows are counted against the original. The file goes to the place, is read back and compared byte by byte. If anything is wrong, no older backup is touched.
+**Making.** First all pages of the database are read and a checked copy is put beside it, `jolokilo.db.before-backup`. This happens without a statement on the connection in use, because Android deletes the whole database when such a statement meets a damaged page. If the database is damaged, nothing more is done and nothing is written, not even to `backup_run`. The copy goes when the backup is done and all pages could be read again. If it is still there and the database is gone, the next start offers it like a copy from before an update.
+
+Then, while nobody can write, the database and what SQLite keeps beside it are copied; that takes a moment, everything after it happens on the copy. The copy is checked and its rows are counted against the original. The file goes to the place, is read back and compared byte by byte. If anything is wrong, no older good backup is touched. A backup that could not be read back stays, because it may be good, but only the last 3 of those do. A place that does not answer within 2 minutes, and 10 seconds more for each MB, has failed.
 
 **Which ones go.** Not by the clock. The setting `backup_series` holds a random `series` and the last number. After a good backup, the ten newest good ones of the same series stay, by number, and older good ones are deleted. Each is read whole before that. Damaged files, other series and everything else stay, whatever they are called. A new database starts a new series, and so does a restored one. So an app that lost its data can't push out the backups of it, and two phones can use one place. The price: after a restore, up to ten older backups stay until the user deletes them.
 

@@ -126,6 +126,25 @@ void main() {
     );
   });
 
+  test('damage that no row shows', () async {
+    // The rows are read without the indexes, so only the look at all pages
+    // finds a broken one.
+    file.writeAsBytesSync(inside);
+    final it = await databaseFactoryFfi.openDatabase(file.path);
+    final index = await it.rawQuery(
+      "SELECT rootpage FROM sqlite_master WHERE type = 'index' "
+      "AND tbl_name = 'logged_set' LIMIT 1",
+    );
+    await it.close();
+    final page = index.single['rootpage']! as int;
+    await expectRefused(
+      await wrapped(
+        Uint8List.fromList(inside)
+          ..fillRange((page - 1) * 4096, (page - 1) * 4096 + 64, 0xAB),
+      ),
+    );
+  });
+
   test('the good one is good', () async {
     place.files['copy.jolokilo'] = await wrapped(inside);
     await backups.discard(await backups.prepare(place, 'copy.jolokilo'));

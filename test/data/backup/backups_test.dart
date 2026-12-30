@@ -6,6 +6,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jolokilo/data/backup/backup_file.dart';
 import 'package:jolokilo/data/backup/backups.dart';
 import 'package:jolokilo/data/database.dart';
 import 'package:jolokilo/data/database_opener.dart';
@@ -297,7 +298,99 @@ void main() {
     });
   });
 
+  test('a place that never answers does not stop everything else', () async {
+    await fillSample();
+    await backUp();
+    final quick = backupsOf(
+      folder,
+      database,
+      answerWithin: const Duration(milliseconds: 100),
+    );
+    final name = place.files.keys.single;
+    for (final step in ['list', 'write', 'read']) {
+      place.silent = step;
+      final run = await quick.backUp(place, placeName: 'folder');
+      expect(BackupFailure.of(run), BackupFailure.placeFailed, reason: step);
+      if (step == 'write') continue;
+      await expectLater(
+        quick.list(place),
+        throwsA(
+          isA<PlaceException>().having(
+            (it) => it.problem,
+            'problem',
+            PlaceProblem.failed,
+          ),
+        ),
+      );
+      await expectLater(
+        quick.prepare(place, name),
+        problem(RestoreProblemKind.placeFailed),
+      );
+    }
+    place.silent = null;
+    expect((await quick.backUp(place, placeName: 'x')).failure, isNull);
+    expectTidy();
+  });
+
   group('which ones go', () {
+    test('those that can never be read back do not pile up', () async {
+      await fillSample();
+      final good = [for (var i = 0; i < 4; i++) await backUp()];
+      Future<String> unchecked() async {
+        final before = {...place.files.keys};
+        place.before = (step, _) {
+          if (step == 'read') throw const PlaceException(PlaceProblem.failed);
+        };
+        final run = await backups.backUp(place, placeName: 'folder');
+        place.before = null;
+        expect(BackupFailure.of(run), BackupFailure.placeFailed);
+        return place.files.keys.singleWhere((it) => !before.contains(it));
+      }
+
+      final names = [for (var i = 0; i < 12; i++) await unchecked()];
+      expect(place.files.keys, [
+        ...good,
+        ...names.skip(12 - Backups.keptUnchecked),
+      ]);
+      // Seven good ones, and the next four look at all of them.
+      for (var i = 0; i < 4; i++) {
+        good.add(await backUp());
+      }
+      // Known to be good by now, they go only as the oldest of ten.
+      final all = {...place.files.keys};
+      final later = [for (var i = 0; i < 4; i++) await unchecked()];
+      expect(place.files.keys.toSet(), {...all, ...later.skip(1)});
+    });
+
+    test('one of a series that only begins the same', () async {
+      await fillSample();
+      final first = await backUp();
+      final series = first.split('-')[5];
+      final header = BackupHeader(
+        layout: 1,
+        made: clock,
+        series: series.padRight(32, '0'),
+        number: 1,
+        plans: 1,
+        workouts: 1,
+        databaseBytes: 10,
+      );
+      final from = File('${folder.path}/from')..writeAsBytesSync(Uint8List(10));
+      final to = File('${folder.path}/to');
+      await writeBackupFile(to, header, from);
+      final foreign = 'jolokilo-2020-01-01-10.00-$series-1.jolokilo';
+      place.files[foreign] = to.readAsBytesSync();
+      expect(
+        (await backups.list(place)).map((it) => it.state),
+        everyElement(BackupState.good),
+      );
+      for (var i = 0; i < 12; i++) {
+        await backUp();
+      }
+      expect(place.files, hasLength(Backups.kept + 1));
+      expect(place.files.keys, contains(foreign));
+    });
+
     test('the last ten stay, whatever the clock says', () async {
       await fillSample();
       final names = <String>[];

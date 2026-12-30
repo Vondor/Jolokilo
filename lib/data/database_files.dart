@@ -26,6 +26,18 @@ final class DatabaseFiles {
   final File database;
   final Directory copies;
 
+  /// A checked copy from the start of a backup. It is deleted when the backup is
+  /// done and the database was found whole after it. So one that is still there
+  /// is the way back if the database got lost meanwhile.
+  late final beforeBackup = File('${database.path}.before-backup');
+
+  /// Every copy that can take the place of a lost database, the newest last.
+  List<File> copiesToGoBackTo() => [
+    ...finishedCopies(),
+    // An update deletes an earlier one.
+    if (beforeBackup.existsSync()) beforeBackup,
+  ];
+
   /// What a copy on its way back is called. As long as it exists, it is the
   /// truth and the file under the database's name is not.
   late final _puttingBack = File('${database.path}.putting-back');
@@ -95,6 +107,7 @@ final class DatabaseFiles {
 
   /// Puts the same as [copy] in the place of the database and keeps [copy].
   Future<void> putCopyInPlace(File copy) async {
+    await copies.create(recursive: true);
     final unfinished = File('${copies.path}/unfinished');
     try {
       await _copy(copy, unfinished);
@@ -143,6 +156,15 @@ final class DatabaseFiles {
     final wal = File('${database.path}-wal');
     return !wal.existsSync() || wal.lengthSync() == 0;
   }
+
+  /// Whether something beside the file may still have to go into it.
+  bool get hasNotes => ['-journal', '-wal'].any((suffix) {
+    final note = File('${database.path}$suffix');
+    return note.existsSync() && note.lengthSync() > 0;
+  });
+
+  /// Once an update made its own copy, or the database is known to be whole.
+  Future<void> deleteBeforeBackup() => _delete(beforeBackup);
 
   /// Deletes what SQLite left beside [file].
   static Future<void> deleteNotes(File file) async {

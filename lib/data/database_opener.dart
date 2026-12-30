@@ -26,7 +26,7 @@ final class DatabaseOpener {
   Future<JolokiloDatabase> open() async {
     try {
       await files.finishPuttingBack();
-      final hasCopies = files.finishedCopies().isNotEmpty;
+      final hasCopies = files.copiesToGoBackTo().isNotEmpty;
       if (!files.database.existsSync()) {
         // Not the first start: somebody or something took the file away.
         if (hasCopies) throw await _missing();
@@ -62,7 +62,7 @@ final class DatabaseOpener {
   /// Throws a [DatabaseProblem] if none can be read.
   Future<File> _newestGoodCopy() async {
     Object? problem;
-    for (final copy in files.finishedCopies().reversed) {
+    for (final copy in files.copiesToGoBackTo().reversed) {
       try {
         final found = await _using(copy.path, readOnly: true, _lookAt);
         if (found.version > 0 && found.isOurs) return copy;
@@ -111,6 +111,19 @@ final class DatabaseOpener {
       throw const DatabaseProblem(DatabaseProblemKind.openAppFirst);
     }
     return _openForUse(mayCreate: false);
+  }
+
+  /// Whether all pages of the database can be read, without touching it.
+  /// Throws a [DatabaseProblem] if not. It can be in use meanwhile.
+  Future<void> check(String who) async {
+    if (!files.database.existsSync()) {
+      throw const DatabaseProblem(DatabaseProblemKind.damaged);
+    }
+    final found = await _look(who);
+    _refuse(found);
+    if (found.version != layout.version) {
+      throw const DatabaseProblem(DatabaseProblemKind.damaged);
+    }
   }
 
   void _refuse(_Found found) {
@@ -190,8 +203,12 @@ final class DatabaseOpener {
   /// Copies the closed database and checks the copy.
   Future<File> _copyInto(DatabaseFiles copies, int from) async {
     try {
-      // Opening and closing it for writing puts everything into one file.
-      await _using(files.database.path, (database) => _checkPages(database));
+      if (files.hasNotes) {
+        // Opening and closing it for writing puts everything into one file.
+        await _using(files.database.path, (it) => _number(it, 'user_version'));
+      }
+      // Read-only, see [_look].
+      await _using(files.database.path, readOnly: true, _checkPages);
       if (!files.isInOnePiece) {
         throw FileSystemException('Still in use', files.database.path);
       }
@@ -242,6 +259,7 @@ final class DatabaseOpener {
     }
     try {
       await files.dropOldCopies();
+      await files.deleteBeforeBackup();
     } on FileSystemException {
       // One copy too many does no harm.
     }
