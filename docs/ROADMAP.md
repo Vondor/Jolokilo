@@ -76,7 +76,7 @@ The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
 - M4.2 Planned balance of the current folder. Status: done. PR: #68
 
-- M4.3 Really trained, one muscle, limits. Status: open
+- M4.3 Really trained, one muscle, limits. Status: done. PR: #81
 
 - M4.4 Muscles of the 30 basic movements, checked against studies ([`RESEARCH.md`](RESEARCH.md)). Status: done. PR: #63
 
