@@ -17,7 +17,7 @@ import sqlite3
 import sys
 import time
 
-from check_on_emulator import adb, is_shown, shell, wait_for
+from check_on_emulator import adb, install, is_shown, shell, wait_for
 from emulator_database import DatabaseCheck, become_root
 
 NOW = 1_798_500_000_000
@@ -108,7 +108,7 @@ def main():
     before_apk, new_apk = sys.argv[1:]
 
     others = set(shell("pm list packages").split())
-    adb("install", before_apk, timeout=300)
+    install(before_apk)
     installed = set(shell("pm list packages").split()) - others
     if len(installed) != 1:
         sys.exit(f"FAILED  expected one new app, found {installed or 'none'}")
@@ -137,7 +137,7 @@ def main():
         sys.exit("FAILED  the build before does not keep its own data")
 
     # -r is what a tap on the new file does: it goes over the old one.
-    adb("install", "-r", new_apk, timeout=300)
+    install("-r", new_apk)
     new_code = version()
     if new_code <= old_code:
         sys.exit(f"FAILED  version code {new_code} after {old_code}")
