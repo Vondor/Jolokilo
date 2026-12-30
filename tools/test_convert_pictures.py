@@ -149,6 +149,42 @@ class Movements(unittest.TestCase):
             },
         )
 
+    def test_a_plate_lies_behind_head_and_arms_and_the_bar_beside_the_head(self):
+        # D-040. The arms are painted after the head. Smaller discs are dumbbells.
+        found = set()
+        for name, *steps in self.steps():
+            for step in steps:
+                dots = [
+                    (place, ink, layer, size)
+                    for layer, (kind, ink, place, size) in enumerate(step)
+                    if kind == "dot"
+                ]
+                head, _, head_layer, radius = next(
+                    d for d in dots if d[1] == m.FIGURE and d[3] > 18
+                )
+                for plate in [d for d in dots if d[1] == m.WEIGHT and d[3] > 24]:
+                    found.add(name)
+                    self.assertLess(plate[2], head_layer, name)
+                    self.assertGreater(math.dist(plate[0], head), radius + 7, name)
+        self.assertLessEqual(
+            {"squat", "front_barbell_squat", "preacher_curl", "leverage_chest_press"}, found
+        )
+
+    def test_a_press_on_a_machine_starts_with_the_forearm_in_line_with_the_push(self):
+        def forearm(name):
+            step = movements.MOVEMENTS[name](True)
+            return [points for kind, ink, points, width in step
+                    if (kind, ink, width) == ("line", m.FIGURE, 20)][-1][1:]
+
+        for name in ("machine_bench_press", "leverage_chest_press"):
+            elbow, hand = forearm(name)
+            self.assertAlmostEqual(elbow[1], hand[1], delta=1, msg=name)
+            self.assertLess(elbow[0], hand[0], name)
+        for name in ("machine_shoulder_military_press", "leverage_shoulder_press"):
+            elbow, hand = forearm(name)
+            self.assertAlmostEqual(elbow[0], hand[0], delta=1, msg=name)
+            self.assertGreater(elbow[1], hand[1], name)
+
     def test_in_a_smith_machine_the_bar_stays_on_its_rail(self):
         found = 0
         for name, *steps in self.steps():

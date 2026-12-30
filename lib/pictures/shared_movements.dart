@@ -21,10 +21,8 @@ const sharedMovements = <String, String>{
   'hammer_grip_incline_db_bench_press':
       'incline_dumbbell_bench_with_palms_facing_in',
   'wide_grip_decline_barbell_bench_press': 'decline_barbell_bench_press',
-  'leverage_chest_press': 'machine_bench_press',
   'dumbbell_shoulder_press': 'seated_dumbbell_press',
   'barbell_shoulder_press': 'seated_barbell_military_press',
-  'leverage_shoulder_press': 'machine_shoulder_military_press',
 
   'reverse_grip_bent_over_rows': 'row',
   'bent_over_two_arm_long_bar_row': 't_bar_row_with_handle',
@@ -36,7 +34,6 @@ const sharedMovements = <String, String>{
   'seated_palms_down_barbell_wrist_curl': 'wrist_curl',
   'triceps_pushdown_v_bar_attachment': 'triceps_pushdown',
   'reverse_grip_triceps_pushdown': 'triceps_pushdown',
-  'cable_rope_overhead_triceps_extension': 'overhead_triceps_extension',
   'ez_bar_skullcrusher': 'lying_triceps_press',
   'parallel_bar_dip': 'dips',
 };

@@ -14,6 +14,9 @@ with the back leaning forward, or `front_lying` on a bench, with `front_arms`.
 Equipment is a function of its own: a variation is the same movement with
 another `load`.
 
+A weight plate always lies behind head and arms, so that these stay visible
+(D-040): it belongs to `Load.behind`, never to `near` or `front`.
+
 Angles are in degrees: 0 points right, 90 up.
 """
 
@@ -389,14 +392,14 @@ def kettlebell(hand):
     )
 
 
-def dumbbell(middle, angle=0, size=1, head=11):
+def dumbbell(middle, angle=0, size=1, head=11, thick=14):
     ends = [at(middle, angle + turn, 23 * size) for turn in (0, 180)]
     heads = [[at(end, angle + turn, head * size) for turn in (90, 270)] for end in ends]
     return Load(
         [],
         [
-            *(line(head, 24, CARD) for head in heads),
-            *(line(head, 14, WEIGHT) for head in heads),
+            *(line(head, thick + 10, CARD) for head in heads),
+            *(line(head, thick, WEIGHT) for head in heads),
             line(ends, 8, WEIGHT),
         ],
         [],
@@ -482,7 +485,9 @@ def seat(hip, lean=None):
 
 def machine(pivot, hand, *frame, stack=None, lifted=0):
     """The arm of a machine from its pivot to the handle, and the weights."""
-    weights = [bar(stack - 26, 380 - 17 * i - lifted, 52, 14, 3, WEIGHT) for i in range(4)]
+    weights = [] if stack is None else [
+        bar(stack - 26, 380 - 17 * i - lifted, 52, 14, 3, WEIGHT) for i in range(4)
+    ]
     return Load(
         [
             line(frame, 10, SUPPORT),
@@ -493,6 +498,21 @@ def machine(pivot, hand, *frame, stack=None, lifted=0):
         ],
         [],
         [dot(hand, 14, CARD), dot(hand, 10, WEIGHT)],
+    )
+
+
+def plate_machine(pivot, hand, plate, *frame, radius=30):
+    """A machine that is loaded with plates: `plate` is where they sit on the arm
+    that turns around the pivot, so they go up when the handle is pushed."""
+    held = machine(pivot, hand, *frame)
+    return held._replace(
+        behind=[
+            *held.behind[:-2],
+            line([pivot, plate], 8, WEIGHT),
+            dot(plate, radius, WEIGHT),
+            dot(plate, 7, CARD),
+            *held.behind[-2:],
+        ]
     )
 
 
