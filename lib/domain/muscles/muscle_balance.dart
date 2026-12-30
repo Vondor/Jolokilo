@@ -74,7 +74,7 @@ final class MuscleSets {
 }
 
 final class MuscleBalance {
-  const MuscleBalance._(this.muscles, this.notChecked);
+  const MuscleBalance._(this.muscles, this.notChecked, {required this.hasSets});
 
   /// Every muscle of the body picture, also those without a set, in the order
   /// of [TrainedMuscle].
@@ -84,6 +84,10 @@ final class MuscleBalance {
   /// studies yet, in the order in which they were counted. They are counted
   /// all the same.
   final List<CountedExercise> notChecked;
+
+  /// Whether there was any set that counts. The balance can be empty all the
+  /// same: after sets for the neck, the outer hips or lightly used muscles.
+  final bool hasSets;
 
   /// Whether no muscle got anything.
   bool get isEmpty => muscles.values.every((it) => it.perWeek.isNone);
@@ -140,6 +144,7 @@ final class BalanceCounter {
       for (final it in _exercises.values)
         if (it.isNotChecked) it.exercise,
     ],
+    hasSets: _exercises.isNotEmpty,
   );
 
   MuscleSets _of(TrainedMuscle muscle) {
