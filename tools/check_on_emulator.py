@@ -187,6 +187,11 @@ def check(app_id, api, pictures, long_rest):
         wait_for(f"the {mode} start page", ready)
         time.sleep(3)
         if not ready():
+            colour, share = screen()
+            print(f"now: #{bytes(colour).hex()} {share:.0%}, app shown: {is_shown(app_id)}")
+            (pictures / f"api{api}-{mode}-gone.png").write_bytes(
+                adb("exec-out", "screencap -p", text=False)
+            )
             sys.exit(f"FAILED  the {mode} start page did not stay")
         (pictures / f"api{api}-{mode}.png").write_bytes(
             adb("exec-out", "screencap -p", text=False)
