@@ -1,13 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Jolokilo contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+import subprocess
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from check_on_emulator import app_lines  # noqa: E402
+from check_on_emulator import app_lines, install  # noqa: E402
 
 LOG = """\
 --------- beginning of main
@@ -26,6 +27,35 @@ class AppLinesTest(unittest.TestCase):
             app_lines(LOG, "org.example.app"),
             [lines[1], lines[2], lines[4], lines[5], lines[6]],
         )
+
+
+class InstallTest(unittest.TestCase):
+    def tries(self, problem):
+        calls = []
+
+        def run(*arguments, timeout=60):
+            calls.append(arguments)
+            if len(calls) == 1 and problem:
+                raise problem
+
+        return calls, run
+
+    def test_once_when_it_works(self):
+        calls, run = self.tries(None)
+        install("app.apk", run=run)
+        self.assertEqual(calls, [("install", "app.apk")])
+
+    def test_again_after_a_hang(self):
+        calls, run = self.tries(subprocess.TimeoutExpired("adb", 150))
+        install("-r", "app.apk", run=run)
+        self.assertEqual(calls[-1], ("install", "-r", "app.apk"))
+        self.assertEqual(calls.count(("install", "-r", "app.apk")), 2)
+
+    def test_not_again_when_android_refuses(self):
+        calls, run = self.tries(subprocess.CalledProcessError(1, "adb"))
+        with self.assertRaises(subprocess.CalledProcessError):
+            install("app.apk", run=run)
+        self.assertEqual(len(calls), 1)
 
 
 if __name__ == "__main__":
