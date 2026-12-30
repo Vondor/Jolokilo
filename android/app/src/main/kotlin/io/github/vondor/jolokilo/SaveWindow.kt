@@ -296,7 +296,13 @@ internal class SaveWindow(private val activity: Activity) {
         }
     }
 
+    /**
+     * Not at once: a moment after a file was closed, Android's own list of
+     * downloads notes its new size. If the file is gone by then, that part of
+     * Android crashes and takes the app with it (seen on Android 16).
+     */
     private fun remove(target: Uri): Boolean = try {
+        Thread.sleep(PAUSE_BEFORE_REMOVING_MS)
         DocumentsContract.deleteDocument(resolver, target)
     } catch (_: Exception) {
         false
@@ -324,6 +330,7 @@ internal class SaveWindow(private val activity: Activity) {
 
     private companion object {
         const val REQUEST_CODE = 2513
+        const val PAUSE_BEFORE_REMOVING_MS = 2000L
         val PAUSES_MS = longArrayOf(0, 500, 1500, 3000, 5000)
     }
 }
