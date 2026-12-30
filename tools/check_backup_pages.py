@@ -11,13 +11,14 @@ more after the database was damaged, which Android's SQLite would delete. What
 is stored is looked at with adb. Needs an emulator that allows `adb root`.
 """
 
+import re
 import sqlite3
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-from check_backup_folder import FOLDER, SHOWN, FolderCheck, adb, expect, shell
+from check_backup_folder import FOLDER, OLDER, ROOTS, SHOWN, FolderCheck, adb, expect, shell
 from check_on_emulator import print_app_log, wait_for
 from emulator_database import DatabaseCheck, become_root
 
@@ -88,7 +89,15 @@ class PagesCheck(FolderCheck):
         self.tap(r"^Backup\b")
 
     def picked(self):
-        self.pick(self.way_to(FOLDER))
+        self.pick([] if self.is_there() else self.way_to(FOLDER))
+
+    def is_there(self):
+        """Newer Androids open the window in the folder that was used last."""
+        time.sleep(5)
+        words = [words for words, _, _ in self.settled()]
+        return any(re.search(OLDER, it) for it in words) and not any(
+            re.search(ROOTS, it) for it in words
+        )
 
     def run(self):
         self.make(f"{SHOWN}/{FOLDER}/Older")
