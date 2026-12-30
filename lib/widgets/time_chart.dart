@@ -20,7 +20,11 @@ typedef TimeTrend = ({TimeDot start, TimeDot end, bool isWarning});
 ///
 /// Every measurement is a dot. Thin straight lines lead from one to the next,
 /// dashed where nothing was measured for more than [gapDays]. A [trend] is much
-/// thicker and has another colour; the page has to call it a trend.
+/// thicker and has another colour; the page has to call it a trend. So is
+/// [evened], a line that bends.
+///
+/// With [isJoined] and no such line, those from dot to dot are green and
+/// thicker, as in picture 4.7.
 class TimeChart extends StatelessWidget {
   const TimeChart({
     required this.dots,
@@ -30,6 +34,8 @@ class TimeChart extends StatelessWidget {
     required this.unit,
     required this.leastRange,
     this.trend,
+    this.evened = const [],
+    this.isJoined = false,
     this.height = 250,
     super.key,
   }) : assert(dots.length > 0, 'nothing to draw');
@@ -53,6 +59,10 @@ class TimeChart extends StatelessWidget {
   /// looks tiny.
   final double leastRange;
   final TimeTrend? trend;
+
+  /// Averages that were computed from the dots, the oldest first.
+  final List<TimeDot> evened;
+  final bool isJoined;
 
   /// Without the days below it.
   final double height;
@@ -92,6 +102,10 @@ class TimeChart extends StatelessWidget {
   }
 }
 
+/// From dot to dot.
+const _strongLine = 3.0;
+const _thinLine = 1.5;
+
 class _ChartPainter extends CustomPainter {
   _ChartPainter(
     this.chart, {
@@ -109,6 +123,7 @@ class _ChartPainter extends CustomPainter {
            for (final it in chart.dots) it.value,
            ?chart.trend?.start.value,
            ?chart.trend?.end.value,
+           for (final it in chart.evened) it.value,
          ],
          unit: chart.unit,
          leastRange: chart.leastRange,
@@ -206,17 +221,25 @@ class _ChartPainter extends CustomPainter {
       text.paint(canvas, Offset(left, chart.height + line * text.height));
     }
 
-    final between = Paint()
-      ..color = colors.muted
-      ..strokeWidth = 1.5;
-    for (var i = 1; i < chart.dots.length; i++) {
-      final before = chart.dots[i - 1], after = chart.dots[i];
-      if (TimeChart.isGap(before, after)) {
-        _dashed(canvas, at(before), at(after), between);
-      } else {
-        canvas.drawLine(at(before), at(after), between);
-      }
-    }
+    final isStrong = chart.isJoined && chart.evened.isEmpty;
+    _join(
+      canvas,
+      chart.dots,
+      at,
+      Paint()
+        ..color = isStrong ? colors.accent : colors.muted
+        ..strokeWidth = isStrong ? _strongLine : _thinLine,
+    );
+    _join(
+      canvas,
+      chart.evened,
+      at,
+      Paint()
+        ..color = colors.accent
+        ..strokeWidth = 5
+        ..strokeCap = StrokeCap.round,
+      acrossGaps: false,
+    );
     if (chart.trend case (:final start, :final end, :final isWarning)) {
       canvas.drawLine(
         at(start),
@@ -236,6 +259,24 @@ class _ChartPainter extends CustomPainter {
     }
   }
 
+  /// Where nothing was measured there is a dashed line, or none.
+  static void _join(
+    Canvas canvas,
+    List<TimeDot> dots,
+    Offset Function(TimeDot dot) at,
+    Paint paint, {
+    bool acrossGaps = true,
+  }) {
+    for (var i = 1; i < dots.length; i++) {
+      final before = dots[i - 1], after = dots[i];
+      if (!TimeChart.isGap(before, after)) {
+        canvas.drawLine(at(before), at(after), paint);
+      } else if (acrossGaps) {
+        _dashed(canvas, at(before), at(after), paint);
+      }
+    }
+  }
+
   static void _dashed(Canvas canvas, Offset from, Offset to, Paint paint) {
     const dash = 3.0, step = 8.0;
     final way = to - from;
@@ -251,4 +292,43 @@ class _ChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ChartPainter old) => true;
+}
+
+/// A piece of the dashed line of a chart with `isJoined`, beside the words
+/// that explain it.
+class DashedSample extends StatelessWidget {
+  const DashedSample({this.isStrong = true, super.key});
+
+  /// False while a trend line has the green.
+  final bool isStrong;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: const Size(43, 8),
+    painter: _SamplePainter(
+      isStrong ? context.colors.accent : context.colors.muted,
+      isStrong ? _strongLine : _thinLine,
+    ),
+  );
+}
+
+class _SamplePainter extends CustomPainter {
+  const _SamplePainter(this.colour, this.width);
+
+  final Color colour;
+  final double width;
+
+  @override
+  void paint(Canvas canvas, Size size) => _ChartPainter._dashed(
+    canvas,
+    Offset(0, size.height / 2),
+    Offset(size.width, size.height / 2),
+    Paint()
+      ..color = colour
+      ..strokeWidth = width,
+  );
+
+  @override
+  bool shouldRepaint(_SamplePainter old) =>
+      old.colour != colour || old.width != width;
 }

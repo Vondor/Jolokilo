@@ -10,101 +10,134 @@ import '../../app/services.dart';
 import '../../app/stored.dart';
 import '../../app/theme.dart';
 import '../../data/body/body_store.dart';
+import '../../domain/body/body_history.dart';
 import '../../domain/body/body_measure.dart';
-import '../../domain/model/records.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/app_choices.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
-import '../../widgets/fit_text.dart';
+import '../plans/list/plan_actions.dart' show openPlanPage;
+import '../workout/parts/workout_texts.dart';
+import 'body_chart.dart';
+import 'body_part_page.dart';
 import 'body_texts.dart';
 
-/// Picture 4.7, so far with the entries of the body weight instead of a chart.
-/// The chart and the other measurements follow with M5.3.
-class BodyDataPage extends StatelessWidget {
+/// Picture 4.7. The list of all entries below it, where one can be corrected,
+/// is not in the picture.
+class BodyDataPage extends StatefulWidget {
   const BodyDataPage({required this.choice, super.key});
 
   /// "Exercises" and "My body", which the tab puts on top.
   final Widget choice;
 
   @override
+  State<BodyDataPage> createState() => _BodyDataPageState();
+}
+
+class _BodyDataPageState extends State<BodyDataPage> {
+  var _measure = BodyMeasure.weight;
+
+  @override
   Widget build(BuildContext context) => Stored(
-    read: (services) =>
-        BodyStore(services.database).entries(BodyMeasure.weight),
+    read: (services) => BodyStore(services.database).histories(),
     onError: (context) => _page(context, [
       Text(AppLocalizations.of(context).bodyCantLoad, style: context.text.lead),
     ]),
-    builder: (context, entries) {
+    builder: (context, histories) {
+      if (histories == null) return _page(context, const []);
       final texts = AppLocalizations.of(context);
+      final history = histories
+          .where((it) => it.part.id == _measure.id)
+          .firstOrNull;
+      final others = [
+        for (final it in histories)
+          if (!measuresInTab.contains(BodyMeasure.of(it.part.id))) it,
+      ];
       return _page(context, [
-        if (entries != null) ...[
-          Semantics(
-            header: true,
-            child: FitText(texts.bodyWeight, style: context.text.sectionTitle),
-          ),
-          if (entries.isEmpty) ...[
-            Text(texts.bodyNone, style: context.text.lead),
-            AppButton.primary(
-              texts.bodyEnterWeight,
-              onPressed: () => _open(context),
-            ),
+        AppChips(
+          children: [
+            for (final it in measuresInTab)
+              AppChip(
+                switch (it) {
+                  BodyMeasure.weight => texts.bodyWeightShort,
+                  BodyMeasure.muscleMass => texts.bodyMuscleShort,
+                  _ => texts.bodyPartName(it.part),
+                },
+                chosen: it == _measure,
+                onTap: () => setState(() => _measure = it),
+              ),
           ],
+        ),
+        if (history != null)
+          BodyChart(history, key: ValueKey(_measure))
+        else ...[
+          Text(texts.bodyNone, style: context.text.lead),
+          AppButton.primary(texts.bodyAdd, onPressed: _add),
         ],
-      ], entries: entries ?? const []);
+        if (others.isNotEmpty) _others(context, others),
+      ], history: history);
     },
   );
 
-  void _open(BuildContext context, [String? id]) =>
-      unawaited(AppRoute.bodyEntry.open<void>(context, argument: id));
+  void _add() => unawaited(AppRoute.bodyEntry.open<void>(context));
+
+  Widget _others(BuildContext context, List<BodyHistory> others) {
+    final texts = AppLocalizations.of(context);
+    final now = context.services.now();
+    return Column(
+      children: [
+        for (final BodyHistory(:part, :entries) in others)
+          AppRow(
+            key: ValueKey(part.id),
+            title: texts.bodyPartName(part),
+            sub: texts.binDated(
+              texts.bodyValueOf(
+                part.unit,
+                entries.first.value,
+                Formats.of(context),
+              ),
+              dateOf(context, entries.first.when.day, now: now),
+            ),
+            last: part.id == others.last.part.id,
+            onTap: () =>
+                unawaited(openPlanPage<void>(context, BodyPartPage(part.id))),
+          ),
+      ],
+    );
+  }
 
   Widget _page(
     BuildContext context,
-    List<Widget> top, {
-    List<Measurement> entries = const [],
+    List<Widget> children, {
+    BodyHistory? history,
   }) {
     final texts = AppLocalizations.of(context);
-    final formats = Formats.of(context);
-    final now = context.services.now();
-    const side = EdgeInsets.symmetric(horizontal: AppSizes.page);
     return AppPage.list(
       title: texts.tabsProgress,
       back: false,
       actions: [
-        AppIconButton(
-          AppIcons.plus,
-          label: texts.bodyAdd,
-          onPressed: () => _open(context),
-        ),
+        AppIconButton(AppIcons.plus, label: texts.bodyAdd, onPressed: _add),
       ],
       slivers: [
         SliverPadding(
-          padding: side.copyWith(top: 6, bottom: 4),
+          padding: const EdgeInsets.fromLTRB(
+            AppSizes.page,
+            6,
+            AppSizes.page,
+            4,
+          ),
           sliver: SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSizes.gap,
-              children: [choice, ...top],
+              spacing: 11,
+              children: [widget.choice, ...children],
             ),
           ),
         ),
-        SliverPadding(
-          padding: side.copyWith(bottom: 16),
-          sliver: SliverList.builder(
-            itemCount: entries.length,
-            itemBuilder: (context, index) {
-              final entry = entries[index];
-              return AppRow(
-                key: ValueKey(entry.id),
-                title: texts.bodyWeightOf(entry.value, formats),
-                sub: bodyDayOf(context, entry.when.day, now: now),
-                last: index == entries.length - 1,
-                onTap: () => _open(context, entry.id),
-              );
-            },
-          ),
-        ),
+        if (history != null) ...bodyEntrySlivers(context, history),
       ],
     );
   }

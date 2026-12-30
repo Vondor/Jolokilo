@@ -70,7 +70,7 @@ void main() {
         () => workouts.remove(workout),
         () => workouts.removeSet(set),
         () => cardio.remove(run),
-        () => BodyStore(database, now: clock.call).remove(weight),
+        () => BodyStore(database, now: clock.call).remove([weight]),
       ]) {
         await delete();
         clock.forward(minutes: 1);
@@ -677,18 +677,18 @@ void main() {
     });
 
     test(
-      'measurements of own body parts are left alone until they have a page',
+      'the last measurement of an own body part takes its name along',
       () async {
         final other = Directory.systemTemp.createTempSync('jolokilo');
         final full = await openerFor(other).open();
         await fill(full);
-        final before = await rowsOf(full);
         final bin = BinStore(full, now: clock.call);
         await bin.empty(await bin.read());
         final after = await rowsOf(full);
-        for (final it in ['body_part b1', 'measurement m2']) {
-          expect(after[it], before[it]);
-        }
+        expect(after.keys, isNot(contains('measurement m2')));
+        expect(after.keys, isNot(contains('body_part b1')));
+        expect(after.keys, contains('measurement m1'));
+        expect(after.keys, contains('body_part weight'));
         await full.close();
         other.deleteSync(recursive: true);
       },

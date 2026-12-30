@@ -6,8 +6,10 @@ import 'dart:io';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/features/body/body_entry_page.dart';
+import 'package:jolokilo/features/body/body_part_page.dart';
 import 'package:jolokilo/widgets/app_button.dart';
 import 'package:jolokilo/widgets/app_row.dart';
+import 'package:jolokilo/widgets/time_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/keyboard.dart';
@@ -16,6 +18,34 @@ import 'samples.dart';
 
 void main() {
   testLooks(
+    'body_data',
+    services: (tester) async => (await openBodyOfPicture(tester)).$1,
+    prepare: (tester) => openBodyTab(tester),
+  );
+  testLooks(
+    'body_trend',
+    services: (tester) async =>
+        (await openBodyOfPicture(tester, more: true)).$1,
+    prepare: (tester) async {
+      await openBodyTab(tester);
+      await tester.ensureVisible(find.byType(AppSwitchRow));
+      await lookAt(tester);
+      await tester.tap(find.byType(AppSwitchRow));
+      await lookAt(tester);
+      await tester.ensureVisible(find.byType(TimeChart));
+    },
+  );
+  testLooks(
+    'body_part',
+    page: () => const BodyPartPage('waist'),
+    services: (tester) async => (await openBodyOfPicture(tester)).$1,
+  );
+  testLooks(
+    'body_one',
+    page: () => const BodyPartPage('upper_arm'),
+    services: (tester) async => (await openBodyOfPicture(tester)).$1,
+  );
+  testLooks(
     'body_weight',
     services: (tester) async => (await openBody(tester)).$1,
     prepare: (tester) => openBodyTab(tester),
@@ -23,7 +53,10 @@ void main() {
   testLooks(
     'body_weight_none',
     services: (tester) async => (await openBody(tester, filled: false)).$1,
-    prepare: (tester) => openBodyTab(tester),
+    prepare: (tester) async {
+      await openBodyTab(tester);
+      await tester.ensureVisible(find.byType(AppButton));
+    },
   );
   testLooks(
     'body_entry_new',
@@ -36,9 +69,9 @@ void main() {
     services: (tester) async => (await openBody(tester)).$1,
     prepare: (tester) async {
       await press(tester, '809');
-      await tester.ensureVisible(find.byType(AppButton).first);
+      await tester.ensureVisible(find.byType(AppButton).last);
       await lookAt(tester);
-      await tester.tap(find.byType(AppButton).first);
+      await tester.tap(find.byType(AppButton).last);
     },
   );
   testLooks(
@@ -46,6 +79,11 @@ void main() {
     services: (tester) async => (await openBody(tester)).$1,
     prepare: (tester) async {
       await openBodyTab(tester);
+      // With large text the rows are far down and not built yet.
+      while (find.byType(AppRow).evaluate().isEmpty) {
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
+        await tester.pumpAndSettle();
+      }
       await tester.ensureVisible(find.byType(AppRow).first);
       await lookAt(tester);
       await tester.tap(find.byType(AppRow).first);
@@ -80,6 +118,18 @@ void main() {
   }
   // The narrowest phones, as the app is there with a large display size.
   const narrow = Size(320, 640);
+  testWidgets('the chart and its words on a narrow phone', (tester) async {
+    for (final language in languages) {
+      for (final scale in [1.0, 2.0]) {
+        setPhone(tester, size: narrow, language: language, textScale: scale);
+        final (services, _) = await openBodyOfPicture(tester, more: true);
+        await startApp(tester, services: services);
+        await openBodyTab(tester);
+        expectNothingCutOff(tester);
+        await expectEverythingInReach(tester);
+      }
+    }
+  });
   testWidgets('what is wrong is there to its end on a narrow phone', (
     tester,
   ) async {
@@ -89,9 +139,9 @@ void main() {
       await startApp(tester, services: services);
       await openPage(tester, const BodyEntryPage());
       await press(tester, '809');
-      await tester.ensureVisible(find.byType(AppButton).first);
+      await tester.ensureVisible(find.byType(AppButton).last);
       await lookAt(tester);
-      await tester.tap(find.byType(AppButton).first);
+      await tester.tap(find.byType(AppButton).last);
       await lookAt(tester);
       expect(find.textContaining('20'), findsOneWidget);
       expectNothingCutOff(tester);

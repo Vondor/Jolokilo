@@ -3,7 +3,6 @@
 
 import '../../domain/bin/bin_content.dart';
 import '../../domain/bin/bin_time.dart';
-import '../../domain/body/body_measure.dart';
 import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
 import '../columns.dart';
@@ -19,9 +18,8 @@ const binSetting = 'bin_time';
 /// The bin, and the only place that erases what the user deleted. Whatever is
 /// not in the bin is never changed here.
 ///
-/// The app's own body parts are never in it. Those the user adds, with their
-/// measurements, have no page yet; until M5.3 they are neither listed nor
-/// erased.
+/// Body parts are never in it, only their measurements. One the user added goes
+/// with the last of its measurements.
 final class BinStore {
   BinStore(this._database, {this._now = Moment.now});
 
@@ -298,13 +296,15 @@ final class BinStore {
       );
     }
 
+    final parts = {
+      for (final it in await reader.all(BodyParts.table, bin: Bin.included))
+        it.id: it,
+    };
     for (final it in await reader.all(Measurements.table, bin: Bin.only)) {
-      final measure = BodyMeasure.of(it.bodyPartId);
-      if (measure == null) continue;
       things.add(
         BinMeasurement(
           it,
-          measure: measure,
+          part: parts[it.bodyPartId]!,
           deletion: it.deletion!,
           counted: times.of('measurement ${it.id}', it.deletion!),
         ),
@@ -371,6 +371,13 @@ final class BinStore {
         'DELETE FROM workout WHERE ended_utc_ms IS NOT NULL '
         'AND NOT EXISTS (SELECT 1 FROM logged_set s JOIN workout_exercise e '
         'ON e.id = s.workout_exercise_id WHERE e.workout_id = workout.id)',
+      );
+    }
+    // A name the user typed must not stay behind for ever.
+    if (gone.any((it) => it is BinMeasurement)) {
+      await writer.run(
+        'DELETE FROM body_part WHERE own_name IS NOT NULL AND NOT EXISTS '
+        '(SELECT 1 FROM measurement m WHERE m.body_part_id = body_part.id)',
       );
     }
     // After the plans, which may have been the last to have them.
