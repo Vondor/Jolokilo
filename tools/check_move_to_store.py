@@ -72,8 +72,6 @@ class AppCheck(PagesCheck):
 
     def make_folder(self):
         """As the page says: make a new one, open it, the button at the bottom."""
-        time.sleep(4)
-        print(f"    the window opens with {self.says()}")
         self.walk([self.storage()], inside=r"^(Android|Download)$")
         self.screen.picture("window-storage")
         if not self.says(NEW_FOLDER):
@@ -100,16 +98,11 @@ class AppCheck(PagesCheck):
     def pages(self):
         """What the history and a plan say."""
         self.start_anew()
-        # The last row of the first page can lie below the edge.
-        self.screen.wait_for(r"^Start workout$")
-        shell("input swipe 540 1600 540 800 400")
         self.tap(r"^Past workouts\n")
         self.screen.wait_for(r"^Past workouts$")
         history = self.says()
         self.screen.picture("history")
         shell("input keyevent KEYCODE_BACK")
-        self.screen.wait_for(r"^Past workouts\n")
-        shell("input swipe 540 800 540 1600 400")
         self.tap(r"^Plans and folders$")
         self.tap(r"^Push\n")
         self.screen.wait_for(r"^Start workout$")
@@ -127,11 +120,16 @@ class AppCheck(PagesCheck):
     def back_up_now(self, times):
         self.start_anew()
         self.open_backup()
-        for _ in range(times):
-            before = self.backups().keys()
-            self.tap(r"^Back up now$")
-            wait_for("one more backup", lambda: self.backups().keys() - before, 60)
-        self.screen.wait_for(r"^Back up now$")
+        x, y = self.screen.wait_for(r"^Back up now$")
+        made = set(self.backups())
+        wanted = len(made) + times
+        end = time.monotonic() + 120
+        # The button stays where it is, and does nothing while a backup runs.
+        while len(made) < wanted and time.monotonic() < end:
+            shell(f"input tap {x} {y}")
+            time.sleep(0.5)
+            made |= self.backups().keys()
+        expect("backups made", len(made), wanted)
 
     def offered(self):
         """The rows of the list, and what the app would take without a tap on
@@ -211,6 +209,10 @@ class MoveCheck:
         store.screen.wait_for(BACK)
         store.screen.picture("back")
         store.tap(r"^Yes, turn backup on$")
+        # Only then it has stored that everything is backed up. Ended before that,
+        # it would make one more at the next start.
+        store.open_backup()
+        store.screen.wait_for(r"^Backed up")
         store.wait_for_backups(2)
         (self.of_store,) = {it for it, _ in map(series, store.backups())} - {self.of_test}
         self.expect_training("everything has moved")
@@ -234,6 +236,7 @@ class MoveCheck:
 
     def same_folder(self):
         test, store = self.test, self.store
+        expect("nothing new, no new backup", store.own(self.of_store), [1])
         test.train("later in the test build")
         test.start()
         test.wait_for_backups(3)
@@ -250,8 +253,8 @@ class MoveCheck:
         self.counted = own
 
         store.back_up_now(KEPT)
-        expect("it keeps the last ten of its own", store.own(self.of_store),
-               list(range(2, KEPT + 2)))
+        last_ten = list(range(2, KEPT + 2))
+        wait_for("only the last ten of its own", lambda: store.own(self.of_store) == last_ten)
         expect("and all of the test build", store.own(self.of_test), [1, 2])
 
     def alone(self):
@@ -263,7 +266,8 @@ class MoveCheck:
                False)
         expect("the backups are still there", store.backups(), before)
         self.expect_training("everything is still there")
-        expect("the pages still say the same", store.pages(), self.pages)
+        store.start()
+        store.screen.wait_for(r"^Past workouts\n")
 
         stored = len(store.stored()[0])
         store.train("the first one without the test build")

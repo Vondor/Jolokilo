@@ -50,7 +50,7 @@ Finish an open workout first. The words in **bold** are on the screen; the butto
 **1. In Jolokilo Test: make the backup**
 
 1. Tap **More**, then **Backup**, then **A folder on this phone**.
-2. Android's window opens. Tap **Create new folder**, type `Jolokilo` and tap **OK**. The new folder is open then.
+2. Android's window opens. Tap **Create new folder** (or the folder with a plus at the top), type `Jolokilo` and tap **OK**. The new folder then opens by itself; "No items" is right.
 3. Tap **Use this folder** at the bottom, then **Allow**.
 4. Wait until the app says **Backed up**.
 
@@ -60,9 +60,10 @@ If the backup is on already, tap **Back up now** instead and remember the name o
 
 1. Install Jolokilo from Google Play ([`GOOGLE_PLAY.md`](GOOGLE_PLAY.md)) and open it. Don't make a plan.
 2. On the first page tap **I have a backup**, then **Pick the folder**.
-3. In Android's window open the folder `Jolokilo`, tap **Use this folder**, then **Allow**.
+3. In Android's window tap the folder `Jolokilo`. A file whose name starts with "jolokilo" is in it. Tap **Use this folder**, then **Allow**.
 4. The newest backup is chosen already. Tap **Use this backup**.
 5. The app says **Everything is back**. Tap **Yes, turn backup on**.
+6. Tap **More**, then **Backup**. It has to say **Backed up**.
 
 If you made a plan in Jolokilo before that, the way is **More**, **Backup**, **Get a backup back**. The app then asks before it replaces what you made.
 
@@ -122,6 +123,6 @@ gh secret set JOLOKILO_TEST_KEYSTORE_PASSWORD -R Vondor/Jolokilo
 4. `tools/check_update.py` installs the earlier build on an emulator, fills it with a made-up plan and workouts, installs the new one over it and compares every row.
 5. Only if all of that passed is there a build for phones, `jolokilo-test-build`. What the other artifacts hold (`not-for-phones-…`) is unchecked and gone after a day.
 
-The way from the test build into the store version is tried out in [`ci.yml`](../.github/workflows/ci.yml), for pull requests that change the backup, the ids or how the data is stored: `tools/check_move_to_store.py` puts eight weeks of made-up training into a test build, moves it as described above into a store version with another key, compares every row and what the pages say, lets both use the same folder, and removes the test build.
+The way from the test build into the store version is tried out in [`ci.yml`](../.github/workflows/ci.yml), for pull requests that change the backup, the ids or how the data is stored: `tools/check_move_to_store.py` puts eight weeks of made-up training into a test build, moves it as described above into a store version with another key, compares every row and what the pages say, lets both use the same folder, and removes the test build. It runs on Android 16; the same way was tried once on Android 7 (2026-12-30).
 
 Without the key, the same steps run with a key made for that one run, and the last job says "No test key yet". From the first build somebody trains with, **every** change of the database is a migration with a copy and a test ([`DATA_FORMAT.md`](DATA_FORMAT.md)).
