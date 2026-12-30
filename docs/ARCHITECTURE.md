@@ -30,6 +30,7 @@ A Flutter app (D-016) with one database on the phone. [`SCOPE.md`](SCOPE.md) des
 | `lib/data/workouts/` | `WorkoutService`, the one way to read and change a workout for screens, notification and watch |
 | `lib/domain/plans/` | Folders and plans as the pages show them, the ready-made plans, and which plan comes next |
 | `lib/domain/bin/`, `lib/data/bin/` | What is in the bin, how its four weeks are counted, bringing back and erasing ([`DATA_FORMAT.md`](DATA_FORMAT.md), "The bin") |
+| `lib/domain/body/`, `lib/data/body/` | What can be measured on a body (`BodyMeasure`) and `BodyStore`, the one way to change an entry |
 | `lib/data/home/`, `history/`, `cardio/` | What the first page and the list of past workouts ask; `CardioStore`, the one way to change a cardio entry |
 | `lib/data/` | The database: layout, opening, updating, reading and writing. No rules, no Flutter. `export/` writes everything into one file for other programs ([`EXPORT_FORMAT.md`](EXPORT_FORMAT.md)) |
 | `lib/platform/` | What needs Android itself, one folder per part, each with a small Kotlin half in `android/`. `files/`: Android's window for saving a file. `rest/`: the signal at the end of a rest |

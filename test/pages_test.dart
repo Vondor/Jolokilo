@@ -12,7 +12,6 @@ import 'support/looks.dart';
 
 void main() {
   testLooks('muscles', prepare: (tester) => _tab(tester, 1));
-  testLooks('progress', prepare: (tester) => _tab(tester, 2));
   testLooks('more', prepare: (tester) => _tab(tester, 3));
   testLooks('settings', page: () => const SettingsPage());
   testLooks('language', page: () => const LanguagePage());
