@@ -290,7 +290,7 @@ BASICS = {
         },
     ),
     "upright_row": movement(
-        "Upright row", "Aufrechtes Rudern", "Podciąganie sztangi do brody", "Upright_Barbell_Row",
+        "Upright row", "Aufrechtes Rudern", "Podciąganie sztangi wzdłuż tułowia", "Upright_Barbell_Row",
         """Dumbbell_One-Arm_Upright_Row Smith_Machine_One-Arm_Upright_Row
         Smith_Machine_Upright_Row Standing_Dumbbell_Upright_Row Upright_Cable_Row
         Upright_Row_-_With_Bands""",
