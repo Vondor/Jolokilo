@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import '../body/body_measure.dart';
 import '../model/records.dart';
 import 'bin_time.dart' as time;
 
@@ -126,13 +125,13 @@ final class BinCardio extends BinThing {
 final class BinMeasurement extends BinThing {
   const BinMeasurement(
     this.entry, {
-    required this.measure,
+    required this.part,
     required super.deletion,
     required super.counted,
   });
 
   final Measurement entry;
-  final BodyMeasure measure;
+  final BodyPart part;
 
   @override
   String get key => 'measurement ${entry.id}';

@@ -70,7 +70,7 @@ void main() {
         () => workouts.remove(workout),
         () => workouts.removeSet(set),
         () => cardio.remove(run),
-        () => BodyStore(database, now: clock.call).remove(weight),
+        () => BodyStore(database, now: clock.call).remove([weight]),
       ]) {
         await delete();
         clock.forward(minutes: 1);

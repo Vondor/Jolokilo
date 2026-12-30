@@ -69,6 +69,27 @@ enum ProgressSpan {
 
   /// Up to today. Null for no limit.
   final int? days;
+
+  bool has(String day, {required String today}) => switch (days) {
+    null => true,
+    final days => daysSince(day, today: today) < days,
+  };
+
+  /// Those that show something of what was done on [days], and more than the
+  /// shorter ones.
+  static List<ProgressSpan> usefulFor(
+    Iterable<String> days, {
+    required String today,
+  }) {
+    final useful = <ProgressSpan>[];
+    var shown = 0;
+    for (final span in values) {
+      final count = days.where((it) => span.has(it, today: today)).length;
+      if (count > shown) useful.add(span);
+      shown = count;
+    }
+    return useful;
+  }
 }
 
 /// The page of one exercise.
@@ -108,25 +129,15 @@ final class ExerciseProgress {
 
   DirectionUnknown? get unknown => whyDirectionUnknown(exercise);
 
-  List<WorkoutValue> valuesIn(ProgressSpan span) => switch (span.days) {
-    null => values,
-    final days => [
-      for (final it in values)
-        if (daysSince(it.day, today: today) < days) it,
-    ],
-  };
+  List<WorkoutValue> valuesIn(ProgressSpan span) => [
+    for (final it in values)
+      if (span.has(it.day, today: today)) it,
+  ];
 
   /// Those that show something, and more than the shorter ones.
-  late final List<ProgressSpan> spans = () {
-    final useful = <ProgressSpan>[];
-    var shown = 0;
-    for (final span in ProgressSpan.values) {
-      final count = valuesIn(span).length;
-      if (count > shown) useful.add(span);
-      shown = count;
-    }
-    return useful;
-  }();
+  late final List<ProgressSpan> spans = ProgressSpan.usefulFor([
+    for (final it in values) it.day,
+  ], today: today);
 
   /// The number the dots stand for: the one the trend was seen in. Without a
   /// known direction an estimated maximum would be made up, so it is what was

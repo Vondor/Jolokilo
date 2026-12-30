@@ -288,7 +288,7 @@ Future<void> _anything(Random random, {required bool isRight}) async {
       case 'cardio_entry':
         await cardio.remove(id);
       case 'measurement':
-        await body.remove(id);
+        await body.remove([id]);
     }
     for (final it in gone) {
       deleted[it] = now(key);

@@ -168,7 +168,7 @@ What can be measured. **Bin**: yes.
 
 | Column | Meaning |
 |---|---|
-| `id` | permanent key of one of the app, for example `weight` (all of them: `BodyMeasure`), or a random id. The row of one of the app is made with its first measurement and is never in the bin |
+| `id` | permanent key of one of the app, for example `weight` (all of them: `BodyMeasure`), or a random id. The row is made with its first measurement and is never in the bin. One the user added is erased with the last of its measurements |
 | `own_name` | name if the user added it |
 | `unit` | `g`, `mm` or `hundredth_percent` (17.5 % is 1750) |
 | `position` | |

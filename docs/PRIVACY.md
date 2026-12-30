@@ -9,7 +9,7 @@ For the Android app **Jolokilo** by SerpentSoftware. As of 30 December 2026. [De
 - your folders, plans and own exercises
 - your workouts: exercises, sets, weights, repetitions, times and notes
 - running, cycling and other cardio you enter
-- your body weight, if you enter it
+- your body weight, body fat, muscle mass and measurements such as your waist, if you enter them
 - your settings, such as language and light or dark
 
 The app uses this only to show you your plans, your training and your progress. We can't see it, and we don't pass it on to anyone or sell it.

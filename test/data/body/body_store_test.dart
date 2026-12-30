@@ -11,8 +11,10 @@ import 'package:jolokilo/data/database.dart';
 import 'package:jolokilo/data/exercises/exercise_list.dart';
 import 'package:jolokilo/data/export/export_file.dart';
 import 'package:jolokilo/data/tables.dart';
+import 'package:jolokilo/domain/bin/bin_content.dart';
 import 'package:jolokilo/domain/body/body_measure.dart';
 import 'package:jolokilo/domain/model/choices.dart';
+import 'package:jolokilo/domain/model/records.dart';
 
 import '../../workouts/support.dart';
 import '../support.dart';
@@ -45,15 +47,15 @@ void main() {
   ];
 
   test('the newest first, and two on one day', () async {
-    expect(await store.newest(weight), isNull);
+    expect((await store.entries(weight)).firstOrNull, isNull);
     final noon = measuredOn('2026-12-24', now: clock.now);
     await store.addWeight(80900, when: clock.now);
     await store.addWeight(84200, when: noon);
     await store.addWeight(84100, when: noon);
     await store.addWeight(81000, when: berlin('2026-12-29T06:00:00'));
     expect(await grams(), [80900, 81000, 84100, 84200]);
-    expect((await store.newest(weight))!.value, 80900);
-    expect((await store.newest(weight))!.when, clock.now);
+    expect((await store.entries(weight)).first.value, 80900);
+    expect((await store.entries(weight)).first.when, clock.now);
   });
 
   test('the body part is made with the first entry, once', () async {
@@ -94,12 +96,12 @@ void main() {
     final id = await store.addWeight(80900, when: clock.now);
     await store.addWeight(81500, when: berlin('2026-12-28T06:00:00'));
     final other = measuredOn('2026-12-20', now: clock.now);
-    expect(await store.changeWeight(id, 80400, when: other), isTrue);
+    expect(await store.change(id, 80400, when: other), isTrue);
     expect(await grams(), [81500, 80400]);
-    expect((await store.read(id))!.when, other);
-    await store.remove(id);
-    expect(await store.changeWeight(id, 70000, when: other), isFalse);
-    expect(await store.changeWeight('nobody', 70000, when: other), isFalse);
+    expect((await store.read(id))!.$2.when, other);
+    await store.remove([id]);
+    expect(await store.change(id, 70000, when: other), isFalse);
+    expect(await store.change('nobody', 70000, when: other), isFalse);
     expect(await store.read(id), isNull);
   });
 
@@ -111,11 +113,74 @@ void main() {
         throwsArgumentError,
       );
       await expectLater(
-        store.changeWeight(id, wrong, when: clock.now),
+        store.change(id, wrong, when: clock.now),
         throwsArgumentError,
       );
     }
     expect(await grams(), [80900]);
+  });
+
+  const thigh = BodyPart(
+    id: 'random',
+    ownName: 'Thigh',
+    unit: BodyUnit.millimetres,
+    position: 5,
+  );
+  final waist = BodyMeasure.waist.part;
+
+  test('several at one time, all or nothing', () async {
+    final noon = measuredOn('2026-12-24', now: clock.now);
+    await store.add([(waist, 880)], when: noon);
+    final ids = await store.add([
+      (weight.part, 80900),
+      (BodyMeasure.bodyFat.part, 1750),
+      (thigh, 555),
+      (waist, 860),
+    ], when: clock.now);
+    Future<List<String>> all() async => [
+      for (final it in await store.histories())
+        '${it.part.id} ${[for (final entry in it.entries) entry.value]}',
+    ];
+    final after = [
+      'weight [80900]',
+      'body_fat [1750]',
+      'waist [860, 880]',
+      'random [555]',
+    ];
+    // Only what was measured has a row, the user's own ones last.
+    expect(await all(), after);
+    expect((await store.history('random'))!.part.ownName, 'Thigh');
+    expect(await store.history('upper_arm'), isNull);
+    await expectLater(
+      store.add([(waist, 850), (weight.part, 1)], when: clock.now),
+      throwsArgumentError,
+    );
+    expect(await all(), after);
+    await store.remove(ids);
+    expect(await all(), ['waist [880]']);
+    await store.restore(ids);
+    expect(await all(), after);
+  });
+
+  test('an own body part goes for good with its last measurement', () async {
+    final bin = BinStore(database, now: clock.call);
+    final (first, last) = (
+      (await store.add([(thigh, 555), (waist, 860)], when: clock.now)).first,
+      (await store.add([(thigh, 560)], when: clock.now)).single,
+    );
+    Future<Set<String>> parts() async => {
+      for (final it in await database.read.all(BodyParts.table)) it.id,
+    };
+    await store.remove([first]);
+    final thing = (await bin.read()).things.single as BinMeasurement;
+    expect((thing.part.ownName, thing.entry.value), ('Thigh', 555));
+    await bin.empty(await bin.read());
+    expect(await parts(), {'random', 'waist'});
+    await store.remove([last]);
+    expect((await store.ownParts()).single.ownName, 'Thigh');
+    await bin.empty(await bin.read());
+    expect(await parts(), {'waist'});
+    expect(await store.ownParts(), isEmpty);
   });
 
   test('bin: undo, back, and gone after four weeks', () async {
@@ -123,13 +188,13 @@ void main() {
     final id = await store.addWeight(80900, when: clock.now);
     final kept = await store.addWeight(81000, when: clock.now);
     final before = await store.read(id);
-    await store.remove(id);
+    await store.remove([id]);
     expect(await grams(), [81000]);
-    await store.restore(id);
-    expect((await store.read(id))!.value, before!.value);
-    expect((await store.read(id))!.when, before.when);
+    await store.restore([id]);
+    expect((await store.read(id))!.$2.value, before!.$2.value);
+    expect((await store.read(id))!.$2.when, before.$2.when);
 
-    await store.remove(id);
+    await store.remove([id]);
     final thing = (await bin.read()).things.single;
     expect(thing.key, 'measurement $id');
     final back = (await bin.bringBack(thing))!;
@@ -156,7 +221,7 @@ void main() {
       84200,
       when: berlin('2026-07-01T08:00:00'),
     );
-    await store.remove(gone);
+    await store.remove([gone]);
     final file = File('${folder.path}/export.json');
     final counts = await writeExport(
       database,
