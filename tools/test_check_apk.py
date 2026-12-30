@@ -28,6 +28,10 @@ class Manifest(unittest.TestCase):
             self.problems(GOOD + extra), ["asks for the permission android.permission.INTERNET"]
         )
 
+    def test_the_advertising_id_fails(self):
+        extra = "uses-permission: name='com.google.android.gms.permission.AD_ID'\n"
+        self.assertEqual(len(self.problems(GOOD + extra)), 1)
+
     def test_a_permission_only_for_newer_phones_fails_too(self):
         extra = "uses-permission-sdk-23: name='android.permission.CAMERA'\n"
         self.assertEqual(len(self.problems(GOOD + extra)), 1)

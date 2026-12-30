@@ -18,7 +18,8 @@ from pathlib import Path
 
 from check_apk import find_aapt2
 
-# Set by tools/test-build/. The store version has neither.
+# Set by tools/test-build/. The store version has neither. The id can never
+# change: the phone would not update the app but install a second, empty one.
 APP_ID = "io.github.vondor.jolokilo.test"
 NAME = "Jolokilo Test"
 
