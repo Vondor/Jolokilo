@@ -1,12 +1,15 @@
 # SPDX-FileCopyrightText: 2026 Jolokilo contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import check_backup_folder  # noqa: E402
 from check_backup_folder import not_responding, page_state  # noqa: E402
 
 DUMP = """\
@@ -42,6 +45,26 @@ class PageStateTest(unittest.TestCase):
         shown = "  mCurrentFocus=Window{7ab u0 org.example.app/org.example.app.MainActivity}\n"
         behind = "  Window #3 Window{7ab u0 Application Not Responding: system}\n"
         self.assertIsNone(not_responding(shown + behind))
+
+
+class FilesTest(unittest.TestCase):
+    """A backup may get its final name while the folder is being looked at."""
+
+    GONE = subprocess.CalledProcessError(1, "md5sum")
+
+    def files(self, *answers):
+        with (
+            mock.patch.object(check_backup_folder, "shell", side_effect=answers),
+            mock.patch.object(check_backup_folder.time, "sleep"),
+        ):
+            return check_backup_folder.FolderCheck.files(None)
+
+    def test_looks_again(self):
+        self.assertEqual(self.files(self.GONE, "12ab  ./a b.jolo\n"), {"a b.jolo": "12ab"})
+
+    def test_not_for_ever(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.files(self.GONE, self.GONE, self.GONE)
 
 
 if __name__ == "__main__":
