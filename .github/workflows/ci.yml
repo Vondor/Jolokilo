@@ -57,6 +57,7 @@ jobs:
       app: ${{ steps.changed.outputs.app }}
       rest: ${{ steps.changed.outputs.rest }}
       folder: ${{ steps.changed.outputs.folder }}
+      bundle: ${{ steps.changed.outputs.bundle }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -130,6 +131,25 @@ jobs:
           name: apk-for-the-emulator-only
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 1
+      # What play.yml and test-build.yml do on main, so that it does not fail for
+      # the first time there: no secret, a throwaway key, nothing is kept.
+      - name: Bundle for Google Play, signed with a throwaway key
+        if: needs.changes.outputs.bundle == 'true'
+        env:
+          ORG_GRADLE_PROJECT_unsigned: "true"
+        run: |
+          version=$(sh tools/build-version.sh)
+          code=$(sh tools/version-code.sh "$version")
+          flutter build appbundle --release --build-name "$version" --build-number "$code"
+          sh tools/ci-try-play-bundle.sh build/app/outputs/bundle/release/app-release.aab "$version" "$code"
+      - name: The test build keeps its own id and name
+        if: needs.changes.outputs.bundle == 'true'
+        run: |
+          (cd android && ./gradlew -q -I ../tools/test-build/test-build.gradle :app:processReleaseManifest)
+          manifest=$(find build/app/intermediates -path '*release/processReleaseManifest/AndroidManifest.xml')
+          grep 'package=' "$manifest"
+          grep -q 'package="io.github.vondor.jolokilo.test"' "$manifest"
+          grep -q 'android:label="Jolokilo Test"' "$manifest"
       # The same Android part with a small program instead of the pages, because
       # no page uses the folder for backups yet. After the upload above, because
       # it takes the place of the APK.

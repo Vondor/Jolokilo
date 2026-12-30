@@ -102,19 +102,16 @@ def library_problems(names):
             yield f"{name} is only for the tests"
 
 
-def main():
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    apk = sys.argv[1]
-    aapt2 = find_aapt2()
+def dump(aapt2, *arguments):
+    return subprocess.run(
+        [aapt2, "dump", *arguments], check=True, capture_output=True, text=True
+    ).stdout
 
-    def dump(*arguments):
-        return subprocess.run(
-            [aapt2, "dump", *arguments], check=True, capture_output=True, text=True
-        ).stdout
 
-    badging = dump("badging", apk)
-    manifest = dump("xmltree", "--file", "AndroidManifest.xml", apk)
+def apk_problems(apk, aapt2):
+    """All problems of an APK; prints what they were read from."""
+    badging = dump(aapt2, "badging", apk)
+    manifest = dump(aapt2, "xmltree", "--file", "AndroidManifest.xml", apk)
     print(badging)
     problems = list(manifest_problems(badging, manifest))
 
@@ -123,17 +120,24 @@ def main():
     number = re.search(r":dataExtractionRules\(0x[0-9a-f]+\)=@(0x[0-9a-f]+)", manifest)
     if number:
         entry = re.search(
-            rf"resource {number.group(1)} .*\n\s+\(\) \(file\) (\S+)", dump("resources", apk)
+            rf"resource {number.group(1)} .*\n\s+\(\) \(file\) (\S+)",
+            dump(aapt2, "resources", apk),
         )
         if not entry:
             sys.exit("The data extraction rules cannot be found in the APK.")
-        rules = dump("xmltree", "--file", entry.group(1), apk)
+        rules = dump(aapt2, "xmltree", "--file", entry.group(1), apk)
         print(rules)
         problems += transfer_problems(rules)
     else:
         problems.append("android:dataExtractionRules is not set")
 
-    problems += library_problems(zipfile.ZipFile(apk).namelist())
+    return problems + list(library_problems(zipfile.ZipFile(apk).namelist()))
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    problems = apk_problems(sys.argv[1], find_aapt2())
     for problem in problems:
         print(f"PROBLEM  {problem}")
     if not problems:

@@ -43,7 +43,7 @@ You can switch "USB debugging" off again afterwards. Which build you have is wri
 
 ## Later: the version from the store
 
-The store version is an app of its own, called Jolokilo, and can stand on the phone beside Jolokilo Test. It doesn't see what the test build has stored. The training moves over with a backup: save it in Jolokilo Test, read it in in Jolokilo. That comes with M3; until then keep Jolokilo Test.
+The store version is an app of its own, called Jolokilo, and can stand on the phone beside Jolokilo Test. For the internal test it comes from Google Play ([`GOOGLE_PLAY.md`](GOOGLE_PLAY.md)). It doesn't see what the test build has stored. The training moves over with a backup: save it in Jolokilo Test, read it in in Jolokilo. That comes with M3; until then keep Jolokilo Test.
 
 ## What to try first (tester round 1)
 
@@ -83,7 +83,7 @@ gh secret set JOLOKILO_TEST_KEYSTORE_PASSWORD -R Vondor/Jolokilo
 
 [`test-build.yml`](../.github/workflows/test-build.yml) runs only for commits on `main`, never for a pull request:
 
-1. It builds the app twice: as it is now, and as it was one merge earlier. Android's version code is the date and the counter of the build version (`tools/version-code.sh`), so it rises with every merge. Both get the id `io.github.vondor.jolokilo.test` and the name "Jolokilo Test" from `tools/test-build/`, which this workflow alone puts into Gradle's folder `init.d`; every other build stays `io.github.vondor.jolokilo`.
+1. It builds the app twice: as it is now, and as it was one merge earlier. Android's version code is the date and the counter of the build version (`tools/version-code.sh`), so it rises with every merge. Both get the id `io.github.vondor.jolokilo.test` and the name "Jolokilo Test" from `tools/test-build/`, which only this workflow puts into Gradle's folder `init.d` (a pull request that changes how builds are made only checks that both are still right); every other build is the app of the store, `de.serpentsoftware.jolokilo`. The id of the test build never changes, whatever happens to the other one: a phone would take a build with another id for another app, without the training. A test in `tools/test_play_bundle.py` watches over both ids.
 2. A separate job signs both with the test key. It builds nothing, and it is the only one that gets the key.
 3. `tools/check_apk.py` and `tools/check_test_build.py` look into the file: permissions, backup, the right key, no debug key, the id and name of the test build, a higher version code.
 4. `tools/check_update.py` installs the earlier build on an emulator, fills it with a made-up plan and workouts, installs the new one over it and compares every row.

@@ -1,0 +1,116 @@
+# Makes the bundle for Google Play, signed with the upload key, and puts it into
+# the internal test (docs/GOOGLE_PLAY.md, D-057). Runs only for what is on main:
+# after a merge that changes the app, and by hand ("Run workflow", branch main).
+# Never for a pull request; ci.yml tries the same there with a throwaway key.
+# The secrets are in the environment "play", which only main may use, and only
+# the job "Sign and upload" gets them; it builds nothing and runs no code of the
+# app or its packages.
+name: Google Play
+on:
+  push:
+    branches: [main]
+    # The files that can't change the app; the same as in test-build.yml.
+    paths-ignore: ["docs/**", "**.md", ".github/ISSUE_TEMPLATE/**", "CODEOWNERS"]
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Put it into the internal test, too
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  # One upload after the other, and none is stopped halfway. Of the runs that
+  # wait only the newest stays, which holds all merges before it. A run without
+  # an upload is on its own, so that it takes nobody's place.
+  group: play-${{ (github.event_name == 'push' || inputs.upload) && 'upload' || github.run_id }}
+  cancel-in-progress: false
+jobs:
+  build:
+    name: Build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: sh tools/ci-install-flutter.sh
+      - run: flutter pub get --enforce-lockfile
+      - name: Build the bundle without a signature
+        env:
+          ORG_GRADLE_PROJECT_unsigned: "true"
+        run: |
+          version=$(sh tools/build-version.sh)
+          flutter build appbundle --release --build-name "$version" \
+            --build-number "$(sh tools/version-code.sh "$version")"
+      - name: Licences of the packages and Android libraries in the bundle
+        run: |
+          python3 tools/check_licences.py
+          (cd android && ./gradlew -q -I ../tools/list-android-libraries.gradle.kts \
+            :app:listAndroidLibraries -Plibraries="$RUNNER_TEMP/libraries.txt")
+          python3 tools/check_licences.py --android "$RUNNER_TEMP/libraries.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: not-for-google-play-unsigned
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+  sign:
+    name: Sign and upload
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: play
+    env:
+      # The fingerprint of the certificate of the upload key. It is no secret.
+      UPLOAD_KEY_SHA256: fffa29332027e9e3b63099cda7231dd82849fc91423c3e8b0dfb6417d0865620
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # From the commit, not from the job before, so that the two are compared.
+      - name: The version this has to be
+        run: |
+          version=$(sh tools/build-version.sh)
+          code=$(sh tools/version-code.sh "$version")
+          {
+            echo "VERSION=$version"
+            echo "CODE=$code"
+            echo "BUNDLE=jolokilo-$version.aab"
+          } | tee -a "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: not-for-google-play-unsigned
+          path: ${{ runner.temp }}/unsigned
+      - name: Sign with the upload key
+        env:
+          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+        run: |
+          sh tools/ci-sign-play-bundle.sh "$RUNNER_TEMP/unsigned/app-release.aab" \
+            "$BUNDLE" "$UPLOAD_KEY_SHA256"
+      - name: Right key, id and version, no internet, no Android backup, licences
+        run: python3 tools/check_play_bundle.py "$BUNDLE" "$VERSION" "$CODE" "$UPLOAD_KEY_SHA256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jolokilo-google-play
+          path: jolokilo-*.aab
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+      - name: Into Google Play's internal test
+        if: github.event_name == 'push' || inputs.upload
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: python3 tools/play_upload.py "$BUNDLE" "$VERSION" "$CODE"
+      - name: Not uploaded
+        if: github.event_name != 'push' && !inputs.upload
+        run: |
+          echo "**$BUNDLE** is signed and checked. It was not uploaded, because this run was started without \"upload\"." >> "$GITHUB_STEP_SUMMARY"

@@ -5,7 +5,7 @@
 # Says whether a pull request changes more than documentation, so that CI
 # builds and starts the app only then:
 #
-#   sh tools/ci-app-changed.sh <base commit> <head commit>   -> app=true, rest=true, folder=true
+#   sh tools/ci-app-changed.sh <base commit> <head commit>   -> app=true, rest=true, folder=true, bundle=true
 #
 # Every file counts as app code unless it is listed here. `rest` says the same
 # for the rest between two sets and its signal, whose check on a sleeping phone
@@ -13,6 +13,8 @@
 # `folder` says it for the folder for backups. Its check does not start the app
 # but test/platform/backup/app_on_a_phone.dart, so pages, texts and the like are
 # not even in there. Whatever has "backup" in its place counts all the same.
+# `bundle` is the other way round: the bundle for Google Play holds the same app
+# as the APK, so it is only tried if one of the files here changes how it is made.
 
 set -eu
 
@@ -37,4 +39,9 @@ elif echo "$changed" | grep -qvE '^docs/|\.md$|^\.github/ISSUE_TEMPLATE/|^CODEOW
     echo folder=true
 else
     echo folder=false
+fi
+if echo "$changed" | grep -qE '^(android|\.github/workflows|tools/test-build)/|^pubspec\.|^tools/([a-z_-]*(play|apk|test_build|version|install-flutter)|ci-app-changed)'; then
+    echo bundle=true
+else
+    echo bundle=false
 fi
