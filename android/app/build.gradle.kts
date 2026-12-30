@@ -11,7 +11,7 @@ plugins {
 
 android {
     // The package of the Kotlin code. Users and stores never see it, so it
-    // may stay as it is when the application id below changes.
+    // is not the same as the application id below.
     namespace = "io.github.vondor.jolokilo"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
@@ -22,11 +22,11 @@ android {
     }
 
     defaultConfig {
-        // The one place that sets the app's id. It is final from the first
-        // store release on (docs/DECISIONS.md, Q-013); the checks in tools/
-        // read it from the finished APK. The test build for phones adds
-        // ".test" (tools/test-build/, D-037).
-        applicationId = "io.github.vondor.jolokilo"
+        // The app's id in the store. Never change it: a store and a phone
+        // would take the result for another app (docs/DECISIONS.md, D-057).
+        // The test build for phones has an id of its own (tools/test-build/,
+        // D-037).
+        applicationId = "de.serpentsoftware.jolokilo"
         minSdk = 24 // Android 7.0
         targetSdk = 36
         // Both come from `flutter build` (tools/build-version.sh, D-004).
@@ -40,7 +40,11 @@ android {
             // can be installed on an emulator. Never hand such a build out:
             // those for phones are signed again with the test key in
             // .github/workflows/test-build.yml (D-037).
-            signingConfig = signingConfigs.getByName("debug")
+            // The bundle for Google Play must not carry this signature:
+            // .github/workflows/play.yml asks for none and signs it itself.
+            signingConfig =
+                if (providers.gradleProperty("unsigned").isPresent) null
+                else signingConfigs.getByName("debug")
         }
     }
 }
