@@ -60,6 +60,15 @@ void main() {
     expect((await store.read()).plan('cut')!.lastDone, isNull);
   });
 
+  test('a workout without a set does not count as last done', () async {
+    await database.write(
+      (writer) => writer.change(LoggedSets.table, 's_cut', [
+        LoggedSets.deletion(Deletion(DateTime.now())),
+      ]),
+    );
+    expect((await store.read()).plan('cut')!.lastDone, isNull);
+  });
+
   test('one tap back after every step leaves everything as it was', () async {
     final before = await contents(database);
     for (final (name, step) in <(String, Future<Undo> Function())>[

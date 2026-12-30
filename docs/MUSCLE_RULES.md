@@ -1,0 +1,81 @@
+# Muscle rules
+
+How the app counts sets for each muscle. The rules are in [`lib/domain/muscles/`](../lib/domain/muscles), without database or screen. A rule changes here and there together.
+
+Every rule says where it comes from: **study** means that [`RESEARCH.md`](RESEARCH.md) supports it, **ours** means that we chose it and no study was found that decides it.
+
+## What a set gives
+
+| The exercise uses the muscle as | One set counts | From |
+|---|---|---|
+| main muscle | 1 | study: this way of counting fits the data best, "likely" [2] |
+| helping muscle | one half | study, the same |
+| lightly used | 0 | ours: the level exists only since we check exercises ourselves |
+
+**Example.** The bench press has the chest as main muscle and the triceps as helping one. Four sets are 4 for the chest and 2 for the triceps.
+
+- **Warm-ups count 0** (study, indirectly [16]). Which set is one: [`WORKOUT_RULES.md`](WORKOUT_RULES.md), "Warm-ups"; what the user says wins. The sets of a plan are all without warm-ups.
+- Every other set counts the same, with few or many repetitions, in kilos or seconds. The app does not ask how hard it was, so easy sets are counted too generously (a known limit of [`RESEARCH.md`](RESEARCH.md)).
+- **Neck and outer hips** are stored with the exercises but not counted, because the body picture does not have them (ours). A set on the abductor machine is therefore not seen here.
+- **Nothing is rounded.** Halves are added as whole numbers. An average of two weeks can have quarters, and the screen writes 20.25, not 20: otherwise it would say "20" and "a lot" at once.
+
+## Planned
+
+What the folder marked "Training now" asks for in one week: every plan in it, as often a week as the user set, once unless changed (ours).
+
+**Example.** Push has 4 sets of bench press and is done twice a week, Chest has 3 and is done once. The chest gets 2 × 4 + 3 = 11 sets, the triceps 5.5.
+
+- Plans in other folders, in the archive or in the bin don't count, nor does a plan set to 0 times a week.
+- The muscles are those the exercises have **now**: a corrected exercise changes the plan at once.
+- An own exercise that is in the bin still counts as long as a plan has it, because it would also be trained.
+
+## Really trained
+
+Every set that was done, whichever plan or folder it came from, also without a plan.
+
+- **7 days** are today and the 6 days before, **14 days** today and the 13 before (ours).
+- **14 days are shown as an average per week:** the sum divided by 2. *Example:* 9 sets in one week and 12 in the other are 10.5 a week. It is always divided by 2, so whoever started a week ago sees half there; the 7 days are right for them.
+- **The day** of a workout is the one on the calendar at the place where it started, as everywhere in the app. Training from 23:30 to 00:30 belongs to the first day.
+- After a flight to the west the day of a workout can lie after today. It counts as today. A workout that starts in the future, because the clock was wrong, counts only when that day has come.
+- **The running workout counts, too** (ours): "every set you did" includes the one from just now. Its warm-ups can still change until it is finished.
+- Removed sets and workouts in the bin don't count; brought back, they do.
+- The muscles are **those copied into the workout** when it started, or when the exercise was added to it. A later correction of the exercise does not change the past.
+
+**The last 8 weeks of one muscle** are eight times 7 days, the last of them ending today, not weeks from Monday to Sunday (ours). So the last bar is always the number for the last 7 days. A week without training is 0, not left out.
+
+## How much is that?
+
+| Sets a week | Level | From |
+|---|---|---|
+| 0 | nothing ("Not trained") | |
+| more than 0, under 10 | a little | study: about 10 are recommended [1]; under 10 is less, not useless: about 4 already have an effect [2] |
+| 10 to 20, both included | enough | study: 12 to 20 is a good range for young, trained men [3]; starting at 10 follows [1] |
+| more than 20 | a lot | study: beyond 20, no clear difference for two of three muscles [3]. **Not a warning:** no study found gives a number that is too much [2] |
+
+That one pair of numbers holds for all muscles, although studies looked at few of them, is ours.
+
+- 9.75 is still "a little" and 20.25 already "a lot".
+- "Not trained" also stands for a muscle that is only lightly used.
+- **The user's own limits** (ours): two whole numbers, "enough" from and "enough" up to, for all muscles. A single muscle can have its own pair, which wins and stays when the pair for all changes. "Enough" starts at 1 or more and does not end before it starts; both may be the same number.
+- **"Maybe too much" is not decided here.** It also needs falling performance and comes with M5.6.
+
+## Where it comes from
+
+For each muscle the app names the exercises that gave it something, the most first: their part of the number, how many sets were really done, and in how many workouts.
+
+**Example.** In 7 days, two workouts with 4 sets of bench press each: for the triceps that is 4 of its sets, from 8 sets done, in 2 workouts.
+
+- All parts together are exactly the number of the muscle.
+- For 14 days the part is an average per week like the number itself; sets done and workouts are those of the whole 14 days.
+- An exercise is one line, even if it came twice in a workout or was renamed. An own exercise that was erased for good keeps the name of its newest workout.
+
+## Muscles that nobody has checked yet
+
+Most exercises have the muscles of their source, not compared with studies ([`EXERCISES.md`](EXERCISES.md)). They count like all others, and the app names those with sets, each once, so that the page can say how sure its picture is.
+
+- "Not checked yet" is named. A **guess**, a variation with the muscles of a checked movement, is not, and neither is an own exercise: its muscles are the user's choice.
+- A past workout can have a copy from before the check. If the copied muscles are not the ones the exercise has now, it is named as well, even if the exercise is checked today (ours).
+
+## Less often than wanted
+
+For "Pull and Legs only once this week" the app compares how often each plan of the current folder was done with how often the user wants to do it, for 14 days twice as often. A workout counts if it has at least one set that counts. A plan without exercises is left out.

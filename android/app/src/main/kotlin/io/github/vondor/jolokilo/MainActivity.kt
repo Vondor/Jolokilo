@@ -11,12 +11,14 @@ import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
     private val saveWindow by lazy { SaveWindow(this) }
+    private val backupFolder by lazy { BackupFolder(this) }
     private val restQuestions by lazy { RestQuestions(this) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         saveWindow.listenTo(messenger)
+        backupFolder.listenTo(messenger)
         restQuestions.listenTo(messenger)
         RestButtons.app = RestSignal(this).listenTo(messenger)
     }
@@ -38,15 +40,18 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         saveWindow.onResume()
+        backupFolder.onResume()
     }
 
     override fun onPause() {
         saveWindow.onPause()
+        backupFolder.onPause()
         super.onPause()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (!saveWindow.onAnswer(requestCode, resultCode, data) &&
+            !backupFolder.onAnswer(requestCode, resultCode, data) &&
             !restQuestions.onAnswer(requestCode)
         ) {
             super.onActivityResult(requestCode, resultCode, data)
