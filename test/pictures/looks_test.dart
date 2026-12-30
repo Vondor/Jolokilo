@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/pictures/body_key.dart';
 import 'package:jolokilo/pictures/body_picture.dart';
 import 'package:jolokilo/pictures/exercise_picture.dart';
+import 'package:jolokilo/pictures/movements.g.dart';
 import 'package:jolokilo/pictures/muscle.dart';
 import 'package:jolokilo/pictures/picture_colours.dart';
 import 'package:material_ui/material_ui.dart';
@@ -80,33 +81,14 @@ void main() {
       ], const Size(390, 510));
     });
 
-    testWidgets('movements, $name', (tester) async {
-      await compare(tester, 'movements', const [
-        ExercisePicture(
-          exercise: 'bench_press',
-          name: 'Bench press',
-          muscles: push,
-        ),
-        ExercisePicture(exercise: 'squat', name: 'Squat', muscles: squat),
-      ], const Size(390, 380));
-    });
-
-    testWidgets('movements of the first batch, $name', (tester) async {
-      await compare(tester, 'movements_1', [
-        for (final exercise in const [
-          'leg_press',
-          'lunge',
-          'deadlift',
-          'romanian_deadlift',
-          'hip_thrust',
-          'leg_curl',
-          'leg_extension',
-          'calf_raise',
-          'row',
-          'overhead_press',
-        ])
-          ExercisePicture(exercise: exercise, name: exercise, muscles: squat),
-      ], const Size(390, 1900));
-    });
+    for (final MapEntry(key: batch, value: drawings)
+        in movementBatches.entries) {
+      testWidgets('movements, $batch, $name', (tester) async {
+        await compare(tester, 'movements_$batch', [
+          for (final exercise in drawings.keys)
+            ExercisePicture(exercise: exercise, name: exercise, muscles: squat),
+        ], Size(390, 190.0 * drawings.length));
+      });
+    }
   }
 }

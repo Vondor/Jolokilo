@@ -1,0 +1,195 @@
+# SPDX-FileCopyrightText: 2026 Jolokilo contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Chest, back and arms."""
+
+import math
+
+from ..parts import (
+    CARD,
+    FOOT,
+    FOREARM,
+    SHIN,
+    SHOULDERS,
+    SUPPORT,
+    THIGH,
+    TORSO,
+    UPPER_ARM,
+    Leg,
+    at,
+    barbell,
+    barbell_front,
+    bench,
+    between,
+    cable_tower,
+    disc,
+    dot,
+    draw,
+    drawn,
+    dumbbell,
+    front,
+    front_arms,
+    front_lying,
+    leg,
+    line,
+    moving,
+    pose,
+    smaller,
+    swing,
+    up_down,
+)
+
+
+def incline_press(lowered, load=barbell):
+    """From the upper chest, elbows under the wrists, to straight arms."""
+    hip, lean = (206, 306), 135
+    shoulder = at(hip, lean, TORSO)
+    hand = (shoulder[0] + 42, shoulder[1] - 14) if lowered else at(shoulder, 86, 121.9)
+    held = load(hand)
+    return draw(
+        pose(hip, lean, hand, leg(hip, (306, 386)), elbow=-1),
+        [
+            *bench(at(at(hip, 225, 33), 135, -4), at(at(hip, 225, 33), 135, 158), 120),
+            *bench((186, 338), (236, 338), 214),
+            *held.behind,
+        ],
+        held.near,
+        held.front,
+    ) + up_down(350, lowered, 190)
+
+
+def dips(lowered):
+    """Between two bars: down until the elbows are bent at a right angle."""
+    hand, lean = (206, 214), 64 if lowered else 76
+    shoulder = (hand[0] + 44, hand[1] - 55) if lowered else at(hand, 90, 121.9)
+    hip = at(shoulder, lean + 180, TORSO)
+    knee = at(hip, -84, THIGH)
+    ankle = at(knee, 194, SHIN)
+    rail = [(154, 214), (350, 214)]
+    return draw(
+        pose(hip, lean, hand, Leg(knee, ankle, at(ankle, 230, FOOT)), elbow=-1),
+        [line([(350, 130), (350, 400)], 10, SUPPORT), line([(290, 399), (390, 399)], 10, SUPPORT)],
+        [line(rail, 20, CARD), line(rail, 10, SUPPORT)],
+    ) + up_down(400, lowered, 190)
+
+
+def fly(lowered):
+    """Seen from the head: the arms, slightly bent, open to the sides."""
+    x, y = 230, 288
+    arms = front_arms(x, y, (154, -8) if lowered else (26, -118), -1)
+    discs = [shape for *_, hand in arms for shape in disc(hand).front]
+    ways = [
+        [(2 * x - px, py) for px, py in way] if mirrored else way
+        for way in [swing((x + SHOULDERS, y), 158, 28, 62)]
+        for mirrored in (False, True)
+    ]
+    return front_lying(x, y, arms, discs) + [
+        shape for way in ways for shape in moving(way, not lowered)
+    ]
+
+
+def pull_up(lowered):
+    """Seen from the front: from straight arms until the chin is above the bar."""
+    x, bar_y, grip = 205, -36, 78
+    drop = math.sqrt(121.9**2 - (grip - SHOULDERS) ** 2) if lowered else 22
+    hip = (x, bar_y + drop + TORSO)
+    frame = [(x - 130, 392), (x - 130, bar_y), (x + 130, bar_y), (x + 130, 392)]
+    shapes = front(
+        hip,
+        front_arms(x, bar_y + drop, (grip, -drop), -1),
+        feet=14,
+        near=[line(frame, 20, CARD), line(frame, 10, SUPPORT)],
+    )
+    return smaller(shapes, 0.76) + up_down(400, lowered, 200)
+
+
+def back_extension(lowered):
+    """The legs stay on the slope; the back rises until the body is one line."""
+    ankle, slope = (112, 346), 43
+    hip = at(ankle, slope, SHIN + THIGH - 0.05)
+    lean = -48 if lowered else slope
+    shoulder = at(hip, lean, TORSO)
+    hand = at(at(shoulder, lean + 180, 12), lean - 90, 24)
+    rest = [at(at(hip, slope + 180, share), slope - 90, 27) for share in (22, 72)]
+    foot = at(ankle, slope - 90, FOOT)
+    plate = [at(at(ankle, slope + 180, 18), slope - 90, share) for share in (-14, 40)]
+    beam = between(*rest, 0.5)
+    return draw(
+        pose(hip, lean, hand, Leg(at(ankle, slope, SHIN), ankle, foot), elbow=-1),
+        [
+            line([plate[1], beam], 10, SUPPORT),
+            line([beam, (beam[0] + 16, 400)], 10, SUPPORT),
+            line([(plate[1][0] - 22, 399), (beam[0] + 50, 399)], 10, SUPPORT),
+            line(plate, 10, SUPPORT),
+            line(rest, 20, SUPPORT),
+        ],
+        front=[dot(at(at(ankle, slope, 16), slope + 90, 24), 12, SUPPORT)],
+    ) + moving(swing(hip, 172, -26, 18), not lowered)
+
+
+def shrug(lowered):
+    """Seen from the front: only the shoulders move, up towards the ears."""
+    x, lift = 200, 0 if lowered else 24
+    hip = (x, 200)
+    arms = front_arms(x, hip[1] - TORSO - lift, (58, 120))
+    bar_y = arms[0][-1][1]
+    held = barbell_front(x, bar_y)
+    return front(hip, arms, lift, near=held) + up_down(400, lowered, 170)
+
+
+def pullover(lowered):
+    """On a flat bench: the almost straight arms bring the weight over the head."""
+    hip = (284, 288)
+    shoulder = at(hip, 180, TORSO)
+    hand = at(shoulder, 158 if lowered else 90, 121)
+    held = dumbbell((hand[0], hand[1] + 19), 90, 1.5)
+    return draw(
+        pose(hip, 180, hand, leg(hip, (372, 386)), elbow=-1),
+        bench((150, 320), (300, 320), 170, 280),
+        front=held.near,
+    ) + moving(swing(shoulder, 164, 108, 142)[::-1], not lowered)
+
+
+def curl(lowered, load):
+    """The upper arm stays at the side, only the elbow bends."""
+    hip = (180, 203.05)
+    shoulder = at(hip, 88, TORSO)
+    elbow = at(shoulder, -94, UPPER_ARM)
+    turn = -80 if lowered else 42
+    hand = at(elbow, turn, FOREARM)
+    body = pose(hip, 88, hand, leg(hip, (178, 386)), elbow=-1)
+    return draw(body, front=load(hand, turn)) + moving(swing(elbow, 118, -48, 12), not lowered)
+
+
+def biceps_curl(lowered):
+    """Palms up, so the dumbbell is seen from its end."""
+    return curl(lowered, lambda hand, turn: disc(hand).front)
+
+
+def hammer_curl(lowered):
+    """Thumbs up, so the dumbbell is seen from its side."""
+    return curl(lowered, lambda hand, turn: dumbbell(hand, turn + 90).near)
+
+
+def triceps_pushdown(lowered):
+    """At a high pulley: the elbows stay at the sides, the bar goes down."""
+    hip = (180, 203.05)
+    shoulder = at(hip, 84, TORSO)
+    elbow = at(shoulder, -98, UPPER_ARM)
+    hand = at(elbow, 38 if lowered else -72, FOREARM)
+    held = cable_tower(hand, 0 if lowered else 95)
+    body = pose(hip, 84, hand, leg(hip, (178, 386)), elbow=-1)
+    return draw(body, *held) + up_down(310, not lowered, 230)
+
+
+MOVEMENTS = drawn(
+    incline_press,
+    dips,
+    fly,
+    pull_up,
+    back_extension,
+    shrug,
+    pullover,
+    biceps_curl,
+    hammer_curl,
+    triceps_pushdown,
+)
