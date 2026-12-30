@@ -23,9 +23,22 @@ DatabaseOpener openerFor(
 }) =>
     DatabaseOpener(factory ?? databaseFactoryFfi, folder.path, layout: layout);
 
-/// Does what Android does with a damaged file that is opened for writing: it
-/// deletes the file and opens a new, empty one, without saying so.
+/// Does what Android does with a damaged file on a connection that can write.
+/// When it is opened, the file is deleted and a new, empty one is opened,
+/// without saying so. When a statement meets a damaged page later, the file and
+/// all attached ones are deleted, the connection is closed, and the statement
+/// fails (`DefaultDatabaseErrorHandler`; sqflite gives only read-only
+/// connections another one).
 final class AndroidLikeFactory implements DatabaseFactory {
+  /// What was deleted because of damage.
+  final deleted = <String>[];
+
+  Future<void> _delete(String path) async {
+    if (path == inMemoryDatabasePath) return;
+    if (File(path).existsSync()) deleted.add(path);
+    await databaseFactoryFfi.deleteDatabase(path);
+  }
+
   @override
   Future<Database> openDatabase(
     String path, {
@@ -38,18 +51,168 @@ final class AndroidLikeFactory implements DatabaseFactory {
     if (options?.readOnly ?? false) return database;
     try {
       await database.rawQuery('SELECT count(*) FROM sqlite_master');
-      return database;
+      return _AndroidDatabase(database, this);
     } on DatabaseException catch (error) {
-      // SQLITE_CORRUPT and SQLITE_NOTADB.
-      if (![11, 26].contains((error.getResultCode() ?? 0) & 0xFF)) rethrow;
+      if (!_isDamage(error)) rethrow;
       await database.close();
-      await databaseFactoryFfi.deleteDatabase(path);
-      return databaseFactoryFfi.openDatabase(path, options: options);
+      await _delete(path);
+      return _AndroidDatabase(
+        await databaseFactoryFfi.openDatabase(path, options: options),
+        this,
+      );
     }
   }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// SQLITE_CORRUPT and SQLITE_NOTADB.
+bool _isDamage(DatabaseException error) =>
+    [11, 26].contains((error.getResultCode() ?? 0) & 0xFF);
+
+base class _AndroidExecutor implements DatabaseExecutor {
+  _AndroidExecutor(this._executor);
+  final DatabaseExecutor _executor;
+  late final _AndroidDatabase _android;
+
+  Future<R> _run<R>(Future<R> Function() statement) async {
+    try {
+      return await statement();
+    } on DatabaseException catch (error) {
+      if (_isDamage(error)) await _android._onDamage();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> execute(String sql, [List<Object?>? arguments]) async {
+    if (sql.startsWith('ATTACH')) {
+      _android._files.add(arguments!.single! as String);
+    }
+    await _run(() => _executor.execute(sql, arguments));
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> rawQuery(
+    String sql, [
+    List<Object?>? arguments,
+  ]) => _run(() => _executor.rawQuery(sql, arguments));
+
+  @override
+  Future<List<Map<String, Object?>>> query(
+    String table, {
+    bool? distinct,
+    List<String>? columns,
+    String? where,
+    List<Object?>? whereArgs,
+    String? groupBy,
+    String? having,
+    String? orderBy,
+    int? limit,
+    int? offset,
+  }) => _run(
+    () => _executor.query(
+      table,
+      where: where,
+      whereArgs: whereArgs,
+      orderBy: orderBy,
+      limit: limit,
+    ),
+  );
+
+  @override
+  Future<int> insert(
+    String table,
+    Map<String, Object?> values, {
+    String? nullColumnHack,
+    ConflictAlgorithm? conflictAlgorithm,
+  }) => _run(() => _executor.insert(table, values));
+
+  @override
+  Future<int> update(
+    String table,
+    Map<String, Object?> values, {
+    String? where,
+    List<Object?>? whereArgs,
+    ConflictAlgorithm? conflictAlgorithm,
+  }) => _run(
+    () => _executor.update(table, values, where: where, whereArgs: whereArgs),
+  );
+
+  @override
+  Future<int> delete(String table, {String? where, List<Object?>? whereArgs}) =>
+      _run(() => _executor.delete(table, where: where, whereArgs: whereArgs));
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _AndroidTransaction extends _AndroidExecutor
+    implements Transaction {
+  _AndroidTransaction(super._executor, _AndroidDatabase database) {
+    _android = database;
+  }
+}
+
+final class _AndroidDatabase extends _AndroidExecutor implements Database {
+  _AndroidDatabase(Database super._executor, this._factory) {
+    _android = this;
+    _files.add(_database.path);
+  }
+
+  final AndroidLikeFactory _factory;
+  final _files = <String>[];
+  var _isGone = false;
+
+  Database get _database => _executor as Database;
+
+  Future<void> _onDamage() async {
+    if (_isGone) return;
+    _isGone = true;
+    // Closing has to wait for a transaction that may still run here; the files
+    // are gone at once.
+    for (final file in _files) {
+      if (file == inMemoryDatabasePath) continue;
+      if (File(file).existsSync()) _factory.deleted.add(file);
+      for (final suffix in ['', '-journal', '-wal', '-shm']) {
+        final it = File('$file$suffix');
+        if (it.existsSync()) it.deleteSync();
+      }
+    }
+  }
+
+  @override
+  Future<R> _run<R>(Future<R> Function() statement) {
+    if (_isGone) throw StateError('database_closed');
+    return super._run(statement);
+  }
+
+  @override
+  Future<R> transaction<R>(
+    Future<R> Function(Transaction transaction) action, {
+    bool? exclusive,
+  }) => _run(
+    () => _database.transaction(
+      (it) => action(_AndroidTransaction(it, this)),
+      exclusive: exclusive,
+    ),
+  );
+
+  @override
+  Future<R> readTransaction<R>(
+    Future<R> Function(Transaction transaction) action,
+  ) => _run(
+    () => _database.readTransaction(
+      (it) => action(_AndroidTransaction(it, this)),
+    ),
+  );
+
+  @override
+  String get path => _database.path;
+
+  @override
+  Future<void> close() => _database.close();
 }
 
 DateTime utc(String time) => DateTime.parse('${time}Z');

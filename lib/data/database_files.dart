@@ -10,17 +10,33 @@ import 'dart:typed_data';
 /// name only when all of it is on the disk, and putting a copy back is
 /// finished at the next start if it was cut off.
 ///
-/// The database is copied for an update only while no connection is open:
-/// anything else could catch it in the middle of a write.
+/// The database is copied for an update or a restore only while no connection
+/// is open: anything else could catch it in the middle of a write.
 final class DatabaseFiles {
-  DatabaseFiles(String folder)
-    : database = File('$folder/jolokilo.db'),
-      copies = Directory('$folder/copies-before-update');
+  DatabaseFiles(
+    String folder, {
+    String copies = 'copies-before-update',
+    this.kept = 3,
+  }) : database = File('$folder/jolokilo.db'),
+       copies = Directory('$folder/$copies');
 
-  static const kept = 3;
+  /// How many copies stay.
+  final int kept;
 
   final File database;
   final Directory copies;
+
+  /// A checked copy from the start of a backup. It is deleted when the backup is
+  /// done and the database was found whole after it. So one that is still there
+  /// is the way back if the database got lost meanwhile.
+  late final beforeBackup = File('${database.path}.before-backup');
+
+  /// Every copy that can take the place of a lost database, the newest last.
+  List<File> copiesToGoBackTo() => [
+    ...finishedCopies(),
+    // An update deletes an earlier one.
+    if (beforeBackup.existsSync()) beforeBackup,
+  ];
 
   /// What a copy on its way back is called. As long as it exists, it is the
   /// truth and the file under the database's name is not.
@@ -51,14 +67,14 @@ final class DatabaseFiles {
     final earlier = finishedCopies();
     // The last try was cut off after its copy: use that one, so that a phone
     // that goes off again and again doesn't push out older copies.
-    if (earlier.isNotEmpty && await _same(database, earlier.last)) {
+    if (earlier.isNotEmpty && await sameBytes(database, earlier.last)) {
       return earlier.last;
     }
     await copies.create(recursive: true);
     final unfinished = File('${copies.path}/unfinished');
     try {
       await _copy(database, unfinished);
-      if (!await _same(database, unfinished)) {
+      if (!await sameBytes(database, unfinished)) {
         throw FileSystemException('The copy differs', unfinished.path);
       }
       final number = (earlier.isEmpty ? 0 : _number(earlier.last)!) + 1;
@@ -91,10 +107,11 @@ final class DatabaseFiles {
 
   /// Puts the same as [copy] in the place of the database and keeps [copy].
   Future<void> putCopyInPlace(File copy) async {
+    await copies.create(recursive: true);
     final unfinished = File('${copies.path}/unfinished');
     try {
       await _copy(copy, unfinished);
-      if (!await _same(copy, unfinished)) {
+      if (!await sameBytes(copy, unfinished)) {
         throw FileSystemException('The copy differs', unfinished.path);
       }
       await putBack(unfinished);
@@ -117,7 +134,7 @@ final class DatabaseFiles {
   /// parts of the app that look at the same time apart.
   Future<File> copyForLooking(String who) async {
     await deleteLooking(who);
-    final looking = _looking(who);
+    final looking = fileForLooking(who);
     await _copy(database, looking);
     for (final suffix in ['-journal', '-wal']) {
       final note = File('${database.path}$suffix');
@@ -127,17 +144,27 @@ final class DatabaseFiles {
   }
 
   Future<void> deleteLooking(String who) async {
-    await deleteNotes(_looking(who));
-    await _delete(_looking(who));
+    await deleteNotes(fileForLooking(who));
+    await _delete(fileForLooking(who));
   }
 
-  File _looking(String who) => File('${database.path}.looking-$who');
+  /// Where [copyForLooking] puts its copy.
+  File fileForLooking(String who) => File('${database.path}.looking-$who');
 
   /// Whether SQLite has put everything into the one file.
   bool get isInOnePiece {
     final wal = File('${database.path}-wal');
     return !wal.existsSync() || wal.lengthSync() == 0;
   }
+
+  /// Whether something beside the file may still have to go into it.
+  bool get hasNotes => ['-journal', '-wal'].any((suffix) {
+    final note = File('${database.path}$suffix');
+    return note.existsSync() && note.lengthSync() > 0;
+  });
+
+  /// Once an update made its own copy, or the database is known to be whole.
+  Future<void> deleteBeforeBackup() => _delete(beforeBackup);
 
   /// Deletes what SQLite left beside [file].
   static Future<void> deleteNotes(File file) async {
@@ -176,7 +203,8 @@ final class DatabaseFiles {
 
   static const _partSize = 1 << 20;
 
-  static Future<bool> _same(File one, File other) async {
+  /// Whether both files hold exactly the same.
+  static Future<bool> sameBytes(File one, File other) async {
     if (await one.length() != await other.length()) return false;
     final a = await one.open();
     try {
