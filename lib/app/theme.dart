@@ -225,6 +225,9 @@ class AppText {
   /// "100 kg × 8" above a chart.
   TextStyle get result => _style(34, FontWeight.w700);
 
+  /// How many sets count as muscle building.
+  TextStyle get setCount => _style(22, FontWeight.w700);
+
   /// The first line in a box.
   TextStyle get boxTitle => _style(19, FontWeight.w700);
 
@@ -251,6 +254,9 @@ class AppText {
 
   /// The smallest text there is.
   TextStyle get small => _style(14, FontWeight.w600, _colors.muted);
+
+  /// Numbers and days along a chart.
+  TextStyle get axis => _style(13, FontWeight.w400, _colors.muted);
 
   TextStyle get field => _style(18, FontWeight.w400);
   TextStyle get button => _style(18, FontWeight.w600);

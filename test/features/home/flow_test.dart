@@ -99,7 +99,7 @@ void main() {
     await open(tester, isNew: true, signal: signal);
     expect(find.byType(FirstStartPage), findsOneWidget);
     expect(find.byType(TabsPage), findsNothing);
-    expect(find.textContaining('backup'), findsNothing);
+    expect(find.text('I have a backup'), findsOneWidget);
 
     await tap(tester, 'Make my first plan');
     await tap(tester, 'Push, pull, legs');

@@ -24,6 +24,7 @@ import '../../widgets/app_messages.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
 import '../../widgets/fit_text.dart';
+import '../backup/backup_warning.dart';
 import '../history/history_texts.dart';
 import '../workout/parts/workout_texts.dart';
 import '../workout/start_workout.dart';
@@ -98,7 +99,10 @@ class _HomePageState extends State<HomePage> {
         ),
       ],
     ),
-    builder: _page,
+    builder: (context, content) => ListenableBuilder(
+      listenable: context.services.backup,
+      builder: (context, _) => _page(context, content),
+    ),
   );
 
   Widget _page(BuildContext context, HomeContent? content) {
@@ -155,6 +159,7 @@ class _HomePageState extends State<HomePage> {
         ),
         cardio,
       ] else ...[
+        if (BackupWarning.isNeeded(context)) const BackupWarning(),
         if (content.next case final next?)
           _Next(next.plan, content)
         else

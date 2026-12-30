@@ -5,10 +5,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/app.dart';
+import 'package:jolokilo/app/backup_job.dart';
 import 'package:jolokilo/app/database_gate.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/app/tabs_page.dart';
 import 'package:jolokilo/app/theme.dart';
+import 'package:jolokilo/data/backup/backups.dart';
 import 'package:jolokilo/data/bin/bin_store.dart';
 import 'package:jolokilo/data/database_opener.dart';
 import 'package:jolokilo/data/database_problem.dart';
@@ -81,9 +83,37 @@ void main() {
     'database_missing',
     page: () => DatabaseProblemPage(
       DatabaseProblemKind.missing,
-      copyMade: DateTime(2026, 12, 12),
+      copyMade: DateTime(2026, 12, 12, 18, 5),
       onTryAgain: () {},
       onTakeCopy: () {},
+      onRescue: () {},
+    ),
+  );
+
+  testLooks(
+    'database_damaged_copy',
+    page: () => DatabaseProblemPage(
+      DatabaseProblemKind.damaged,
+      copyMade: DateTime(2026, 12, 12, 18, 5),
+      onTryAgain: () {},
+      onTakeCopy: () {},
+      onRescue: () {},
+    ),
+  );
+
+  testLooks(
+    'database_backup_not_used',
+    page: () => DatabaseProblemPage(
+      DatabaseProblemKind.damaged,
+      note: RestoreNote(
+        made: Moment(DateTime.utc(2026, 12, 12, 17, 5), offsetMinutes: 60),
+        plans: 3,
+        workouts: 12,
+        isFromFolder: true,
+        problem: RestoreProblemKind.phoneFull,
+      ),
+      onTryAgain: () {},
+      onRescue: () {},
     ),
   );
 

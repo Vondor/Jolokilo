@@ -259,7 +259,9 @@ void main() {
           _trend(_every(89, (day, i) => (day, 0, start + more(i))), kind: kind);
       expect(of((i) => i ~/ 3).state, TrendState.rising);
       expect(of((i) => i % 2).state, TrendState.flat);
-      expect(of((i) => -(i ~/ 6)).state, TrendState.falling);
+      // More weight on the belt would look the same.
+      expect(of((i) => -(i ~/ 6)).state, TrendState.notEnough);
+      expect(of((i) => -(i ~/ 6)).missing, Missing.hiddenLoad);
     }
   });
 
