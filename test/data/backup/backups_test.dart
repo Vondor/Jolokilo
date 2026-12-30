@@ -631,21 +631,6 @@ void main() {
       expect((await backups.lastRun())!.id, run.id);
     });
 
-    test('a backup never decides what an AI may see', () async {
-      await fillSample();
-      Future<void> ai(String? value) =>
-          database.write((it) => it.setSetting('ai', value));
-      await ai('on,plans,workouts,body');
-      final allOn = await backUp();
-      // A phone that never turned it on, one that turned it off, and one that
-      // allows less.
-      for (final here in [null, 'off', 'on,plans']) {
-        await ai(here);
-        await restore(allOn);
-        expect(await database.read.setting('ai'), here);
-      }
-    });
-
     test('not while a workout runs', () async {
       await fillSample();
       final name = await backUp();

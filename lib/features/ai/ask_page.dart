@@ -75,7 +75,9 @@ class _AskPageState extends State<AskPage> {
         no: texts.aiNotNow,
       );
       if (!yes || !mounted) return;
-      unawaited(saveAi(context, {...settings.aiSees, question.needs}));
+      unawaited(
+        saveAi(context, (it) => it.letAiSee(question.needs, allowed: true)),
+      );
     }
     widget.onAsk(question.text(texts));
   }

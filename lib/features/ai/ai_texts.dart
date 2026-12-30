@@ -47,10 +47,13 @@ String aiState(AppSettings settings, AppLocalizations texts) => !settings.aiOn
 
 /// Says so if the choice could not be stored, also when the page that made it
 /// has closed since.
-Future<void> saveAi(BuildContext context, Set<AiPart>? sees) async {
+Future<void> saveAi(
+  BuildContext context,
+  Future<void> Function(AppSettings settings) change,
+) async {
   final app = Navigator.of(context).context;
   try {
-    await context.settings.setAi(sees);
+    await change(context.settings);
   } on Exception {
     if (!app.mounted) return;
     showNotice(app, AppLocalizations.of(app).settingsNotSaved);

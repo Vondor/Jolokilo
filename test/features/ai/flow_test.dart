@@ -16,6 +16,20 @@ class _FullPhone extends MemorySettingsStore {
       throw Exception('no room');
 }
 
+/// The first write takes longer than all the others.
+class _SlowStart extends MemorySettingsStore {
+  var _isFirst = true;
+
+  @override
+  Future<void> write(String name, String value) async {
+    if (_isFirst) {
+      _isFirst = false;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    await super.write(name, value);
+  }
+}
+
 void main() {
   late MemorySettingsStore store;
   late AppSettings settings;
@@ -113,6 +127,54 @@ void main() {
     expect(store.values['ai'], 'off');
     await tap(tester, 'AI');
     expect(switches(tester), [false, false, false]);
+  });
+
+  testWidgets('two switches tapped before the next picture both hold', (
+    tester,
+  ) async {
+    await openAi(tester);
+    Future<void> tapBoth(String one, String other) async {
+      final places = [
+        for (final it in [one, other]) tester.getCenter(find.text(it)),
+      ];
+      for (final it in places) {
+        await tester.tapAt(it);
+      }
+      await lookAt(tester);
+    }
+
+    // Still a choice, before "Turn on".
+    await tapBoth('My plans', 'My workouts');
+    expect(switches(tester), [true, true, false]);
+    await tapBoth('My plans', 'My body data');
+    expect(switches(tester), [false, true, true]);
+    await tap(tester, 'My plans');
+    await tap(tester, 'Turn on');
+    expect(store.values['ai'], 'on,plans,workouts,body');
+
+    await tap(tester, 'AI');
+    await tapBoth('My plans', 'My workouts');
+    expect(switches(tester), [false, false, true]);
+    expect(store.values['ai'], 'on,body');
+    await tapBoth('My body data', 'My plans');
+    expect(switches(tester), [true, false, false]);
+    expect(store.values['ai'], 'on,plans');
+
+    // Off wins over a switch that is tapped right after it.
+    await tapBoth('Turn off and hide everything about AI', 'My workouts');
+    expect(settings.aiOn, isFalse);
+    expect(store.values['ai'], 'off');
+  });
+
+  test('an older choice is never stored over a newer one', () async {
+    final slow = _SlowStart();
+    final settings = await AppSettings.load(slow);
+    await Future.wait([
+      settings.setAi({...AiPart.values}),
+      settings.letAiSee(AiPart.plans, allowed: false),
+      settings.letAiSee(AiPart.body, allowed: false),
+    ]);
+    expect(slow.values['ai'], 'on,workouts');
   });
 
   testWidgets('"No" and the way back change nothing', (tester) async {

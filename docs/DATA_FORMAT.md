@@ -234,7 +234,7 @@ A question the app asked, about an exercise or a muscle.
 
 `rest_starts_by_itself` and `rest_vibrates` are `"true"` or `"false"`, and on as long as they have no row. `asked_for_rest_signal` and `asked_for_exact_rest` say that the app has asked for these permissions and never does again.
 
-`ai` says whether the user's own AI is on and what it may see: `"off"`, or `"on"` followed by any of `plans`, `workouts`, `body`, such as `"on,plans,workouts"`. Without a row it is off. It belongs to the phone: restoring a backup keeps what it says here (D-055).
+`ai` says whether the user's own AI is on and what it may see: `"off"`, or `"on"` followed by any of `plans`, `workouts`, `body`, such as `"on,plans,workouts"`. Without a row it is off. Whatever stored state takes the place of the database comes without this row, so AI is off until the user turns it on again: "Use this copy" (a copy from an update, or from a backup that was cut off), a restored backup, also one restored while the database can't be opened, and the state from before a restore. `DatabaseFiles.putBack`, the only way back, sees to it before the exchange. Only an update that fails is taken back without it, since that is what the user had a moment ago (D-055).
 
 `muscle_limits` holds the user's own limits for the sets a week, for all muscles: `enough_from` and `enough_up_to`, whole numbers, both still "enough" ([`MUSCLE_RULES.md`](MUSCLE_RULES.md)). Without a row 10 and 20 hold.
 

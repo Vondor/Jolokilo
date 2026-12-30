@@ -3,6 +3,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/database_opener.dart' show aiSetting;
 import '../data/workouts/workout_queries.dart';
 
 /// Where the settings are kept: in the app in the database
@@ -79,17 +80,13 @@ class AppSettings extends ChangeNotifier {
   static const _lookKey = 'look';
   static const _restVibratesKey = 'rest_vibrates';
 
-  /// One value for the main switch and the three below it, so that they are
-  /// always stored together: `off`, or `on` and what an AI may see, such as
-  /// `on,plans,workouts`. A backup never brings it to a phone (D-055).
-  static const aiSetting = 'ai';
-
   final SettingsStore _store;
   AppLanguage _language;
   AppLook _look;
   bool _restStarts;
   bool _restVibrates;
   Set<AiPart>? _ai;
+  Future<void>? _aiStored;
 
   AppLanguage get language => _language;
   AppLook get look => _look;
@@ -136,7 +133,36 @@ class AppSettings extends ChangeNotifier {
   Future<void> setAi(Set<AiPart>? sees) {
     _ai = sees == null ? null : Set.unmodifiable(sees);
     notifyListeners();
-    return _store.write(
+    return _aiStored = _storeAi(after: _aiStored);
+  }
+
+  /// One switch, starting from what holds now and not from what a page showed
+  /// last: two can be tapped before the next picture. Does nothing while AI is
+  /// off.
+  Future<void> letAiSee(AiPart part, {required bool allowed}) async {
+    final now = _ai;
+    if (now == null) return;
+    await setAi({
+      for (final it in AiPart.values)
+        if (it == part ? allowed : now.contains(it)) it,
+    });
+  }
+
+  /// One after the other, so that an older choice can't be stored over a newer
+  /// one.
+  ///
+  /// One value for the main switch and the three below it, so that they are
+  /// always stored together: `off`, or `on` and what an AI may see, such as
+  /// `on,plans,workouts`. No state that comes back brings it along
+  /// (`settingsOfReturned`).
+  Future<void> _storeAi({required Future<void>? after}) async {
+    try {
+      await after;
+    } catch (_) {
+      // Whoever made that choice was told.
+    }
+    final sees = _ai;
+    await _store.write(
       aiSetting,
       sees == null
           ? 'off'

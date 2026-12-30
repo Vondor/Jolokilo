@@ -36,12 +36,13 @@ class _AiPageState extends State<AiPage> {
   /// The page closes first. Otherwise "Turn on" would become "Turn off" under
   /// the finger, and a second tap would undo the first.
   void _leaveWith(Set<AiPart>? sees) {
+    if (_left != null) return;
     final settings = context.settings;
     _left = (
       on: settings.aiOn,
       sees: settings.aiOn ? settings.aiSees : _chosen,
     );
-    unawaited(saveAi(context, sees));
+    unawaited(saveAi(context, (it) => it.setAi(sees)));
     Navigator.pop(context);
   }
 
@@ -53,12 +54,16 @@ class _AiPageState extends State<AiPage> {
     final sees = _left?.sees ?? (on ? settings.aiSees : _chosen);
 
     void change(AiPart part, bool allowed) {
-      final now = {...sees};
-      allowed ? now.add(part) : now.remove(part);
+      // Two switches can be tapped before the next picture: each starts from
+      // what holds at its own tap, never from what was drawn last.
       if (on) {
-        unawaited(saveAi(context, now));
+        unawaited(saveAi(context, (it) => it.letAiSee(part, allowed: allowed)));
       } else {
-        setState(() => _chosen = now);
+        setState(
+          () => _chosen = allowed
+              ? {..._chosen, part}
+              : _chosen.difference({part}),
+        );
       }
     }
 
