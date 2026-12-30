@@ -23,6 +23,7 @@ Start here instead of reading the big files in full. Each file below has one lin
 | [`TEST_BUILD.md`](TEST_BUILD.md) | How a test build gets onto a phone, how to update it, what to try first, and the test key. |
 | [`GLOSSARY.md`](GLOSSARY.md) | The plain words users see, and the internal terms behind them. |
 | [`THIRD_PARTY.md`](THIRD_PARTY.md) | Every dependency with its licence, and the licence allowlist. |
+| [`PRIVACY.md`](PRIVACY.md) | The privacy policy for users, linked in the store. Change it before the app handles data differently. |
 | [`THREAT_MODEL.md`](THREAT_MODEL.md) | What we protect, from whom, and what stops each threat. |
 
 Add a line here for every new document.

@@ -1,0 +1,113 @@
+# Privacy policy of Jolokilo
+
+For the Android app **Jolokilo** by SerpentSoftware. As of 30 December 2026. [Deutsch weiter unten](#datenschutzerklärung-von-jolokilo).
+
+**In short: we get none of your data.** The app has no account, no ads and no tracking, and it can't use the internet. What you enter stays on your phone.
+
+## What the app stores on your phone
+
+- your folders, plans and own exercises
+- your workouts: exercises, sets, weights, repetitions, times and notes
+- running, cycling and other cardio you enter
+- your body weight, if you enter it
+- your settings, such as language and light or dark
+
+The app uses this only to show you your plans, your training and your progress. We can't see it, and we don't pass it on to anyone or sell it.
+
+## What can leave the app
+
+The app sends nothing by itself. Your data gets out of it only in these ways:
+
+- **You save it as a file.** You choose the place in Android's own window. The file holds everything you entered, and it has no password: anyone who gets it can read it. If you choose a place that belongs to an online storage app, that app sends the file to its provider, and its privacy policy applies.
+- **You turn on the backup,** in versions of the app that have it. It is off until you turn it on. The app then puts copies into a folder on your phone that you pick. These files have no password either.
+- **The signal at the end of a rest** is an Android notification with your next exercise. If a watch is connected to your phone, Android may show it there too.
+
+## What the app may do on your phone
+
+- **Notifications, exact alarms and vibration:** for the signal at the end of a rest. Android asks you about notifications, and you can say no.
+- **Start after a restart of the phone:** so that a rest that is still running gets its signal.
+- It can't see your other files, only a file or folder you pick.
+
+## How your data is protected
+
+The data lies in the app's own storage, which Android keeps closed to other apps. Android's automatic copy of app data to the cloud or to a new phone is switched off for Jolokilo. The app's code is [open](https://github.com/Vondor/Jolokilo), so anyone can check what is written here.
+
+## How long it is kept, and how to delete it
+
+- Your data stays until you delete it.
+- What you delete in the app goes to the bin and is erased after about four weeks, or at once if you empty the bin.
+- Before some updates the app makes a safety copy on your phone. It keeps the last three, and they can still hold something you have erased since.
+- **To delete everything,** uninstall the app, or choose "Clear storage" for Jolokilo in your phone's settings. Files you saved, and backups in your folder, stay: delete those yourself.
+
+## If you get the app from a store, or write to us
+
+- **Google Play:** Google handles the download under [its own privacy policy](https://policies.google.com/privacy). It shows us figures such as the number of installs, and technical reports about crashes from phones whose owners share them with Google. The app does not put your training into these reports.
+- **E-mail:** if you write to us, we use your address and your message only to answer you, and delete both when they are no longer needed.
+
+## Your rights, and how to reach us
+
+You can ask us what we have about you, and ask us to correct or delete it. From the app itself we have nothing; it can only be an e-mail you sent us. You can also complain to a data protection authority.
+
+SerpentSoftware, **dev@serpentsoftware.de**
+
+## Changes
+
+If the app starts to handle data differently, for example with a backup to an online storage, we change this page first. [All earlier versions](https://github.com/Vondor/Jolokilo/commits/main/docs/PRIVACY.md) stay visible.
+
+---
+
+# Datenschutzerklärung von Jolokilo
+
+Für die Android-App **Jolokilo** von SerpentSoftware. Stand: 30. Dezember 2026.
+
+**Kurz gesagt: Wir bekommen keine Daten von dir.** Die App hat kein Konto, keine Werbung und kein Tracking, und sie kann nicht ins Internet. Was du einträgst, bleibt auf deinem Handy.
+
+## Was die App auf deinem Handy speichert
+
+- deine Ordner, Pläne und eigenen Übungen
+- deine Trainings: Übungen, Sätze, Gewichte, Wiederholungen, Zeiten und Notizen
+- Laufen, Radfahren und anderes Cardio, das du einträgst
+- dein Körpergewicht, wenn du es einträgst
+- deine Einstellungen, zum Beispiel Sprache und hell oder dunkel
+
+Die App nutzt das nur, um dir deine Pläne, dein Training und deine Fortschritte zu zeigen. Wir können es nicht sehen, geben es an niemanden weiter und verkaufen es nicht.
+
+## Was die App verlassen kann
+
+Von sich aus verschickt die App nichts. Nur so kommen deine Daten aus ihr heraus:
+
+- **Du speicherst sie als Datei.** Den Ort wählst du im Fenster von Android. In der Datei steht alles, was du eingetragen hast, und sie hat kein Passwort: Wer sie bekommt, kann sie lesen. Wählst du einen Ort, der zu einer App für Online-Speicher gehört, schickt diese App die Datei an ihren Anbieter, und es gilt dessen Datenschutzerklärung.
+- **Du schaltest das Backup ein,** in Versionen der App, die es haben. Es ist aus, bis du es einschaltest. Dann legt die App Kopien in einen Ordner auf deinem Handy, den du aussuchst. Auch diese Dateien haben kein Passwort.
+- **Das Signal am Ende einer Pause** ist eine Benachrichtigung von Android mit deiner nächsten Übung. Ist eine Uhr mit deinem Handy verbunden, zeigt Android sie vielleicht auch dort.
+
+## Was die App auf deinem Handy darf
+
+- **Benachrichtigungen, genaue Wecker und Vibration:** für das Signal am Ende einer Pause. Android fragt dich wegen der Benachrichtigungen, und du kannst Nein sagen.
+- **Nach einem Neustart des Handys starten:** damit eine laufende Pause noch ihr Signal bekommt.
+- Deine anderen Dateien sieht sie nicht, nur eine Datei oder einen Ordner, den du aussuchst.
+
+## Wie deine Daten geschützt sind
+
+Die Daten liegen im eigenen Speicher der App, den Android vor anderen Apps verschließt. Dass Android App-Daten automatisch in die Cloud oder auf ein neues Handy kopiert, ist für Jolokilo ausgeschaltet. Der Code der App ist [offen](https://github.com/Vondor/Jolokilo), also kann jeder prüfen, was hier steht.
+
+## Wie lange sie bleiben und wie du sie löschst
+
+- Deine Daten bleiben, bis du sie löschst.
+- Was du in der App löschst, kommt in den Papierkorb und ist nach etwa vier Wochen weg, oder sofort, wenn du den Papierkorb leerst.
+- Vor manchen Updates macht die App eine Sicherheitskopie auf deinem Handy. Sie behält die letzten drei, und darin kann noch etwas stehen, das du inzwischen gelöscht hast.
+- **Um alles zu löschen,** deinstalliere die App oder wähle in den Einstellungen deines Handys bei Jolokilo „Speicherinhalt löschen“. Gespeicherte Dateien und Backups in deinem Ordner bleiben: Die löschst du selbst.
+
+## Wenn du die App aus einem Store holst oder uns schreibst
+
+- **Google Play:** Um den Download kümmert sich Google nach [seiner eigenen Datenschutzerklärung](https://policies.google.com/privacy?hl=de). Google zeigt uns Zahlen, zum Beispiel wie oft die App installiert wurde, und technische Berichte über Abstürze von Handys, deren Besitzer sie mit Google teilen. Dein Training schreibt die App nicht in diese Berichte.
+- **E-Mail:** Wenn du uns schreibst, nutzen wir deine Adresse und deine Nachricht nur für die Antwort und löschen beides, wenn wir es nicht mehr brauchen.
+
+## Deine Rechte und wie du uns erreichst
+
+Du kannst fragen, was wir über dich haben, und verlangen, dass wir es berichtigen oder löschen. Aus der App selbst haben wir nichts; es kann nur eine E-Mail sein, die du uns geschickt hast. Du kannst dich auch bei einer Datenschutzbehörde beschweren.
+
+SerpentSoftware, **dev@serpentsoftware.de**
+
+## Änderungen
+
+Wenn die App einmal anders mit Daten umgeht, zum Beispiel mit einem Backup in einen Online-Speicher, ändern wir zuerst diese Seite. [Alle früheren Fassungen](https://github.com/Vondor/Jolokilo/commits/main/docs/PRIVACY.md) bleiben sichtbar.
