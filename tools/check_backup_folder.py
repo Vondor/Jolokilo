@@ -69,10 +69,45 @@ def page_state(dump, app_id):
     return (None, False)
 
 
+def not_responding(windows):
+    """Whom `dumpsys window` shows Android's question about, whether to wait
+    for a program that does not answer. None if it is not in front."""
+    found = re.search(r"mCurrentFocus=.*Application Not Responding: ([\w.:]+)", windows)
+    return found and found[1]
+
+
 def expect(what, found, wanted):
     if found != wanted:
         fail(f"{what}: expected {wanted!r}, found {found!r}")
     print(f"ok  {what}")
+
+
+class Screen(SaveCheck):
+    """After a restart Android itself is sometimes too busy to answer, and then
+    asks about that, over everything else. A person would tap "Wait". If it asks
+    about the app, the check has failed."""
+
+    def nodes(self):
+        self.go_on_waiting()
+        return super().nodes()
+
+    def is_in_front(self, package):
+        self.go_on_waiting()
+        return is_shown(package)
+
+    def go_on_waiting(self):
+        who = not_responding(self.shell("dumpsys window"))
+        if who is None:
+            return
+        self.picture("not-responding")
+        if who.split(":")[0] == self.app_id:
+            fail("the app does not respond")
+        print(f"    {who!r} of Android does not respond, waiting for it")
+        for words, (x, y), _ in super().nodes():
+            if re.search(r"(?i)^wait$", words):
+                self.shell(f"input tap {x} {y}")
+                time.sleep(2)
+                return
 
 
 class FolderCheck:
@@ -82,13 +117,13 @@ class FolderCheck:
         self.cache = f"/data/data/{app_id}/cache"
         self.count = 0
         self.local = Path(tempfile.mkdtemp()) / "source"
-        self.screen = SaveCheck(adb, app_id, self.start, None, pictures / f"api{api}-folder")
+        self.screen = Screen(adb, app_id, self.start, None, pictures / f"api{api}-folder")
 
     # The app.
 
     def start(self):
         shell(f"monkey -p {self.app_id} -c android.intent.category.LAUNCHER 1")
-        wait_for("the app starts", lambda: is_shown(self.app_id))
+        wait_for("the app starts", lambda: self.screen.is_in_front(self.app_id))
         self.ask("name")
 
     def restart(self):
@@ -194,7 +229,7 @@ class FolderCheck:
             nodes = self.screen.nodes()
             if any(re.search(ALLOW, words) for words, _, _ in nodes):
                 self.screen.tap(ALLOW)
-            elif nodes and is_shown(self.app_id):
+            elif nodes and self.screen.is_in_front(self.app_id):
                 return
         self.screen.picture("failed")
         print("\n".join(words for words, _, _ in nodes if words))
@@ -355,12 +390,12 @@ class FolderCheck:
         time.sleep(3)
 
         number = self.send("choose")
-        wait_for("the window opens", lambda: is_shown(window), 30)
+        wait_for("the window opens", lambda: self.screen.is_in_front(window), 30)
         time.sleep(3)
         for _ in range(6):
             shell("input keyevent KEYCODE_BACK")
             time.sleep(2)
-            if is_shown(self.app_id):
+            if self.screen.is_in_front(self.app_id):
                 break
         expect("window closed", self.answer(number)["value"], "cancelled")
         self.expect_value("still no folder", None, "name")
@@ -567,7 +602,7 @@ class FolderCheck:
     def another_folder(self):
         self.make(f"{SHOWN}/Second/Older")
         self.send("choose")
-        wait_for("the window opens", lambda: not is_shown(self.app_id), 30)
+        wait_for("the window opens", lambda: not self.screen.is_in_front(self.app_id), 30)
         self.end_behind_the_window()
         self.pick(self.way_to("Second"))
         time.sleep(5)

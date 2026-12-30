@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from check_backup_folder import page_state  # noqa: E402
+from check_backup_folder import not_responding, page_state  # noqa: E402
 
 DUMP = """\
   * Task{1 #9 type=standard I=org.example.app/.MainActivity}
@@ -34,6 +34,14 @@ class PageStateTest(unittest.TestCase):
 
     def test_no_page(self):
         self.assertEqual(page_state("", "org.example.app"), (None, False))
+
+    def test_who_does_not_respond(self):
+        asked = "  mCurrentFocus=Window{7ab u0 Application Not Responding: %s}\n"
+        self.assertEqual(not_responding(asked % "system"), "system")
+        self.assertEqual(not_responding(asked % "org.example.app"), "org.example.app")
+        shown = "  mCurrentFocus=Window{7ab u0 org.example.app/org.example.app.MainActivity}\n"
+        behind = "  Window #3 Window{7ab u0 Application Not Responding: system}\n"
+        self.assertIsNone(not_responding(shown + behind))
 
 
 if __name__ == "__main__":
