@@ -240,7 +240,7 @@ A question the app asked, about an exercise or a muscle.
 
 `bin_time` is the time things have been in the bin, see "[The bin](#the-bin)". It is there only while something is in the bin.
 
-`backup` says whether this phone backs up by itself, see [`backup_job.dart`](../lib/app/backup_job.dart): `on`; `covers`, what was in the last good backup: the ids of the newest finished workout and cardio entry, and a checksum of all training, plans and body data ([`content.dart`](../lib/data/backup/content.dart)); `waiting_since_utc_ms`, since when something newer waits; `choosing`, only while Android's window for the folder is open; `ask`, after an older state took the place of a lost database, until the user has said whether the backup goes on. No row means off.
+`backup` says whether this phone backs up by itself, see [`backup_job.dart`](../lib/app/backup_job.dart): `on`; `covers`, what was in the last good backup: the ids of the newest finished workout and cardio entry, and a checksum (FNV-1a, 64 bits) over every row and column of the training, plans and body data in their order ([`content.dart`](../lib/data/backup/content.dart)); `waiting_since_utc_ms`, since when something newer waits; `choosing`, only while Android's window for the folder is open; `ask`, after an older state took the place of a lost database, until the user has said whether the backup goes on. No row means off.
 
 ### `backup_run`
 

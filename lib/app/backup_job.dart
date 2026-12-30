@@ -330,24 +330,29 @@ class BackupJob extends ChangeNotifier {
       if (_isOver) return;
       try {
         final folders = _folders;
-        BackupContent? content;
         try {
-          content = await backups!.content();
+          final content = await backups!.content();
           _tried = (content: content, at: _now().utc);
         } catch (error, trace) {
           // Perhaps it is damaged. The backup finds that out.
           _report(error, trace);
         }
         _isChanging = false;
-        final run = await backups!.backUp(folder, placeName: _place);
+        // What was entered while it began can be in it already.
+        BackupContent? held;
+        final run = await backups!.backUp(
+          folder,
+          placeName: _place,
+          onGood: (content) => held = content,
+        );
         final failure = BackupFailure.of(run);
         _failedHere = failure != null;
         _damaged = failure == BackupFailure.databaseDamaged ? run : null;
         // Not if it was turned off or moved meanwhile.
-        if (failure == null && content != null) {
+        if (failure == null && held != null) {
           await _store(
             (it) =>
-                it.isOn && folders == _folders ? it.covered(content!.text) : it,
+                it.isOn && folders == _folders ? it.covered(held!.text) : it,
           );
         }
       } catch (error, trace) {

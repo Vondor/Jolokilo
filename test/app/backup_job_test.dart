@@ -307,6 +307,64 @@ void main() {
   });
 
   test(
+    'entered while a backup begins: it is in the file, and nothing waits',
+    () async {
+      await turnOn();
+      clock = clock.add(const Duration(minutes: 5));
+      Future<String>? entered;
+      // Before the copy is made, but after the app looked what is there.
+      folders.first.before = (step, _) {
+        if (step == 'list') entered ??= weigh(80000);
+      };
+      await job.backUp();
+      await entered;
+      await settle();
+      expect((made(), job.isWaiting, job.hasFailed), (2, false, false));
+      final backups = services.backup.backups!;
+      final newest = (await backups.list(folders)).first;
+      expect((await backups.prepare(folders, newest.name)).weights, 1);
+    },
+  );
+
+  test('entered once the copy is made: it waits', () async {
+    await turnOn();
+    clock = clock.add(const Duration(minutes: 5));
+    Future<String>? entered;
+    folders.first.before = (step, _) {
+      if (step == 'write') entered ??= weigh(80000);
+    };
+    await job.backUp();
+    await entered;
+    await settle();
+    expect((made(), job.isWaiting), (2, true));
+  });
+
+  test('what an earlier build stored about the last backup costs one more, '
+      'at the first start', () async {
+    await turnOn();
+    await workout();
+    await settle();
+    expect(made(), 2);
+    clock = clock.add(const Duration(hours: 9));
+    final stored = await services.database.read.setting(BackupJob.setting);
+    final covers = (stored! as Map<String, Object?>)['covers']! as String;
+    await services.database.write(
+      (it) => it.setSetting(BackupJob.setting, {
+        'on': true,
+        // The newest workout is the same, the checksum was another one.
+        'covers': '${covers.substring(0, covers.lastIndexOf(' '))} 1a2b3c',
+      }),
+    );
+    for (var start = 0; start < 3; start++) {
+      await close();
+      await open();
+      await settle();
+      expect((made(), job.isWaiting), (3, false));
+      clock = clock.add(const Duration(hours: 9));
+    }
+  });
+
+  test(
     'two workouts while one backup runs: the last state is backed up',
     () async {
       await turnOn();

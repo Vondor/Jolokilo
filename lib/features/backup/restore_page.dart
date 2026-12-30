@@ -74,8 +74,12 @@ class _RestorePageState extends State<RestorePage> {
   var _found = <FoundBackup>[];
   var _earlier = <EarlierState>[];
 
-  /// The backups of this phone, if there are others too.
+  /// The backups of this phone, if any of them is in the list.
   String? _ownSeries;
+
+  /// Some are not of this phone, or nobody knows any more which ones are: that
+  /// is so after a backup was taken, until the next one is made.
+  var _marksOthers = false;
 
   _Choice? _chosen;
   var _showsAll = false;
@@ -131,9 +135,15 @@ class _RestorePageState extends State<RestorePage> {
       _found = found;
       _earlier = earlier;
       _showsAll = false;
-      _ownSeries = own != null && good.any((it) => it.series != ownSeries)
-          ? ownSeries
-          : null;
+      _ownSeries = own?.series;
+      _marksOthers = switch (ownSeries) {
+        // A new phone has none, and without a database nobody can say it.
+        null =>
+          !_isRescue &&
+              !isEmptyPhone &&
+              {for (final it in good) it.series}.length > 1,
+        _ => good.any((it) => it.series != ownSeries),
+      };
       // Never by itself one of another phone if there is one of this.
       _chosen = switch (own ?? good.firstOrNull) {
         null => null,
@@ -407,7 +417,7 @@ class _RestorePageState extends State<RestorePage> {
           ? it.name
           : backupTime(context, it.made!, now: now),
       sub: switch (it.state) {
-        BackupState.good when _ownSeries != null && it.series != _ownSeries =>
+        BackupState.good when _marksOthers && it.series != _ownSeries =>
           '${texts.backupHolds(it.workouts!, it.plans!)}\n'
               '${texts.backupFromElsewhere}',
         BackupState.good => texts.backupHolds(it.workouts!, it.plans!),

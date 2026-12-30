@@ -69,7 +69,19 @@ void main() {
         await database.close();
       });
 
-  Future<void> change(WidgetTester tester, String folder) => tester.runAsync(
+  /// Something with the open database. Not with `runAsync`: if the app is in
+  /// the middle of writing, which it does in the made-up time of the test, each
+  /// would wait for the other for ever.
+  Future<T> beside<T>(WidgetTester tester, Future<T> Function() action) async {
+    final result = action();
+    var isDone = false;
+    result.whenComplete(() => isDone = true).ignore();
+    await waitUntil(tester, () => isDone);
+    return result;
+  }
+
+  Future<void> change(WidgetTester tester, String folder) => beside(
+    tester,
     () => services!.database.write(
       (writer) => writer.add(
         Folders.table,
@@ -91,7 +103,7 @@ void main() {
 
   Future<String> stored(WidgetTester tester) async {
     await rest(tester);
-    return (await tester.runAsync(() => training(services!.database)))!;
+    return beside(tester, () => training(services!.database));
   }
 
   Future<void> start(WidgetTester tester) async {
@@ -308,6 +320,22 @@ void main() {
     expect([for (final it in all) it.chosen], [false, true]);
     expect(all.first.sub, contains('From another phone'));
     expect(all.last.sub, isNot(contains('From another phone')));
+
+    // Once it is taken this phone has none of its own yet, so whichever is
+    // chosen at first says that too.
+    await tap(tester, 'Use this backup');
+    await tap(tester, 'Yes, replace everything');
+    await waitForText(tester, 'Everything is back');
+    await tap(tester, 'Done');
+    await quiet(tester);
+    expect(folders.first.files, hasLength(2));
+    await openBackup(tester);
+    await openList(tester);
+    final after = tester.widgetList<AppRadioRow>(rows()).take(2).toList();
+    expect([for (final it in after) it.chosen], [true, false]);
+    for (final it in after) {
+      expect(it.sub, contains('From another phone, or from before'));
+    }
     await end(tester);
   });
 
@@ -374,7 +402,8 @@ void main() {
     await waitForText(tester, 'Yes, replace everything');
     // By the notification, say.
     await rest(tester);
-    await tester.runAsync(
+    await beside(
+      tester,
       () => services!.database.write(
         (writer) => writer.change(Workouts.table, 'w2', [Workouts.ended(null)]),
       ),
@@ -561,7 +590,8 @@ void main() {
         expect(find.text('The backup is off right now'), findsNothing);
         expect((services!.backup.asks, folders.picked), (false, null));
         expect(
-          await tester.runAsync(
+          await beside(
+            tester,
             () => services!.database.read.setting(BackupJob.setting),
           ),
           isNull,
@@ -614,13 +644,14 @@ void main() {
     await turnOn(tester);
     folders.first.silent = 'write';
     await rest(tester);
-    await tester.runAsync(
+    await beside(
+      tester,
       () => services!.database.write((writer) async {
         await writer.change(Workouts.table, 'w2', [Workouts.ended(null)]);
       }),
     );
     final time = Stopwatch()..start();
-    await tester.runAsync(() => finishWorkout(services!.database));
+    await beside(tester, () => finishWorkout(services!.database));
     expect(time.elapsedMilliseconds, lessThan(2000));
     expect(services!.backup.isOn, isTrue);
     expect(find.byType(RestorePage), findsNothing);
