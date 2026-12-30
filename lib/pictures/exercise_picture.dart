@@ -12,8 +12,8 @@ import 'muscle.dart';
 import 'picture_colours.dart';
 import 'shapes.dart';
 
-/// The movement of an exercise in two steps or, as long as nobody has drawn
-/// it, the muscles it uses.
+/// The movement of an exercise in two steps, the position of one that is held,
+/// or, as long as nobody has drawn it, the muscles it uses.
 class ExercisePicture extends StatelessWidget {
   const ExercisePicture({
     super.key,
@@ -69,11 +69,17 @@ class _MovementCard extends StatelessWidget {
   final String name;
   final PictureColours colours;
 
+  /// One picture in the middle, as large as a step, without a number: nobody
+  /// should look for a second position.
+  bool get _held => steps.length == 1;
+
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
     image: true,
-    label: AppLocalizations.of(context).pictureMovement(name),
+    label: _held
+        ? AppLocalizations.of(context).pictureHeld(name)
+        : AppLocalizations.of(context).pictureMovement(name),
     child: Container(
       decoration: BoxDecoration(
         color: PictureColours.card,
@@ -82,21 +88,24 @@ class _MovementCard extends StatelessWidget {
       ),
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4.5),
       child: Row(
-        spacing: 9,
+        spacing: _held ? 4.5 : 9,
         children: [
+          if (_held) const Spacer(),
           for (final (index, shapes) in steps.indexed)
             Expanded(
+              flex: 2,
               child: AspectRatio(
                 aspectRatio: movementSheet.aspectRatio,
                 child: CustomPaint(
                   painter: _StepPainter(
-                    index + 1,
+                    _held ? null : index + 1,
                     shapes,
                     DefaultTextStyle.of(context).style.fontFamily,
                   ),
                 ),
               ),
             ),
+          if (_held) const Spacer(),
         ],
       ),
     ),
@@ -106,7 +115,7 @@ class _MovementCard extends StatelessWidget {
 class _StepPainter extends CustomPainter {
   const _StepPainter(this.number, this.shapes, this.fontFamily);
 
-  final int number;
+  final int? number;
   final List<PictureShape> shapes;
   final String? fontFamily;
 
@@ -116,7 +125,7 @@ class _StepPainter extends CustomPainter {
     for (final shape in shapes) {
       _paintShape(canvas, shape);
     }
-    _paintNumber(canvas);
+    if (number case final number?) _paintNumber(canvas, number);
   }
 
   void _paintShape(Canvas canvas, PictureShape shape) {
@@ -163,7 +172,7 @@ class _StepPainter extends CustomPainter {
   }
 
   /// Part of the drawing, so it does not grow with the phone's text size.
-  void _paintNumber(Canvas canvas) {
+  void _paintNumber(Canvas canvas, int number) {
     const middle = Offset(42, 40);
     canvas.drawCircle(
       middle,

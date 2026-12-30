@@ -9,6 +9,7 @@ import 'dart:ui';
 import 'movements/approved.g.dart';
 import 'movements/batch_1.g.dart';
 import 'movements/batch_2.g.dart';
+import 'movements/batch_3.g.dart';
 import 'shapes.dart';
 
 const movementSheet = Size(460, 430);
@@ -18,12 +19,15 @@ const movementBatches = <String, Map<String, List<List<PictureShape>>>>{
   'approved': approved,
   'batch_1': batch1,
   'batch_2': batch2,
+  'batch_3': batch3,
 };
 
-/// The two steps of each exercise that has a movement picture. An exercise
-/// drawn in two batches does not compile.
+/// The two steps of each exercise that has a movement picture, or the one
+/// position of an exercise that is held. An exercise drawn in two batches does
+/// not compile.
 const movements = <String, List<List<PictureShape>>>{
   ...approved,
   ...batch1,
   ...batch2,
+  ...batch3,
 };
