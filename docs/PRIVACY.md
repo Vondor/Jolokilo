@@ -19,7 +19,7 @@ The app uses this only to show you your plans, your training and your progress. 
 The app sends nothing by itself. Your data gets out of it only in these ways:
 
 - **You save it as a file.** You choose the place in Android's own window. The file holds everything you entered, and it has no password: anyone who gets it can read it. If you choose a place that belongs to an online storage app, that app sends the file to its provider, and its privacy policy applies.
-- **You turn on the backup,** in versions of the app that have it. It is off until you turn it on. The app then puts copies into a folder on your phone that you pick. These files have no password either.
+- **You turn on the backup.** It is off until you turn it on. The app then puts copies into a folder on your phone that you pick. These files have no password either.
 - **The signal at the end of a rest** is an Android notification with your next exercise. If a watch is connected to your phone, Android may show it there too.
 
 ## What the app may do on your phone
@@ -36,7 +36,7 @@ The data lies in the app's own storage, which Android keeps closed to other apps
 
 - Your data stays until you delete it.
 - What you delete in the app goes to the bin and is erased after about four weeks, or at once if you empty the bin.
-- Before some updates the app makes a safety copy on your phone. It keeps the last three, and they can still hold something you have erased since.
+- Before some updates, and before a backup replaces what is in the app, it makes a safety copy on your phone. It keeps only a limited number of them, and they can still hold something you have erased since.
 - **To delete everything,** uninstall the app, or choose "Clear storage" for Jolokilo in your phone's settings. Files you saved, and backups in your folder, stay: delete those yourself.
 
 ## If you get the app from a store, or write to us
@@ -77,7 +77,7 @@ Die App nutzt das nur, um dir deine Pläne, dein Training und deine Fortschritte
 Von sich aus verschickt die App nichts. Nur so kommen deine Daten aus ihr heraus:
 
 - **Du speicherst sie als Datei.** Den Ort wählst du im Fenster von Android. In der Datei steht alles, was du eingetragen hast, und sie hat kein Passwort: Wer sie bekommt, kann sie lesen. Wählst du einen Ort, der zu einer App für Online-Speicher gehört, schickt diese App die Datei an ihren Anbieter, und es gilt dessen Datenschutzerklärung.
-- **Du schaltest das Backup ein,** in Versionen der App, die es haben. Es ist aus, bis du es einschaltest. Dann legt die App Kopien in einen Ordner auf deinem Handy, den du aussuchst. Auch diese Dateien haben kein Passwort.
+- **Du schaltest das Backup ein.** Es ist aus, bis du es einschaltest. Dann legt die App Kopien in einen Ordner auf deinem Handy, den du aussuchst. Auch diese Dateien haben kein Passwort.
 - **Das Signal am Ende einer Pause** ist eine Benachrichtigung von Android mit deiner nächsten Übung. Ist eine Uhr mit deinem Handy verbunden, zeigt Android sie vielleicht auch dort.
 
 ## Was die App auf deinem Handy darf
@@ -94,7 +94,7 @@ Die Daten liegen im eigenen Speicher der App, den Android vor anderen Apps versc
 
 - Deine Daten bleiben, bis du sie löschst.
 - Was du in der App löschst, kommt in den Papierkorb und ist nach etwa vier Wochen weg, oder sofort, wenn du den Papierkorb leerst.
-- Vor manchen Updates macht die App eine Sicherheitskopie auf deinem Handy. Sie behält die letzten drei, und darin kann noch etwas stehen, das du inzwischen gelöscht hast.
+- Vor manchen Updates, und bevor ein Backup ersetzt, was in der App ist, macht sie eine Sicherheitskopie auf deinem Handy. Sie behält nur eine begrenzte Zahl davon, und darin kann noch etwas stehen, das du inzwischen gelöscht hast.
 - **Um alles zu löschen,** deinstalliere die App oder wähle in den Einstellungen deines Handys bei Jolokilo „Speicherinhalt löschen“. Gespeicherte Dateien und Backups in deinem Ordner bleiben: Die löschst du selbst.
 
 ## Wenn du die App aus einem Store holst oder uns schreibst
