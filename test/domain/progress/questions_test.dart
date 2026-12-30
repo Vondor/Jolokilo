@@ -107,6 +107,37 @@ void main() {
     );
   });
 
+  test('the result of a test can be put off', () {
+    ProgressQuestion? after(int again) => _question([
+      _asked(
+        'a',
+        _flat,
+        tests: [_test(30)],
+        answers: [_answer(QuestionKind.testResult, asked: 86, again: again)],
+      ),
+    ]);
+    expect(after(93), isNull);
+    expect(after(90)!.kind, QuestionKind.testResult);
+  });
+
+  test('after a test the next suggestion waits for new workouts', () {
+    ProgressQuestion? after(int start) => _question([
+      _asked('a', _flat, tests: [_test(start, isOver: true)]),
+    ]);
+    // It ended on day 56 after its start; today is day 90.
+    expect(after(-7), isNull);
+    expect(after(-8), isNotNull);
+  });
+
+  test('a fall is passed over as long as nothing can ask about it', () {
+    final question = questionAfterWorkout(
+      [_asked('falls', _fallingMuch), _asked('flat', _flat)],
+      now: onDay(90),
+      asksWhyWeaker: false,
+    )!;
+    expect(question.kind, QuestionKind.tryChange);
+  });
+
   test('an answered question rests until its day, or for good', () {
     ProgressQuestion? after(int? again) => _question([
       _asked(
@@ -197,6 +228,11 @@ void main() {
     expect(
       changesToTry(_asked('a', _flat, tests: [_test(0, isOver: true)])).last,
       ProgressChange.moreSets,
+    );
+    // 0 kg is the own body: a little more of nothing is no suggestion.
+    expect(
+      changesToTry(_asked('a', _trend((_) => 0))),
+      isNot(contains(ProgressChange.moreWeight)),
     );
     // Long sets stay long sets.
     expect(

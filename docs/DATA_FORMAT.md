@@ -186,21 +186,21 @@ What can be measured. **Bin**: yes.
 
 ### `progress_test`
 
-One change tried for some weeks. Belongs to its exercise: if an own exercise is erased for good, its progress tests and the answers about it (`progress_answer`) are erased with it.
+One change tried for some weeks, at one place in a plan. A test that changes several plans has one row for each, with the same `started_*`; they are ended together. Belongs to its exercise: if an own exercise is erased for good, its progress tests and the answers about it (`progress_answer`) are erased with it.
 
 | Column | Meaning |
 |---|---|
 | `id` | |
 | `exercise_id` | |
-| `plan_exercise_id` | the place in a plan that was changed; may become empty |
-| `change` | what was tried |
-| `sets_before`, `weight_before_g`, `reps_before`, `duration_before_s` | the plan before, to go back to |
+| `plan_exercise_id` | the place in a plan that was changed; may become empty. Empty from the start if no plan had the exercise |
+| `change` | what was tried: `more_sets`, `more_weight`, `fewer_sets` or `longer_sets` |
+| `sets_before`, `weight_before_g`, `reps_before`, `duration_before_s` | the plan before, to go back to. Without a plan what was last done |
 | `sets_after`, `weight_after_g`, `reps_after`, `duration_after_s` | the plan during the test |
 | `started_*` | moment |
 | `ends_day` | planned last day |
 | `ended_*` | moment; empty while it runs |
-| `result` | what came out |
-| `decision` | what the user did with it |
+| `result` | what came out: `better`, `worse` or `cannot_tell`; empty if it was stopped early |
+| `decision` | what the user did with it: `keep`, `back`, or `wrong_clock` if the app ended it because it was started with a clock that was ahead |
 
 ### `progress_answer`
 
@@ -211,7 +211,7 @@ A question the app asked, about an exercise or a muscle.
 | `id` | |
 | `exercise_id`, `muscle` | exactly one of the two |
 | `question` | |
-| `answer` | empty if the user did not want to answer |
+| `answer` | empty if the user did not want to answer or put it off; `fine` for "I'm fine with this" |
 | `asked_*` | moment |
 | `ask_again_day` | from then on the app may ask again; empty: never |
 

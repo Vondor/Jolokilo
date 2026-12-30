@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'dart:math';
+import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -9,17 +9,14 @@ import '../../app/routes.dart';
 import '../../app/services.dart';
 import '../../app/stored.dart';
 import '../../app/theme.dart';
-import '../../data/progress/progress_queries.dart';
-import '../../domain/model/day.dart';
+import '../../data/progress/test_store.dart';
 import '../../domain/progress/comparable.dart';
 import '../../domain/progress/exercise_progress.dart';
 import '../../domain/progress/judging.dart';
-import '../../domain/progress/statistics.dart';
-import '../../domain/progress/trend.dart';
 import '../../domain/workout/effort_rules.dart';
-import '../../l10n/formats.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_box.dart';
+import '../../widgets/app_button.dart';
 import '../../widgets/app_choices.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
@@ -28,7 +25,11 @@ import '../../widgets/time_chart.dart';
 import '../exercises/message_page.dart';
 import '../history/history_texts.dart';
 import '../workout/parts/workout_texts.dart';
+import 'no_change_page.dart';
+import 'progress_chart.dart';
 import 'progress_texts.dart';
+import 'test_result_page.dart';
+import 'try_texts.dart';
 
 /// Pictures 4.2 and 8.4. Needs the id of the exercise.
 class ExerciseProgressPage extends StatefulWidget {
@@ -49,33 +50,32 @@ class _ExerciseProgressPageState extends State<ExerciseProgressPage> {
     final id = AppRoute.argumentOf<String>(context);
     return Stored(
       read: (services) async => (
-        exercise: await services.database.progressOf(
-          id,
-          await services.exerciseList,
-          now: services.now(),
-        ),
+        exercise: await services.tests.read(id, await services.exerciseList),
       ),
       onError: (_) => const ExerciseMessagePage.cantLoad(),
       builder: (context, answer) => switch (answer) {
         null => const AppPage(title: '', children: []),
         (exercise: null) => const ExerciseMessagePage.gone(),
-        (exercise: final it?) => AppPage(
-          title: it.exercise.nameIn(AppLocalizations.of(context).localeName),
+        (exercise: final all?) => AppPage(
+          title: all.progress.exercise.nameIn(
+            AppLocalizations.of(context).localeName,
+          ),
           gap: 12,
-          children: it.values.isEmpty
+          children: all.progress.values.isEmpty
               ? [
                   Text(
                     AppLocalizations.of(context).progressNone,
                     style: context.text.lead,
                   ),
                 ]
-              : _content(context, it),
+              : _content(context, all),
         ),
       },
     );
   }
 
-  List<Widget> _content(BuildContext context, ExerciseProgress progress) {
+  List<Widget> _content(BuildContext context, ExerciseToTry all) {
+    final ExerciseToTry(:progress, :test) = all;
     final texts = AppLocalizations.of(context);
     final now = context.services.now();
     final span = progress.spans.contains(_span) ? _span! : progress.spans.first;
@@ -95,7 +95,23 @@ class _ExerciseProgressPageState extends State<ExerciseProgressPage> {
     final hasLine = trend.line != null;
     final sets = progress.setsIn(span);
     String date(String day) => dateOf(context, day, now: now);
+    final isOver = test?.isOver(now) ?? false;
     return [
+      if (test != null && isOver)
+        _box([
+          Text(texts.tryTest, style: context.text.sectionTitle),
+          Text(texts.tryAskOver, style: context.text.bodyMuted),
+          AppButton.primary(
+            texts.tryAskResult,
+            size: AppButtonSize.small,
+            onPressed: () => unawaited(
+              AppRoute.testResult.open<void>(
+                context,
+                argument: progress.exercise.id,
+              ),
+            ),
+          ),
+        ]),
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 2,
@@ -126,23 +142,12 @@ class _ExerciseProgressPageState extends State<ExerciseProgressPage> {
               ),
           ],
         ),
-      TimeChart(
+      ProgressChart(
+        measure: measure,
+        what: what,
         dots: dots,
         today: now.day,
-        trend: hasLine && _showsTrend ? _lineOf(trend) : null,
-        inWords: _inWords(context, measure, dots, what),
-        writeValue: (value) => switch (measure) {
-          Measure.reps || Measure.seconds => '${value.round()}',
-          _ => Formats.of(context).decimal(value.round(), decimals: 3),
-        },
-        unit: switch (measure) {
-          Measure.reps || Measure.seconds => 1,
-          _ => 1000,
-        },
-        // Less than 15 % of strength never fills the chart.
-        leastRange:
-            15 *
-            measure.onePercentAt(medianOf([for (final it in dots) it.value])),
+        trend: hasLine && _showsTrend ? lineOfTrend(trend) : null,
       ),
       Text(
         [
@@ -171,13 +176,36 @@ class _ExerciseProgressPageState extends State<ExerciseProgressPage> {
         final title,
         final why,
       ))
-        AppBox(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          children: [
-            Text(title, style: context.text.sectionTitle),
-            Text(why, style: context.text.bodyMuted),
-          ],
+        _box([
+          Text(title, style: context.text.sectionTitle),
+          Text(why, style: context.text.bodyMuted),
+        ]),
+      if (all.suggestions.isNotEmpty)
+        AppButton.secondary(
+          texts.tryWhat,
+          onPressed: () => unawaited(
+            AppRoute.noChange.open<void>(
+              context,
+              argument: progress.exercise.id,
+            ),
+          ),
         ),
+      if (test != null && !isOver)
+        _box([
+          Text(texts.tryTest, style: context.text.sectionTitle),
+          Text(
+            [
+              texts.running(test),
+              texts.tryUntil(date(test.startDay)),
+              texts.tryResultOn(date(test.endsDay)),
+            ].join(' '),
+            style: context.text.bodyMuted,
+          ),
+          AppButton.quiet(
+            texts.tryStop,
+            onPressed: () => unawaited(stopTest(context, test, all.back)),
+          ),
+        ]),
       if (sets != null) ...[
         Semantics(
           header: true,
@@ -191,57 +219,10 @@ class _ExerciseProgressPageState extends State<ExerciseProgressPage> {
     ];
   }
 
-  static TimeTrend _lineOf(Trend trend) {
-    TimeDot at(Dot dot) =>
-        (day: dayAfter(trend.from.first.day, dot.day), value: dot.value);
-    return (
-      start: at(trend.line!.start),
-      end: at(trend.line!.end),
-      isWarning: trend.state == TrendState.falling,
-    );
-  }
-
-  /// The chart for whoever can't see it. What the trend says stands below it
-  /// as a text.
-  String _inWords(
-    BuildContext context,
-    Measure measure,
-    List<TimeDot> dots,
-    String what,
-  ) {
-    final texts = AppLocalizations.of(context);
-    final now = context.services.now();
-    String date(String day) => dateOf(context, day, now: now);
-    String written(double value) => texts.measured(measure, value);
-    final workouts = texts.progressWorkouts(dots.length);
-    final values = [for (final it in dots) it.value];
-    if (dots.length == 1) {
-      return texts.progressChartOne(
-        what,
-        workouts,
-        date(dots.single.day),
-        written(values.single),
-      );
-    }
-    final gap = [
-      for (var i = 1; i < dots.length; i++)
-        daysSince(dots[i - 1].day, today: dots[i].day),
-    ].reduce(max);
-    return [
-      texts.progressChart(
-        what,
-        workouts,
-        dots.first.day == dots.last.day
-            ? date(dots.first.day)
-            : texts.progressPeriod(date(dots.first.day), date(dots.last.day)),
-        written(values.first),
-        written(values.last),
-        written(values.reduce(min)),
-        written(values.reduce(max)),
-      ),
-      if (gap > 0) texts.progressLongestGap(gap),
-    ].join(' ');
-  }
+  static Widget _box(List<Widget> children) => AppBox(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    children: children,
+  );
 }
 
 /// How many sets count as max strength, muscle building and endurance: three
