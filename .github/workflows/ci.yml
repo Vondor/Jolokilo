@@ -55,6 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       app: ${{ steps.changed.outputs.app }}
+      rest: ${{ steps.changed.outputs.rest }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -68,6 +69,22 @@ jobs:
           # Otherwise a failure of the script would count as "no".
           set -o pipefail
           sh tools/ci-app-changed.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+  all-checks:
+    # One check for the ruleset that covers every job. It always runs,
+    # because a job that is left out has no result under the names of its
+    # matrix. A new job belongs into this list.
+    name: All checks
+    needs: [dco, reuse, build-version, shellcheck, changes, app, apk, emulator, emulator-long-rest]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: No check failed or was stopped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in *" failure "* | *" cancelled "*) exit 1 ;; esac
   app:
     name: App (format, analysis, tests, package licences)
     needs: changes
@@ -86,7 +103,8 @@ jobs:
   apk:
     name: Release APK (permissions, backup, library licences)
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    # Not again after the merge: test-build.yml builds main then, with the same checks.
+    if: github.event_name == 'pull_request' && needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -145,11 +163,13 @@ jobs:
           path: ${{ runner.temp }}/screens
           retention-days: 7
   emulator-long-rest:
-    # Beside the other one, because these minutes only go by.
+    # Beside the other one, because these minutes only go by. Left out if the
+    # change can't touch a rest (tools/ci-app-changed.sh); the job above waits
+    # for rests of 1 and 3 minutes in any case.
     name: Rest of 10 minutes (Android API ${{ matrix.api }})
-    needs: apk
+    needs: [changes, apk]
     # Not again after the merge: the pull request was tested merged with main.
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && needs.changes.outputs.rest == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
