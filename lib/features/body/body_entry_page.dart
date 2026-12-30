@@ -127,9 +127,13 @@ class _BodyEntryPageState extends State<BodyEntryPage> {
             shape: Theme.of(context).dialogTheme.shape,
           ),
         ),
-        // Seven days side by side: larger, the 29 would be cut to a 2.
+        // Seven days side by side: larger, the 29 would be cut to a 2. 1.3
+        // fits a phone 360 wide, a narrower one gets less.
         child: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.3,
+          maxScaleFactor: (MediaQuery.widthOf(context) / 360 * 1.3).clamp(
+            1,
+            1.3,
+          ),
           child: child!,
         ),
       ),
