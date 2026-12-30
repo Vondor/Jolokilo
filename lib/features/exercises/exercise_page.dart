@@ -199,7 +199,7 @@ class _ExercisePageState extends State<ExercisePage> {
     };
   }
 
-  /// Leads to the chart as soon as there is one (M5.2).
+  /// Leads to the chart.
   Widget _soFar(BuildContext context, ResultsSoFar results) {
     final texts = AppLocalizations.of(context);
     final formats = Formats.of(context);
@@ -216,6 +216,9 @@ class _ExercisePageState extends State<ExercisePage> {
         ),
       ].join('\n'),
       last: true,
+      onTap: () => unawaited(
+        AppRoute.exerciseProgress.open<void>(context, argument: _id),
+      ),
     );
   }
 }

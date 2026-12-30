@@ -1,0 +1,254 @@
+// SPDX-FileCopyrightText: 2026 Jolokilo contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../app/theme.dart';
+import '../domain/model/day.dart';
+import '../l10n/formats.dart';
+import 'time_scale.dart';
+
+/// Something that was measured, on a day as `2026-12-29`.
+typedef TimeDot = ({String day, double value});
+
+/// A straight line that was computed from the dots, not measured.
+typedef TimeTrend = ({TimeDot start, TimeDot end, bool isWarning});
+
+/// Dots on a true time line, for one exercise or for the body weight.
+///
+/// Every measurement is a dot. Thin straight lines lead from one to the next,
+/// dashed where nothing was measured for more than [gapDays]. A [trend] is much
+/// thicker and has another colour; the page has to call it a trend.
+class TimeChart extends StatelessWidget {
+  const TimeChart({
+    required this.dots,
+    required this.today,
+    required this.inWords,
+    required this.writeValue,
+    required this.unit,
+    required this.leastRange,
+    this.trend,
+    this.height = 250,
+    super.key,
+  }) : assert(dots.length > 0, 'nothing to draw');
+
+  /// The oldest first.
+  final List<TimeDot> dots;
+
+  /// The right edge, so that the time since the last dot can be seen, too.
+  final String today;
+
+  /// What a screen reader says instead of the picture.
+  final String inWords;
+
+  /// A number beside the lines.
+  final String Function(double value) writeValue;
+
+  /// The smallest step between two lines, such as 1000 for a kilo in grams.
+  final double unit;
+
+  /// From the lower to the upper edge at least so much, so that a tiny change
+  /// looks tiny.
+  final double leastRange;
+  final TimeTrend? trend;
+
+  /// Without the days below it.
+  final double height;
+
+  /// Longer without a dot is a gap. Our own choice.
+  static const gapDays = 14;
+
+  static bool isGap(TimeDot before, TimeDot after) =>
+      daysSince(before.day, today: after.day) > gapDays;
+
+  static bool hasGap(List<TimeDot> dots) =>
+      [for (var i = 1; i < dots.length; i++) isGap(dots[i - 1], dots[i])]
+          .contains(true);
+
+  @override
+  Widget build(BuildContext context) {
+    final painter = _ChartPainter(
+      this,
+      colors: context.colors,
+      style: context.text.axis,
+      textScaler: MediaQuery.textScalerOf(context),
+      formats: Formats.of(context),
+    );
+    return Semantics(
+      label: inWords,
+      image: true,
+      child: LayoutBuilder(
+        builder: (context, constraints) => CustomPaint(
+          size: Size(
+            constraints.maxWidth,
+            height + painter.heightOfDays(constraints.maxWidth),
+          ),
+          painter: painter,
+        ),
+      ),
+    );
+  }
+}
+
+class _ChartPainter extends CustomPainter {
+  _ChartPainter(
+    this.chart, {
+    required this.colors,
+    required this.style,
+    required this.textScaler,
+    required this.formats,
+  }) : days = DayScale(
+         chart.dots.map((it) => it.day).reduce(_earlier),
+         // A workout that was dated by a clock ahead still has its place.
+         chart.dots.map((it) => it.day).fold(chart.today, _later),
+       ),
+       values = ValueScale(
+         [
+           for (final it in chart.dots) it.value,
+           ?chart.trend?.start.value,
+           ?chart.trend?.end.value,
+         ],
+         unit: chart.unit,
+         leastRange: chart.leastRange,
+       );
+
+  final TimeChart chart;
+  final AppColors colors;
+  final TextStyle style;
+  final TextScaler textScaler;
+  final Formats formats;
+  final DayScale days;
+  final ValueScale values;
+
+  static String _earlier(String a, String b) => a.compareTo(b) <= 0 ? a : b;
+  static String _later(String a, String b) => a.compareTo(b) >= 0 ? a : b;
+
+  /// With years of data the dots would cover each other.
+  double get _radius => chart.dots.length > 60 ? 3.5 : 5;
+
+  static const _right = 8.0;
+  static const _top = 10.0;
+  static const _bottom = 14.0;
+
+  TextPainter _text(String text) => TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.ltr,
+    textScaler: textScaler,
+  )..layout();
+
+  late final _numbers = [
+    for (final it in values.lines) _text(chart.writeValue(it)),
+  ];
+
+  late final _left = _numbers.map((it) => it.width).reduce(max) + 7 + 5;
+
+  String _day(DateTime day) => day.year == DateTime.parse(chart.today).year
+      ? formats.day(day)
+      : formats.dayAndYear(day);
+
+  double _x(String day, double width) =>
+      _left + days.of(day) * (width - _left - _right);
+
+  /// The labels of the days with their left edges and lines. Those between the
+  /// first and the last one only where there is room.
+  List<(TextPainter, double, int)> _dayLabels(double width) {
+    if (days.days <= 0) {
+      final only = _text(_day(DateTime.parse(days.first)));
+      return [(only, _x(days.first, width) - only.width / 2, 0)];
+    }
+    const gap = 14.0;
+    final first = _text(_day(DateTime.parse(days.first)));
+    final last = _text(_day(DateTime.parse(days.last)));
+    final lastLeft = width - last.width;
+    if (_left + first.width + gap > lastLeft) {
+      return [(first, _left, 0), (last, lastLeft, 1)];
+    }
+    final labels = [(first, _left, 0)];
+    var taken = _left + first.width + gap;
+    for (final day in days.between()) {
+      final text = _text(days.days > 800 ? '${day.year}' : _day(day));
+      final left = _x(dayWritten(day), width) - text.width / 2;
+      if (left < taken || left + text.width + gap > lastLeft) continue;
+      labels.add((text, left, 0));
+      taken = left + text.width + gap;
+    }
+    return [...labels, (last, lastLeft, 0)];
+  }
+
+  double heightOfDays(double width) {
+    final labels = _dayLabels(width);
+    return labels.first.$1.height * (labels.last.$3 + 1);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    double x(String day) => _x(day, size.width);
+    double y(double value) =>
+        _top + (1 - values.of(value)) * (chart.height - _top - _bottom);
+    Offset at(TimeDot dot) => Offset(x(dot.day), y(dot.value));
+
+    final grid = Paint()..color = colors.line;
+    for (final (i, value) in values.lines.indexed) {
+      final number = _numbers[i];
+      canvas.drawLine(
+        Offset(_left - 5, y(value)),
+        Offset(size.width, y(value)),
+        grid,
+      );
+      number.paint(
+        canvas,
+        Offset(_left - 12 - number.width, y(value) - number.height / 2),
+      );
+    }
+    for (final (text, left, line) in _dayLabels(size.width)) {
+      text.paint(canvas, Offset(left, chart.height + line * text.height));
+    }
+
+    final between = Paint()
+      ..color = colors.muted
+      ..strokeWidth = 1.5;
+    for (var i = 1; i < chart.dots.length; i++) {
+      final before = chart.dots[i - 1], after = chart.dots[i];
+      if (TimeChart.isGap(before, after)) {
+        _dashed(canvas, at(before), at(after), between);
+      } else {
+        canvas.drawLine(at(before), at(after), between);
+      }
+    }
+    if (chart.trend case (:final start, :final end, :final isWarning)) {
+      canvas.drawLine(
+        at(start),
+        at(end),
+        Paint()
+          ..color = isWarning ? colors.warning : colors.accent
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+    final edge = Paint()..color = colors.background;
+    final dot = Paint()..color = colors.ink;
+    for (final it in chart.dots) {
+      canvas
+        ..drawCircle(at(it), _radius + 1, edge)
+        ..drawCircle(at(it), _radius, dot);
+    }
+  }
+
+  static void _dashed(Canvas canvas, Offset from, Offset to, Paint paint) {
+    const dash = 3.0, step = 8.0;
+    final way = to - from;
+    final length = way.distance;
+    for (var done = 0.0; done < length; done += step) {
+      canvas.drawLine(
+        from + way * (done / length),
+        from + way * (min(done + dash, length) / length),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ChartPainter old) => true;
+}

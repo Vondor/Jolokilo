@@ -82,12 +82,16 @@ final class WorkoutValue {
   const WorkoutValue({
     required this.workoutId,
     required this.started,
+    required this.done,
     required this.best,
     required this.estimatedMax,
   });
 
   final String workoutId;
   final Moment started;
+
+  /// Every set that counts.
+  final List<Effort> done;
 
   /// The heaviest set; of equally heavy ones the longest.
   final Effort best;
@@ -99,20 +103,45 @@ final class WorkoutValue {
   String get day => started.day;
 }
 
+/// The sets of one exercise in one finished workout, already without warm-ups
+/// and without the bin: all that is needed of it here.
+typedef DoneInWorkout = ({
+  String workoutId,
+  Moment started,
+  ExerciseKind kind,
+  List<Effort> done,
+});
+
 /// One value for each workout that counts, the oldest first. Left out are
 /// running workouts, those in the bin, those from the future (the clock was
 /// wrong), and those from before the exercise got the kind it has now.
 List<WorkoutValue> valuesOf(
   Iterable<ExerciseWorkout> workouts, {
   required Moment now,
+}) => valuesOfDone([
+  for (final ExerciseWorkout(:workout, :kind, :sets) in workouts)
+    if (workout.deletion == null && workout.ended != null)
+      (
+        workoutId: workout.id,
+        started: workout.started,
+        kind: kind,
+        done: [
+          for (final set in sets)
+            if (set.deletion == null && !set.countsAsWarmup) set.done,
+        ],
+      ),
+], now: now);
+
+/// The same as [valuesOf] for what the database has already sorted out.
+List<WorkoutValue> valuesOfDone(
+  Iterable<DoneInWorkout> workouts, {
+  required Moment now,
 }) {
   final counting =
-      <(ExerciseKind, WorkoutValue)>[
+      [
         for (final it in workouts)
-          if (it.workout.deletion == null &&
-              it.workout.ended != null &&
-              !it.workout.started.utc.isAfter(now.utc))
-            if (_valueOf(it) case final value?) (it.kind, value),
+          if (it.done.isNotEmpty && !it.started.utc.isAfter(now.utc))
+            (it.kind, _valueOf(it)),
       ]..sort((a, b) {
         final byTime = a.$2.started.utc.compareTo(b.$2.started.utc);
         return byTime != 0 ? byTime : a.$2.workoutId.compareTo(b.$2.workoutId);
@@ -123,12 +152,8 @@ List<WorkoutValue> valuesOf(
   ];
 }
 
-WorkoutValue? _valueOf(ExerciseWorkout it) {
-  final done = [
-    for (final set in it.sets)
-      if (set.deletion == null && !set.countsAsWarmup) set.done,
-  ];
-  if (done.isEmpty) return null;
+WorkoutValue _valueOf(DoneInWorkout it) {
+  final done = it.done;
   final best = done.reduce((a, b) => compareEfforts(a, b) <= 0 ? a : b);
   double? highest;
   if (estimatedMaxGrams(best) != null) {
@@ -137,8 +162,9 @@ WorkoutValue? _valueOf(ExerciseWorkout it) {
     }
   }
   return WorkoutValue(
-    workoutId: it.workout.id,
-    started: it.workout.started,
+    workoutId: it.workoutId,
+    started: it.started,
+    done: done,
     best: best,
     estimatedMax: highest,
   );

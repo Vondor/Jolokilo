@@ -44,7 +44,7 @@ final class TestResult {
 }
 
 /// The planned last day of a test that starts on [startDay].
-String endOfTest(String startDay) => _daysAfter(startDay, testDays);
+String endOfTest(String startDay) => dayAfter(startDay, testDays);
 
 /// Compares the eight weeks before [startDay] with the last four weeks up to
 /// [endsDay]. The workout on [startDay] still counts as before, because the
@@ -67,9 +67,9 @@ TestResult resultOfTest(
           daysSince(it.day, today: until) >= 0)
         it,
   ];
-  final before = between(_daysAfter(startDay, -testDays), startDay);
+  final before = between(dayAfter(startDay, -testDays), startDay);
   final during = between(startDay, endsDay);
-  final now = between(_daysAfter(endsDay, -nowDays), endsDay);
+  final now = between(dayAfter(endsDay, -nowDays), endsDay);
   if (before.isEmpty ||
       now.isEmpty ||
       hasBreak([...before, ...during], lastDay: endsDay)) {
@@ -95,6 +95,7 @@ TestResult resultOfTest(
   return TestResult._(
     switch (direction) {
       Direction.up => TestOutcome.better,
+      Direction.down when loadIsHidden(now) => TestOutcome.cannotTell,
       Direction.down => TestOutcome.worse,
       Direction.unclear => TestOutcome.cannotTell,
     },
@@ -147,9 +148,3 @@ TestResult resultOfTest(
     }),
   );
 }
-
-String _daysAfter(String day, int days) =>
-    DateTime.parse('${day}T12:00:00Z')
-        .add(Duration(days: days))
-        .toIso8601String()
-        .split('T')[0];

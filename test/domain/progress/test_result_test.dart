@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jolokilo/domain/model/choices.dart';
+import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/domain/progress/comparable.dart';
 import 'package:jolokilo/domain/progress/test_result.dart';
 
@@ -122,6 +124,23 @@ void main() {
       expect(result.outcome, TestOutcome.cannotTell);
       expect(result.now, isNull);
     }
+  });
+
+  test('fewer repetitions without kilos are not called worse', () {
+    TestOutcome after(int reps) => resultOfTest(
+      valuesOf([
+        for (final (day, _, reps) in _every4Days(
+          116,
+          (day) => (0, day <= 60 ? 12 : reps),
+        ))
+          workoutOn(day, [Effort(reps: reps)], kind: ExerciseKind.reps),
+      ], now: onDay(1000)),
+      startDay: onDay(60).day,
+      endsDay: onDay(116).day,
+      moreIsStronger: true,
+    ).outcome;
+    expect(after(7), TestOutcome.cannotTell);
+    expect(after(17), TestOutcome.better);
   });
 
   test('long sets: more weight counts, unless the repetitions pay for it', () {
