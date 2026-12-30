@@ -60,7 +60,7 @@ One row per decision. Numbers are handed out by the coordinator and never reused
 | D-051 | Reserved | spare | |
 | D-052 | Reserved | for M5.1 | |
 | D-053 | Reserved | spare | |
-| D-054 | Reserved | for M4.4 | |
+| D-054 | Decided | **Muscles of the basic movements come from studies.** (1) Growth counts before activity. (2) Main is about as much as in the best exercise measured for the muscle, helping roughly half or only holding, light less or not measured; the edges are our own choice. (3) A movement is "checked" only if its main muscles are at least "likely"; the leg raise is a guess and keeps "not checked yet". (4) New values reach installed apps with the list at the next start; past workouts keep their copy. Decided by Claude (claude-opus-5-6), 2026-12-30. | [`RESEARCH.md`](RESEARCH.md#which-muscles-an-exercise-trains) |
 | D-055 | Reserved | spare | |
 | D-056 | Reserved | for M3.6 | |
 

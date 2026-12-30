@@ -5,11 +5,14 @@
 # Says whether a pull request changes more than documentation, so that CI
 # builds and starts the app only then:
 #
-#   sh tools/ci-app-changed.sh <base commit> <head commit>   -> app=true, rest=true
+#   sh tools/ci-app-changed.sh <base commit> <head commit>   -> app=true, rest=true, folder=true
 #
 # Every file counts as app code unless it is listed here. `rest` says the same
 # for the rest between two sets and its signal, whose check on a sleeping phone
 # takes longest: every file counts unless it belongs to another part of the app.
+# `folder` says it for the folder for backups. Its check does not start the app
+# but test/platform/backup/app_on_a_phone.dart, so pages, texts and the like are
+# not even in there. Whatever has "backup" in its place counts all the same.
 
 set -eu
 
@@ -27,4 +30,11 @@ if echo "$changed" | grep -qvE '^docs/|\.md$|^\.github/ISSUE_TEMPLATE/|^CODEOWNE
     echo rest=true
 else
     echo rest=false
+fi
+if echo "$changed" | grep -qE '^(lib|test)/([a-z_]+/)*backup/|^tools/.*backup'; then
+    echo folder=true
+elif echo "$changed" | grep -qvE '^docs/|\.md$|^\.github/ISSUE_TEMPLATE/|^CODEOWNERS$|^$|^test/|^lib/main\.dart$|^lib/(app|domain|features|l10n|pictures|widgets)/|^lib/data/(bin|cardio|exercises|export|history|home|plans|workouts)/|^lib/platform/rest/|^assets/exercises/|^tools/(exercises|pictures)/|^tools/(test_)?convert_'; then
+    echo folder=true
+else
+    echo folder=false
 fi

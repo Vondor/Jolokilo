@@ -1,0 +1,86 @@
+# SPDX-FileCopyrightText: 2026 Jolokilo contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent / "ci-app-changed.sh"
+
+
+class FolderTest(unittest.TestCase):
+    """`folder`: does a change need the check of the folder for backups?"""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.git("init", "-q")
+        self.base = self.commit("README.md")
+
+    def git(self, *arguments):
+        who = ["-c", "user.name=Test", "-c", "user.email=test@example.org"]
+        return subprocess.run(
+            ["git", *who, *arguments], cwd=self.root, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    def commit(self, *files):
+        for name in files:
+            file = self.root / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("x")
+        self.git("add", ".")
+        self.git("commit", "-qm", "x")
+        return self.git("rev-parse", "HEAD")
+
+    def folder(self, *files):
+        self.git("checkout", "-q", "--detach", self.base)
+        said = subprocess.run(
+            ["sh", str(SCRIPT), self.base, self.commit(*files)],
+            cwd=self.root, check=True, capture_output=True, text=True,
+        ).stdout.split()
+        return dict(line.split("=") for line in said)["folder"] == "true"
+
+    def test_these_need_it(self):
+        for file in [
+            "lib/platform/backup/backup_folder.dart",
+            "lib/platform/files/save_window.dart",
+            "lib/data/backup/backups.dart",
+            "lib/features/backup/backup_page.dart",
+            "lib/data/database.dart",
+            "lib/something_new/a.dart",
+            "android/app/build.gradle.kts",
+            "test/platform/backup/app_on_a_phone.dart",
+            "tools/check_backup_folder.py",
+            "tools/check_on_emulator.py",
+            "tools/emulator_save.py",
+            "tools/ci-start-emulator.sh",
+            "tools/ci-app-changed.sh",
+            ".github/workflows/ci.yml",
+            "pubspec.yaml",
+            "pubspec.lock",
+        ]:
+            with self.subTest(file):
+                self.assertTrue(self.folder(file, "lib/l10n/app_en.arb"))
+
+    def test_these_do_not(self):
+        self.assertFalse(
+            self.folder(
+                "docs/ROADMAP.md",
+                "lib/main.dart",
+                "lib/app/routes.dart",
+                "lib/domain/muscles/balance.dart",
+                "lib/features/muscles/muscles_page.dart",
+                "lib/data/workouts/workout_service.dart",
+                "lib/l10n/app_en.arb",
+                "assets/exercises/exercises.json",
+                "test/features/muscles_page_test.dart",
+                "tools/pictures/movements.py",
+                "tools/test_convert_pictures.py",
+            )
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

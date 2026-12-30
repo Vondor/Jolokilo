@@ -3,6 +3,8 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/services.dart';
+import 'package:jolokilo/data/tables.dart';
+import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/features/plans/change_plan_page.dart';
 import 'package:jolokilo/features/plans/new_plan_page.dart';
 import 'package:jolokilo/features/plans/plan_exercise_page.dart';
@@ -14,6 +16,26 @@ import 'samples.dart';
 
 Future<AppServices> _filled(WidgetTester tester) =>
     openServices(tester, fill: fillEditorPlans);
+
+/// With an exercise nobody checked, so that the page says so.
+Future<AppServices> _notChecked(WidgetTester tester) => openServices(
+  tester,
+  fill: (writer) async {
+    await fillEditorPlans(writer);
+    await writer.add(
+      PlanExercises.table,
+      const PlanExercise(
+        id: 'empty_leg_raise',
+        planId: 'empty',
+        exerciseId: 'leg_raise',
+        position: 0,
+        sets: 3,
+        target: Effort(reps: 12),
+        restSeconds: 60,
+      ),
+    );
+  },
+);
 
 void main() {
   // Pictures 1.2, 1.5, 1.7 and 1.8.
@@ -44,6 +66,12 @@ void main() {
     page: PlanPage.new,
     argument: 'kinds',
     services: _filled,
+  );
+  testLooks(
+    'plan_not_checked',
+    page: PlanPage.new,
+    argument: 'empty',
+    services: _notChecked,
   );
   testLooks(
     'plan_change_long_names',

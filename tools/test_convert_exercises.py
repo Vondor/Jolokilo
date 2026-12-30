@@ -67,6 +67,30 @@ class Exercises(unittest.TestCase):
              "lower_back": "helping", "back_thighs": "light"},
         )
 
+    def test_a_variation_can_leave_out_a_muscle(self):
+        self.assertIn("lower_back", self.list["row"]["muscles"])
+        self.assertIn("lower_back", self.list["t_bar_row_with_handle"]["muscles"])
+        self.assertNotIn("lower_back", self.list["lying_t_bar_row"]["muscles"])
+        for basic in BASICS.values():
+            self.assertLessEqual(set(basic["without"]), set(basic["variations"]))
+            self.assertLessEqual(set(basic["without"].values()), set(basic["checked"] or {}))
+
+    def test_the_documents_say_what_the_list_says(self):
+        """RESEARCH.md for people who ask why, EXERCISES.md for those who build."""
+        def areas(entry, role):
+            found = [m.replace("_", " ") for m, r in entry["muscles"].items() if r == role]
+            return ", ".join(found) or "-"
+
+        research = (c.ROOT / "docs/RESEARCH.md").read_text(encoding="utf-8")
+        exercises = (c.ROOT / "docs/EXERCISES.md").read_text(encoding="utf-8")
+        for key in BASICS:
+            entry = self.list[key]
+            roles = " | ".join(areas(entry, role) for role in c.ROLES)
+            sure = "Likely" if entry["check"] == "checked" else "Guess"
+            self.assertIn(f"\n| {entry['names']['en']} | {roles} | {sure} | ", research)
+            count = len(BASICS[key]["variations"])
+            self.assertRegex(exercises, rf"\n\| `{key}` \|.* \| {re.escape(roles)} \| {count} \|\n")
+
     def test_the_app_knows_every_muscle(self):
         dart = (c.ROOT / "lib/domain/model/choices.dart").read_text(encoding="utf-8")
         known = set(re.findall(r"\('(\w+)'\)", dart.split("enum TrainedMuscle")[1].split("const ")[0]))
