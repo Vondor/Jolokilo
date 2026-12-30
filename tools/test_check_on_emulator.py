@@ -8,7 +8,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from check_on_emulator import app_lines, install, installed_version  # noqa: E402
+from check_on_emulator import (  # noqa: E402
+    app_lines,
+    install,
+    installed_version,
+    wait_until_gone,
+    watch_opening,
+)
 
 LOG = """\
 --------- beginning of main
@@ -62,6 +68,37 @@ class InstallTest(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             install("app.apk", run=run)
         self.assertEqual(len(calls), 1)
+
+
+LIGHT, DARK, HOME = (250, 250, 247), (18, 20, 22), (90, 60, 120)
+
+
+class LightFlashTest(unittest.TestCase):
+    def looks(self, *shown):
+        """The screen shows these one after the other, then stays."""
+        self.left = list(shown)
+        return lambda: self.left.pop(0) if len(self.left) > 1 else self.left[0]
+
+    def test_a_page_that_fades_out_slowly_is_waited_for(self):
+        light, home = (LIGHT, 0.8), (HOME, 0.4)
+        # One look in between, in which the fading hides it.
+        look = self.looks(light, light, home, light, home, home, home, (DARK, 0.9))
+        wait_until_gone(LIGHT, look, pause=0)
+        self.assertEqual(self.left, [(DARK, 0.9)])
+        self.assertEqual(len(watch_opening("dark", LIGHT, look)), 12)
+
+    def test_a_page_that_stays_is_a_failure(self):
+        with self.assertRaises(SystemExit):
+            wait_until_gone(LIGHT, self.looks((LIGHT, 0.8)), seconds=0.05, pause=0)
+
+    def test_one_light_picture_after_the_start_is_still_a_flash(self):
+        for before in range(12):
+            look = self.looks(*[(DARK, 0.9)] * before, (LIGHT, 0.51), (DARK, 0.9))
+            with self.assertRaisesRegex(SystemExit, "light flash"):
+                watch_opening("dark", LIGHT, look)
+
+    def test_light_is_right_in_light(self):
+        self.assertEqual(len(watch_opening("light", DARK, self.looks((LIGHT, 0.8)))), 12)
 
 
 if __name__ == "__main__":
