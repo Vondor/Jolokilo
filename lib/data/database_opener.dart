@@ -33,11 +33,20 @@ const settingsOfReturned = <String, Object?>{aiSetting: null};
 /// Whatever goes wrong, the user's data stays as it was.
 final class DatabaseOpener {
   /// [folder] is where the database lies, on Android `getDatabasesPath()`.
-  DatabaseOpener(this._factory, this._folder, {this.layout = jolokiloLayout});
+  DatabaseOpener(
+    this._factory,
+    this._folder, {
+    this.layout = jolokiloLayout,
+    this._inUse,
+  });
 
   final DatabaseFactory _factory;
   final String _folder;
   final Layout layout;
+
+  /// The connection of the app, if there is one already: what looks at the
+  /// file beside it does so [JolokiloDatabase.between] what that one does.
+  final JolokiloDatabase? _inUse;
   late final files = DatabaseFiles(
     _folder,
     beforeExchange: (file) => _tell(file, settingsOfReturned),
@@ -240,7 +249,8 @@ final class DatabaseOpener {
     if (version > layout.version) return _Found(version: version, isOurs: true);
     await _checkPages(database, schema: schema);
     final application = await _number(database, '$schema.application_id');
-    final tables = await database.rawQuery(
+    final tables = await _ask(
+      database,
       "SELECT name FROM $schema.sqlite_master WHERE type = 'table' "
       // Android adds this one to every database.
       "AND name <> 'android_metadata'",
@@ -410,14 +420,24 @@ final class DatabaseOpener {
     bool readOnly = false,
     bool singleInstance = false,
   }) => patiently(
-    () => _factory.openDatabase(
-      path,
-      options: OpenDatabaseOptions(
-        readOnly: readOnly,
-        singleInstance: singleInstance,
+    () => _between(
+      () => _factory.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          readOnly: readOnly,
+          singleInstance: singleInstance,
+        ),
       ),
     ),
   );
+
+  Future<R> _between<R>(Future<R> Function() question) =>
+      _inUse?.between(question) ?? question();
+
+  Future<List<Map<String, Object?>>> _ask(
+    DatabaseExecutor database,
+    String sql,
+  ) => _between(() => database.rawQuery(sql));
 
   /// Opens a connection of its own, and closes it whatever happens. [action]
   /// can run more than once.
@@ -438,19 +458,19 @@ final class DatabaseOpener {
   static Future<void> _setPatience(Database database) =>
       database.rawQuery('PRAGMA busy_timeout = ${waitInSqlite.inMilliseconds}');
 
-  static Future<void> _checkPages(
+  Future<void> _checkPages(
     DatabaseExecutor database, {
     String schema = 'main',
   }) async {
-    final rows = await database.rawQuery('PRAGMA $schema.quick_check(1)');
+    final rows = await _ask(database, 'PRAGMA $schema.quick_check(1)');
     final answer = rows.firstOrNull?.values.firstOrNull;
     if (answer != 'ok') {
       throw DatabaseProblem(DatabaseProblemKind.damaged, answer);
     }
   }
 
-  static Future<int> _number(DatabaseExecutor database, String pragma) async =>
-      (await database.rawQuery('PRAGMA $pragma')).single.values.single! as int;
+  Future<int> _number(DatabaseExecutor database, String pragma) async =>
+      (await _ask(database, 'PRAGMA $pragma')).single.values.single! as int;
 }
 
 final class _Found {

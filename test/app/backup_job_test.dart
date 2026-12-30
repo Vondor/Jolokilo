@@ -311,13 +311,11 @@ void main() {
     () async {
       await turnOn();
       clock = clock.add(const Duration(minutes: 5));
-      Future<String>? entered;
-      // Before the copy is made, but after the app looked what is there.
-      folders.first.before = (step, _) {
-        if (step == 'list') entered ??= weigh(80000);
-      };
-      await job.backUp();
-      await entered;
+      // Before the copy is made, but after the app looked what is there: the
+      // copy waits for a write that is under way, never the other way round.
+      final run = job.backUp();
+      await weigh(80000);
+      await run;
       await settle();
       expect((made(), job.isWaiting, job.hasFailed), (2, false, false));
       final backups = services.backup.backups!;
@@ -331,7 +329,7 @@ void main() {
     clock = clock.add(const Duration(minutes: 5));
     Future<String>? entered;
     folders.first.before = (step, _) {
-      if (step == 'write') entered ??= weigh(80000);
+      if (step == 'list') entered ??= weigh(80000);
     };
     await job.backUp();
     await entered;

@@ -8,8 +8,9 @@ import 'package:sqflite/sqlite_api.dart';
 ///
 /// SQLite can wait by itself, but sqflite runs all connections of the app on
 /// one thread: while one connection waits there, the other one can't finish
-/// what it is waiting for. So every connection waits only [waitInSqlite], and
-/// the longer wait happens here, where it blocks nobody.
+/// what it is waiting for. So no connection waits there ([waitInSqlite]), and
+/// the wait happens here, where it blocks nobody. A second connection beside
+/// the one of the app does better still, see `JolokiloDatabase.between`.
 Future<R> patiently<R>(
   Future<R> Function() action, {
   Duration atMost = const Duration(seconds: 10),
@@ -25,7 +26,9 @@ Future<R> patiently<R>(
   }
 }
 
-const waitInSqlite = Duration(milliseconds: 50);
+/// Android itself asks 50 times more when a query finds the database locked, so
+/// every millisecond here would block that thread for 50.
+const waitInSqlite = Duration.zero;
 
 /// SQLITE_BUSY, in any of its forms.
 bool isBusy(DatabaseException error) =>
