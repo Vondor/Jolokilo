@@ -58,6 +58,17 @@ def fail(text):
     sys.exit(f"FAILED  {text}")
 
 
+def page_state(dump, app_id):
+    """What `dumpsys activity activities` says about the app's page: its state,
+    and whether Android has what the page wants to know when it comes back."""
+    for page in re.split(r"(?m)^\s*\* Hist\b", dump)[1:]:
+        if f" {app_id}/" in page.splitlines()[0]:
+            state = re.search(r"\bstate=(\w+)", page)
+            kept = re.search(r"\bm?[hH]aveState=(\w+)", page)
+            return (state and state[1], bool(kept) and kept[1] == "true")
+    return (None, False)
+
+
 def expect(what, found, wanted):
     if found != wanted:
         fail(f"{what}: expected {wanted!r}, found {found!r}")
@@ -166,7 +177,6 @@ class FolderCheck:
     def pick(self, steps, inside=OLDER):
         """Goes from the list of storages through `steps` and takes the folder
         that is open then, once it shows `inside`."""
-        deadline = time.monotonic() + 120
         time.sleep(4)
         nodes = [words for words, _, _ in self.screen.nodes()]
         if any(re.search(ROOTS, words) for words in nodes):
@@ -176,7 +186,9 @@ class FolderCheck:
             self.go(step, following)
         self.screen.picture("window")
         self.screen.tap(USE)
-        # Android 11 and later ask once more.
+        # From here on, because the way through the folders takes a slow phone
+        # more than a minute. Android 11 and later ask once more.
+        deadline = time.monotonic() + 120
         while time.monotonic() < deadline:
             time.sleep(2)
             nodes = self.screen.nodes()
@@ -186,7 +198,28 @@ class FolderCheck:
                 return
         self.screen.picture("failed")
         print("\n".join(words for words, _, _ in nodes if words))
-        fail("Android's window stays open")
+        fail(f"the app does not come back after Android's window: {self.focus()}")
+
+    def focus(self):
+        """The window that is in front."""
+        return " ".join(re.findall(r"mCurrentFocus=.*", shell("dumpsys window")))
+
+    def end_behind_the_window(self):
+        """Ends the app as Android does when it needs the memory. Android does
+        that only to a page it has stopped, whose state it has. On a slow phone
+        this comes many seconds after the window. A page that is ended before
+        is forgotten ("app died, no saved state"), and then no app comes back."""
+        end = time.monotonic() + 90
+        while True:
+            dump = shell("dumpsys activity activities")
+            found = page_state(dump, self.app_id)
+            if found == ("STOPPED", True):
+                break
+            if time.monotonic() > end:
+                print(dump)
+                fail(f"Android does not stop the page behind the window: {found}")
+            time.sleep(1)
+        shell(f"kill -9 $(pidof {self.app_id})")
 
     def settled(self):
         """The screen once it does not move any more."""
@@ -535,8 +568,7 @@ class FolderCheck:
         self.make(f"{SHOWN}/Second/Older")
         self.send("choose")
         wait_for("the window opens", lambda: not is_shown(self.app_id), 30)
-        time.sleep(3)
-        shell(f"kill -9 $(pidof {self.app_id})")
+        self.end_behind_the_window()
         self.pick(self.way_to("Second"))
         time.sleep(5)
         self.expect_value("chosen although the app had been ended", "Second", "name")
