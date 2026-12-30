@@ -26,7 +26,10 @@ import 'tables.dart';
 /// Queries for one part of the app go into a file of that part under
 /// `lib/data/`, rules into `lib/domain/`, never into a screen.
 final class JolokiloDatabase {
-  JolokiloDatabase(this._database) : read = Reader._patient(_database);
+  /// With [beside], this is a second connection that only reads, and it asks
+  /// only [between] what the other one does.
+  JolokiloDatabase(this._database, {JolokiloDatabase? beside})
+    : read = Reader._patient(_database, beside);
 
   final Database _database;
 
@@ -36,6 +39,11 @@ final class JolokiloDatabase {
   final _changes = StreamController<void>.broadcast();
   int? _outsideVersion;
 
+  /// How many transactions of this object run or wait for their turn, and what
+  /// ends with the last one.
+  var _transactions = 0;
+  Completer<void>? _quiet;
+
   /// Sends an event after every write that was stored through this object.
   /// Screens read again then. For writes by another part of the app see
   /// [noticeOutsideChanges].
@@ -44,11 +52,37 @@ final class JolokiloDatabase {
   /// Several questions that must fit together: nothing is written in between.
   /// The same rules as for [write] apply to [action].
   Future<R> readTogether<R>(Future<R> Function(Reader reader) action) =>
-      patiently(
+      _transaction(
         () => _database.readTransaction(
           (transaction) => action(Reader._(transaction)),
         ),
       );
+
+  Future<R> _transaction<R>(Future<R> Function() action) async {
+    _transactions++;
+    try {
+      return await patiently(action);
+    } finally {
+      if (--_transactions == 0) {
+        _quiet?.complete();
+        _quiet = null;
+      }
+    }
+  }
+
+  /// Runs one [question] of another connection to the same file when no
+  /// transaction of this one is under way. Never call it inside one.
+  ///
+  /// On Android a transaction locks all other connections out, and a query that
+  /// finds the database locked holds up the only thread there is, so also the
+  /// end of that transaction. Nobody waits for the [question]: only its own
+  /// time on that thread counts, so it is a short one.
+  Future<R> between<R>(Future<R> Function() question) async {
+    while (_transactions > 0) {
+      await (_quiet ??= Completer()).future;
+    }
+    return question();
+  }
 
   /// Stores all that [action] writes, or nothing if it throws. Another part of
   /// the app that writes at the same moment has its turn before or after.
@@ -57,7 +91,7 @@ final class JolokiloDatabase {
   /// the database. [action] can run more than once, each time from the start,
   /// so it changes nothing but the database.
   Future<R> write<R>(Future<R> Function(Writer writer) action) async {
-    final result = await patiently(
+    final result = await _transaction(
       () =>
           _database.transaction((transaction) => action(Writer._(transaction))),
     );
@@ -94,16 +128,20 @@ enum Bin { without, only, included }
 /// Reads records, by default without those in the bin.
 base class Reader {
   /// Inside a transaction, which is repeated as a whole if need be.
-  Reader._(this._executor) : _isPatient = false;
+  Reader._(this._executor) : _isPatient = false, _beside = null;
 
   /// Outside of one, each question by itself.
-  Reader._patient(this._executor) : _isPatient = true;
+  Reader._patient(this._executor, this._beside) : _isPatient = true;
 
   final DatabaseExecutor _executor;
   final bool _isPatient;
+  final JolokiloDatabase? _beside;
 
   Future<List<Columns>> _ask(Future<List<Columns>> Function() question) =>
-      _isPatient ? patiently(question) : question();
+      switch (_beside) {
+        final other? => patiently(() => other.between(question)),
+        null => _isPatient ? patiently(question) : question(),
+      };
 
   /// The record with this key, or null. One in the bin is found too, since
   /// whoever knows the key means exactly that one.

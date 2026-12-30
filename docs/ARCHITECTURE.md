@@ -85,6 +85,7 @@ How to use it:
 - The signal of a rest needs nothing that runs: `RestKeeper` gives Android the end and the texts after every change, Android counts down and wakes `RestReceiver` with an alarm. The rest is kept in a small file of the app (`shared_prefs/rest.xml`), only for the time until it ends or is cleared, and set again after a restart or a changed clock.
 - A button of the notification starts `restButtons()` in a Flutter engine without a screen, so that the rules of a workout exist only once, in Dart. The app that may be open hears of it and reads again.
 - sqflite runs every connection of the app on one thread. So waiting for the other connection happens in Dart (`lib/data/patience.dart`), and what runs inside `write` can run a second time.
+- A query that finds the database locked holds up that one thread, also for whoever has the lock. So a second connection of the app (the backup's) asks only between the transactions of the first one (`JolokiloDatabase.between`), and a backup is made from a copy taken without a lock: a set never waits for it. Only if something is stored during five copies in a row, the next copy locks the others out.
 
 ## Saving as a file
 
