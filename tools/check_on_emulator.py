@@ -36,6 +36,22 @@ def adb(*arguments, text=True, timeout=60):
     ).stdout
 
 
+def install(*arguments, run=adb):
+    """Puts an app on the emulator, with one more try only if adb hangs.
+
+    adb sometimes never comes back from an install, although Android is fine
+    (Android 7, 2026-12-29). An app that Android refuses still fails at once.
+    """
+    try:
+        run("install", *arguments, timeout=150)
+    except subprocess.TimeoutExpired:
+        print("the install hung for 150 s; adb starts again and tries once more")
+        run("kill-server")
+        run("wait-for-device")
+        # -r, because the first try may have got through after all.
+        run("install", "-r", *(a for a in arguments if a != "-r"), timeout=300)
+
+
 def shell(command, **options):
     return adb("shell", command, **options)
 
@@ -112,7 +128,7 @@ def main():
     api = int(shell("getprop ro.build.version.sdk"))
 
     before = set(shell("pm list packages").split())
-    adb("install", apk, timeout=300)
+    install(apk)
     installed = set(shell("pm list packages").split()) - before
     if len(installed) != 1:
         sys.exit(f"FAILED  expected one new app, found {installed or 'none'}")
