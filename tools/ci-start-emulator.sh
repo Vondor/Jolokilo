@@ -10,12 +10,16 @@
 # The second value is the memory in MB. Android 7 hangs while starting with
 # 4096 and starts in 15 seconds with 2048 (tried 2026-12-29).
 #
+# A third value, for example 100M, is the size of a memory card. Without it the
+# phone has none.
+#
 # Uses only the Android SDK the runner already has (ANDROID_HOME).
 
 set -eu
 
 image=$1
 memory=$2
+card=${3:-}
 sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
 log="$RUNNER_TEMP/emulator.log"
 
@@ -32,7 +36,8 @@ sudo udevadm trigger --name-match=kvm
 ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
 export ANDROID_AVD_HOME
 mkdir -p "$ANDROID_AVD_HOME"
-echo no | "$sdk/avdmanager" create avd --force -n ci -k "$image" -d pixel_6
+echo no | "$sdk/avdmanager" create avd --force -n ci -k "$image" -d pixel_6 \
+    ${card:+--sdcard "$card"}
 nohup "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim \
     -no-snapshot -gpu swiftshader_indirect -memory "$memory" > "$log" 2>&1 &
 
