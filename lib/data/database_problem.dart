@@ -36,7 +36,7 @@ enum DatabaseProblemKind {
 }
 
 final class DatabaseProblem implements Exception {
-  const DatabaseProblem(this.kind, [this.cause]) : copyMade = null;
+  const DatabaseProblem(this.kind, [this.cause, this.copyMade]);
 
   const DatabaseProblem.missing(DateTime this.copyMade)
     : kind = DatabaseProblemKind.missing,
@@ -44,7 +44,9 @@ final class DatabaseProblem implements Exception {
 
   final DatabaseProblemKind kind;
 
-  /// Only for [DatabaseProblemKind.missing]: the time of the newest copy.
+  /// The time of the newest copy that can take its place: always for
+  /// [DatabaseProblemKind.missing], and for [DatabaseProblemKind.damaged] if
+  /// there is one.
   final DateTime? copyMade;
 
   /// Neither shown nor logged, it can hold what the user stored.

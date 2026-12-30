@@ -29,7 +29,7 @@ import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.Executors
-import kotlin.concurrent.thread
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * A folder the user picks in Android's own window, for the backups. The other
@@ -77,10 +77,9 @@ internal class BackupFolder(private val activity: Activity) {
         MethodChannel(messenger, "jolokilo/backup_folder").setMethodCallHandler { call, result ->
             when (call.method) {
                 "choose" -> choose(result)
-                // Not behind a long copy: it only reads a setting.
-                "name" -> thread(name = "backup folder name") {
-                    answer(result) { store.getString(NAME, null) }
-                }
+                // In its turn too: before that, a folder may just be chosen or
+                // forgotten, and the answer would be the one before.
+                "name" -> FILES.execute { answer(result) { store.getString(NAME, null) } }
                 "forget" -> FILES.execute { answer(result) { change(null) } }
                 "list" -> work(result) { tree ->
                     files(tree).map { mapOf("name" to it.name, "bytes" to (it.size ?: 0L)) }
@@ -139,10 +138,14 @@ internal class BackupFolder(private val activity: Activity) {
             answerChoice("cancelled")
             return true
         }
+        // Before the right is taken: a "forget" that waits behind a long copy
+        // must not give it back.
+        NEWEST.set(tree)
         try {
             // At once: the first right ends with this activity.
             resolver.takePersistableUriPermission(tree, READ_AND_WRITE)
         } catch (_: SecurityException) {
+            NEWEST.set(null)
             answerChoice("failed")
             return true
         }
@@ -155,6 +158,8 @@ internal class BackupFolder(private val activity: Activity) {
             } catch (_: Exception) {
                 "failed"
             }
+            // Not if yet another one was chosen meanwhile.
+            NEWEST.compareAndSet(tree, null)
             onMainThread { answerChoice(word) }
         }
         return true
@@ -178,7 +183,7 @@ internal class BackupFolder(private val activity: Activity) {
         if (tree != null) edit.putString(TREE, tree.toString()).putString(NAME, nameOf(tree))
         if (!edit.commit()) throw IOException("The choice can't be stored")
         for (right in resolver.persistedUriPermissions) {
-            if (right.uri == tree) continue
+            if (right.uri == tree || right.uri == NEWEST.get()) continue
             try {
                 resolver.releasePersistableUriPermission(right.uri, READ_AND_WRITE)
             } catch (_: SecurityException) {
@@ -462,6 +467,9 @@ internal class BackupFolder(private val activity: Activity) {
         const val NAME = "name"
         const val UNFINISHED = "unfinished"
         const val BUFFER = 64 * 1024
+
+        /** Chosen, but its turn to be stored has not come yet. */
+        val NEWEST = AtomicReference<Uri?>()
 
         /** One for the whole app, also if Android makes a new activity. */
         val FILES = Executors.newSingleThreadExecutor { Thread(it, "backup folder") }

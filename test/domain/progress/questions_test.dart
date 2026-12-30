@@ -157,6 +157,17 @@ void main() {
     );
   });
 
+  test('a test started while the clock was ahead does not block', () {
+    ProgressQuestion? during(int start) => _question([
+      _asked('a', _flat, tests: [_test(start)]),
+    ]);
+    expect(during(900)!.kind, QuestionKind.tryChange);
+    expect(during(60), isNull);
+    // An hour ago or a day ahead: the border is now.
+    expect(during(90), isNull);
+    expect(during(91), isNotNull);
+  });
+
   test('with help nothing is asked and nothing suggested', () {
     for (final weight in <double Function(int)>[
       (day) => 80 - day / 5,

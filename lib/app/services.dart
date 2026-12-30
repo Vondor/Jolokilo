@@ -3,13 +3,16 @@
 
 import 'package:flutter/widgets.dart';
 
+import '../data/backup/backups.dart';
 import '../data/database.dart';
 import '../data/exercises/exercise_list.dart';
 import '../data/workouts/workout_service.dart';
 import '../domain/model/moment.dart';
 import '../domain/model/records.dart';
+import '../platform/backup/backup_folder.dart';
 import '../platform/files/save_window.dart';
 import '../platform/rest/rest_signal.dart';
+import 'backup_job.dart';
 import 'export_job.dart';
 
 /// What the pages need from below. There is one of it while the app runs.
@@ -27,11 +30,15 @@ class AppServices {
     this._saveWindow = const SaveWindow(),
     this.restSignal = const RestSignal(),
     this.now = Moment.now,
+    this._backups,
+    this._backupFolder = const BackupFolder(),
   });
 
   final JolokiloDatabase database;
   final Future<String> Function() _loadExerciseList;
   final SaveWindow _saveWindow;
+  final Backups? _backups;
+  final BackupFolder _backupFolder;
 
   /// Null in tests without Android: then there is no signal and no question.
   final RestSignal? restSignal;
@@ -55,6 +62,18 @@ class AppServices {
 
   /// Saving everything as a file. It goes on when its page is left.
   late final export = ExportJob(this, _saveWindow);
+
+  /// The backup after each workout. `BackupKeeper` starts it.
+  late final backup = BackupJob(
+    database: database,
+    now: now,
+    backups: _backups,
+    folder: _backupFolder,
+  );
+
+  /// Set if this database was opened after getting a backup back, until the
+  /// app has said so.
+  RestoreNote? restoreNote;
 }
 
 class ServicesScope extends InheritedWidget {

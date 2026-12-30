@@ -17,9 +17,15 @@ typedef Make = Person Function(int seed);
 const firstLook = longDays;
 const year = 365;
 
-/// What the app would say after every workout of a year, in percent.
+/// What the app would say after every workout of a year, in percent; with
+/// [everyDay] on every day, as for somebody who opens the page at any time.
 final class YearOfLooks {
-  YearOfLooks(Make make, {required int people, Experience? experience}) {
+  YearOfLooks(
+    Make make, {
+    required int people,
+    Experience? experience,
+    bool everyDay = false,
+  }) {
     var looks = 0, askedTimes = 0;
     final said = {for (final it in TrendState.values) it: 0};
     final once = {for (final it in TrendState.values) it: 0};
@@ -28,12 +34,14 @@ final class YearOfLooks {
       final values = valuesOf(workouts, now: onDay(firstLook + year));
       final seen = <TrendState>{};
       var restUntil = 0;
-      for (final (i, it) in values.indexed) {
-        final day = it.started.utc.difference(onDay(0).utc).inDays;
-        if (day < firstLook) continue;
+      final days = [
+        for (final it in values) it.started.utc.difference(onDay(0).utc).inDays,
+      ];
+      for (var day = firstLook; day < firstLook + year; day++) {
+        if (!everyDay && !days.contains(day)) continue;
         final state = trendOf(
-          values.sublist(0, i + 1),
-          now: it.started,
+          values.sublist(0, days.where((it) => it <= day).length),
+          now: onDay(day),
           moreIsStronger: true,
           experience: experience ?? Experience.experienced,
         ).state;

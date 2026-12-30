@@ -69,6 +69,10 @@ void main() {
     await fillSplit(writer);
     await logWorkout(writer, daysBefore(20), {'press': 3}, plan: 'push');
   });
+  _trained('trained_others', (writer) async {
+    await fillSplit(writer);
+    await fillOthers(writer);
+  });
   _trained('trained_differently', (writer) async {
     await fillSplit(writer, times: const {'push': 3});
     await logWorkout(writer, daysBefore(1), {'press': 22}, plan: 'push');
