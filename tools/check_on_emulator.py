@@ -10,7 +10,8 @@ and the dark background colour when the phone says so, never flashes in the
 other one while opening, goes away with the back button, and logs no crash.
 Android before 10 has no dark mode, so there only light is checked. Then the
 database, see emulator_database.py, saving everything as a file, see
-emulator_save.py, and the end of a rest, see emulator_rest.py. With --long-rest only the rest of 10 minutes, which would
+emulator_save.py, the version in the settings, and the end of a rest, see
+emulator_rest.py. With --long-rest only the rest of 10 minutes, which would
 double the time of the others. Uses only adb; it clears the emulator's log, changes its dark mode setting and restarts adb as root.
 """
 
@@ -143,6 +144,23 @@ def main():
     print("PASSED")
 
 
+def installed_version(package):
+    """The version name in what `dumpsys package` says."""
+    return re.search(r"^\s*versionName=(\S+)", package, re.M).group(1)
+
+
+def check_version(app_id, start, screen):
+    """The settings name the version that Android has installed."""
+    version = installed_version(shell(f"dumpsys package {app_id}"))
+    shell(f"am force-stop {app_id}")
+    start()
+    screen.tap(r"^More\b")
+    screen.tap(r"^Settings\b")
+    screen.wait_for(rf"^Version\s+{re.escape(version)}$")
+    screen.picture("version")
+    print(f"the settings say version {version}")
+
+
 def check(app_id, api, pictures, long_rest):
     def start():
         shell(f"monkey -p {app_id} -c android.intent.category.LAUNCHER 1")
@@ -217,6 +235,7 @@ def check(app_id, api, pictures, long_rest):
 
     database.run()
     save.run()
+    check_version(app_id, start, save)
     rest.run(long_rest=False)
 
 

@@ -30,7 +30,7 @@ Then on the phone:
 
 The file goes into the Download folder instead of straight into the phone (`adb install`), because some phones allow that only with an account of their maker.
 
-You can switch "USB debugging" off again afterwards. Which build you have is written in the phone's settings under Apps → Jolokilo Test, for example `0.261229.19-test`.
+You can switch "USB debugging" off again afterwards. Which build you have is written at the bottom of the app's own page More → Settings, for example `0.261229.19-test`.
 
 ## If something does not work
 

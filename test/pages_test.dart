@@ -9,10 +9,19 @@ import 'package:jolokilo/widgets/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/looks.dart';
+import 'support/services.dart';
+import 'support/version.dart';
 
 void main() {
   testLooks('more', prepare: (tester) => _tab(tester, 3));
-  testLooks('settings', page: () => const SettingsPage());
+  testLooks(
+    'settings',
+    services: (tester) async {
+      onVersionAsked(() async => '0.261230.21-test');
+      return noServices();
+    },
+    page: () => const SettingsPage(),
+  );
   testLooks('language', page: () => const LanguagePage());
   testLooks('look', page: () => const LookPage());
 }
