@@ -234,6 +234,8 @@ A question the app asked, about an exercise or a muscle.
 
 `rest_starts_by_itself` and `rest_vibrates` are `"true"` or `"false"`, and on as long as they have no row. `asked_for_rest_signal` and `asked_for_exact_rest` say that the app has asked for these permissions and never does again.
 
+`muscle_limits` holds the user's own limits for the sets a week, for all muscles: `enough_from` and `enough_up_to`, whole numbers, both still "enough" ([`MUSCLE_RULES.md`](MUSCLE_RULES.md)). Without a row 10 and 20 hold.
+
 `exercise_list_version` is not a setting of the user either; it says which exercise list was stored last.
 
 `backup_series` is about the backups, see "[The backup file](#the-backup-file)": `series`, `last_number`, and `unchecked`, the names of backups that were not read back yet; it is missing if there are none.

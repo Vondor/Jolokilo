@@ -315,7 +315,7 @@ class _NumberStepperState extends State<NumberStepper> {
                   ),
                 ),
                 child: ExcludeSemantics(
-                  child: Text(
+                  child: FitText(
                     unit,
                     textAlign: TextAlign.center,
                     style: unitStyle,
