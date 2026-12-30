@@ -7,7 +7,6 @@ library;
 import 'dart:math';
 
 import 'package:jolokilo/domain/progress/comparable.dart';
-import 'package:jolokilo/domain/progress/judging.dart';
 import 'package:jolokilo/domain/progress/test_result.dart';
 import 'package:jolokilo/domain/progress/trend.dart';
 

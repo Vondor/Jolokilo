@@ -17,7 +17,7 @@ import 'package:jolokilo/domain/progress/trend.dart';
 import 'made_up_people.dart';
 import 'rates.dart';
 
-const _people = int.fromEnvironment('people', defaultValue: 6);
+const _people = int.fromEnvironment('people', defaultValue: 12);
 
 double _steady(int day) => 100;
 double Function(int day) _aMonth(double percent) =>

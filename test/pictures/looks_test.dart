@@ -90,5 +90,23 @@ void main() {
         ExercisePicture(exercise: 'squat', name: 'Squat', muscles: squat),
       ], const Size(390, 380));
     });
+
+    testWidgets('movements of the first batch, $name', (tester) async {
+      await compare(tester, 'movements_1', [
+        for (final exercise in const [
+          'leg_press',
+          'lunge',
+          'deadlift',
+          'romanian_deadlift',
+          'hip_thrust',
+          'leg_curl',
+          'leg_extension',
+          'calf_raise',
+          'row',
+          'overhead_press',
+        ])
+          ExercisePicture(exercise: exercise, name: exercise, muscles: squat),
+      ], const Size(390, 1900));
+    });
   }
 }

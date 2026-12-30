@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/pictures/body_key.dart';
 import 'package:jolokilo/pictures/body_picture.dart';
@@ -13,8 +16,13 @@ import 'package:material_ui/material_ui.dart';
 import 'examples.dart';
 
 void main() {
-  test('bench press and squat are drawn in two steps', () {
-    expect(movements.keys, ['bench_press', 'squat']);
+  test('every movement is drawn in two steps, for a known exercise', () {
+    final list = File('assets/exercises/exercises.json').readAsStringSync();
+    final exercises = (jsonDecode(list) as Map)['exercises'] as List;
+    expect(movements, hasLength(12));
+    expect({
+      for (final exercise in exercises) (exercise as Map)['key'],
+    }, containsAll(movements.keys));
     expect(movements.values, everyElement(hasLength(2)));
     expect(ExercisePicture.hasMovement('squat'), isTrue);
     expect(ExercisePicture.hasMovement(null), isFalse);
