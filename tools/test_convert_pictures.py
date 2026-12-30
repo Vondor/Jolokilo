@@ -112,10 +112,12 @@ class Movements(unittest.TestCase):
         "pushups": 50,
         "incline_push_up": 50,
         "decline_push_up": 50,
+        "incline_dumbbell_flyes": 60,
         "butterfly": 40,
         "reverse_machine_flyes": 40,
         "arnold_dumbbell_press": 15,
         "face_pull": 55,
+        "side_bridge": 15,
         "thigh_abductor": 60,
         "thigh_adductor": 60,
     }
@@ -196,6 +198,32 @@ class Movements(unittest.TestCase):
             elbow, hand = forearm(name)
             self.assertAlmostEqual(elbow[0], hand[0], delta=1, msg=name)
             self.assertGreater(elbow[1], hand[1], name)
+
+    def arm_of(self, name, lowered):
+        """Shoulder, elbow and hand of the arm that lies on top."""
+        return [points for kind, ink, points, width in movements.MOVEMENTS[name](lowered)
+                if (kind, ink, width) == ("line", m.FIGURE, 20)][-1]
+
+    def test_the_plates_of_a_machine_go_up_with_the_effort(self):
+        for name in ("leverage_iso_row", "leverage_incline_chest_press", "leverage_chest_press",
+                     "leverage_shoulder_press"):
+            low, high = (
+                next(place[1] for kind, ink, place, size in movements.MOVEMENTS[name](lowered)
+                     if (kind, ink) == ("dot", m.WEIGHT) and size > 24)
+                for lowered in (True, False)
+            )
+            self.assertGreater(low, high + 15, name)
+
+    def test_the_elbows_are_where_they_push_or_pull_best(self):
+        _, elbow, hand = self.arm_of("dip_machine", True)
+        self.assertLess(elbow[1], hand[1] - 30)
+        shoulder, elbow, hand = self.arm_of("inverted_row", False)
+        self.assertGreater(hand[0], shoulder[0] + 30)
+        self.assertGreater(elbow[1], max(shoulder[1], hand[1]) + 40)
+        # Push-ups end with the hands beside the chest, not below the face.
+        for name in ("pushups", "incline_push_up", "decline_push_up"):
+            shoulder, elbow, hand = self.arm_of(name, True)
+            self.assertLess(hand[0], shoulder[0], name)
 
     def test_in_a_smith_machine_the_bar_stays_on_its_rail(self):
         found = 0

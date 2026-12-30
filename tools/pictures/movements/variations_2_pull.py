@@ -82,34 +82,44 @@ def dumbbell_incline_row(lowered):
 
 
 def leverage_iso_row(lowered):
-    """Sitting with the chest at a pad: the handles come to the ribs."""
-    hip, lean = (150, 292), 88
+    """Sitting with the chest at a pad: the handles come to the ribs. The arm of
+    the machine turns above the head, so the plates behind it go up."""
+    hip, lean = (196, 292), 88
     shoulder = at(hip, lean, TORSO)
     far, close = at(shoulder, -14, ARM), (shoulder[0] + 18, shoulder[1] + 58)
-    pivot = pivot_of(far, close, -170)
-    turn = [-math.degrees(math.atan2(end[1] - pivot[1], end[0] - pivot[0])) for end in (far, close)]
-    plate = at(pivot, turn[0 if lowered else 1] + 32, 96)
+    pivot = pivot_of(far, close, -160)
     hand = far if lowered else close
-    held = plate_machine(pivot, hand, plate, (400, 398), (400, pivot[1]), pivot, radius=28)
+    turn = -math.degrees(math.atan2(hand[1] - pivot[1], hand[0] - pivot[0]))
+    held = plate_machine(
+        pivot,
+        hand,
+        at(pivot, turn - 94, 104),
+        (420, 398),
+        (420, pivot[1]),
+        pivot,
+        radius=28,
+        corner=at(pivot, turn + 40, 96),
+    )
     pad = [(shoulder[0] + 36, shoulder[1] + 10), (shoulder[0] + 36, shoulder[1] + 54)]
     return draw(
-        pose(hip, lean, hand, leg(hip, (236, 386)), elbow=-1, hollow=False),
+        pose(hip, lean, hand, leg(hip, (282, 386)), elbow=-1, hollow=False),
         [
             *seat(hip),
-            line([between(*pad, 0.5), (290, between(*pad, 0.5)[1]), (290, 398)], 10, SUPPORT),
+            line([between(*pad, 0.5), (336, between(*pad, 0.5)[1]), (336, 398)], 10, SUPPORT),
             line(pad, 20, SUPPORT),
             *held.behind,
         ],
         front=held.front,
-    ) + moving([(300, 150), (366, 150)], lowered)
+    ) + moving([(340, 150), (398, 150)], lowered)
 
 
 def inverted_row(lowered):
-    """Hanging under a fixed bar with the body in one line, heels on the floor."""
-    ankle, slope = (396, 380), 14 if lowered else 31.5
+    """Hanging under a fixed bar with the body in one line, heels on the floor.
+    The bar ends at the lower chest, the elbows behind the back."""
+    ankle, slope = (396, 380), 10.99 if lowered else 29.8
     knee = at(ankle, 180 - slope, SHIN)
     hip = at(knee, 180 - slope, THIGH)
-    grip = (172, 201)
+    grip = at(ankle, 180 - 36, 240)
     return draw(
         pose(hip, 180 - slope, grip, Leg(knee, ankle, at(ankle, 74, 30)), elbow=-1),
         [

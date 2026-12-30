@@ -8,10 +8,12 @@ from ..parts import (
     CARD,
     FIGURE,
     FOOT,
+    FOREARM,
     SHIN,
     SUPPORT,
     THIGH,
     TORSO,
+    UPPER_ARM,
     WEIGHT,
     Leg,
     at,
@@ -39,7 +41,7 @@ from ..parts import (
     swing,
     up_down,
 )
-from .batch_1 import heels, leg_extension, lunge, on_toes
+from .batch_1 import heels, leg_extension, on_toes
 from .variations_legs import NOTHING, dumbbell_step_ups, on_shoulders, squatting
 from .variations_push import one_above
 
@@ -75,9 +77,8 @@ def hack_squat(lowered):
         at(low, slope + 180, (398 - low[1]) / math.sin(math.radians(slope))),
     ]
     behind = at(hip, slope + 90, 30)
-    pad = [at(behind, slope, -6), at(behind, slope, 132)]
-    top_pad = [at(shoulder, slope + 90, 26), at(shoulder, slope - 90, 24)]
-    top_pad = [at(point, slope, 25) for point in top_pad]
+    pad = [at(behind, slope, -6), at(behind, slope, 116)]
+    top_pad = [at(at(shoulder, slope + 90, out), slope, 15) for out in (30, -2)]
     plate = at(at(behind, slope, 40), slope + 90, 34)
     hand = (shoulder[0] + 42, shoulder[1] - 12)
     shapes = draw(
@@ -102,15 +103,28 @@ def onward(y):
 
 
 def barbell_walking_lunge(lowered):
-    return lunge(lowered, barbell, on_shoulders=True) + onward(120)
+    return walking_lunge(lowered, lambda hip: on_back(hip, 88), barbell)
+
+
+def walking_lunge(lowered, hand, load=None):
+    """Down, then up and on: the other leg swings to the front for the next step."""
+    if lowered:
+        hip = (186, 300)
+        legs = leg(hip, (62, 364), -65), leg(hip, (283, 386))
+    else:
+        hip = (186, 203.05)
+        knee = at(hip, -22, THIGH)
+        ankle = at(knee, -104, SHIN)
+        legs = Leg(knee, ankle, at(ankle, -6, FOOT)), leg(hip, (182, 386))
+    grip = hand(hip)
+    held = load(grip) if load else NOTHING
+    body = pose(hip, 88, grip, *legs)
+    return draw(body, *held) + up_down(370, lowered) + onward(120)
 
 
 def bodyweight_walking_lunge(lowered):
     """Hands on the hips."""
-    hip = (186, 300) if lowered else (178, 238)
-    legs = leg(hip, (62, 364), -65), leg(hip, (283, 386))
-    hand = (hip[0] + 8, hip[1] - 12)
-    return draw(pose(hip, 88, hand, *legs, elbow=1)) + up_down(370, lowered) + onward(120)
+    return walking_lunge(lowered, lambda hip: (hip[0] + 8, hip[1] - 12))
 
 
 def barbell_step_ups(lowered):
@@ -163,14 +177,20 @@ def bell(hand, turn):
 
 
 def one_arm_kettlebell_swings(lowered):
-    """From between the legs up to the chest; the hips do the work, not the arm."""
+    """From between the legs up to the chest; the hips do the work, not the arm.
+    The other arm swings back, so that one sees that only one holds the weight."""
     hip, lean = ((134, 232), 22) if lowered else ((190, 203.05), 90)
     turn = -122 if lowered else -4
     hand = hang(hip, lean, turn)
     body = pose(
         hip, lean, hand, leg(hip, (192, 386)), elbow=-1, neck=32 if lowered else None, hollow=True
     )
-    return draw(body, *bell(hand, turn)) + moving(swing((192, 110), 196, -66, -30), not lowered)
+    shoulder, back = at(hip, lean, TORSO), -90 if lowered else -118
+    elbow = at(shoulder, back, UPPER_ARM)
+    free = [shoulder, elbow, at(elbow, back + 14, FOREARM)]
+    return draw(body, [line(free, 20, FIGURE)], *bell(hand, turn)[1:]) + moving(
+        swing((192, 110), 196, -66, -30), not lowered
+    )
 
 
 # Hips on the floor
@@ -357,14 +377,17 @@ def thigh_adductor(lowered):
 
 
 def calf_press_on_the_leg_press_machine(lowered):
-    """The legs stay almost straight: only the balls of the feet push the sled."""
-    hip, foot = (150, 322), 158 if lowered else 102
+    """The legs stay almost straight: only the balls of the feet push the sled.
+    They stand on its lower edge, so the heels are free and first sink past it."""
+    hip, foot = (150, 322), 156 if lowered else 104
     ankle = at(hip, 45, 178)
     ball = at(ankle, foot, FOOT)
-    along = math.cos(math.radians(foot - 45)) * FOOT + 178 + 17
-    sole = at(hip, 45, along)
+    toes = at(ball, 135, 16)  # they stay flat on the plate
+    sole = at(ball, 45, 18)
     rail, pad = at(hip, -90, 78), at(hip, 228, 33)
-    plate = at(sole, 45, 42)
+    middle = at(sole, 135, 26)
+    plate = at(middle, 45, 42)
+    down = (rail[0] - plate[0] + rail[1] - plate[1]) / math.sqrt(2)
     return draw(
         pose(
             hip,
@@ -377,12 +400,13 @@ def calf_press_on_the_leg_press_machine(lowered):
         [
             line([rail, at(rail, 45, 330)], 10, SUPPORT),
             *bench(at(pad, 138, 135), at(pad, 138, -14), 80),
-            line([sole, plate], 12, WEIGHT),
-            line([at(sole, 135, 48), at(sole, -45, 50)], 12, WEIGHT),
+            line([middle, plate, at(plate, -45, down - 8)], 12, WEIGHT),
+            line([at(sole, -45, 8), at(sole, 135, 60)], 12, WEIGHT),
             dot(plate, 32, WEIGHT),
             dot(plate, 7, CARD),
+            line([ball, toes], 22, FIGURE),
         ],
-    ) + moving([(330, 340), (375, 295)], not lowered)
+    ) + moving([(350, 340), (395, 295)], not lowered)
 
 
 def standing_barbell_calf_raise(lowered):

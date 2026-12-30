@@ -556,10 +556,13 @@ def pivot_of(first, second, away):
     return at(middle, way + 90, away)
 
 
-def plate_machine(pivot, hand, plate, *frame, radius=30):
+def plate_machine(pivot, hand, plate, *frame, radius=30, corner=None):
     """A machine that is loaded with plates: `plate` is where they sit on the arm
-    that turns around the pivot, so they go up when the handle is pushed."""
+    that turns around the pivot, so they go up when the handle moves. An arm that would
+    be hidden behind the head goes around it at the `corner`."""
     held = machine(pivot, hand, *frame)
+    if corner:
+        held.behind[-3] = line([pivot, corner, hand], 8, WEIGHT)
     return held._replace(
         behind=[
             *held.behind[:-2],

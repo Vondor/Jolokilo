@@ -10,6 +10,7 @@ from ..parts import (
     FLOOR,
     FOOT,
     FOREARM,
+    NECK,
     SHIN,
     SHOULDERS,
     SUPPORT,
@@ -41,7 +42,6 @@ from ..parts import (
     plate_machine,
     pose,
     seat,
-    sitting_legs,
     smaller,
     smith,
     swing,
@@ -52,6 +52,14 @@ from .batch_3 import sideways
 from .variations_push import decline_barbell_bench_press, one_above, small_disc
 
 ARM = UPPER_ARM + FOREARM - 0.1
+
+
+def sin(angle):
+    return math.sin(math.radians(angle))
+
+
+def cos(angle):
+    return math.cos(math.radians(angle))
 
 
 # Presses
@@ -85,15 +93,25 @@ def smith_machine_incline_bench_press(lowered):
 
 
 def leverage_incline_chest_press(lowered):
-    """Sitting, leaning back: the plates go up as the handles go up and forward."""
+    """Sitting, leaning back: the plates go up as the handles go up and forward.
+    The arm of the machine comes over the head to the front."""
     hip, lean = (176, 300), 112
     shoulder = at(hip, lean, TORSO)
     elbow = at(shoulder, -104, UPPER_ARM)
     low, high = at(elbow, 34, FOREARM), at(shoulder, 28, ARM)
     hand = low if lowered else high
     pivot = pivot_of(low, high, 118)
-    plate = at(pivot, -24 if lowered else 22, 128)
-    held = plate_machine(pivot, hand, plate, (64, 398), (64, pivot[1]), pivot, radius=28)
+    turn = -math.degrees(math.atan2(hand[1] - pivot[1], hand[0] - pivot[0]))
+    held = plate_machine(
+        pivot,
+        hand,
+        at(pivot, turn + 40, 150),
+        (64, 398),
+        (64, pivot[1]),
+        pivot,
+        radius=28,
+        corner=at(pivot, turn + 40, 74),
+    )
     return draw(
         pose(hip, lean, hand, leg(hip, (268, 386)), elbow=-1, neck=100),
         [*held.behind, *seat(hip, lean)],
@@ -105,10 +123,10 @@ def leverage_incline_chest_press(lowered):
 # Push-ups
 
 
-def push_up(lowered, ankle, down, up, hand, slant, close=False, behind=()):
+def push_up(lowered, ankle, down, up, hand, slant, close=False, behind=(), back=None):
     """The body is one line that turns around the feet: `down` and `up` are its
     slopes. Unless the hands are `close`, the elbows also point at the viewer, so
-    the arms look shorter below."""
+    the arms look shorter below; `back` is how far behind the shoulder they are."""
     slope = down if lowered else up
     knee = at(ankle, slope, SHIN)
     hip = at(knee, slope, THIGH)
@@ -116,7 +134,9 @@ def push_up(lowered, ankle, down, up, hand, slant, close=False, behind=()):
     body = pose(
         hip, slope, hand, Leg(knee, ankle, at(ankle, slant, FOOT)), elbow=-1, neck=slope + 6
     )
-    if lowered and not close:
+    if lowered and back:
+        body = body._replace(elbow=at(at(shoulder, slope + 180, back), slope + 90, 18))
+    elif lowered and not close:
         body = body._replace(elbow=(hand[0] - 8, (shoulder[1] + hand[1]) / 2 - 32))
     return draw(body, behind)
 
@@ -133,52 +153,56 @@ def push_ups_close_triceps_position(lowered):
 
 
 def incline_push_up(lowered):
-    """Hands on a bench: easier than on the floor."""
-    return push_up(
+    """Hands on a bench: easier than on the floor. The chest comes to its edge."""
+    ankle, hand = (62, 363), (314, 305)
+    shapes = push_up(
         lowered,
-        (62, 363),
-        17,
-        33,
-        (366, 311),
+        ankle,
+        19.5,
+        38.3,
+        hand,
         -62,
-        behind=bench((352, 334), (432, 334), 366, 418),
-    ) + up_down(430, lowered, 200)
+        behind=bench((304, 328), (412, 328), 322, 396),
+        back=44,
+    )
+    return shapes + up_down(430, lowered, 180)
 
 
 def decline_push_up(lowered):
     """Feet on a bench: harder than on the floor."""
-    ankle, up = (68, 272), 0
     return push_up(
         lowered,
-        ankle,
+        (68, 272),
         -17.5,
-        up + 0.6,
-        (351, 388),
+        0.5,
+        (325, 388),
         -82,
         behind=bench((36, 314), (100, 314), 48, 88),
-    ) + up_down(390, lowered, 160)
+        back=44,
+    ) + up_down(410, lowered, 160)
 
 
 # Machines and cables
 
 
 def dip_machine(lowered):
-    """Sitting: the handles beside the body go down, the elbows stay behind it."""
-    hip, lean = (170, 292), 92
+    """Sitting: the handles beside the body go down. The elbows are behind the
+    body and above the hands, so that the forearms push down."""
+    hip, lean = (226, 292), 80
     shoulder = at(hip, lean, TORSO)
-    elbow = at(shoulder, -126, UPPER_ARM)
-    low, high = at(shoulder, -72, ARM), at(elbow, 4, FOREARM)
+    high = at(at(shoulder, 200, UPPER_ARM), -62, FOREARM)
+    low = at(shoulder, -98, ARM)
     hand = high if lowered else low
-    pivot = pivot_of(high, low, 150)
+    pivot = pivot_of(high, low, -112)
     held = machine(
-        pivot, hand, (392, 398), (392, pivot[1]), pivot, stack=392, lifted=0 if lowered else 40
+        pivot, hand, (56, 398), (56, pivot[1]), pivot, stack=56, lifted=0 if lowered else 26
     )
     return draw(
-        pose(hip, lean, hand, leg(hip, (262, 386)), elbow=-1),
-        [*seat(hip, lean), *held.behind],
+        pose(hip, lean, hand, leg(hip, (318, 386)), elbow=-1),
+        [*seat(hip, 92), *held.behind],
         held.near,
         held.front,
-    ) + up_down(300, not lowered, 170)
+    ) + up_down(380, not lowered, 170)
 
 
 def both_ways(x, y, out):
@@ -277,32 +301,79 @@ def standing_cable_chest_press(lowered):
 
 
 def incline_dumbbell_flyes(lowered):
-    """From the front on a slanted bench, so the trunk looks short: the arms,
-    slightly bent, open to the sides."""
-    x, low, torso = 230, 281, 74
-    y = low - torso
-    arms = front_arms(x, y, (154, 0) if lowered else (26, -118), -1)
-    half = [(13, y - 17), (36, y - 10), (45, y + 8), (31, low - 30), (31, low + 8), (16, low + 18)]
-    body = [(x + dx, py) for dx, py in half] + [(x - dx, py) for dx, py in half[::-1]]
-    head = (x, y - 36)
-    ways = [
-        [(2 * x - px, py) for px, py in way] if mirrored else way
-        for way in [swing((x + SHOULDERS, y), 158, 28, 62)]
-        for mirrored in (False, True)
-    ]
+    """Half from the front and a little from above: from the side both arms would
+    lie on one spot, and from the front it would look like a press overhead. The
+    arms, slightly bent, open to the sides and close over the chest.
+
+    The points are in space: `ahead` from the hip to the feet, `aside` to the
+    right of the picture, and `up`.
+    """
+    turn, tilt, slope = 42, 16, 34
+
+    def seen(point):
+        ahead, aside, up = point
+        near = ahead * sin(turn) - aside * cos(turn)
+        across = ahead * cos(turn) + aside * sin(turn)
+        return (208 + across, 277 - up * cos(tilt) + near * sin(tilt))
+
+    def lying(along, aside, out=0):
+        """A point of the trunk or the pad; `out` is the way to the chest."""
+        return (
+            out * sin(slope) - along * cos(slope),
+            aside,
+            along * sin(slope) + out * cos(slope),
+        )
+
+    def limb(points, width):
+        return front_limbs([[seen(point) for point in points]], width)
+
+    def flat(points, width):
+        """A pad: its outline gives it round corners."""
+        points = [seen(point) for point in points]
+        return [line([*points, points[0]], width, SUPPORT), curve(points, SUPPORT)]
+
+    def arm(side):
+        ahead, aside, up = lying(TORSO, side * SHOULDERS)
+        if lowered:
+            elbow, hand = (6, 60, -8), (12, 118, 0)
+        else:
+            elbow, hand = (32, 20, 50), (58, -16, 92)
+        return [
+            (ahead, aside, up),
+            *((ahead + x, aside + side * y, up + z) for x, y, z in (elbow, hand)),
+        ]
+
+    def held(side):
+        points = arm(side)
+        return [*limb(points, 20), *small_disc(seen(points[-1])).front]
+
+    def one_leg(side):
+        ahead, aside, up = zip((0, 16, 0), (88, 30, 4), (90, 32, -84), (116, 36, -86))
+        return limb(zip(ahead, [side * y for y in aside], up), 24)
+
+    half = [(116, 14), (110, 38), (94, 44), (45, 31), (-6, 30), (-14, 14)]
+    body = [seen(lying(*point)) for point in half]
+    body += [seen(lying(along, -aside)) for along, aside in half[::-1]]
+    head = seen(lying(TORSO + NECK, 0, 4))
+    rest = [lying(along, y, -26) for along, y in ((-10, 26), (164, 26), (164, -26), (-10, -26))]
+    pad = [(ahead, y, -27) for ahead, y in ((0, 28), (50, 28), (50, -28), (0, -28))]
+    posts = [seen(lying(110, 0, -26)), seen((30, 0, -27))]
+    ways = [swing((128, 211), 92, 170, 110), swing((206, 191), 100, 10, 70)]
     return [
         FLOOR,
-        line([(x, low), (x, 398)], 10, SUPPORT),
-        line([(x - 28, 399), (x + 28, 399)], 10, SUPPORT),
-        line([(x, y - 34), (x, low)], 76, SUPPORT),
-        line([(x - 30, low + 24), (x + 30, low + 24)], 20, SUPPORT),
-        *front_limbs(sitting_legs(x, low), 24),
+        *(line([post, (post[0], 398)], 10, SUPPORT) for post in posts),
+        *flat(pad, 14),
+        *flat(rest, 12),
+        *one_leg(1),
+        *(held(1) if lowered else []),
+        line([*body, body[0]], 10, CARD),
         curve(body, FIGURE),
-        *front_limbs(arms, 20),
-        line([(x - SHOULDERS, y), (x + SHOULDERS, y)], 22, FIGURE),
+        *one_leg(-1),
+        line([seen(lying(TORSO, side * SHOULDERS)) for side in (-1, 1)], 22, FIGURE),
         dot(head, 29, CARD),
         dot(head, 24, FIGURE),
-        *(shape for *_, hand in arms for shape in small_disc(hand).front),
+        *([] if lowered else held(1)),
+        *held(-1),
     ] + [shape for way in ways for shape in moving(way, not lowered)]
 
 

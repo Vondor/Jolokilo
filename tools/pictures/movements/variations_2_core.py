@@ -279,18 +279,38 @@ def ab_roller(lowered):
 
 
 def side_bridge(_):
-    """Held, not moved. The forearm points at the viewer, the body is one line."""
-    elbow = (330, 388)
-    shoulder = (330, elbow[1] - UPPER_ARM)
-    slope = 11
-    hip = at(shoulder, slope + 180, TORSO)
-    knee = at(hip, slope + 180, THIGH)
-    ankle = at(knee, slope + 180, SHIN)
-    rest = at(hip, slope + 90, 12)
-    return draw(
-        pose(hip, slope, rest, Leg(knee, ankle, at(ankle, -70, 13.8)), elbow=-1),
-        [line([shoulder, elbow], 20, FIGURE), dot(elbow, 13, FIGURE)],
-    ) + clock((230, 170))
+    """Held, not moved. From the front, chest to the viewer: the body lies on its
+    side in one line, the lower forearm on the floor, the other arm points up."""
+    hip, slope = (232, 321), 16.6
+
+    def lying(along, up):
+        """A point by its way from the hip to the head, and to the upper side."""
+        return at(at(hip, slope, along), slope + 90, up)
+
+    top = TORSO
+    half = [(top + 19, 13), (top + 10, 36), (top - 8, 45), (40, 31), (-8, 31), (-18, 16)]
+    body = [lying(*point) for point in half] + [lying(x, -up) for x, up in half[::-1]]
+    legs = [
+        [lying(0, 16 * side), lying(-THIGH, 15 * side), lying(-THIGH - SHIN, 13 * side)]
+        for side in (-1, 1)
+    ]
+    low, high = lying(top, -SHOULDERS), lying(top, SHOULDERS)
+    elbow = at(low, -88, UPPER_ARM)
+    arms = [
+        [low, elbow, (elbow[0] + 46, elbow[1])],  # it also points at the viewer
+        [high, at(high, 92, UPPER_ARM), at(high, 91, UPPER_ARM + FOREARM)],
+    ]
+    head = lying(top + NECK, 0)
+    return [
+        FLOOR,
+        *front_limbs(legs, 24),
+        curve(body, FIGURE),
+        *front_limbs(arms, 20),
+        line([low, high], 22, FIGURE),
+        dot(head, 29, CARD),
+        dot(head, 24, FIGURE),
+        *(dot(arm[-1], 11, FIGURE) for arm in arms),
+    ] + clock((150, 190))
 
 
 MOVEMENTS = drawn(
