@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'dart:math';
+import 'dart:ui' show clampDouble;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -30,6 +31,8 @@ class TimeChart extends StatelessWidget {
     required this.unit,
     required this.leastRange,
     this.trend,
+    this.before,
+    this.mark,
     this.height = 250,
     super.key,
   }) : assert(dots.length > 0, 'nothing to draw');
@@ -53,6 +56,12 @@ class TimeChart extends StatelessWidget {
   /// looks tiny.
   final double leastRange;
   final TimeTrend? trend;
+
+  /// A second line of the same kind, for the time before the [mark]. Quieter.
+  final TimeTrend? before;
+
+  /// A day with a dashed line from top to bottom and a word below it.
+  final ({String day, String label})? mark;
 
   /// Without the days below it.
   final double height;
@@ -109,6 +118,8 @@ class _ChartPainter extends CustomPainter {
            for (final it in chart.dots) it.value,
            ?chart.trend?.start.value,
            ?chart.trend?.end.value,
+           ?chart.before?.start.value,
+           ?chart.before?.end.value,
          ],
          unit: chart.unit,
          leastRange: chart.leastRange,
@@ -152,7 +163,8 @@ class _ChartPainter extends CustomPainter {
       _left + days.of(day) * (width - _left - _right);
 
   /// The labels of the days with their left edges and lines. Those between the
-  /// first and the last one only where there is room.
+  /// first and the last one only where there is room. With a mark only its word
+  /// stands there, one line lower if there is no room.
   List<(TextPainter, double, int)> _dayLabels(double width) {
     if (days.days <= 0) {
       final only = _text(_day(DateTime.parse(days.first)));
@@ -162,9 +174,25 @@ class _ChartPainter extends CustomPainter {
     final first = _text(_day(DateTime.parse(days.first)));
     final last = _text(_day(DateTime.parse(days.last)));
     final lastLeft = width - last.width;
-    if (_left + first.width + gap > lastLeft) {
-      return [(first, _left, 0), (last, lastLeft, 1)];
+    final fits = _left + first.width + gap <= lastLeft;
+    if (chart.mark case (:final day, :final label)) {
+      final text = _text(label);
+      final left = clampDouble(
+        _x(day, width) - text.width / 2,
+        0,
+        max(0, width - text.width),
+      );
+      final isBetween =
+          fits &&
+          left >= _left + first.width + gap &&
+          left + text.width + gap <= lastLeft;
+      return [
+        (first, _left, 0),
+        (last, lastLeft, fits ? 0 : 1),
+        (text, left, isBetween ? 0 : (fits ? 1 : 2)),
+      ];
     }
+    if (!fits) return [(first, _left, 0), (last, lastLeft, 1)];
     final labels = [(first, _left, 0)];
     var taken = _left + first.width + gap;
     for (final day in days.between()) {
@@ -217,15 +245,27 @@ class _ChartPainter extends CustomPainter {
         canvas.drawLine(at(before), at(after), between);
       }
     }
-    if (chart.trend case (:final start, :final end, :final isWarning)) {
-      canvas.drawLine(
-        at(start),
-        at(end),
+    if (chart.mark case (:final day, label: _)) {
+      _dashed(
+        canvas,
+        Offset(x(day), 0),
+        Offset(x(day), chart.height - _bottom),
         Paint()
-          ..color = isWarning ? colors.warning : colors.accent
-          ..strokeWidth = 5
-          ..strokeCap = StrokeCap.round,
+          ..color = colors.ink
+          ..strokeWidth = 1.5,
       );
+    }
+    void line(TimeTrend it, Color colour) => canvas.drawLine(
+      at(it.start),
+      at(it.end),
+      Paint()
+        ..color = colour
+        ..strokeWidth = 5
+        ..strokeCap = StrokeCap.round,
+    );
+    if (chart.before case final before?) line(before, colors.muted);
+    if (chart.trend case final trend?) {
+      line(trend, trend.isWarning ? colors.warning : colors.accent);
     }
     final edge = Paint()..color = colors.background;
     final dot = Paint()..color = colors.ink;

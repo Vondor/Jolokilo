@@ -76,6 +76,8 @@ void main() {
         AppRoute.planExercise: exercise,
         AppRoute.exercise: 'bench_press',
         AppRoute.exerciseProgress: 'bench_press',
+        AppRoute.noChange: 'bench_press',
+        AppRoute.testResult: 'bench_press',
         AppRoute.workoutDone: done,
         AppRoute.pastWorkout: done,
         AppRoute.ownExercise: const NewOwnExercise(),

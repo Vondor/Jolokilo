@@ -8,6 +8,7 @@ import '../../app/services.dart';
 import '../../app/stored.dart';
 import '../../app/tabs_page.dart';
 import '../../app/theme.dart';
+import '../../data/progress/test_store.dart';
 import '../../domain/workout/workout_view.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../pictures/body_key.dart';
@@ -21,26 +22,50 @@ import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
 import '../../widgets/fit_text.dart';
 import '../exercises/exercise_texts.dart';
+import '../progress/question_box.dart';
 import 'change_set_page.dart';
 import 'parts/workout_texts.dart';
 
 /// Picture 2.7.
-class WorkoutDonePage extends StatelessWidget {
+class WorkoutDonePage extends StatefulWidget {
   const WorkoutDonePage({super.key});
+
+  @override
+  State<WorkoutDonePage> createState() => _WorkoutDonePageState();
+}
+
+class _WorkoutDonePageState extends State<WorkoutDonePage> {
+  /// The one question of this workout. Once it is answered no other follows.
+  WorkoutQuestion? _asked;
 
   @override
   Widget build(BuildContext context) {
     final id = AppRoute.argumentOf<String>(context);
     return Stored(
-      read: (services) async => (await services.workouts.workout(id))!,
+      read: (services) async {
+        final question = await questionAfter(services, id);
+        _asked ??= question;
+        return (
+          view: (await services.workouts.workout(id))!,
+          question:
+              (question?.kind, question?.exercise.exercise.id) ==
+                  (_asked?.kind, _asked?.exercise.exercise.id)
+              ? question
+              : null,
+        );
+      },
       onError: workoutCantLoad,
-      builder: (context, view) => view == null
+      builder: (context, done) => done == null
           ? const AppPage(title: '', children: [])
-          : _page(context, view),
+          : _page(context, done.view, done.question),
     );
   }
 
-  Widget _page(BuildContext context, WorkoutView view) {
+  Widget _page(
+    BuildContext context,
+    WorkoutView view,
+    WorkoutQuestion? question,
+  ) {
     final texts = AppLocalizations.of(context);
     void close() => TabsPage.show(context, 0);
     final minutes = view.minutes(context.services.now().utc);
@@ -78,6 +103,7 @@ class WorkoutDonePage extends StatelessWidget {
               children: [for (final box in boxes) Expanded(child: box)],
             ),
           ),
+        if (question != null) QuestionBox(question),
         Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 250),

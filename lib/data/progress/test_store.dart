@@ -1,0 +1,477 @@
+// SPDX-FileCopyrightText: 2026 Jolokilo contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import '../../domain/exercises/known_exercise.dart';
+import '../../domain/model/choices.dart';
+import '../../domain/model/day.dart';
+import '../../domain/model/moment.dart';
+import '../../domain/model/records.dart';
+import '../../domain/muscles/set_limits.dart';
+import '../../domain/muscles/trained_sets.dart';
+import '../../domain/progress/exercise_progress.dart';
+import '../../domain/progress/open_test.dart';
+import '../../domain/progress/plan_change.dart';
+import '../../domain/progress/questions.dart';
+import '../../domain/progress/test_result.dart';
+import '../../domain/progress/trend.dart';
+import '../../domain/workout/effort_rules.dart';
+import '../columns.dart';
+import '../database.dart';
+import '../exercises/exercise_library.dart';
+import '../exercises/exercise_list.dart';
+import '../muscles/limits_store.dart';
+import '../muscles/trained_workouts.dart';
+import '../new_id.dart';
+import '../plans/plan_store.dart' show Undo;
+import '../tables.dart';
+import 'progress_queries.dart';
+
+/// One exercise with its test and what could be tried.
+final class ExerciseToTry {
+  const ExerciseToTry(
+    this.progress, {
+    this.test,
+    this.back = const [],
+    this.hurts = false,
+    this.suggestions = const [],
+    this.isTooMuch = false,
+    this.alsoTested = const [],
+  });
+
+  final ExerciseProgress progress;
+
+  /// The one that runs or waits for the user's decision.
+  final OpenTest? test;
+
+  /// What going back from the [test] would change.
+  final List<WayBack> back;
+
+  /// Whether something hurts, so that nothing more is suggested.
+  final bool hurts;
+
+  /// The best first. Empty during a test, where something hurts, and unless
+  /// the exercise stands still.
+  final List<SuggestedChange> suggestions;
+
+  /// Whether its main muscle already gets "a lot" of sets.
+  final bool isTooMuch;
+
+  /// Other exercises whose test is not over.
+  final List<KnownExercise> alsoTested;
+}
+
+/// A place in a plan that still has what a test put there. Places that are
+/// gone, or that the user changed since, are left alone.
+typedef WayBack = ({ProgressTest record, String planName});
+
+/// The question after a workout.
+typedef WorkoutQuestion = ({QuestionKind kind, ExerciseGlance exercise});
+
+/// Changes that are tried for eight weeks, and the questions about them.
+/// Nothing in a plan changes but by [start] and [end], which the user asks for.
+final class TestStore {
+  const TestStore(this._database, {this._now = Moment.now});
+
+  final JolokiloDatabase _database;
+  final Moment Function() _now;
+
+  /// Null if the exercise was erased for good.
+  Future<ExerciseToTry?> read(String exerciseId, ExerciseList list) async {
+    final now = _now();
+    final progress = await _database.progressOf(exerciseId, list, now: now);
+    if (progress == null) return null;
+    final (tests, answers, careful) = await _database.readTogether(
+      (reader) async => (
+        await reader.all(ProgressTests.table),
+        await reader.all(
+          ProgressAnswers.table,
+          where: [ProgressAnswers.exerciseId(exerciseId)],
+        ),
+        await reader.all(CarefulWiths.table),
+      ),
+    );
+    final its = [...tests.where((it) => it.exerciseId == exerciseId)];
+    final test = OpenTest.of(its, now: now);
+    final hurts = isCarefulWith(answers, careful, now: now);
+    if (test != null || progress.trend.state != TrendState.flat) {
+      return ExerciseToTry(
+        progress,
+        test: test,
+        back: test == null ? const [] : await _back(test),
+        hurts: hurts,
+      );
+    }
+    final isTooMuch = await _hasManySets(progress.exercise, list, now);
+    return ExerciseToTry(
+      progress,
+      hurts: hurts,
+      isTooMuch: isTooMuch,
+      suggestions: suggestedChanges(
+        changesToTry(
+          AskedExercise(
+            exerciseId: exerciseId,
+            trend: progress.trend,
+            tests: its,
+            answers: answers,
+            isCareful: hurts,
+            hasManySets: isTooMuch,
+          ),
+        ),
+        places: await _placesOf(progress),
+        values: progress.values,
+      ),
+      alsoTested: [
+        for (final id in {
+          for (final it in tests)
+            if (isOpen(it, now) && daysSince(it.endsDay, today: now.day) < 0)
+              it.exerciseId,
+        })
+          ?await _database.knownExercise(id, list),
+      ],
+    );
+  }
+
+  /// Of the last two weeks, so that one full or empty week does not decide.
+  Future<bool> _hasManySets(
+    KnownExercise exercise,
+    ExerciseList list,
+    Moment now,
+  ) async {
+    const period = TrainedPeriod.fourteenDays;
+    final limits = await _database.muscleLimits();
+    final balance = trainedBalance(
+      await _database.trainedWorkouts(list, now: now, weeks: period.weeks),
+      period: period,
+      now: now,
+    );
+    return exercise.musclesWith(MuscleRole.main).any((muscle) {
+      final sets = balance.muscles[muscle]?.perWeek;
+      return sets != null && limits.of(muscle).levelOf(sets) == MuscleLevel.lot;
+    });
+  }
+
+  /// In the plans that are neither in the archive nor in the bin.
+  Future<List<PlaceInPlan>> _placesOf(ExerciseProgress progress) =>
+      _database.readTogether((reader) async {
+        final planOf = {
+          for (final row in await reader.sql(
+            'SELECT DISTINCT w.id, w.plan_id FROM workout w '
+            'JOIN workout_exercise e ON e.workout_id = w.id '
+            'WHERE e.exercise_id = ? AND w.plan_id IS NOT NULL',
+            [progress.exercise.id],
+          ))
+            row.value(Workouts.id): row.value(Workouts.planId),
+        };
+        return [
+          for (final row in await reader.sql(
+            'SELECT plan_exercise.*, plan.name AS plan_name '
+            'FROM plan_exercise JOIN plan ON plan.id = plan_exercise.plan_id '
+            'WHERE exercise_id = ? '
+            'AND archived_utc_ms IS NULL AND deleted_utc_ms IS NULL '
+            'ORDER BY plan.position, plan.created_utc_ms, plan.id, '
+            'plan_exercise.position, plan_exercise.rowid',
+            [progress.exercise.id],
+          ))
+            if (PlanExercises.table.recordOf(row) case final place)
+              PlaceInPlan(
+                place,
+                planName: row.value(_planName),
+                done: [
+                  for (final it in progress.values.reversed)
+                    if (planOf[it.workoutId] == place.planId) it,
+                ],
+              ),
+        ];
+      });
+
+  /// Changes the plans as [wanted] says and starts the eight weeks. Null, and
+  /// nothing is changed, if the plans are not as the user saw them any more or
+  /// if another test of the exercise has begun.
+  Future<Undo?> start(String exerciseId, SuggestedChange wanted) {
+    final now = _now();
+    final ids = [for (final _ in wanted.places) newId()];
+    return _database.write((writer) async {
+      final tests = await _testsOf(writer, exerciseId);
+      if (tests.any((it) => isOpen(it, now))) return null;
+      final rows = <PlanExercise>[];
+      for (final PlaceChange(:place) in wanted.places) {
+        if (place == null) continue;
+        final row = await writer.one(PlanExercises.table, place.row.id);
+        if (row == null ||
+            row.sets != place.row.sets ||
+            !row.target.isSameAs(place.row.target)) {
+          return null;
+        }
+        rows.add(row);
+      }
+      for (final it in tests) {
+        // Started while the phone's clock was ahead, so it would begin a
+        // second time one day.
+        if (it.ended == null) {
+          await writer.change(ProgressTests.table, it.id, [
+            ProgressTests.ended(now),
+            ProgressTests.decision(TestDecision.wrongClock.stored),
+          ]);
+        }
+      }
+      for (final (index, it) in wanted.places.indexed) {
+        final PlaceChange(:place, :before, :after) = it;
+        await writer.add(
+          ProgressTests.table,
+          ProgressTest(
+            id: ids[index],
+            exerciseId: exerciseId,
+            planExerciseId: place?.row.id,
+            change: wanted.change.stored,
+            setsBefore: before.sets,
+            before: before.effort,
+            setsAfter: after.sets,
+            after: after.effort,
+            started: now,
+            endsDay: endOfTest(now.day),
+          ),
+        );
+        if (place == null) continue;
+        await _setNumbers(
+          writer,
+          place.row.id,
+          sets: before.sets == after.sets ? null : after.sets,
+          effort: before.effort.isSameAs(after.effort) ? null : after.effort,
+          changed: now.utc,
+        );
+      }
+      return () => _database.write((writer) async {
+        for (final id in ids) {
+          final test = await writer.one(ProgressTests.table, id);
+          if (test == null || test.ended != null) continue;
+          final old = rows
+              .where((it) => it.id == test.planExerciseId)
+              .firstOrNull;
+          await _putBack(writer, test, old);
+          await writer.erase(ProgressTests.table, id);
+        }
+      });
+    });
+  }
+
+  Future<List<WayBack>> _back(OpenTest test) => _database.readTogether(
+    (reader) async => [
+      for (final record in test.records)
+        if (record.planExerciseId case final id?)
+          if (await reader.one(PlanExercises.table, id) case final row?
+              when record.isStillIn(row))
+            (
+              record: record,
+              planName: (await reader.one(Plans.table, row.planId))!.name,
+            ),
+    ],
+  );
+
+  /// Ends [test] with what the user decided. [outcome] is what was shown, or
+  /// null if it was stopped before its end.
+  Future<Undo> end(
+    OpenTest test, {
+    required bool goBack,
+    TestOutcome? outcome,
+  }) {
+    final now = _now();
+    return _database.write((writer) async {
+      final changed = <(ProgressTest, PlanExercise?)>[];
+      for (final ProgressTest(:id) in test.records) {
+        final record = await writer.one(ProgressTests.table, id);
+        if (record == null || record.ended != null) continue;
+        await writer.change(ProgressTests.table, id, [
+          ProgressTests.ended(now),
+          ProgressTests.result(outcome?.stored),
+          ProgressTests.decision(
+            (goBack ? TestDecision.back : TestDecision.keep).stored,
+          ),
+        ]);
+        final row = !goBack || record.planExerciseId == null
+            ? null
+            : await writer.one(PlanExercises.table, record.planExerciseId!);
+        if (row != null && record.isStillIn(row)) {
+          await _setNumbers(
+            writer,
+            row.id,
+            sets: record.setsBack,
+            effort: record.effortBack,
+            changed: now.utc,
+          );
+          changed.add((record, row));
+        } else {
+          changed.add((record, null));
+        }
+      }
+      return () => _database.write((writer) async {
+        for (final (record, old) in changed) {
+          if (await writer.one(ProgressTests.table, record.id) == null) {
+            continue;
+          }
+          await writer.change(ProgressTests.table, record.id, [
+            ProgressTests.ended(null),
+            ProgressTests.result(null),
+            ProgressTests.decision(null),
+          ]);
+          if (old == null) continue;
+          final row = await writer.one(PlanExercises.table, old.id);
+          final isAsLeft =
+              row != null &&
+              row.sets == (record.setsBack ?? old.sets) &&
+              row.target.isSameAs(record.effortBack ?? old.target);
+          if (!isAsLeft) continue;
+          await _setNumbers(
+            writer,
+            old.id,
+            sets: old.sets,
+            effort: old.target,
+            changed: old.numbersChanged,
+          );
+        }
+      });
+    });
+  }
+
+  /// What to ask when this workout is done, or null.
+  Future<WorkoutQuestion?> questionAfter(
+    String workoutId,
+    ExerciseList list,
+  ) async {
+    final now = _now();
+    final (done, tests, answers, careful) = await _database.readTogether(
+      (reader) async => (
+        [
+          for (final row in await reader.sql(
+            'SELECT e.exercise_id FROM workout_exercise e '
+            'JOIN logged_set s ON s.workout_exercise_id = e.id '
+            'WHERE e.workout_id = ? AND e.exercise_id IS NOT NULL '
+            'AND s.deleted_utc_ms IS NULL '
+            'AND coalesce(s.warmup_by_user, s.is_warmup) = 0 '
+            'GROUP BY e.exercise_id ORDER BY min(e.position)',
+            [workoutId],
+          ))
+            row.value(const Field<String>('exercise_id')),
+        ],
+        await reader.all(ProgressTests.table),
+        await reader.all(ProgressAnswers.table),
+        await reader.all(CarefulWiths.table),
+      ),
+    );
+    final glances = {
+      for (final it in await _database.progressOfAll(list, now: now))
+        it.exercise.id: it,
+    };
+    final ids = {
+      ...done,
+      for (final it in tests)
+        if (OpenTest.of([it], now: now)?.isOver(now) ?? false) it.exerciseId,
+    };
+    final question = questionAfterWorkout(
+      [
+        for (final id in ids)
+          if (glances[id] case final glance?)
+            if ([...answers.where((it) => it.exerciseId == id)] case final its)
+              AskedExercise(
+                exerciseId: id,
+                trend: glance.trend,
+                tests: [...tests.where((it) => it.exerciseId == id)],
+                answers: its,
+                isCareful: isCarefulWith(its, careful, now: now),
+              ),
+      ],
+      now: now,
+      asksWhyWeaker: false,
+    );
+    if (question == null) return null;
+    final id = question.exercise.exerciseId;
+    if (question.kind == QuestionKind.tryChange &&
+        (await read(id, list))!.suggestions.isEmpty) {
+      return null;
+    }
+    return (kind: question.kind, exercise: glances[id]!);
+  }
+
+  /// "I'm fine with this": no question about it for three months.
+  Future<void> isFine(String exerciseId) => _answer(
+    QuestionKind.tryChange,
+    exerciseId,
+    answer: answerFine,
+    days: restingDays(QuestionKind.tryChange),
+  );
+
+  /// "Not now".
+  Future<void> putOff(QuestionKind kind, String exerciseId) =>
+      _answer(kind, exerciseId, answer: null, days: putOffDays);
+
+  Future<void> _answer(
+    QuestionKind kind,
+    String exerciseId, {
+    required String? answer,
+    required int days,
+  }) {
+    final now = _now();
+    final id = newId();
+    return _database.write(
+      (writer) => writer.add(
+        ProgressAnswers.table,
+        ProgressAnswer(
+          id: id,
+          exerciseId: exerciseId,
+          question: kind.stored,
+          answer: answer,
+          asked: now,
+          askAgainDay: dayAfter(now.day, days),
+        ),
+      ),
+    );
+  }
+
+  static const _planName = Field<String>('plan_name');
+
+  static Future<List<ProgressTest>> _testsOf(
+    Reader reader,
+    String exerciseId,
+  ) => reader.all(
+    ProgressTests.table,
+    where: [ProgressTests.exerciseId(exerciseId)],
+  );
+
+  /// The place as it was before [test], unless the user changed it since.
+  static Future<void> _putBack(
+    Writer writer,
+    ProgressTest test,
+    PlanExercise? old,
+  ) async {
+    if (old == null) return;
+    final row = await writer.one(PlanExercises.table, old.id);
+    if (row == null || !test.isStillIn(row)) return;
+    await _setNumbers(
+      writer,
+      old.id,
+      sets: test.setsBack == null ? null : old.sets,
+      effort: test.effortBack == null ? null : old.target,
+      changed: old.numbersChanged,
+    );
+  }
+
+  /// Null leaves the number as it is. [changed] goes with the [effort]: from
+  /// then on the plan counts more than the last workout.
+  static Future<void> _setNumbers(
+    Writer writer,
+    String id, {
+    required int? sets,
+    required Effort? effort,
+    required DateTime? changed,
+  }) async {
+    final changes = [
+      if (sets != null) PlanExercises.sets(sets),
+      if (effort != null) ...[
+        PlanExercises.target(effort),
+        PlanExercises.numbersChanged(changed),
+      ],
+    ];
+    if (changes.isNotEmpty) {
+      await writer.change(PlanExercises.table, id, changes);
+    }
+  }
+}

@@ -292,4 +292,21 @@ void main() {
     );
     expect(trend.missing, Missing.steadiness);
   });
+
+  test('dots that cover fewer days have to be steadier for "no change"', () {
+    Trend of(List<int> days, double off) => _trend([
+      for (final (i, day) in days.indexed)
+        (day, 100 + const [0, 1, -1, 1, 0, -1, 1, -1][i] * off, 8),
+    ], on: 101);
+    // The training began before the 91 days, but in them the first and the
+    // last workout are only 63 days apart.
+    const short = [0, 19, 38, 48, 58, 66, 74, 82];
+    expect(of(short, 0.8).state, TrendState.flat);
+    expect(of(short, 0.8).days, 63);
+    expect(of(short, 1.2).missing, Missing.steadiness);
+    // The same results over the whole time are enough.
+    const long = [0, 14, 28, 42, 56, 70, 84, 99];
+    expect(of(long, 1.2).state, TrendState.flat);
+    expect(of(long, 1.2).days, 85);
+  });
 }

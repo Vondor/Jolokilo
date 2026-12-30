@@ -30,10 +30,38 @@ enum TestOutcome implements Stored {
   final String stored;
 }
 
+/// Why nothing can be told about a test.
+enum TestDoubt {
+  /// Nobody knows whether more means stronger here.
+  direction,
+
+  /// [breakDays] days or longer without the exercise.
+  pause,
+
+  /// Too few workouts before the test or at its end.
+  workouts,
+
+  /// Fewer repetitions or seconds in an exercise that logs no kilos.
+  hiddenLoad,
+
+  /// The difference is too small, the results differ too much, or weight and
+  /// repetitions say opposite things.
+  tooClose,
+}
+
 final class TestResult {
-  const TestResult._(this.outcome, {this.measure, this.before, this.now});
+  const TestResult._(
+    this.outcome, {
+    this.doubt,
+    this.measure,
+    this.before,
+    this.now,
+  });
 
   final TestOutcome outcome;
+
+  /// Null unless [outcome] is [TestOutcome.cannotTell].
+  final TestDoubt? doubt;
 
   /// The unit of [before] and [now]; all three are null if there were too few
   /// workouts, a break, no number to compare, or if nobody knows whether more
@@ -59,8 +87,9 @@ TestResult resultOfTest(
   required String endsDay,
   required bool moreIsStronger,
 }) {
-  const nothing = TestResult._(TestOutcome.cannotTell);
-  if (!moreIsStronger) return nothing;
+  TestResult nothing(TestDoubt doubt) =>
+      TestResult._(TestOutcome.cannotTell, doubt: doubt);
+  if (!moreIsStronger) return nothing(TestDoubt.direction);
   List<WorkoutValue> between(String after, String until) => [
     for (final it in values)
       if (daysSince(after, today: it.day) > 0 &&
@@ -70,11 +99,10 @@ TestResult resultOfTest(
   final before = between(dayAfter(startDay, -testDays), startDay);
   final during = between(startDay, endsDay);
   final now = between(dayAfter(endsDay, -nowDays), endsDay);
-  if (before.isEmpty ||
-      now.isEmpty ||
-      hasBreak([...before, ...during], lastDay: endsDay)) {
-    return nothing;
+  if (hasBreak([...before, ...during], lastDay: endsDay)) {
+    return nothing(TestDoubt.pause);
   }
+  if (before.isEmpty || now.isEmpty) return nothing(TestDoubt.workouts);
   // The same number must fit both times.
   final measures = measuresFor(before).length <= measuresFor(now).length
       ? measuresFor(now)
@@ -82,7 +110,7 @@ TestResult resultOfTest(
   final judged = [
     for (final measure in measures) ?_compare(measure, before, now),
   ];
-  if (judged.isEmpty) return nothing;
+  if (judged.isEmpty) return nothing(TestDoubt.workouts);
   final direction = together(
     [for (final it in judged) it.measure],
     [...before, ...now],
@@ -92,13 +120,18 @@ TestResult resultOfTest(
     (it) => it.direction == direction,
     orElse: () => judged.first,
   );
+  final (outcome, doubt) = switch (direction) {
+    Direction.up => (TestOutcome.better, null),
+    Direction.down when loadIsHidden(now) => (
+      TestOutcome.cannotTell,
+      TestDoubt.hiddenLoad,
+    ),
+    Direction.down => (TestOutcome.worse, null),
+    Direction.unclear => (TestOutcome.cannotTell, TestDoubt.tooClose),
+  };
   return TestResult._(
-    switch (direction) {
-      Direction.up => TestOutcome.better,
-      Direction.down when loadIsHidden(now) => TestOutcome.cannotTell,
-      Direction.down => TestOutcome.worse,
-      Direction.unclear => TestOutcome.cannotTell,
-    },
+    outcome,
+    doubt: doubt,
     measure: shown.measure,
     before: shown.before,
     now: shown.now,

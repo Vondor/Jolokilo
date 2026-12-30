@@ -88,13 +88,37 @@ After a workout, at most one:
 2. The exercise that fell most: "Do you know why?"
 3. The first exercise without change: one suggestion.
 
-- A test that was started while the phone's clock was ahead does not count as running until that day has come. So it does not block suggestions (ours). M5.4 has to clear such a test away when a new one starts.
-- During a test no other change of that exercise is suggested. Falling performance is still asked about.
-- After an answer the same question about the same exercise rests: 42 days for "why weaker", 91 for a suggestion (ours). An answer can also end it for good.
+- A test that was started while the phone's clock was ahead does not count as running until that day has come. So it does not block suggestions (ours), and it is ended when a new one starts.
+- During a test no other change of that exercise is suggested, and for 42 days after it none is asked about, so that the next one stands on mostly new workouts (ours). Falling performance is still asked about.
+- **Until M5.5 the app does not ask "why weaker"**, because it has no page for the answer. Such an exercise is passed over.
+- After an answer the same question about the same exercise rests: 42 days for "why weaker", 91 for a suggestion (ours); "I'm fine with this" is such an answer. An answer can also end it for good. "Not now" puts any question off for 7 days (ours). What rests is only the question: the page of the exercise still offers the suggestion.
 - **What is suggested:** one more set, then a little more weight, then fewer sets. More sets bring more growth, but less and less per set (study [2]); the order is ours. For sets of 21 or more repetitions, and exercises without kilos, longer sets take the place of more weight. If the main muscle already gets "a lot" of sets, fewer sets come first and more sets not at all. What was tried before comes last.
-- **Where something hurts** nothing is suggested (ours, for safety).
+- **Where something hurts** nothing is suggested (ours, for safety): if pain was the last answer to "why weaker", or the user is careful with any part of the body. Which exercise loads which part is not known yet (M5.5), so until then one part stops the suggestions for all exercises. A result never leans to "keep" then if the test was about more.
 - **A lighter week** only for falling performance, and only if the reason is bad sleep, stress or little food, or unknown. As a routine it brought nothing in a study [17]; for falling performance recovery is the usual advice [6].
 - The rules only say what may be asked. Nothing changes until the user says yes.
+
+## Trying a change
+
+All of this is ours, unless a study is named. Code: [`plan_change.dart`](../lib/domain/progress/plan_change.dart), [`open_test.dart`](../lib/domain/progress/open_test.dart).
+
+| Change | How much |
+|---|---|
+| more or fewer sets | one, and never fewer than one |
+| a little more weight | 2.5 kg from 25 kg on, 1 kg below. Not for 0 kg |
+| longer sets, repetitions | one more, from 10 on two; never past 6 or 20, where the sets would become another kind of training (D-010) |
+| longer sets, seconds | a tenth, in steps of 5 seconds |
+
+- **From where it is counted:** from what was really done last with that plan. The plan's own weight and repetitions count if they were changed since. More sets than planned count if they were done three workouts in a row.
+- **Every plan that has the exercise changes**, except those in the archive or the bin, because the trend is about all workouts together. If one plan has it twice, only the heavier place changes. The page lists every plan with its new and old numbers, so the button is the yes to exactly that. If a plan was changed meanwhile, nothing happens and the page says so.
+- **In no plan:** the test starts, too, but the user has to think of the change. The page says that.
+- **"Undo"** right after it puts the plans back and removes the test.
+- **Going back,** at the end or earlier, changes only places that still have what the test put there. Who changed a plan since, or deleted it, keeps that.
+- **The user can stop a test at any time.** Then there is no result.
+- **Two exercises can be tested at once.** The page says that it is then harder to tell what helped. One exercise has one test at a time.
+- **Paused for weeks:** the test runs on by the calendar. After a break of 21 days the result is "can't tell yet", with this reason.
+- **If the workouts don't show the change** (as many sets as before, or no more weight), the result says so and does not say that the change may have helped.
+- The result waits until the user decides. "You got stronger" stands there instead of "it worked", because the app can't know the reason.
+- The kilos of a result are whole ones, or tenths below 50 kg and where two different results would look the same.
 
 ## How often this is wrong
 

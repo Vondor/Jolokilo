@@ -87,6 +87,11 @@ final class PlanEditor {
 
   Future<Undo> removeExercise(String id) => _database.write((writer) async {
     final old = await writer.one(PlanExercises.table, id);
+    // Erasing takes the way back to this place from a test.
+    final tests = await writer.all(
+      ProgressTests.table,
+      where: [ProgressTests.planExerciseId(id)],
+    );
     await writer.erase(PlanExercises.table, id);
     return () async {
       if (old == null) return;
@@ -99,6 +104,12 @@ final class PlanEditor {
         // The switch may have been changed meanwhile.
         final others = await _rowsOf(writer, old.exerciseId);
         await writer.add(PlanExercises.table, old);
+        for (final test in tests) {
+          if (await writer.one(ProgressTests.table, test.id) == null) continue;
+          await writer.change(ProgressTests.table, test.id, [
+            ProgressTests.planExerciseId(id),
+          ]);
+        }
         if (others.firstOrNull case final other?) {
           await _switchAll(writer, old.exerciseId, on: other.weightInAllPlans);
         }
