@@ -24,6 +24,7 @@ Start here instead of reading the big files in full. Each file below has one lin
 | [`GOOGLE_PLAY.md`](GOOGLE_PLAY.md) | How a build gets to the testers on Google Play, what is where, and what to do if a key is lost or stolen. |
 | [`GLOSSARY.md`](GLOSSARY.md) | The plain words users see, and the internal terms behind them. |
 | [`THIRD_PARTY.md`](THIRD_PARTY.md) | Every dependency with its licence, and the licence allowlist. |
+| [`PRIVACY.md`](PRIVACY.md) | The privacy policy for users, linked in the store. Change it before the app handles data differently. |
 | [`THREAT_MODEL.md`](THREAT_MODEL.md) | What we protect, from whom, and what stops each threat. |
 
 Add a line here for every new document.
