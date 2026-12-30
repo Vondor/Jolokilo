@@ -63,6 +63,7 @@
   "pictureBody": "Ciało z przodu i z tyłu. {marks}",
   "pictureBodyNoMark": "Żaden mięsień nie jest zaznaczony.",
   "pictureMovement": "{exercise}: ruch w dwóch krokach",
+  "pictureHeld": "{exercise}: pozycja, którą utrzymujesz",
   "@@x-picture-end": "",
 
   "@@x-settings": "settings: settings, language and look, M2.3",
