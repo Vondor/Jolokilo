@@ -176,7 +176,9 @@ class _Result extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     if (balance.isEmpty) {
-      return plans.every((it) => it.plan.timesPerWeek == 0)
+      final filled = plans.where((it) => it.exercises.isNotEmpty);
+      return filled.isNotEmpty &&
+              filled.every((it) => it.plan.timesPerWeek == 0)
           ? _Note(title: texts.musclesNoneTrained, text: texts.musclesAllAtZero)
           : _Note(
               title: texts.musclesNoneTrained,
@@ -281,6 +283,9 @@ class _Counted extends StatelessWidget {
           );
   }
 
-  void _change(BuildContext context) =>
-      openPlanPage<void>(context, OftenPage(folder, plans)).ignore();
+  void _change(BuildContext context) {
+    // An older "Undo" would change the numbers behind the page that shows them.
+    removeNotice(context);
+    openPlanPage<void>(context, OftenPage(folder, plans)).ignore();
+  }
 }

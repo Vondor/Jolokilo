@@ -17,7 +17,7 @@ One [JSON](https://www.rfc-editor.org/rfc/rfc8259) object in UTF-8, named `Jolok
 | `counts` | how many entries each list has, without the bin |
 | `folders` to `backup_runs` | the lists below |
 | `bin` | the same lists with what the user deleted and the app has not erased yet. **Leave it out when you count or draw something.** An entry that belongs to a deleted one, such as a set of a deleted workout, is here too |
-| `settings` | what the user set in the app, by name. A setting that was never changed is missing. `exercise_list_version` is one of the app itself |
+| `settings` | what the user set in the app, by name. A setting that was never changed is missing. `exercise_list_version` and `backup_series` (numbers and file names of the backups) are the app's own |
 
 ## Rules for all lists
 

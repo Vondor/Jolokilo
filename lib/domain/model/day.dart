@@ -10,3 +10,6 @@ int daysSince(String day, {required String today}) =>
     _noon(today).difference(_noon(day)).inDays;
 
 DateTime _noon(String day) => DateTime.parse('${day}T12:00:00Z');
+
+/// The day of [date] as `2026-12-29`, whatever its time and zone.
+String dayWritten(DateTime date) => date.toIso8601String().split('T').first;

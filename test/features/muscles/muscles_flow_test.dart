@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/database.dart';
+import 'package:jolokilo/data/muscles/current_split.dart';
 import 'package:jolokilo/data/plans/plan_store.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/features/exercises/exercise_page.dart';
@@ -92,6 +93,69 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(await _times(services), {'push': 2, 'pull': 2, 'legs': 2});
+  });
+
+  testWidgets('"Change" takes an older "Undo" away', (tester) async {
+    final services = await _open(tester);
+    await _tap(tester, find.text('Change'));
+    await tester.enterText(find.byType(TextField).first, '5');
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await lookAt(tester);
+    expect(find.text('Undo'), findsOneWidget);
+
+    await _tap(tester, find.text('Change'));
+    expect(find.byType(OftenPage), findsOneWidget);
+    expect(find.text('Undo'), findsNothing);
+    expect(find.text('5'), findsOneWidget);
+    await _tap(tester, find.text('Save'));
+    expect((await _times(services))['push'], 5);
+  });
+
+  testWidgets('"Save" stores what the page shows, whatever is stored', (
+    tester,
+  ) async {
+    final services = await _open(tester);
+    await _tap(tester, find.text('Change'));
+    await services.database.setTimesPerWeek({'push': 5});
+    await tester.pumpAndSettle();
+    expect(find.text('5'), findsNothing);
+    await _tap(tester, find.text('Save'));
+    expect((await _times(services))['push'], 2);
+  });
+
+  testWidgets('says that a plan is at 0, also beside an empty plan', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      fill: (writer) => fillSplit(
+        writer,
+        plans: const {
+          'push': ('Push', {'press': 3}),
+          'new': ('New', {}),
+        },
+        times: const {'push': 0},
+      ),
+    );
+    expect(find.textContaining('set to 0 times a week'), findsOneWidget);
+    expect(find.text('Show exercises'), findsNothing);
+  });
+
+  testWidgets('a very long folder name does not break inside a word', (
+    tester,
+  ) async {
+    setPhone(tester, size: const Size(320, 568), textScale: 2);
+    await _open(
+      tester,
+      fill: (writer) => fillSplit(
+        writer,
+        folderName: 'Ganzkörpertraining Fitnessstudio Winterhalbjahr',
+      ),
+    );
+    await _tap(tester, find.text('Change'));
+    expect(find.byType(OftenPage), findsOneWidget);
+    expectNothingCutOff(tester);
   });
 
   testWidgets('going back without a change says nothing', (tester) async {

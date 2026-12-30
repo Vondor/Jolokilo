@@ -57,10 +57,12 @@ class _OftenPageState extends State<OftenPage> {
     super.dispose();
   }
 
-  Future<bool> _store({bool offerUndo = false}) =>
-      _storing = _storing.then((_) => _storeNow(offerUndo: offerUndo));
+  Future<bool> _store({bool offerUndo = false, bool all = false}) => _storing =
+      _storing.then((_) => _storeNow(offerUndo: offerUndo, all: all));
 
-  Future<bool> _storeNow({required bool offerUndo}) async {
+  /// With [all] every number on the page is stored, also those that nobody
+  /// changed here: after "Save" exactly what the page shows is stored.
+  Future<bool> _storeNow({required bool offerUndo, required bool all}) async {
     if (!mounted) return true;
     // "Undo" may come when the page is long closed.
     final database = _database;
@@ -68,7 +70,7 @@ class _OftenPageState extends State<OftenPage> {
     Future<void> change() async {
       final changed = {
         for (final MapEntry(key: id, value: count) in wanted.entries)
-          if (count != _stored[id]) id: count,
+          if (all || count != _stored[id]) id: count,
       };
       if (changed.isEmpty) return;
       // An older "Undo" would take these numbers away as well.
@@ -93,7 +95,7 @@ class _OftenPageState extends State<OftenPage> {
     if (_leaving) return;
     _leaving = true;
     try {
-      final isStored = await _store(offerUndo: offerUndo);
+      final isStored = await _store(offerUndo: offerUndo, all: !offerUndo);
       if (isStored && mounted && isStillOpen(context)) Navigator.pop(context);
     } finally {
       _leaving = false;
