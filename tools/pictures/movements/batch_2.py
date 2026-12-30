@@ -33,6 +33,7 @@ from ..parts import (
     line,
     moving,
     pose,
+    rope,
     smaller,
     swing,
     up_down,
@@ -57,10 +58,12 @@ def incline_press(lowered, load=barbell):
     ) + up_down(350, lowered, 190)
 
 
-def dips(lowered):
+def dips(lowered, upright=False):
     """Between two bars: down until the elbows are bent at a right angle."""
     hand, lean = (206, 214), 64 if lowered else 76
     shoulder = (hand[0] + 44, hand[1] - 55) if lowered else at(hand, 90, 121.9)
+    if upright:
+        lean, shoulder = 88, (hand[0] + 30, hand[1] - 66) if lowered else shoulder
     hip = at(shoulder, lean + 180, TORSO)
     knee = at(hip, -84, THIGH)
     ankle = at(knee, 194, SHIN)
@@ -174,13 +177,15 @@ def hammer_curl(lowered):
     return draw(body, front=held) + moving(swing(elbow, 118, -48, 12), not lowered)
 
 
-def triceps_pushdown(lowered):
+def triceps_pushdown(lowered, roped=False):
     """At a high pulley: from level forearms down, the elbows stay at the sides."""
     hip = (180, 203.05)
     shoulder = at(hip, 84, TORSO)
     elbow = at(shoulder, -98, UPPER_ARM)
     hand = at(elbow, 8 if lowered else -72, FOREARM)
     held = cable_tower(hand, 0 if lowered else 60)
+    if roped:
+        held = rope(held, hand, -80)
     body = pose(hip, 84, hand, leg(hip, (178, 386)), elbow=-1)
     return draw(body, *held) + up_down(310, not lowered, 230)
 

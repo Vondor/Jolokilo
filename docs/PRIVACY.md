@@ -67,7 +67,7 @@ Für die Android-App **Jolokilo** von SerpentSoftware. Stand: 30. Dezember 2026.
 - deine Ordner, Pläne und eigenen Übungen
 - deine Trainings: Übungen, Sätze, Gewichte, Wiederholungen, Zeiten und Notizen
 - Laufen, Radfahren und anderes Cardio, das du einträgst
-- dein Körpergewicht, wenn du es einträgst
+- dein Körpergewicht, Körperfett, Muskelmasse und Maße wie deinen Bauchumfang, wenn du sie einträgst
 - deine Einstellungen, zum Beispiel Sprache und hell oder dunkel
 
 Die App nutzt das nur, um dir deine Pläne, dein Training und deine Fortschritte zu zeigen. Wir können es nicht sehen, geben es an niemanden weiter und verkaufen es nicht.

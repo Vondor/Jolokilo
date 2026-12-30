@@ -95,6 +95,11 @@ def joint(start, end, first, second, side):
     return (start[0] + along * x + out * y, start[1] + along * y - out * x)
 
 
+def fold(shoulder, hand, side=1):
+    """The elbow of a bent arm."""
+    return joint(shoulder, hand, UPPER_ARM, FOREARM, side)
+
+
 def leg(hip, ankle, foot=-9, side=1):
     return Leg(joint(hip, ankle, THIGH, SHIN, side), ankle, at(ankle, foot, FOOT))
 
@@ -106,7 +111,7 @@ def pose(hip, lean, hand, *legs, elbow=1, neck=None, low=None, hollow=False):
     waist = () if low is None else at(hip, low, TORSO / 2)
     shoulder = at(waist, lean, TORSO / 2) if waist else at(hip, lean, TORSO)
     head = at(shoulder, lean if neck is None else neck, NECK)
-    arm = joint(shoulder, hand, UPPER_ARM, FOREARM, elbow)
+    arm = fold(shoulder, hand, elbow)
     return Pose(head, shoulder, arm, hand, hip, legs, waist, hollow)
 
 
@@ -197,7 +202,7 @@ def front_arms(x, y, hand, elbow=1):
     shoulders; `elbow` is 1 or -1, the side to which it bends.
     """
     shoulder = (SHOULDERS, 0)
-    arm = shoulder, joint(shoulder, hand, UPPER_ARM, FOREARM, elbow), hand
+    arm = shoulder, fold(shoulder, hand, elbow), hand
     return [[(x + side * dx, y + dy) for dx, dy in arm] for side in (-1, 1)]
 
 
@@ -256,6 +261,36 @@ def front(hip, arms, lift=0, feet=22, sitting=False, behind=(), near=(), over=()
         *near,
         *(dot(hand, 11, FIGURE) for *_, hand in arms),
         *over,
+    ]
+
+
+def front_wide(hip, torso, arms, feet, over=()):
+    """Standing with the feet far apart. `torso` is how high the trunk looks: less
+    than TORSO when it leans towards the viewer."""
+    x, low = hip
+    y = low - torso
+    legs = []
+    for side in (-1, 1):
+        start, ankle = (x + side * 16, low), (x + side * feet, 383)
+        knee = joint(start, ankle, THIGH, SHIN, side)
+        legs.append([start, knee, ankle, (ankle[0] + side * 14, ankle[1] + 4)])
+    half = [
+        (13, y - 17), (36, y - 10), (45, y + 8),
+        (31, low - 0.4 * torso), (31, low + 8), (16, low + 18),
+    ]
+    body = [(x + dx, py) for dx, py in half] + [(x - dx, py) for dx, py in half[::-1]]
+    head = (x, y - NECK * (0.45 + 0.55 * torso / TORSO))
+    return [
+        FLOOR,
+        *front_limbs(legs, 24),
+        line([*body, body[0]], 10, CARD),
+        curve(body, FIGURE),
+        *front_limbs(arms, 20),
+        line([(x - SHOULDERS, y), (x + SHOULDERS, y)], 22, FIGURE),
+        dot(head, 29, CARD),
+        dot(head, 24, FIGURE),
+        *over,
+        *(dot(hand, 11, FIGURE) for *_, hand in arms),
     ]
 
 
@@ -321,9 +356,42 @@ def barbell(at, plate=PLATE):
     return Load([dot(at, plate, WEIGHT)], [], [dot(at, 7, CARD)])
 
 
-def dumbbell(middle, angle=0, size=1):
+def smith(at, plate=PLATE, top=20):
+    """A barbell that runs up and down on a rail, so its x has to stay the same."""
+    held = barbell(at, plate)
+    x = at[0]
+    rail = [
+        line([(x, top), (x, 398)], 10, SUPPORT),
+        line([(x - 44, top), (x + 44, top)], 10, SUPPORT),
+        line([(x - 44, 399), (x + 44, 399)], 10, SUPPORT),
+    ]
+    return held._replace(behind=[*rail, *held.behind])
+
+
+def on_back(hip, lean, up=65):
+    """Where the hands hold a bar that lies on the upper back."""
+    return at(at(hip, lean, TORSO), lean + up, 14)
+
+
+def kettlebell(hand):
+    """Held by the sides of its handle, the ball below."""
+    x, y = hand[0] + 8, hand[1] + 28
+    handle = [(x - 12, y - 14), (x - 13, y - 36), (x + 13, y - 36), (x + 12, y - 14)]
+    return Load(
+        [],
+        [],
+        [
+            line(handle, 17, CARD),
+            dot((x, y), 28, CARD),
+            line(handle, 7, WEIGHT),
+            dot((x, y), 23, WEIGHT),
+        ],
+    )
+
+
+def dumbbell(middle, angle=0, size=1, head=11):
     ends = [at(middle, angle + turn, 23 * size) for turn in (0, 180)]
-    heads = [[at(end, angle + turn, 11 * size) for turn in (90, 270)] for end in ends]
+    heads = [[at(end, angle + turn, head * size) for turn in (90, 270)] for end in ends]
     return Load(
         [],
         [
@@ -340,11 +408,11 @@ def disc(at, radius=24):
     return Load([], [], [dot(at, radius + 5, CARD), dot(at, radius, WEIGHT), dot(at, 7, CARD)])
 
 
-def barbell_front(x, y, half=125):
+def barbell_front(x, y, half=125, plate=42):
     """The whole barbell, with the plates seen from their edge."""
     return [
         line([(x - half - 24, y), (x + half + 24, y)], 8, WEIGHT),
-        *(line([(end, y - 42), (end, y + 42)], 16, WEIGHT) for end in (x - half, x + half)),
+        *(line([(end, y - plate), (end, y + plate)], 16, WEIGHT) for end in (x - half, x + half)),
     ]
 
 
@@ -364,9 +432,33 @@ def cable_tower(load, lifted, pulley=(262, 48), stack=372):
     )
 
 
-def cable(pulley, load):
-    """What the hands hold, pulled by a cable instead of its own weight."""
-    return Load([line([pulley, load], 5, WEIGHT)], [], [dot(load, 7, WEIGHT)])
+def low_tower(load, lifted, pulley=(330, 380), stack=376):
+    """A cable from the hands to a pulley near the floor."""
+    return Load(
+        [
+            line([(stack, 90), (stack, 400)], 10, SUPPORT),
+            line([(stack, pulley[1]), pulley], 10, SUPPORT),
+            line([load, pulley], 5, WEIGHT),
+            dot(pulley, 12, SUPPORT),
+            dot(pulley, 5, CARD),
+            *(bar(stack - 26, 330 - 17 * i - lifted, 52, 14, 3, WEIGHT) for i in range(4)),
+        ],
+        [],
+        [dot(load, 14, CARD), dot(load, 10, WEIGHT)],
+    )
+
+
+def rope(held, hand, angle):
+    """The same cable with a rope: its end sticks out of the fist."""
+    end = at(hand, angle, 24)
+    return held._replace(
+        front=[
+            line([hand, end], 17, CARD),
+            dot(end, 13, CARD),
+            line([hand, end], 7, WEIGHT),
+            dot(end, 9, WEIGHT),
+        ]
+    )
 
 
 def bench(start, end, *legs, thick=20):
@@ -376,6 +468,32 @@ def bench(start, end, *legs, thick=20):
         *(line([post, (post[0], 400)], 10, SUPPORT) for post in posts),
         line([start, end], thick, SUPPORT),
     ]
+
+
+def seat(hip, lean=None):
+    """A bench to sit on, with a rest behind the back at the angle `lean`."""
+    x, y = hip
+    pad = bench((x - 22, y + 31), (x + 58, y + 31), x - 4, x + 42)
+    if lean is None:
+        return pad
+    low = at(hip, lean + 90, 32)
+    return [*pad, line([at(low, lean, -8), at(low, lean, 112)], 20, SUPPORT)]
+
+
+def machine(pivot, hand, *frame, stack=None, lifted=0):
+    """The arm of a machine from its pivot to the handle, and the weights."""
+    weights = [bar(stack - 26, 380 - 17 * i - lifted, 52, 14, 3, WEIGHT) for i in range(4)]
+    return Load(
+        [
+            line(frame, 10, SUPPORT),
+            *weights,
+            line([pivot, hand], 8, WEIGHT),
+            dot(pivot, 12, SUPPORT),
+            dot(pivot, 5, CARD),
+        ],
+        [],
+        [dot(hand, 14, CARD), dot(hand, 10, WEIGHT)],
+    )
 
 
 def lever(knee, pad):

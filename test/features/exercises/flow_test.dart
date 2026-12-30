@@ -207,14 +207,16 @@ void main() {
     expect(rows(tester).first, 'Deadlift');
   });
 
-  testWidgets('only an exercise with its own drawing shows a movement', (
+  testWidgets('only an exercise that has a drawing shows a movement', (
     tester,
   ) async {
     final context = await start(tester);
     for (final (id, isDrawn) in [
       ('squat', true),
       ('bench_press', true),
-      ('front_barbell_squat', false),
+      ('front_barbell_squat', true),
+      ('wide_stance_barbell_squat', true),
+      ('olympic_squat', false),
       ('row', true),
       ('plank', true),
       (ownId, false),
