@@ -236,6 +236,8 @@ A question the app asked, about an exercise or a muscle.
 
 `ai` says whether the user's own AI is on and what it may see: `"off"`, or `"on"` followed by any of `plans`, `workouts`, `body`, such as `"on,plans,workouts"`. Without a row it is off. It belongs to the phone: restoring a backup keeps what it says here (D-055).
 
+`muscle_limits` holds the user's own limits for the sets a week, for all muscles: `enough_from` and `enough_up_to`, whole numbers, both still "enough" ([`MUSCLE_RULES.md`](MUSCLE_RULES.md)). Without a row 10 and 20 hold.
+
 `exercise_list_version` is not a setting of the user either; it says which exercise list was stored last.
 
 `backup_series` is about the backups, see "[The backup file](#the-backup-file)": `series`, `last_number`, and `unchecked`, the names of backups that were not read back yet; it is missing if there are none.
