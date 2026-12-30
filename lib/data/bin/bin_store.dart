@@ -3,6 +3,7 @@
 
 import '../../domain/bin/bin_content.dart';
 import '../../domain/bin/bin_time.dart';
+import '../../domain/body/body_measure.dart';
 import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
 import '../columns.dart';
@@ -18,8 +19,9 @@ const binSetting = 'bin_time';
 /// The bin, and the only place that erases what the user deleted. Whatever is
 /// not in the bin is never changed here.
 ///
-/// Measurements and body parts have the same columns, but there is no page for
-/// them yet; until M5.3 they are neither listed nor erased.
+/// The app's own body parts are never in it. Those the user adds, with their
+/// measurements, have no page yet; until M5.3 they are neither listed nor
+/// erased.
 final class BinStore {
   BinStore(this._database, {this._now = Moment.now});
 
@@ -142,6 +144,8 @@ final class BinStore {
           await take(Workouts.table, workout.id, it.deletion);
         case BinCardio(:final entry):
           await take(CardioEntries.table, entry.id, it.deletion);
+        case BinMeasurement(:final entry):
+          await take(Measurements.table, entry.id, it.deletion);
         case BinSet():
           throw StateError('Sets are brought back above');
       }
@@ -294,6 +298,19 @@ final class BinStore {
       );
     }
 
+    for (final it in await reader.all(Measurements.table, bin: Bin.only)) {
+      final measure = BodyMeasure.of(it.bodyPartId);
+      if (measure == null) continue;
+      things.add(
+        BinMeasurement(
+          it,
+          measure: measure,
+          deletion: it.deletion!,
+          counted: times.of('measurement ${it.id}', it.deletion!),
+        ),
+      );
+    }
+
     // By the time that was counted first: the clock may have been wrong when
     // something was deleted.
     things.sort((a, b) {
@@ -342,6 +359,8 @@ final class BinStore {
           await writer.erase(Workouts.table, workout.id);
         case BinCardio(:final entry):
           await writer.erase(CardioEntries.table, entry.id);
+        case BinMeasurement(:final entry):
+          await writer.erase(Measurements.table, entry.id);
         case BinExercise():
       }
     }

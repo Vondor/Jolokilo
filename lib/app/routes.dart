@@ -7,7 +7,7 @@ import '../features/about/about_page.dart';
 import '../features/ai/ai_page.dart';
 import '../features/backup/backup_page.dart';
 import '../features/bin/bin_page.dart';
-import '../features/body/body_data_page.dart';
+import '../features/body/body_entry_page.dart';
 import '../features/calories/calories_page.dart';
 import '../features/cardio/cardio_page.dart';
 import '../features/data/export_page.dart';
@@ -92,7 +92,9 @@ enum AppRoute {
 
   /// Needs the id of the exercise.
   exerciseProgress(ExerciseProgressPage.new),
-  bodyData(BodyDataPage.new),
+
+  /// Needs the id of the entry to correct, or null for a new one.
+  bodyEntry(BodyEntryPage.new),
   ai(AiPage.new),
   about(AboutPage.new),
   experts(ExpertsPage.new),
