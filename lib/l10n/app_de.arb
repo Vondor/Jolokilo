@@ -511,7 +511,6 @@
   "backupFolderNamed": "Ordner „{name}“",
   "backupWhen": "{day, select, today{Heute} yesterday{Gestern} mon{Montag} tue{Dienstag} wed{Mittwoch} thu{Donnerstag} fri{Freitag} sat{Samstag} sun{Sonntag} other{{date}}}, {time}",
   "backupDone": "Gesichert",
-  "backupDoneWhen": "{when}\n{folder}",
   "backupRunning": "Wird gesichert …",
   "backupRunningText": "Du kannst die App weiter benutzen.",
   "backupNotDone": "Das letzte Backup hat nicht geklappt",

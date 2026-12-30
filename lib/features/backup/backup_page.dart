@@ -211,10 +211,7 @@ class _State extends StatelessWidget {
                   children: [
                     FitText(texts.backupDone, style: context.text.headline),
                     Text(
-                      texts.backupDoneWhen(
-                        backupTime(context, good.when, now: now),
-                        folder,
-                      ),
+                      '${backupTime(context, good.when, now: now)}\n$folder',
                       style: context.text.body,
                     ),
                   ],

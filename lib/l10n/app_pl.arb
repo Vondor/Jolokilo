@@ -511,7 +511,6 @@
   "backupFolderNamed": "Folder „{name}”",
   "backupWhen": "{day, select, today{Dzisiaj} yesterday{Wczoraj} mon{Poniedziałek} tue{Wtorek} wed{Środa} thu{Czwartek} fri{Piątek} sat{Sobota} sun{Niedziela} other{{date}}}, {time}",
   "backupDone": "Kopia zrobiona",
-  "backupDoneWhen": "{when}\n{folder}",
   "backupRunning": "Robię kopię …",
   "backupRunningText": "Możesz dalej używać aplikacji.",
   "backupNotDone": "Ostatnia kopia się nie udała",

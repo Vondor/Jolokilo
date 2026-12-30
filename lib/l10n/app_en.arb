@@ -727,8 +727,6 @@
   "backupWhen": "{day, select, today{Today} yesterday{Yesterday} mon{Monday} tue{Tuesday} wed{Wednesday} thu{Thursday} fri{Friday} sat{Saturday} sun{Sunday} other{{date}}}, {time}",
   "@backupWhen": {"placeholders": {"day": {"type": "String"}, "date": {"type": "String"}, "time": {"type": "String"}}},
   "backupDone": "Backed up",
-  "backupDoneWhen": "{when}\n{folder}",
-  "@backupDoneWhen": {"placeholders": {"when": {"type": "String"}, "folder": {"type": "String"}}},
   "backupRunning": "Backing up …",
   "backupRunningText": "You can go on using the app.",
   "backupNotDone": "The last backup didn’t work",
