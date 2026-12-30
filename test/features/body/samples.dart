@@ -11,6 +11,7 @@ import 'package:jolokilo/widgets/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/support.dart' show berlin;
+import '../../support/looks.dart' show lookAt;
 import '../../support/services.dart';
 import '../../workouts/support.dart' show Clock;
 
@@ -63,4 +64,14 @@ Future<void> openTab(WidgetTester tester, int index) async {
         .at(index),
   );
   await tester.pumpAndSettle();
+}
+
+/// "My body" in the tab "Progress".
+Future<void> openBodyTab(WidgetTester tester) async {
+  await openTab(tester, 2);
+  await lookAt(tester);
+  await tester.tap(
+    find.textContaining(RegExp('My body|Mein Körper|Moje ciało')).last,
+  );
+  await lookAt(tester);
 }

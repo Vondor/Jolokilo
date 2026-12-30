@@ -41,8 +41,8 @@ class Stop(Exception):
     """The upload cannot go on; the text says why and what to do."""
 
 
-class FirstByHand(Exception):
-    """Google Play does not know the app yet, or has no version of it."""
+class NoApp(Exception):
+    """Google Play does not know the app."""
 
 
 class Refused(Exception):
@@ -116,7 +116,7 @@ def release(package, token, bundle, version, code, status):
     except Refused as error:
         # Only here: later a 404 means something else, such as an edit that has expired.
         if error.status == 404:
-            raise FirstByHand from None
+            raise NoApp from None
         raise
     # A stopped run can be started again when a newer version is out already.
     released = {
@@ -129,8 +129,6 @@ def release(package, token, bundle, version, code, status):
     if code in codes:
         return
     known = ask("GET", f"{API}/{edits}/{edit}/bundles", token).get("bundles", [])
-    if not known and not any(released.values()):
-        raise FirstByHand
     if not any(one["versionCode"] == code for one in known):
         path = f"{API}/upload/{edits}/{edit}/bundles?uploadType=media"
         given = ask("POST", path, token, bundle.read_bytes(), "application/octet-stream")["versionCode"]
@@ -155,9 +153,9 @@ def upload(package, bundle, version, code):
             say(f"::warning::{version} is in Google Play's internal test as a draft, because the app's set-up in the "
                 "Play Console is not finished. Open Internal testing there and release it with one click.")
             return
-    except FirstByHand:
-        say(f"::warning::First upload by hand needed: Google Play has no version of {package} yet, so nothing was "
-            f"uploaded. The signed bundle is in this run's files. {HELP}")
+    except NoApp:
+        say(f"::warning::Google Play does not know {package} yet, so nothing was uploaded: create the app there first. "
+            f" The signed bundle is in this run's files. {HELP}")
         return
     except Refused as error:
         hint = f" Perhaps the service account may not release this app. {HELP}" if error.status in (401, 403) else ""

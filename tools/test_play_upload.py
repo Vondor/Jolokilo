@@ -192,17 +192,23 @@ class PlayUploadTest(unittest.TestCase):
         self.assertRegex(self.works(), "^::warning::.*as a draft")
         self.assertEqual("draft", self.released()[0]["status"])
 
-    def test_before_the_first_upload_by_hand_it_says_so_and_goes_on(self):
-        words = "^::warning::First upload by hand needed"
+    def test_without_the_app_in_google_play_it_says_so_and_goes_on(self):
         self.play["no_app"] = True
-        self.assertRegex(self.works(), words)
-        del self.play["no_app"], self.play["track"]
-        self.play["bundles"] = []
-        self.assertRegex(self.works(), words)
-        self.play["track"] = {"track": "internal"}
-        self.assertRegex(self.works(), words)
+        self.assertRegex(self.works(), "^::warning::Google Play does not know de.serpentsoftware.jolokilo yet")
         self.assertNotIn("uploads", self.play)
         self.assertNotIn("commits", self.play)
+
+    def test_the_very_first_version_goes_in_by_itself(self):
+        for track in (None, {"track": "internal"}):
+            for draft in (False, True):
+                with self.subTest(track=track, draft=draft):
+                    self.play.clear()
+                    self.play.update(bundles=[], draft_app=draft)
+                    if track:
+                        self.play["track"] = track
+                    self.works()
+                    self.assertEqual([261230005], self.play["bundles"])
+                    self.assertEqual("draft" if draft else "completed", self.released()[0]["status"])
 
     def test_the_account_is_never_named(self):
         self.play["no_right"] = "robot@example.org may not do this"
@@ -212,7 +218,7 @@ class PlayUploadTest(unittest.TestCase):
         self.play["no_right"] = "The caller does not have permission"
         self.stops("may not release this app")
 
-    def test_only_an_unknown_app_counts_as_the_first_time(self):
+    def test_only_an_unknown_app_is_no_error(self):
         for path in ("/tracks", "/bundles", ":commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW"):
             self.play["lost"] = [f"{EDITS}/7{path}"]
             self.stops("404: Edit not found or expired.")

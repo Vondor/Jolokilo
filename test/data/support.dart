@@ -29,6 +29,9 @@ DatabaseOpener openerFor(
 /// all attached ones are deleted, the connection is closed, and the statement
 /// fails (`DefaultDatabaseErrorHandler`; sqflite gives only read-only
 /// connections another one).
+///
+/// And every transaction locks all other connections out, readers too: Android
+/// makes `BEGIN EXCLUSIVE` out of any `BEGIN` (`SQLiteSession.executeSpecial`).
 final class AndroidLikeFactory implements DatabaseFactory {
   /// What was deleted because of damage.
   final deleted = <String>[];
@@ -195,7 +198,7 @@ final class _AndroidDatabase extends _AndroidExecutor implements Database {
   }) => _run(
     () => _database.transaction(
       (it) => action(_AndroidTransaction(it, this)),
-      exclusive: exclusive,
+      exclusive: true,
     ),
   );
 

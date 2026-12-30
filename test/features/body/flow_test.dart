@@ -41,7 +41,7 @@ void main() {
     setPhone(tester, language: language);
     (services, clock) = await openBody(tester, filled: filled);
     await startApp(tester, services: services);
-    await openTab(tester, 2);
+    await openBodyTab(tester);
   }
 
   Finder plus() => find.byTooltip(

@@ -11,6 +11,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
+import '../backup/backup_page.dart';
 
 /// Picture 7.1. A step adds its row when the function works, in the order of
 /// the picture.
@@ -25,6 +26,7 @@ class MorePage extends StatelessWidget {
       back: false,
       gap: 0,
       children: [
+        const BackupRow(),
         AppRow(
           title: texts.dataTitle,
           sub: texts.dataMoreSub,

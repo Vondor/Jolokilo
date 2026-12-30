@@ -4,15 +4,11 @@ After every merge that changes the app, GitHub builds it, signs it and puts it i
 
 The app is called **Jolokilo** there and has the id `de.serpentsoftware.jolokilo`, which can never change. It stands on the phone beside "Jolokilo Test" ([`TEST_BUILD.md`](TEST_BUILD.md)), an app of its own with its own data.
 
-## The first upload is done by hand
+## The first version
 
-Google takes the first bundle only in the Play Console. Until then every run says **"First upload by hand needed"** and stays green.
+The app has to exist in the Play Console, with the id above, and the service account needs its right there (below). Then the first version goes in by itself, like every later one. Until the app exists, every run says **"Google Play does not know … yet"** and stays green. Under **Testing → Internal testing → Testers** choose a list, and open the link shown there on the phone.
 
-1. Open [the runs](https://github.com/Vondor/Jolokilo/actions/workflows/play.yml), then the newest green one, and download `jolokilo-google-play` at the bottom of its page. Unpack it; inside is `jolokilo-<version>.aab`. It is there for 30 days.
-2. In the Play Console create the app if it is not there yet, with the id above. Then **Testing → Internal testing → Create new release**. Let Google make the key for the installed app ("Play App Signing"), upload the `.aab` and release it.
-3. Under **Testers** choose a list, and open the link shown there on the phone.
-
-The next merge that changes the app goes in by itself.
+If Google ever refuses a first version from outside, do it by hand: open [the runs](https://github.com/Vondor/Jolokilo/actions/workflows/play.yml), then the newest one, and download `jolokilo-google-play` at the bottom of its page. Unpack it; inside is `jolokilo-<version>.aab`, there for 30 days. In the Play Console choose **Testing → Internal testing → Create new release**, let Google make the key for the installed app ("Play App Signing"), upload the `.aab` and release it.
 
 ## A build in between
 
