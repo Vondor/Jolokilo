@@ -56,6 +56,7 @@ jobs:
     outputs:
       app: ${{ steps.changed.outputs.app }}
       rest: ${{ steps.changed.outputs.rest }}
+      folder: ${{ steps.changed.outputs.folder }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -133,10 +134,10 @@ jobs:
       # no page uses the folder for backups yet. After the upload above, because
       # it takes the place of the APK.
       - name: APK for the check of the folder for backups
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && needs.changes.outputs.folder == 'true'
         run: flutter build apk --release -t test/platform/backup/app_on_a_phone.dart
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && needs.changes.outputs.folder == 'true'
         with:
           name: apk-for-the-folder-check-only
           path: build/app/outputs/flutter-apk/app-release.apk
@@ -210,11 +211,12 @@ jobs:
           path: ${{ runner.temp }}/screens
           retention-days: 7
   emulator-backup-folder:
-    # Beside the others, because it restarts the phone.
+    # Beside the others, because it restarts the phone. Left out if the change
+    # can't touch the folder (tools/ci-app-changed.sh).
     name: Folder for backups (Android API ${{ matrix.api }})
-    needs: apk
+    needs: [changes, apk]
     # Not again after the merge: the pull request was tested merged with main.
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && needs.changes.outputs.folder == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
