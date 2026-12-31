@@ -206,13 +206,33 @@ class Movements(unittest.TestCase):
 
     def test_the_plates_of_a_machine_go_up_with_the_effort(self):
         for name in ("leverage_iso_row", "leverage_incline_chest_press", "leverage_chest_press",
-                     "leverage_shoulder_press"):
+                     "leverage_shoulder_press", "hack_squat"):
             low, high = (
                 next(place[1] for kind, ink, place, size in movements.MOVEMENTS[name](lowered)
                      if (kind, ink) == ("dot", m.WEIGHT) and size > 24)
                 for lowered in (True, False)
             )
             self.assertGreater(low, high + 15, name)
+
+    def test_in_the_hack_squat_the_heels_can_stay_down_and_the_plate_is_in_sight(self):
+        step = movements.MOVEMENTS["hack_squat"](True)
+        legs = [points for kind, ink, points, width in step if ink == m.FIGURE and kind == "line"]
+        (hip, knee), (_, ankle, toes) = legs[0], legs[1]
+
+        def angle(start, end):
+            return -math.degrees(math.atan2(end[1] - start[1], end[0] - start[0]))
+
+        sole = angle(ankle, toes)
+        self.assertAlmostEqual(angle(hip, knee), sole, delta=8)
+        self.assertGreater(angle(ankle, knee) - sole, 60)
+        self.assertLess(math.dist(ankle, knee) * math.cos(math.radians(angle(ankle, knee) - sole)),
+                        m.FOOT + 1)
+        plate, radius = next((place, size) for kind, ink, place, size in step
+                             if (kind, ink) == ("dot", m.WEIGHT))
+        for points in (points for points in legs if len(points) > 1):
+            for start, end in zip(points, points[1:]):
+                for share in (0, 0.25, 0.5, 0.75, 1):
+                    self.assertGreater(math.dist(plate, m.between(start, end, share)), radius + 21)
 
     def test_the_elbows_are_where_they_push_or_pull_best(self):
         _, elbow, hand = self.arm_of("dip_machine", True)

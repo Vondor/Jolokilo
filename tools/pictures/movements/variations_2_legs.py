@@ -64,6 +64,51 @@ def plie_dumbbell_squat(lowered):
     return [*shapes[:-2], *held, *shapes[-2:]] + up_down(400, lowered, 200)
 
 
+def hack_squat(lowered):
+    """The back and the shoulders on a sled that runs on a slope.
+
+    The feet stand well in front of the hips on a plate at a right angle to the
+    slope, so that below the thighs are parallel to it, the heels stay down and the
+    knees don't pass the toes. The weight sits on the outside of the sled, behind
+    the back, where nothing hides it.
+    """
+    slope, ankle = 120, (340, 362)
+    out = slope - 90
+    under = at(ankle, out + 180, 64)
+    hip = at(under, slope, 86 if lowered else 171)
+    shoulder = at(hip, slope, TORSO)
+    sole = at(ankle, slope + 180, 23)
+    foot_plate = [at(sole, out + 180, 26), at(sole, out, 50)]
+    track = at(under, out + 180, 48)
+    rail = [at(track, slope, 318), at(track, slope, (track[1] - 398) / math.sin(math.radians(slope)))]
+    pad = [at(at(hip, out + 180, 31), slope, along) for along in (-14, 118)]
+    top_pad = [at(at(shoulder, out, side), slope, 16) for side in (-30, 2)]
+    middle = at(pad[0], slope, 66)
+    plate = at(middle, out + 180, 64)
+    hand = at(at(shoulder, out, 44), slope, 10)
+    handle = [top_pad[1], at(hand, out, 16)]
+    return draw(
+        pose(hip, slope, hand, leg(hip, ankle, out), elbow=-1, neck=slope - 14),
+        [
+            line(rail, 10, SUPPORT),
+            line([rail[1], (foot_plate[1][0], 398), foot_plate[1]], 10, SUPPORT),
+            line(foot_plate, 12, SUPPORT),
+            line([middle, plate], 14, WEIGHT),
+            dot(plate, 46, WEIGHT),
+            dot(plate, 8, CARD),
+            line(pad, 16, WEIGHT),
+        ],
+        front=[
+            line(handle, 17, CARD),
+            line(top_pad, 22, CARD),
+            line(handle, 8, WEIGHT),
+            line(top_pad, 13, WEIGHT),
+            dot(hand, 14, CARD),
+            dot(hand, 11, FIGURE),
+        ],
+    ) + moving([(404, 250), (368, 188)], not lowered)
+
+
 def onward(y):
     """Walking lunges go forward with every step."""
     return moving([(300, y), (366, y)], True)
@@ -387,6 +432,7 @@ def standing_barbell_calf_raise(lowered):
 MOVEMENTS = drawn(
     box_squat,
     plie_dumbbell_squat,
+    hack_squat,
     barbell_walking_lunge,
     bodyweight_walking_lunge,
     barbell_step_ups,
