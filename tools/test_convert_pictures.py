@@ -38,7 +38,7 @@ class Pictures(unittest.TestCase):
     def test_only_a_held_exercise_has_a_single_step(self):
         held = [key for key, draw in movements.MOVEMENTS.items() if len(c.steps(draw)) == 1]
         self.assertEqual(held, ["plank", "side_bridge", "plate_pinch", "balance_board",
-                                "isometric_chest_squeezes"])
+                                "isometric_chest_squeezes", "crucifix"])
 
     def test_a_closed_curve_passes_through_every_point_and_ends_at_the_start(self):
         points = [(0, 0), (10, 0), (10, 10), (0, 10)]
@@ -198,6 +198,32 @@ class Movements(unittest.TestCase):
         "barbell_incline_shoulder_raise": 20,
         "dumbbell_incline_shoulder_raise": 20,
         "smith_incline_shoulder_raise": 20,
+        # The sixth round: worked out in space and seen from the front.
+        "iron_cross": 50,
+        "bodyweight_flyes": 15,
+        "isometric_wipers": 25,
+        "plyo_kettlebell_pushups": 35,
+        "clock_push_up": 25,
+        "decline_dumbbell_flyes": 30,
+        "lateral_cone_hops": 25,
+        "side_standing_long_jump": 25,
+        "lateral_box_jump": 15,
+        "lateral_bound": 60,
+        "single_leg_lateral_hop": 25,
+        "side_hop_sprint": 30,
+        "side_to_side_box_shuffle": 25,
+        "single_leg_stride_jump": 45,
+        "alternate_leg_diagonal_bound": 40,
+        "carioca_quick_step": 75,
+        "rickshaw_deadlift": 20,
+        "rickshaw_carry": 30,
+        "yoke_walk": 35,
+        "conans_wheel": 45,
+        "log_lift": 25,
+        "medicine_ball_full_twist": 35,
+        "drop_push": 35,
+        "incline_push_up_depth_jump": 35,
+        "plyo_push_up": 35,
     }
 
     def steps(self):
@@ -276,6 +302,19 @@ class Movements(unittest.TestCase):
                 "one_arm_open_palm_kettlebell_clean", "open_palm_kettlebell_clean",
                 "smith_machine_hang_power_clean", "squat_jerk", "straight_bar_bench_mid_rows",
                 "weighted_jump_squat",
+                # The sixth round.
+                "atlas_stone_trainer", "atlas_stones", "backward_medicine_ball_throw",
+                "bear_crawl_sled_drags", "bench_jump", "bench_sprint", "box_skip",
+                "car_deadlift", "chest_push_from_3_point_stance",
+                "chest_push_with_run_release", "circus_bell", "depth_jump_leap",
+                "double_leg_butt_kick", "dumbbell_seated_box_jump", "fast_skipping",
+                "forward_drag_with_press", "frog_hops", "front_cone_hops_or_hurdle_hops",
+                "hurdle_hops", "keg_load", "kneeling_arm_drill",
+                "linear_3_part_start_technique", "linear_depth_jump",
+                "medicine_ball_scoop_throw", "moving_claw_series", "power_stairs",
+                "quick_leap", "return_push_from_stance", "sandbag_load",
+                "single_leg_butt_kick", "single_leg_hop_progression", "single_leg_push_off",
+                "sledgehammer_swings", "tire_flip", "vertical_swing",
             },
         )
 
@@ -289,8 +328,9 @@ class Movements(unittest.TestCase):
                     for layer, (kind, ink, place, size) in enumerate(step)
                     if kind == "dot"
                 ]
-                head, _, head_layer, radius = next(
-                    d for d in dots if d[1] == m.FIGURE and d[3] > 18
+                # The largest dark dot of a picture, also where the figure is drawn small.
+                head, _, head_layer, radius = max(
+                    (d for d in dots if d[1] == m.FIGURE), key=lambda d: d[3]
                 )
                 for plate in [d for d in dots if d[1] == m.WEIGHT and d[3] > 24]:
                     found.add(name)
@@ -397,6 +437,34 @@ class Movements(unittest.TestCase):
                             longest = (m.UPPER_ARM, m.FOREARM)[part]
                             self.assertLess(max(lengths), longest + 3, f"{name}, {part}")
 
+    def test_no_limb_of_the_sixth_round_is_longer_than_it_is(self):
+        # Measured against the head, because many of these figures are drawn smaller.
+        for batch in ("variations_6_jumps", "variations_6_rest", "variations_6_sideways",
+                      "variations_6_strongman", "variations_6_throws"):
+            for name, movement in movements.BATCHES[batch].items():
+                for lowered in (True, False):
+                    step = movement(lowered)
+                    share = max(size for kind, ink, _, size in step
+                                if (kind, ink) == ("dot", m.FIGURE)) / 24
+                    for (width, part), lengths in limbs(step).items():
+                        real = {20: (m.UPPER_ARM, m.FOREARM), 24: (m.THIGH, m.SHIN),
+                                28: (m.THIGH,)}.get(round(width / share), ())
+                        if part < len(real):
+                            self.assertLess(max(lengths), real[part] * share + 1,
+                                            f"{name}, {part}")
+
+    def test_in_a_jump_both_feet_are_clearly_off_the_floor(self):
+        floor = edges(m.FLOOR)[1]
+        for name in ("hurdle_hops", "front_cone_hops_or_hurdle_hops", "bench_jump", "frog_hops",
+                     "double_leg_butt_kick", "quick_leap", "single_leg_butt_kick",
+                     "single_leg_hop_progression", "single_leg_push_off", "vertical_swing",
+                     "lateral_cone_hops", "side_standing_long_jump", "lateral_bound",
+                     "single_leg_lateral_hop", "single_leg_stride_jump",
+                     "alternate_leg_diagonal_bound", "medicine_ball_scoop_throw"):
+            lowest = max(edges(shape)[3] for shape in movements.MOVEMENTS[name](False)[1:]
+                         if shape[1] == m.FIGURE)
+            self.assertLess(lowest, floor - 20, name)
+
     def test_only_the_forearm_moves_when_the_upper_arm_turns(self):
         for name in ("external_rotation_with_band", "external_rotation_with_cable",
                      "internal_rotation_with_band", "cable_internal_rotation"):
@@ -448,6 +516,8 @@ class Movements(unittest.TestCase):
                 # The fifth round: kneeling.
                 "kettlebell_turkish_get_up_lunge_style", "kneeling_cable_triceps_extension",
                 "kneeling_jump_squat",
+                # The sixth round: kneeling.
+                "chest_push_single_response", "kneeling_arm_drill",
             },
         )
 

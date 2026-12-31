@@ -23,6 +23,7 @@ const held = {
   'plate_pinch',
   'balance_board',
   'isometric_chest_squeezes',
+  'crucifix',
 };
 
 final exercises = [

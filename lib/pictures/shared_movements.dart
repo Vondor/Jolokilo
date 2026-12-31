@@ -116,4 +116,9 @@ const sharedMovements = <String, String>{
 
   'double_kettlebell_alternating_hang_clean': 'alternating_hang_clean',
   'dumbbell_lying_supination': 'external_rotation',
+
+  'box_jump_multiple_response': 'front_box_jump',
+  'chest_push_multiple_response': 'chest_push_single_response',
+  'catch_and_overhead_throw': 'standing_two_arm_overhead_throw',
+  'stride_jump_crossover': 'side_to_side_box_shuffle',
 };
