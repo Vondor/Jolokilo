@@ -11,6 +11,7 @@ import 'package:jolokilo/data/plans/plan_goals.dart';
 import 'package:jolokilo/data/plans/plan_store.dart';
 import 'package:jolokilo/data/progress/test_store.dart';
 import 'package:jolokilo/data/tables.dart';
+import 'package:jolokilo/data/workouts/workout_service.dart';
 import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
@@ -120,6 +121,132 @@ void main() {
       expect((await read()).test, isNotNull);
     },
   );
+
+  group("a friend's plan in a test of more weight", () {
+    const his = 'Strong $_bench';
+
+    /// 80 kg in the user's own plan, [grams] in the friend's, the switch on.
+    Future<void> fill({String trained = 'Push', int grams = 200000}) =>
+        database.write((it) async {
+          await addPlan(it, 'Push');
+          await addPlan(
+            it,
+            'Strong',
+            target: Effort(weightGrams: grams, reps: 8),
+          );
+          await it.change(PlanExercises.table, his, [
+            PlanExercises.numbersChanged(PlanExercise.byFriend),
+          ]);
+          for (final id in ['Push $_bench', his]) {
+            await it.change(PlanExercises.table, id, [
+              PlanExercises.weightInAllPlans(true),
+            ]);
+          }
+          await it.add(
+            Plans.table,
+            Plan(
+              id: 'New',
+              folderId: null,
+              name: 'New',
+              position: 9,
+              created: today.utc,
+            ),
+          );
+          await train(it, _bench, flat, plan: trained);
+        });
+
+    /// What a new place of the exercise gets; it is gone again afterwards.
+    Future<int?> offered() async {
+      final editor = PlanEditor(database, now: () => now);
+      await editor.addExercise('New', _bench, id: 'next');
+      final grams = (await row('next')).target.weightGrams;
+      await editor.removeExercise('next');
+      return grams;
+    }
+
+    /// What the next workout with his plan starts from.
+    Future<int?> nextWorkout() async {
+      final workouts = WorkoutService(database, now: () => now);
+      final started = await workouts.start('Strong', nameOf: (it) => it.id);
+      final id = (started as WorkoutStarted).workoutId;
+      final view = await workouts.running();
+      await database.write((it) => it.erase(Workouts.table, id));
+      return view!.exercises.single.next.numbers.weightGrams;
+    }
+
+    /// Ten days after the start, as the test asked for.
+    Future<void> trainHis(double kilos) => database.write(
+      (it) =>
+          train(it, _bench, [(-10, kilos, 8)], plan: 'Strong', prefix: 'his '),
+    );
+    Future<void> goBack() async {
+      goTo(56);
+      await store.end((await read()).test!, goBack: true);
+    }
+
+    test('that was never trained keeps its mark, and going back leaves '
+        'nothing behind', () async {
+      await fill();
+      expect(await offered(), 80000);
+      final undoStart = await start(1);
+      expect((await row(his)).target.weightGrams, 202500);
+      expect((await row(his)).hasFriendsWeight, isTrue);
+      expect((await row('Push $_bench')).numbersChanged, now.utc);
+      expect(await offered(), 82500);
+      expect(await nextWorkout(), 202500);
+      await undoStart();
+      expect((await row(his)).hasFriendsWeight, isTrue);
+
+      await start(1);
+      goTo(56);
+      final undoEnd = await store.end((await read()).test!, goBack: true);
+      expect((await row(his)).target.weightGrams, 200000);
+      expect((await row(his)).hasFriendsWeight, isTrue);
+      expect(await offered(), 80000);
+      expect(await nextWorkout(), 200000);
+      await undoEnd();
+      expect((await row(his)).target.weightGrams, 202500);
+      expect((await row(his)).hasFriendsWeight, isTrue);
+      expect(await offered(), 82500);
+    });
+
+    test('keeping the change does not make its weight his own', () async {
+      await fill();
+      await start(1);
+      goTo(56);
+      await store.end((await read()).test!, goBack: false);
+      expect((await row(his)).hasFriendsWeight, isTrue);
+      expect(await offered(), 82500);
+    });
+
+    test('that the user trains becomes his own, or the next workout would not '
+        'start from its numbers', () async {
+      await fill(trained: 'Strong', grams: 80000);
+      final undo = await start(1);
+      expect((await row(his)).target.weightGrams, 82500);
+      expect((await row(his)).numbersChanged, now.utc);
+      expect(await nextWorkout(), 82500);
+      await undo();
+      expect((await row(his)).hasFriendsWeight, isTrue);
+
+      await start(1);
+      await trainHis(82.5);
+      await goBack();
+      expect((await row(his)).target.weightGrams, 80000);
+      expect(await nextWorkout(), 80000);
+    });
+
+    test('first trained during the test: going back counts in the next '
+        'workout', () async {
+      await fill();
+      await start(1);
+      await trainHis(202.5);
+      expect((await row(his)).hasFriendsWeight, isTrue);
+      await goBack();
+      expect((await row(his)).target.weightGrams, 200000);
+      expect(await nextWorkout(), 200000);
+    });
+  });
 
   test('going back gives the numbers of the plan, not what was done', () async {
     // The plan says 80 kg × 8, the last workout with it had 80 kg × 7.
