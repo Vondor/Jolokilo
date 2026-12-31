@@ -56,7 +56,7 @@ from .variations_push import small_disc
 # Pull-ups
 
 
-def hanging(drop, grip, x=205, lean=0, lift=0):
+def hanging(drop, grip, x=205, lean=0, lift=0, post=136):
     """Under a wide bar, seen from the front; `lean` moves the body to one hand."""
     bar_y = -36
     arms = []
@@ -64,7 +64,7 @@ def hanging(drop, grip, x=205, lean=0, lift=0):
         shoulder = (x + lean + side * SHOULDERS, bar_y + drop)
         hand = (x + side * grip, bar_y)
         arms.append([shoulder, fold(shoulder, hand, -side), hand])
-    frame = [(x - 136, 392), (x - 136, bar_y), (x + 136, bar_y), (x + 136, 392)]
+    frame = [(x - post, 392), (x - post, bar_y), (x + post, bar_y), (x + post, 392)]
     shapes = front(
         (x + lean, bar_y + drop + TORSO + lift),
         arms,
@@ -94,10 +94,10 @@ def scapular_pull_up(lowered):
 def side_to_side_chins(lowered):
     """Up to one hand, down and then up to the other one."""
     if lowered:
-        shapes = hanging(reach_down(100), 100)
+        shapes = hanging(reach_down(100), 100, post=168)
     else:
-        shapes = hanging(30, 100, lean=-36)
-    return shapes + moving([(392, 250), (346, 190)], not lowered)
+        shapes = hanging(30, 100, lean=-36, post=168)
+    return shapes + moving([(420, 250), (374, 190)], not lowered)
 
 
 def band_assisted_pull_up(lowered):
@@ -268,7 +268,7 @@ def shotgun_row(lowered):
 
 def incline_bench_pull(lowered):
     """The chest stays on the slanted bench, the bar comes up to it."""
-    return on_slanted_bench(lowered, lambda at: barbell(at, 38), (236, 250)) + up_down(
+    return on_slanted_bench(lowered, lambda at: barbell(at, 38), (236, 270)) + up_down(
         390, lowered, 230
     )
 
@@ -333,12 +333,13 @@ def alternating_kettlebell_row(lowered):
 
 def alternating_renegade_row(lowered):
     """In the push-up position on two kettlebells: one comes to the ribs."""
-    ankle, slope = (62, 364), 16
+    ankle, slope = (70, 364), 28.7
     knee = at(ankle, slope, SHIN)
     hip = at(knee, slope, THIGH)
     shoulder = at(hip, slope, TORSO)
-    stays = (shoulder[0] + math.sqrt(ARM**2 - (348 - shoulder[1]) ** 2) * 0.2, 348)
-    hand = (stays[0] - 8, 348) if lowered else (shoulder[0] - 34, shoulder[1] + 52)
+    stays = at(shoulder, -90, ARM)
+    ribs = at(at(shoulder, slope + 180, 50), slope - 90, 8)
+    hand = (stays[0] - 8, stays[1] - 1) if lowered else ribs
     legs = Leg(knee, ankle, at(ankle, -72, FOOT))
     return draw(
         pose(hip, slope, hand, legs, elbow=-1, neck=slope + 6),
@@ -348,21 +349,21 @@ def alternating_renegade_row(lowered):
 
 
 def weighted_ball_hyperextension(lowered):
-    """The belly on a big ball, a plate behind the neck: the back comes up until the
+    """The belly on a big ball, a plate at the upper chest: the back comes up until the
     body is one line."""
     ankle, slope = (66, 378), 24
     knee = at(ankle, slope, SHIN)
     hip = at(knee, slope, THIGH)
     lean = -22 if lowered else slope
     shoulder = at(hip, lean, TORSO)
-    nape = at(at(shoulder, lean, 26), lean + 90, 30)
-    hand = at(nape, lean + 180, 4)
-    plate = [at(nape, lean, along) for along in (-30, 30)]
+    chest = at(at(shoulder, lean, 2), lean - 90, 39)
+    hand = at(chest, lean, -20)
+    plate = [at(chest, lean, along) for along in (-34, 34)]
     middle, radius = (250, 350), 48
     return draw(
         pose(hip, lean, hand, Leg(knee, ankle, at(ankle, -28, FOOT)), elbow=-1, neck=lean),
         [dot(middle, radius, SUPPORT)],
-        near=[line(plate, 24, CARD), line(plate, 14, WEIGHT)],
+        near=[line(plate, 26, CARD), line(plate, 17, WEIGHT)],
     ) + moving(swing(hip, 184, -16, 24), not lowered)
 
 
@@ -451,7 +452,7 @@ def lying_close_grip_bar_curl_on_high_pulley(lowered):
     shoulder = at(hip, 180, TORSO)
     elbow = at(shoulder, 90, UPPER_ARM)
     hand = at(elbow, 100 if lowered else 208, FOREARM)
-    post, pulley = 76, (118, 74)
+    post, pulley = 54, (118, 74)
     tower = [
         line([(post, 74), (post, 400)], 10, SUPPORT),
         line([(post, 74), pulley], 10, SUPPORT),
@@ -464,7 +465,7 @@ def lying_close_grip_bar_curl_on_high_pulley(lowered):
         dot(pulley, 5, CARD),
     ]
     return draw(
-        pose(hip, 180, hand, leg(hip, (362, 386)), elbow=-1 if lowered else 1),
+        pose(hip, 180, hand, leg(hip, (362, 386)), elbow=-1),
         [*tower, *bench((150, 320), (296, 320), 170, 280)],
         front=[dot(hand, 14, CARD), dot(hand, 10, WEIGHT)],
     ) + up_down(262, not lowered, 180)

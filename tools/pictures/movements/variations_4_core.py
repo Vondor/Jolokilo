@@ -12,6 +12,7 @@ from ..extras import (
     cord,
     limb,
     reaching,
+    space_joint,
     standing_in_space,
     tower_beside,
     turned,
@@ -97,7 +98,7 @@ def air_bike(lowered):
     legs = (
         (limb(LYING, 62, -16), limb(LYING, 62, -16))
         if lowered
-        else (limb(LYING, 14, 10), limb(LYING, 112, -6))
+        else (limb(LYING, 112, -6), limb(LYING, 14, 10))
     )
     return draw(pose(LYING, 146, hand, *legs, elbow=-1, neck=138, low=180)) + moving(
         [(300, 200), (232, 200)], not lowered
@@ -111,7 +112,7 @@ def cross_body_crunch(lowered):
     waist = at(LYING, 180, TORSO / 2)
     shoulder = at(waist, lean, TORSO / 2)
     stays = leg(LYING, (344, 386))
-    legs = [stays, stays] if lowered else [stays, limb(LYING, 106, -10)]
+    legs = [stays, stays] if lowered else [limb(LYING, 106, -10), stays]
     hand = behind_head(shoulder, neck)
     ways = moving(swing(waist, 160, 164, 138), not lowered) + moving(
         [(330, 230), (280, 216)], not lowered
@@ -337,7 +338,7 @@ def barbell_ab_rollout(lowered):
         shoulder = at(hip, slope, TORSO)
         hand = (shoulder[0] + math.sqrt(ARM**2 - (high - shoulder[1]) ** 2), high)
     else:
-        ankle, lean = (62, 361), -44
+        ankle, lean = (62, 361), -30
         hip = (146, 200)
         shoulder = at(hip, lean, TORSO)
         hand = (shoulder[0] + math.sqrt(ARM**2 - (high - shoulder[1]) ** 2), high)
@@ -606,7 +607,7 @@ def beside_tower(lowered, ahead, angle):
 
 def pallof_press_with_rotation(lowered):
     """With straight arms the trunk turns away from the tower."""
-    return beside_tower(lowered, 96, 0 if lowered else 58) + moving(
+    return beside_tower(lowered, 96, 0 if lowered else 50) + moving(
         [(296, 320), (344, 314), (384, 294)], not lowered
     )
 
@@ -649,69 +650,55 @@ def standing_cable_lift(lowered):
     return diagonal(lowered, True) + moving([(338, 226), (288, 154)], not lowered)
 
 
-def sitting_v(lowered, held, legs_up=False):
-    """Sitting on the floor and leaning back, seen from the front: the hands go from
-    one side of the body to the other."""
-    x, low = 220, 372
+def russian_twist(lowered):
+    """Sitting on the floor, half from the front: the trunk leans back by 45 degrees,
+    the knees are bent and the clasped hands go from side to side."""
+    view = View(190, 370, 48, 14)
     side = 1 if lowered else -1
-    top = low - 92
-    # The knees point at the viewer, so the thighs look short.
-    lift = 14 if legs_up else 0
-    legs = [
-        [
-            (x + s * 16, low),
-            (x + s * 26, low - 56 - lift),
-            (x + s * (12 if legs_up else 24), low - 2 - lift),
-            (x + s * (14 if legs_up else 32), low + 12 - lift),
-        ]
-        for s in (-1, 1)
+    slope, twist = math.radians(45), math.radians(16 if lowered else 38)
+    seat = 24
+
+    def lying(along, aside, out=0, share=1.0):
+        """A point of the trunk; `out` is the way to the chest."""
+        turn = side * share * twist
+        aside, out = (
+            aside * math.cos(turn) + out * math.sin(turn),
+            out * math.cos(turn) - aside * math.sin(turn),
+        )
+        return (
+            out * math.sin(slope) - along * math.cos(slope),
+            aside,
+            seat + along * math.sin(slope) + out * math.cos(slope),
+        )
+
+    half = [(119, 13, 1), (112, 36, 1), (94, 45, 1), (40, 31, 0.5), (-6, 31, 0), (-16, 16, 0)]
+    body = [view(lying(along, aside, 0, share)) for along, aside, share in half]
+    body += [view(lying(along, -aside, 0, share)) for along, aside, share in half[::-1]]
+    legs = []
+    for end in (1, -1):
+        hip = (0, end * 16, seat)
+        ankle = (124, end * 22, 16)
+        knee = space_joint(hip, ankle, THIGH, SHIN, (0, end * 0.5, 1))
+        legs.append([hip, knee, ankle, (ankle[0] + 24, ankle[1] + end * 3, ankle[2] - 2)])
+    hand = (-2, 56, 84) if lowered else (-6, -50, 54)
+    shoulders = [lying(TORSO, end * SHOULDERS) for end in (1, -1)]
+    arms = [
+        [shoulder, space_joint(shoulder, hand, UPPER_ARM, FOREARM, (-0.2, end, 0.2)), hand]
+        for end, shoulder in zip((1, -1), shoulders)
     ]
-    hand = (x + side * 62, low - 6 - lift)
-    shoulders = [(x + end * 32 + side * 8, top - end * side * 6) for end in (-1, 1)]
-    half = [
-        (13, top - 17),
-        (34, top - 8),
-        (43, top + 8),
-        (32, low - 34),
-        (31, low + 6),
-        (16, low + 14),
-    ]
-    body = [(x + dx + (side * 8 if y < low - 40 else 0), y) for dx, y in half]
-    body += [(x - dx + (side * 8 if y < low - 40 else 0), y) for dx, y in half[::-1]]
-    arms = []
-    for shoulder in shoulders:
-        reach = math.dist(shoulder, hand)
-        elbow = fold(shoulder, hand, side) if reach < 121 else between(shoulder, hand, 0.51)
-        arms.append([shoulder, elbow, hand])
-    head = (x + side * 6, top - NECK)
-    far = arms if side > 0 else arms[::-1]
-    return [
-        FLOOR,
-        line([*body, body[0]], 10, CARD),
-        curve(body, FIGURE),
-        *front_limbs(legs, 24),
-        *front_limbs(far, 20),
-        line(shoulders, 22, FIGURE),
+    head = view(lying(TORSO + NECK, 0, 6))
+    reach = [*view.limb(arms[0], 20), *view.limb(arms[1], 20), dot(view(hand), 13, FIGURE)]
+    trunk = [line([*body, body[0]], 10, CARD), curve(body, FIGURE)]
+    thighs = [*view.limb(legs[0], 24), *view.limb(legs[1], 24)]
+    top = [
+        line([view(shoulder) for shoulder in shoulders], 22, FIGURE),
         dot(head, 29, CARD),
         dot(head, 24, FIGURE),
-        *held(hand, side),
-    ] + moving(swing((x, low - 40), 176, 52, 128), lowered is False)
-
-
-def russian_twist(lowered):
-    """The clasped hands go from side to side."""
-    return sitting_v(lowered, lambda hand, _: [dot(hand, 13, FIGURE)])
-
-
-def plate_twist(lowered):
-    """With a plate and the crossed feet off the floor."""
-
-    def plate(hand, side):
-        middle = (hand[0] + side * 14, hand[1])
-        ends = [at(middle, 90 + turn, 32) for turn in (0, 180)]
-        return [line(ends, 26, CARD), line(ends, 16, WEIGHT), dot(hand, 11, FIGURE)]
-
-    return sitting_v(lowered, plate, legs_up=True)
+    ]
+    # On the far side the hands are behind the legs, on the near side in front of them.
+    front = [*top, *reach, *thighs] if lowered else [*thighs, *top, *reach]
+    way = [(300, 178), (268, 160), (228, 160), (196, 178)]
+    return [FLOOR, *trunk, *front] + moving(way, not lowered)
 
 
 def spell_caster(lowered):
@@ -791,7 +778,6 @@ MOVEMENTS = drawn(
     standing_cable_wood_chop,
     standing_cable_lift,
     russian_twist,
-    plate_twist,
     spell_caster,
     landmine_180s,
 )

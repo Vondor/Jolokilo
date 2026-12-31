@@ -875,6 +875,12 @@ def one_arm_kettlebell_split_jerk(lowered):
     return driven(lowered, end, one_bell)
 
 
+def double_kettlebell_jerk(lowered):
+    """Caught over the head with one foot in front and one behind."""
+    end = bells_high(SPLIT, 88, 2, *split_legs(SPLIT), over=200)
+    return driven(lowered, end, two_bells)
+
+
 def kettlebell_sumo_high_pull(lowered):
     """From the front: feet wide, both hands on one handle, the elbows go high."""
     x, feet = 200, 88
@@ -1108,6 +1114,7 @@ MOVEMENTS = drawn(
     one_arm_kettlebell_jerk,
     two_arm_kettlebell_jerk,
     one_arm_kettlebell_split_jerk,
+    double_kettlebell_jerk,
     kettlebell_sumo_high_pull,
     rocket_jump,
     knee_tuck_jump,

@@ -33,6 +33,7 @@ from ..parts import (
     bar,
     barbell,
     bench,
+    between,
     dot,
     draw,
     drawn,
@@ -70,19 +71,6 @@ from .variations_4_legs import from_above
 from .variations_push import decline_barbell_bench_press, small_disc
 
 # Chest
-
-
-def decline_dumbbell_flyes(lowered):
-    """Half from the front: the head is the lowest point, pads hold the legs."""
-    return flyes_on_a_bench(
-        lowered,
-        slope=-17,
-        middle=(250, 262),
-        arms=(((-14, 58, 12), (-16, 116, 22)), ((2, 22, 58), (-4, -18, 106))),
-        legs=((0, 16, 0), (88, 28, 27), (112, 30, -60), (138, 36, -54)),
-        seated=False,
-        ways=(((150, 240), 92, 166, 106), ((236, 214), 100, 16, 70)),
-    )
 
 
 def incline_cable_flye(lowered):
@@ -742,7 +730,6 @@ def car_drivers(lowered):
 
 
 MOVEMENTS = drawn(
-    decline_dumbbell_flyes,
     incline_cable_flye,
     suspended_push_up,
     medicine_ball_chest_pass,

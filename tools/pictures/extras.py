@@ -229,7 +229,14 @@ def standing_in_space(
     low_half = [(low - 8, 31, 0), (low - 18, 16, 0)]
     right = [turned(twist * share, 0, aside, up) for up, aside, share in half + low_half]
     left = [turned(twist * share, 0, -aside, up) for up, aside, share in half + low_half]
-    body = [view(point) for point in [*right, *left[::-1]]]
+    pairs = []
+    for (_, aside, _), one, other in zip(half + low_half, right, left):
+        # A trunk turned to the viewer's side is still as deep as it is.
+        (x, y), (u, v) = view(one), view(other)
+        middle, wide = (x + u) / 2, max(abs(x - u) / 2, 0.62 * aside)
+        wide = math.copysign(wide, x - u)
+        pairs.append(((middle + wide, y), (middle - wide, v)))
+    body = [one for one, _ in pairs] + [other for _, other in pairs[::-1]]
     shoulders = [turned(twist, 0, side * SHOULDERS, top) for side in (-1, 1)]
     arms = [
         [shoulder, space_joint(shoulder, hand, UPPER_ARM, FOREARM, elbow), hand]

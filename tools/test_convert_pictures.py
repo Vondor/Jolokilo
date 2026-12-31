@@ -134,6 +134,7 @@ class Movements(unittest.TestCase):
         "side_jackknife": 55,
         "pallof_press": 45,
         "pallof_press_with_rotation": 55,
+        "russian_twist": 55,
         "standing_cable_wood_chop": 25,
         "standing_cable_lift": 25,
         "landmine_180s": 10,
@@ -145,7 +146,6 @@ class Movements(unittest.TestCase):
         "hang_clean_below_the_knees": 25,
         "split_clean": 25,
         "kettlebell_sumo_high_pull": 30,
-        "decline_dumbbell_flyes": 25,
         "incline_cable_flye": 35,
         "suspended_push_up": 20,
         "bench_press_with_chains": 30,
@@ -210,7 +210,8 @@ class Movements(unittest.TestCase):
                 "alternating_kettlebell_row", "band_good_morning", "battling_ropes",
                 "box_squat_with_bands", "box_squat_with_chains", "clean_and_press",
                 "clean_from_blocks", "clean_pull", "deadlift_with_bands", "deadlift_with_chains",
-                "double_kettlebell_push_press", "double_kettlebell_snatch", "dumbbell_clean",
+                "double_kettlebell_jerk", "double_kettlebell_push_press",
+                "double_kettlebell_snatch", "dumbbell_clean",
                 "elevated_cable_rows", "frankenstein_squat", "front_box_jump",
                 "good_morning_off_pins", "hang_clean_below_the_knees", "hang_snatch",
                 "hang_snatch_below_knees", "hanging_bar_good_morning", "kettlebell_hang_clean",
@@ -319,16 +320,20 @@ class Movements(unittest.TestCase):
         for name, *steps in self.steps():
             if "curl" not in name or "leg_curl" in name:
                 continue
-            # Here the upper arms are level, lie on the floor or point up.
-            if name in ("high_cable_curls", "lying_cable_curl",
-                        "lying_close_grip_bar_curl_on_high_pulley"):
+            if name in ("high_cable_curls", "lying_cable_curl"):  # level, on the floor
                 continue
+            # Lying on the back, the upper arms point up, away from the head.
+            up = name == "lying_close_grip_bar_curl_on_high_pulley"
             found += 1
             for step in steps:
                 for kind, ink, points, width in step:
                     if (kind, ink, width) == ("line", m.FIGURE, 20) and len(points) == 3:
                         shoulder, elbow, _ = points
-                        self.assertGreater(elbow[1], shoulder[1] + 40, name)
+                        if up:
+                            self.assertLess(elbow[1], shoulder[1] - 40, name)
+                            self.assertLess(abs(elbow[0] - shoulder[0]), 10, name)
+                        else:
+                            self.assertGreater(elbow[1], shoulder[1] + 40, name)
         self.assertGreater(found, 20)
 
     def test_no_limb_that_points_at_the_viewer_looks_longer_than_it_is(self):
