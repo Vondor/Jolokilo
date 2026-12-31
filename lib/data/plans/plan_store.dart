@@ -37,7 +37,7 @@ final class PlanStore {
     await _database.write((writer) async {
       await writer.add(
         Folders.table,
-        Folder(id: id, name: name, position: await _endOf(writer, 'folder')),
+        Folder(id: id, name: name, position: await endOf(writer, 'folder')),
       );
       if (current) await _setCurrent(writer, id);
     });
@@ -53,7 +53,7 @@ final class PlanStore {
       await _addPlan(
         writer,
         id: id,
-        name: _freeName(name, [
+        name: freeName(name, [
           for (final it in await writer.all(Plans.table)) it.name,
         ]),
         folderId: folderId ?? (await _current(writer))?.id,
@@ -82,8 +82,8 @@ final class PlanStore {
           given ??
           Folder(
             id: newFolderId,
-            name: _freeName(folderName, [for (final it in folders) it.name]),
-            position: await _endOf(writer, 'folder'),
+            name: freeName(folderName, [for (final it in folders) it.name]),
+            position: await endOf(writer, 'folder'),
           );
       if (given == null) await writer.add(Folders.table, folder);
       final isMarked = given == null || old == null;
@@ -375,7 +375,7 @@ final class PlanStore {
   );
 
   /// [name], or the first of "name 2", "name 3" and so on that is not taken.
-  static String _freeName(String name, List<String> taken) {
+  static String freeName(String name, List<String> taken) {
     var free = name;
     for (var number = 2; taken.contains(free); number++) {
       free = '$name $number';
@@ -426,11 +426,11 @@ ORDER BY position, created_utc_ms, id'''))
   ];
 
   static Future<int> endOfPlans(Reader reader, String? folderId) =>
-      _endOf(reader, 'plan', "coalesce(folder_id, '') = ?", [folderId ?? '']);
+      endOf(reader, 'plan', "coalesce(folder_id, '') = ?", [folderId ?? '']);
 
   /// The place after the last one. Also counts what is in the bin or in the
   /// archive, which comes back to its old place.
-  static Future<int> _endOf(
+  static Future<int> endOf(
     Reader reader,
     String table, [
     String where = '1',

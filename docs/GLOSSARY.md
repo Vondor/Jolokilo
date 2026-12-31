@@ -27,6 +27,7 @@ Plain-language term map: the word users see, the internal term, and a one-line e
 | Trend line | trend | A straight line worked out from the dots of a chart; it is no workout itself |
 | Body weight | measurement of `weight` | What you weigh, entered whenever you like under Progress, My body |
 | Body part | `body_part` | Anything measured on the body: weight, body fat, muscle mass, waist, upper arm, or one the user adds, in cm |
+| Share | `SharedPlans` | Give a plan or a folder to a friend as a file ([`SHARE_FORMAT.md`](SHARE_FORMAT.md)); workouts, notes and body data are never in it |
 | Save as a file | export | Everything you stored in one file that other programs can read; the app itself can’t read it back in |
 | Main muscle | primary muscle | The muscle an exercise trains most |
 | Helping muscle | secondary muscle | A muscle that clearly works along |
