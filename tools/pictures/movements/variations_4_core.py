@@ -15,7 +15,6 @@ from ..extras import (
     space_joint,
     standing_in_space,
     tower_beside,
-    turned,
 )
 from ..parts import (
     CARD,
@@ -55,6 +54,7 @@ from ..parts import (
     swing,
     up_down,
 )
+from ..space import on_floor
 from .batch_3 import plank
 from .variations_2_core import LYING, behind_head
 from .variations_3_push import bell
@@ -421,19 +421,21 @@ def suspended_reverse_crunch(lowered):
 
 
 def smith_machine_hip_raise(lowered):
-    """On a bench, the soles below the bar: the hips push it straight up."""
+    """On the back on a bench, the hands at its end behind the head, the soles below
+    the bar: the hips push it straight up."""
     shoulder = (112, 288)
     lean = 180 if lowered else 206
     hip = at(shoulder, lean - 180, TORSO)
     rail = 222
-    ankle = (rail - 4, 288 - 178) if lowered else (rail - 4, hip[1] - 178)
-    hand = (170, 330)
-    top = (rail, ankle[1] - 34)
-    held = smith(top, 40, top=-70)
+    ankle = (rail + 12, hip[1] - 180)
+    hand = (32, 316)
+    held = smith((rail, ankle[1] - 21), 40, top=-70, post=60)
+    body = pose(hip, lean, hand, leg(hip, ankle, 180), elbow=-1, neck=180, hollow=True)
     shapes = draw(
-        pose(hip, lean, hand, leg(hip, ankle, 20, -1), elbow=1),
-        [*held.behind, *bench((44, 320), (236, 320), 76, 206)],
-        front=held.front,
+        body,
+        [*held.behind, *bench((40, 322), (236, 322), 76, 206)],
+        # The arm goes past the head on the far side.
+        front=[*held.front, dot(body.head, 29, CARD), dot(body.head, 24, FIGURE)],
     )
     return smaller(shapes, 0.8) + up_down(380, lowered, 200)
 
@@ -580,35 +582,48 @@ def tower_lines(view, tower, pulley, hand):
 def pallof_press(lowered):
     """Beside the tower, half from the front: the hands go from the chest straight
     forward, and nothing else moves. The cable pulls to the side."""
-    return beside_tower(lowered, 24 if lowered else 104, 0) + moving(
+    return beside_tower(lowered, 24 if lowered else 104) + moving(
         [(300, 90), (356, 98)], not lowered
     )
 
 
-def beside_tower(lowered, ahead, angle):
+def beside_tower(lowered, ahead):
     """Half from the front beside a tower: both hands hold one handle in front of the
-    chest, and shoulders and hands turn away from the tower by `angle`."""
-    view = View(238, 388, 42, 12)
+    chest."""
+    view = View(238, 384, 42, 12)
     height = 18 + SHIN + THIGH + TORSO - 26
-    hand = turned(angle, ahead, 0, height)
+    hand = (ahead, 0, height)
     tower, pulley = tower_beside(64, 134, 0 if lowered else 44, -1, 84)
     middle = view(hand)
     shapes = standing_in_space(
         view,
         [hand, hand],
-        angle * 0.75,
         stance=30,
         behind=tower,
         elbows=((0, -1, -0.8), (0, 1, -0.8)),
         over=[*cord([pulley, middle]), dot(middle, 14, CARD), dot(middle, 10, WEIGHT)],
     )
-    return shapes
+    return on_floor(shapes, view, (-60, 45), (-220, 80))
 
 
 def pallof_press_with_rotation(lowered):
-    """With straight arms the trunk turns away from the tower."""
-    return beside_tower(lowered, 96, 0 if lowered else 50) + moving(
-        [(296, 320), (344, 314), (384, 294)], not lowered
+    """Almost from the side: the cable comes from the front, the hands go from the
+    chest straight forward."""
+    view = View(150, 386, 24, 12)
+    height = 18 + SHIN + THIGH + TORSO - 26
+    hand = (36 if lowered else 108, 0, height)
+    middle = view(hand)
+    tower, pulley = tower_beside(406, middle[1], 44 if lowered else 20, 1, 84)
+    shapes = standing_in_space(
+        view,
+        [hand, hand],
+        stance=30,
+        behind=tower,
+        elbows=((-0.6, -0.4, -1), (0, 1, -0.8)),
+        over=[*cord([pulley, middle]), dot(middle, 14, CARD), dot(middle, 10, WEIGHT)],
+    )
+    return on_floor(shapes, view, (-70, 296), (-70, 70)) + moving(
+        [(250, 200), (312, 206)], not lowered
     )
 
 
@@ -698,7 +713,8 @@ def russian_twist(lowered):
     # On the far side the hands are behind the legs, on the near side in front of them.
     front = [*top, *reach, *thighs] if lowered else [*thighs, *top, *reach]
     way = [(300, 178), (268, 160), (228, 160), (196, 178)]
-    return [FLOOR, *trunk, *front] + moving(way, not lowered)
+    shapes = on_floor([FLOOR, *trunk, *front], view, (-120, 180), (-75, 75))
+    return shapes + moving(way, not lowered)
 
 
 def spell_caster(lowered):

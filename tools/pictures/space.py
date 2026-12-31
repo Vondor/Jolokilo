@@ -8,6 +8,7 @@ the left hand of a figure that looks ahead) and `up` from the floor. `View` says
 from where it is seen; what is nearer to the viewer is painted later.
 """
 
+import itertools
 import math
 
 from .extras import ARM, space_joint
@@ -25,6 +26,7 @@ from .parts import (
     TORSO,
     UPPER_ARM,
     WEIGHT,
+    bar,
     curve,
     dot,
     front_limbs,
@@ -254,6 +256,38 @@ def pad(view, trunk, start, end, half=26, below=30):
             for along, aside in ((start, half), (end, half), (end, -half), (start, -half))
         ],
     )
+
+
+def on_floor(shapes, view, ahead, aside, share=1, up=0):
+    """The same picture on a piece of floor instead of the line.
+
+    Seen from above, a line behind or below the body says nothing about the ground,
+    and the figure seems to fly. The piece of floor lies in the same space as the
+    figure, between two distances `ahead` and two `aside`, so what stands on the
+    height `up` touches it. It replaces the first shape, the line. `share` is that
+    of `smaller`, if the picture went through it. Benches, boxes and posts have the
+    colour of the floor and get a light rim."""
+    corners = [view((ahead[a], aside[b], up)) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
+    corners = [(230 + (x - 230) * share, 404 + (y - 404) * share) for x, y in corners]
+    result = [("polygon", SUPPORT, corners, 0)]
+    for ink, run in itertools.groupby(shapes[1:], lambda shape: shape[1]):
+        run = list(run)
+        if ink == SUPPORT:
+            result += [rim for shape in run for rim in light_rim(shape)]
+        result += run
+    return result
+
+
+def light_rim(shape, wide=4):
+    kind, _, place, size = shape
+    if kind == "line":
+        return [line(place, size + 2 * wide, CARD)]
+    if kind == "dot":
+        return [dot(place, size + wide, CARD)]
+    if kind in ("polygon", "curve"):
+        return [line([*place, place[0]], 2 * wide, CARD)]
+    x, y, width, height = place
+    return [bar(x - wide, y - wide, width + 2 * wide, height + 2 * wide, size, CARD)]
 
 
 def post(view, point, width=10):

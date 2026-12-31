@@ -12,6 +12,7 @@ from ..extras import (
     chain,
     cord,
     grip,
+    hanging_chain,
     limb,
     moved,
     rack,
@@ -113,8 +114,28 @@ def reverse_band_box_squat(lowered):
     return from_above(box_squat(lowered), 78)
 
 
+PLATFORM = 16
+
+
+def on_platform(shapes):
+    """The same lift on a low platform, on which feet and plates stand."""
+    platform = bar(40, 404 - PLATFORM, 320, PLATFORM, 3, SUPPORT)
+    return behind_all(moved(shapes, 0, -PLATFORM), [platform])
+
+
+def band_loop(over, sole):
+    """A closed band: over the bar and down on both sides of a foot, below its sole."""
+    x, y = over
+    low = 404 - PLATFORM - 3
+    top = [(x - 11, y), (x - 7, y - 9), (x + 7, y - 9), (x + 11, y)]
+    return cord([*top, (sole[1], low), (sole[0], low), top[0]], 6)
+
+
 def deadlift_with_bands(lowered):
-    return with_bands(deadlift(lowered))
+    """On a low platform: each band goes over the bar and under a foot."""
+    shapes = on_platform(deadlift(lowered))
+    x, y = grip(shapes)
+    return [*shapes, *band_loop((x, y), (182, 240)), dot((x, y), 7, CARD)]
 
 
 def deadlift_with_chains(lowered):
@@ -137,12 +158,12 @@ def sumo_bar(lowered):
 
 def sumo_deadlift_with_bands(lowered):
     """The bands lie over the bar and under the feet."""
-    y = sumo_bar(lowered)
-    shapes = sumo_deadlift(lowered)
-    return [
-        *shapes,
-        *(s for side in (-1, 1) for s in cord([(200 + side * 92, 396), (200 + side * 92, y)], 7)),
+    y = sumo_bar(lowered) - PLATFORM
+    feet = [200 + side * 98 for side in (-1, 1)]
+    loops = [
+        band_loop((200 + side * 92, y), (foot - 24, foot + 24)) for side, foot in zip((-1, 1), feet)
     ]
+    return [*on_platform(sumo_deadlift(lowered)), *(shape for loop in loops for shape in loop)]
 
 
 def sumo_deadlift_with_chains(lowered):
@@ -550,14 +571,14 @@ def donkey_calf_raises(lowered):
 # Good mornings from a rack
 
 
-def low_bar(lowered, rest):
+def low_bar(lowered, rest, load=barbell, near=lambda low, hand: []):
     hip, lean = ((150, 214), 16) if lowered else (STANDING, 88)
     low = on_back((150, 214), 16, 80)
     hand = low if lowered else on_back(hip, lean, 65)
     body = pose(hip, lean, hand, leg(hip, (200, 386)), neck=22 if lowered else None, hollow=True)
-    held = barbell(hand)
+    held = load(hand)
     return (
-        draw(body, [*rest(low, hand), *held.behind], front=held.front)
+        draw(body, [*rest(low, hand), *held.behind], front=[*near(low, hand), *held.front])
         + hips(66 if lowered else 98, hip[1], lowered)
         + up_down(384, lowered, 300)
     )
@@ -578,18 +599,22 @@ def good_morning_off_pins(lowered):
 
 
 def hanging_bar_good_morning(lowered):
-    """The bar hangs in straps from the top of the rack."""
+    """The bare bar hangs in chains from the top of the rack: they carry it when the
+    back is bent, and they are slack when one stands."""
 
-    def rest(low, hand):
-        x = low[0]
-        ends = [(x - 14, low[1]), (x + 14, low[1])]
+    def rest(low, _):
         return [
-            line([(330, 398), (330, 14), (x - 40, 14)], 10, SUPPORT),
+            line([(330, 398), (330, 14), (low[0] - 40, 14)], 10, SUPPORT),
             line([(290, 399), (356, 399)], 10, SUPPORT),
-            line([(x - 14, 14), ends[0], ends[1], (x + 14, 14)], 5, SUPPORT),
         ]
 
-    return low_bar(lowered, rest)
+    def bare(hand):
+        return Load([], [], [dot(hand, 13, CARD), dot(hand, 9, WEIGHT)])
+
+    def chains(low, hand):
+        return hanging_chain((low[0], 20), hand, low[1] - 20)
+
+    return low_bar(lowered, rest, bare, chains)
 
 
 # Olympic lifts
@@ -618,7 +643,7 @@ ARROW_X = 360
 
 
 def clean_from_blocks(lowered):
-    end = caught((158, 326), 68)[:-2]
+    end = caught(STANDING, 88)[:-2]
     return from_blocks(lowered, end) + up_down(ARROW_X, lowered, 230)
 
 
@@ -629,7 +654,7 @@ def power_clean_from_blocks(lowered):
 
 def hang_clean_below_the_knees(lowered):
     """The bar starts just below the knees."""
-    return from_floor(*KNEES) if lowered else caught((158, 326), 68)
+    return from_floor(*KNEES) if lowered else caught(STANDING, 88)
 
 
 def held_high(hip, lean, over=206, *legs, load=barbell):
@@ -657,6 +682,7 @@ def snatching(lowered, place, end, box=False):
 
 
 FLOOR_START = ((139, 299), 42, -91)
+UPRIGHT = STANDING, 88
 IN_SPLIT = (SPLIT, 88, 200, split_legs(SPLIT))
 
 
@@ -671,16 +697,16 @@ def split_snatch(lowered):
 
 
 def hang_snatch(lowered):
-    """The bar starts at the thighs."""
-    return snatching(lowered, THIGHS, DEEP)
+    """The bar starts at the thighs; at the end one stands upright below it."""
+    return snatching(lowered, THIGHS, UPRIGHT)
 
 
 def hang_snatch_below_knees(lowered):
-    return snatching(lowered, KNEES, DEEP)
+    return snatching(lowered, KNEES, UPRIGHT)
 
 
 def snatch_from_blocks(lowered):
-    return snatching(lowered, ON_BLOCKS, DEEP, box=True)
+    return snatching(lowered, ON_BLOCKS, UPRIGHT, box=True)
 
 
 def power_snatch_from_blocks(lowered):
@@ -689,7 +715,7 @@ def power_snatch_from_blocks(lowered):
 
 def muscle_snatch(lowered):
     """From the thighs over the head without bending the knees again."""
-    return snatching(lowered, THIGHS, (STANDING, 88))
+    return snatching(lowered, THIGHS, UPRIGHT)
 
 
 def split_clean(lowered):
@@ -774,8 +800,8 @@ def clean_and_press(lowered):
 
 
 def dumbbell_clean(lowered):
-    """From beside the feet to the shoulders."""
-    hip, lean = ((139, 296), 40) if lowered else ((180, 226), 84)
+    """From beside the feet to the shoulders; at the end one stands upright."""
+    hip, lean = ((139, 296), 40) if lowered else (STANDING, 88)
     hand = hang(hip, lean, -88) if lowered else at(at(hip, lean, TORSO), -8, 42)
     body = pose(hip, lean, hand, leg(hip, (200, 386)), elbow=-1, hollow=True)
     held = dumbbell(hand, 0 if lowered else 20)

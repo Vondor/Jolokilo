@@ -39,7 +39,7 @@ from ..parts import (
     swing,
     up_down,
 )
-from ..space import Trunk, add, disc_at, figure, flat, pad
+from ..space import Trunk, add, disc_at, figure, flat, on_floor, pad
 from .variations_2_pull import on_slanted_bench, shoulders_up
 from .variations_3_push import at_the_waist
 from .variations_4_pull import hanging, reach_down
@@ -473,6 +473,7 @@ def incline_inner_biceps_curl(lowered):
         order={"arm-1": 40, "arm1": 40},
     )
     ways = [[(56, 300), (56, 240)], [(396, 300), (396, 240)]]
+    shapes = on_floor(shapes, view, (-130, 140), (-110, 110), up=-96)
     return shapes + [shape for way in ways for shape in moving(way, not lowered)]
 
 
@@ -515,12 +516,13 @@ def on_side(lowered, view, body):
     feet = [(-132, front_[1] * 34, body(0, s * 16)[2]) for s in (-1, 1)]
     knee = (0, front_[1], 0)
     lowest = body(0, -side * 16)[2] - 24
+    floor = -120
     top = [(-150, 34, lowest), (190, 34, lowest), (190, -34, lowest), (-150, -34, lowest)]
     things = [
         (
             (0, 0, -300),
             [
-                line([view((a, 0, lowest)), (view((a, 0, lowest))[0], 398)], 10, SUPPORT)
+                line([view((a, 0, lowest)), view((a, 0, floor))], 10, SUPPORT)
                 for a in (-120, 160)
             ],
         ),
@@ -539,6 +541,7 @@ def on_side(lowered, view, body):
         order={f"arm{side}": 200, "head": 60},
     )
     x, y = view(elbow)
+    shapes = on_floor(shapes, view, (-185, 205), (-66, 66), up=floor)
     return shapes + moving(swing((x, y), 86, 176, 112), not lowered)
 
 

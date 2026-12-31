@@ -28,7 +28,7 @@ from ..parts import (
     swing,
     up_down,
 )
-from ..space import Trunk, add, disc_at, figure, hull, pad, post, times
+from ..space import Trunk, add, disc_at, figure, hull, on_floor, pad, post, times
 from .variations_6_strongman import beams
 
 
@@ -54,7 +54,8 @@ def iron_cross(lowered):
         ]
 
     shapes = figure(view, body, hands, feet, held=held)
-    return smaller(shapes, 0.86) + up_down(420, lowered, 270)
+    shapes = on_floor(smaller(shapes, 0.86), view, (-90, 110), (-95, 95), 0.86)
+    return shapes + up_down(420, lowered, 270)
 
 
 # Push-ups half from the front
@@ -107,7 +108,8 @@ def bodyweight_flyes(lowered):
     shapes = push_up_in_space(view, chest, hands, things=things)
     x, y = 262, 116
     way = [shape for s in (-1, 1) for shape in moving([(x + s * 26, y), (x + s * 74, y)], lowered)]
-    return smaller(shapes, 0.9) + way
+    shapes = on_floor(smaller(shapes, 0.9), view, (-262, 150), (-126, 142), 0.9)
+    return shapes + way
 
 
 def plate_front(view, middle, radius=24):
@@ -134,7 +136,7 @@ def isometric_wipers(lowered):
     hands = [(24, s * 96, 10) for s in (-1, 1)]
     shapes = push_up_in_space(view, 62, hands, side * 56, base=(-255, 0))
     way = moving([(180, 150), (280, 150)], not lowered)
-    return shapes + way
+    return on_floor(shapes, view, (-290, 70), (-150, 150)) + way
 
 
 def standing_ball(view, place):
@@ -161,7 +163,7 @@ def plyo_kettlebell_pushups(lowered):
     things = [((40, 0, 20), standing_ball(view, (24, 0, 0)))]
     shapes = push_up_in_space(view, 128, hands, side * 60, base=(-250, 0), things=things)
     way = swing((230, 230), 130, 112, 68)
-    return shapes + moving(way, not lowered)
+    return on_floor(shapes, view, (-290, 80), (-160, 160)) + moving(way, not lowered)
 
 
 def clock_push_up(lowered):
@@ -175,7 +177,7 @@ def clock_push_up(lowered):
         hands = [(-18, 120 + s * 62, 62) for s in (-1, 1)]
         shapes = push_up_in_space(view, 158, hands, heading=26)
     way = [(214, 392), (262, 390), (310, 380), (352, 362)]
-    return shapes + moving(way, True)
+    return on_floor(shapes, view, (-290, 90), (-108, 200)) + moving(way, True)
 
 
 # A sloping bench and a bar in a corner
@@ -184,7 +186,7 @@ def clock_push_up(lowered):
 def decline_dumbbell_flyes(lowered):
     """On the sloping bench with the head low: the almost straight arms open to the
     sides and close again above the chest."""
-    view = View(250, 362, -42, 26)
+    view = View(250, 334, -42, 26)
     slope = 200
     hip = (-10, 0, 132)
     body = Trunk(hip, slope)
@@ -212,6 +214,7 @@ def decline_dumbbell_flyes(lowered):
         held=lambda _, hand: disc_at(hand),
         things=things,
     )
+    shapes = on_floor(shapes, view, (-210, 150), (-90, 90))
     return shapes + up_down(420, lowered, 130)
 
 

@@ -32,7 +32,7 @@ from ..parts import (
     swing,
     up_down,
 )
-from ..space import Trunk, add, figure, hull
+from ..space import Trunk, add, figure, hull, on_floor
 from .variations_4_legs import walking
 
 # Lifting from the floor to a high place
@@ -274,7 +274,10 @@ def in_frame(lowered, body, high, feet, elbows):
         ((deep, 0, high), ends[1]),
         ((0, -half, high), sides[0]),
     ]
-    return figure(view, body, hands, feet, elbows, things=things, order={"arm-1": 40, "arm1": 40})
+    shapes = figure(
+        view, body, hands, feet, elbows, things=things, order={"arm-1": 40, "arm1": 40}
+    )
+    return on_floor(smaller(shapes, 0.86), view, (-145, 145), (-108, 108), 0.86)
 
 
 BEHIND = ((-1, -0.2, 0), (-1, 0.2, 0))
@@ -287,13 +290,13 @@ def rickshaw_deadlift(lowered):
         shapes = in_frame(lowered, Trunk((-44, 0, 130), 46), 88, feet, BEHIND)
     else:
         shapes = in_frame(lowered, Trunk((0, 0, 196), 88), 180, feet, BEHIND)
-    return smaller(shapes, 0.86) + up_down(420, lowered, 130)
+    return shapes + up_down(420, lowered, 130)
 
 
 def rickshaw_carry(lowered):
     """Upright inside the frame, with short quick steps."""
     shapes = in_frame(lowered, Trunk((0, 0, 190), 86), 174, stepping(lowered), BEHIND)
-    return smaller(shapes, 0.86) + moving([(376, 90), (424, 116)], True)
+    return shapes + moving([(376, 90), (424, 116)], True)
 
 
 def car_deadlift(lowered):
@@ -424,7 +427,8 @@ def yoke_walk(lowered):
         ((-0.6, -1, -0.8), (-0.6, 1, -0.8)),
         things=things,
     )
-    return smaller(shapes, 0.88) + moving([(388, 80), (424, 116)], True)
+    shapes = on_floor(smaller(shapes, 0.88), view, (-120, 120), (-150, 150), 0.88)
+    return shapes + moving([(388, 80), (424, 116)], True)
 
 
 def conans_wheel(lowered):
@@ -446,7 +450,7 @@ def conans_wheel(lowered):
             (-100, 300, 0),
             [
                 line([view(post_low), view(post_high)], 14, SUPPORT),
-                line([view((bar_at, 262, 4)), view((bar_at, 338, 4))], 12, SUPPORT),
+                line([view((bar_at, 270, 4)), view((bar_at, 326, 4))], 12, SUPPORT),
             ],
         ),
         (
@@ -464,7 +468,8 @@ def conans_wheel(lowered):
         order={"arm-1": 90, "arm1": 90},
     )
     ring = [(388 + 36 * x, 116 - 14 * y) for x, y in swing((0, 0), 1, -30, -330)]
-    return smaller(shapes, 0.84) + moving(ring, True)
+    shapes = on_floor(smaller(shapes, 0.84), view, (-90, 130), (-100, 326), 0.84)
+    return shapes + moving(ring, True)
 
 
 def log(view, middle, half=112):
@@ -493,7 +498,8 @@ def log_lift(lowered):
         legs = [(0, s * 22, 14) for s in (-1, 1)]
     things = [(add(middle, (20 if lowered else -200, 0, 0)), log(view, middle))]
     shapes = figure(view, body, hands, legs, things=things, order={"arm-1": 60, "arm1": 60})
-    return smaller(shapes, 0.72) + up_down(418, lowered, 250)
+    shapes = on_floor(smaller(shapes, 0.72), view, (-90, 120), (-190, 190), 0.72)
+    return shapes + up_down(418, lowered, 250)
 
 
 def big_bell(middle, turn, half=44, radius=33):

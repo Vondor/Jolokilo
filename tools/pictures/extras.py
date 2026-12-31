@@ -100,6 +100,33 @@ def chain(hand, floor=398, heap=True):
     ]
 
 
+def hanging_chain(top, end, length):
+    """The same links between two points; if they are nearer than its `length`, the
+    chain hangs down between them."""
+
+    def sagging(low):
+        """Points on a curve that goes straight down from both ends."""
+        corners = top, (top[0], low), (end[0], low), end
+        shares = [i / 60 for i in range(61)]
+        weights = [((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t**2 * (1 - t), t**3) for t in shares]
+        return [
+            tuple(sum(w * corner[k] for w, corner in zip(row, corners)) for k in (0, 1))
+            for row in weights
+        ]
+
+    low = end[1]
+    while sum(map(math.dist, sagging(low), sagging(low)[1:])) < length - 1:
+        low += 2
+    links, walked = [top], 0
+    path = sagging(low)
+    for one, other in zip(path, path[1:]):
+        walked += math.dist(one, other)
+        if walked >= 11:
+            links.append(other)
+            walked = 0
+    return [line(links, 15, CARD), *(dot(place, 4.6, WEIGHT) for place in links)]
+
+
 def rack(left=92, right=304, top=16):
     """Two posts and the beam above."""
     return [

@@ -28,7 +28,7 @@ from ..parts import (
     swing,
     up_down,
 )
-from ..space import Trunk, add, figure
+from ..space import Trunk, add, figure, on_floor
 from .variations_2_push import push_up
 from .variations_5_legs import grey
 from .variations_6_jumps import arm, body, mirrored
@@ -327,6 +327,7 @@ def drop_push(lowered):
         if lowered
         else plank_between(lowered, view, 14, 150, 92, 54, things)
     )
+    shapes = on_floor(smaller(shapes, 0.88), view, (-272, 90), (-148, 148), 0.88)
     return shapes + up_down(440, lowered, 190)
 
 
@@ -345,6 +346,7 @@ def incline_push_up_depth_jump(lowered):
         if lowered
         else plank_between(lowered, view, 80, 140, 92, 40, things)
     )
+    shapes = on_floor(smaller(shapes, 0.82), view, (-312, 90), (-145, 145), 0.82)
     return shapes + up_down(440, lowered, 190)
 
 

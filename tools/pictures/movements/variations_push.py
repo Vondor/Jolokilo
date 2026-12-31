@@ -3,6 +3,7 @@
 """Variations of bench press, overhead press and triceps."""
 
 from ..parts import (
+    PLATE,
     FOREARM,
     SHIN,
     SUPPORT,
@@ -45,8 +46,14 @@ def dumbbell_bench_press_with_neutral_grip(lowered):
     return bench_press(lowered, dumbbell)
 
 
+def rail_beyond(at, plate=PLATE):
+    """The upright of the machine on the side of the feet, away from what one lies
+    or leans on."""
+    return smith(at, plate, post=66)
+
+
 def smith_machine_bench_press(lowered):
-    return bench_press(lowered, smith, rail=True)
+    return bench_press(lowered, rail_beyond, rail=True)
 
 
 def close_grip_barbell_bench_press(lowered):
@@ -168,7 +175,7 @@ def seated_barbell_military_press(lowered, load=barbell, reach=38):
 
 
 def smith_machine_overhead_shoulder_press(lowered):
-    return seated_barbell_military_press(lowered, smith, 30)
+    return seated_barbell_military_press(lowered, rail_beyond, 30)
 
 
 def machine_shoulder_military_press(lowered, plates=False):
