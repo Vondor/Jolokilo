@@ -17,7 +17,13 @@ import 'package:material_ui/material_ui.dart';
 import 'examples.dart';
 
 /// Held, so that one position is all there is to see.
-const held = {'plank', 'side_bridge', 'plate_pinch'};
+const held = {
+  'plank',
+  'side_bridge',
+  'plate_pinch',
+  'balance_board',
+  'isometric_chest_squeezes',
+};
 
 final exercises = [
   for (final exercise

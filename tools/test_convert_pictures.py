@@ -37,7 +37,8 @@ class Pictures(unittest.TestCase):
 
     def test_only_a_held_exercise_has_a_single_step(self):
         held = [key for key, draw in movements.MOVEMENTS.items() if len(c.steps(draw)) == 1]
-        self.assertEqual(held, ["plank", "side_bridge", "plate_pinch"])
+        self.assertEqual(held, ["plank", "side_bridge", "plate_pinch", "balance_board",
+                                "isometric_chest_squeezes"])
 
     def test_a_closed_curve_passes_through_every_point_and_ends_at_the_start(self):
         points = [(0, 0), (10, 0), (10, 10), (0, 10)]
@@ -156,6 +157,47 @@ class Movements(unittest.TestCase):
         "standing_bradford_press": 25,
         "bradford_rocky_presses": 25,
         "car_drivers": 40,
+        # The fifth round: many of these are drawn half from the front.
+        "elbow_to_knee": 60,
+        "oblique_crunches": 35,
+        "decline_oblique_crunch": 30,
+        "alternate_heel_touchers": 55,
+        "frog_sit_ups": 45,
+        "oblique_crunches_on_the_floor": 55,
+        "plate_twist": 35,
+        "seated_barbell_twist": 40,
+        "cable_russian_twists": 15,
+        "kneeling_cable_crunch_with_alternating_oblique_twists": 45,
+        "spider_crawl": 60,
+        "cable_judo_flip": 15,
+        "advanced_kettlebell_windmill": 5,
+        "bent_press": 5,
+        "rack_delivery": 35,
+        "smith_machine_hang_power_clean": 25,
+        "monster_walk": 15,
+        "mixed_grip_chin": 20,
+        "one_arm_chin_up": 35,
+        "middle_back_shrug": 20,
+        "leverage_shrug": 25,
+        "isometric_neck_exercise_front_and_back": 20,
+        "isometric_neck_exercise_sides": 20,
+        "incline_inner_biceps_curl": 40,
+        "external_rotation": 30,
+        "push_up_to_side_plank": 45,
+        "around_the_worlds": 40,
+        "cross_over_with_bands": 20,
+        "back_flyes_with_bands": 20,
+        "sled_reverse_flye": 35,
+        "alternating_deltoid_raise": 20,
+        "side_laterals_to_front_raise": 20,
+        "dumbbell_scaption": 30,
+        "dumbbell_raise": 5,
+        "kettlebell_halo": 10,
+        "kettlebell_pirate_ships": 30,
+        "one_arm_incline_lateral_raise": 20,
+        "barbell_incline_shoulder_raise": 20,
+        "dumbbell_incline_shoulder_raise": 20,
+        "smith_incline_shoulder_raise": 20,
     }
 
     def steps(self):
@@ -227,6 +269,13 @@ class Movements(unittest.TestCase):
                 "split_clean", "split_jerk", "split_jump", "split_snatch", "squat_with_bands",
                 "squat_with_chains", "squats_with_bands", "standing_concentration_curl",
                 "standing_long_jump", "two_arm_kettlebell_clean", "two_arm_kettlebell_jerk",
+                # The fifth round.
+                "band_good_morning_pull_through", "bottoms_up_clean_from_the_hang_position",
+                "clean_and_jerk", "jerk_balance", "kneeling_jump_squat", "leverage_deadlift",
+                "one_arm_kettlebell_clean_and_jerk", "one_arm_medicine_ball_slam",
+                "one_arm_open_palm_kettlebell_clean", "open_palm_kettlebell_clean",
+                "smith_machine_hang_power_clean", "squat_jerk", "straight_bar_bench_mid_rows",
+                "weighted_jump_squat",
             },
         )
 
@@ -338,7 +387,9 @@ class Movements(unittest.TestCase):
 
     def test_no_limb_that_points_at_the_viewer_looks_longer_than_it_is(self):
         # In the views from the front and half from the front a limb may look shorter.
-        for batch in ("variations_4_core", "variations_4_pull", "variations_4_push"):
+        for batch in ("variations_4_core", "variations_4_pull", "variations_4_push",
+                      "variations_5_core", "variations_5_legs", "variations_5_pull",
+                      "variations_5_push"):
             for name, movement in movements.BATCHES[batch].items():
                 for lowered in (True, False):
                     for (width, part), lengths in limbs(movement(lowered)).items():
@@ -394,15 +445,36 @@ class Movements(unittest.TestCase):
                 "one_leg_barbell_squat", "suspended_split_squat",
                 # Hanging free, the toes point away.
                 "muscle_up",
+                # The fifth round: kneeling.
+                "kettlebell_turkish_get_up_lunge_style", "kneeling_cable_triceps_extension",
+                "kneeling_jump_squat",
             },
         )
 
     def test_in_a_smith_machine_the_bar_stays_on_its_rail(self):
         found = 0
+        from_the_front = {"smith_machine_behind_the_back_shrug", "smith_machine_upright_row",
+                          "smith_machine_one_arm_upright_row"}
         for name, *steps in self.steps():
             if not name.startswith("smith_"):
                 continue
             found += 1
+            if name in from_the_front:
+                for step in steps:
+                    frame = next(place for kind, ink, place, _ in step[1:] if ink == m.SUPPORT
+                                 and kind == "line" and len(place) == 4)
+                    sleeves = [place for kind, ink, place, _ in step if ink == m.SUPPORT
+                               and kind == "line" and len(place) == 2
+                               and place[0][0] == place[1][0]]
+                    self.assertEqual([place[0][0] for place in sleeves],
+                                     [frame[0][0], frame[2][0]], name)
+                    bars = [place for kind, ink, place, _ in step if ink == m.WEIGHT
+                            and kind == "line" and place[0][1] == place[1][1]]
+                    self.assertTrue(bars, name)
+                    for sleeve in sleeves:
+                        self.assertAlmostEqual((sleeve[0][1] + sleeve[1][1]) / 2, bars[0][0][1],
+                                               msg=name)
+                continue
             plates = [
                 next(place for kind, ink, place, _ in step if (kind, ink) == ("dot", m.WEIGHT))
                 for step in steps
@@ -413,7 +485,7 @@ class Movements(unittest.TestCase):
             self.assertAlmostEqual(plates[0][0], plates[1][0], delta=1.5, msg=name)
             for plate, rail in zip(plates, rails):
                 self.assertAlmostEqual(plate[0], rail[0][0], msg=name)
-        self.assertEqual(found, 14)
+        self.assertEqual(found, 19)
 
     def test_in_the_romanian_deadlift_the_hips_go_back_and_the_bar_stays_close(self):
         def places(step):

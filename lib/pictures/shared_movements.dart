@@ -113,4 +113,7 @@ const sharedMovements = <String, String>{
       'one_arm_kettlebell_military_press_to_the_side',
   'lying_close_grip_barbell_triceps_press_to_chin': 'lying_triceps_press',
   'standing_low_pulley_one_arm_triceps_extension': 'overhead_triceps_extension',
+
+  'double_kettlebell_alternating_hang_clean': 'alternating_hang_clean',
+  'dumbbell_lying_supination': 'external_rotation',
 };
