@@ -8,6 +8,7 @@ import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
 import '../../domain/muscles/set_limits.dart';
 import '../../domain/muscles/trained_sets.dart';
+import '../../domain/plans/set_goals.dart';
 import '../../domain/progress/exercise_progress.dart';
 import '../../domain/progress/open_test.dart';
 import '../../domain/progress/plan_change.dart';
@@ -22,6 +23,7 @@ import '../exercises/exercise_list.dart';
 import '../muscles/limits_store.dart';
 import '../muscles/trained_workouts.dart';
 import '../new_id.dart';
+import '../plans/plan_goals.dart';
 import '../plans/plan_store.dart' show Undo;
 import '../tables.dart';
 import 'progress_queries.dart';
@@ -35,6 +37,7 @@ final class ExerciseToTry {
     this.hurts = false,
     this.suggestions = const [],
     this.isTooMuch = false,
+    this.setsDiffer = false,
     this.alsoTested = const [],
   });
 
@@ -55,6 +58,9 @@ final class ExerciseToTry {
 
   /// Whether its main muscle already gets "a lot" of sets.
   final bool isTooMuch;
+
+  /// Whether nothing is suggested because a plan has a goal for each set.
+  final bool setsDiffer;
 
   /// Other exercises whose test is not over.
   final List<KnownExercise> alsoTested;
@@ -125,10 +131,12 @@ final class TestStore {
       );
     }
     final isTooMuch = await _hasManySets(progress.exercise, list, now);
+    final places = await _placesOf(progress);
     return ExerciseToTry(
       progress,
       hurts: hurts,
       isTooMuch: isTooMuch,
+      setsDiffer: !hurts && haveDifferentSets(places),
       suggestions: suggestedChanges(
         changesToTry(
           AskedExercise(
@@ -140,7 +148,7 @@ final class TestStore {
             hasManySets: isTooMuch,
           ),
         ),
-        places: await _placesOf(progress),
+        places: places,
         values: progress.values,
       ),
       alsoTested: [
@@ -195,9 +203,13 @@ final class TestStore {
             'plan_exercise.position, plan_exercise.rowid',
             [progress.exercise.id],
           ))
-            if (PlanExercises.table.recordOf(row) case final place)
+            if (await reader.withGoals(PlanExercises.table.recordOf(row)) case (
+              row: final place,
+              :final goals,
+            ))
               PlaceInPlan(
                 place,
+                goals: goals,
                 planName: row.value(_planName),
                 done: [
                   for (final it in progress.values.reversed)
@@ -216,18 +228,19 @@ final class TestStore {
     return _database.write((writer) async {
       final tests = await _testsOf(writer, exerciseId);
       if (tests.any((it) => isOpen(it, now))) return null;
-      final rows = <PlanExercise>[];
+      final rows = <PlanRow>[];
       for (final PlaceChange(:place) in wanted.places) {
         if (place == null) continue;
         final row = await writer.one(PlanExercises.table, place.row.id);
-        if (row == null ||
-            row.sets != place.row.sets ||
-            !row.target.isSameAs(place.row.target)) {
+        if (row == null) return null;
+        final found = await writer.withGoals(row);
+        // The second is only for a suggestion that didn't come from here.
+        if (!found.goals.isSameAs(place.goals) || found.goals.differ) {
           return null;
         }
         final plan = (await writer.one(Plans.table, row.planId))!;
         if (plan.archived != null || plan.deletion != null) return null;
-        rows.add(row);
+        rows.add(found);
       }
       for (final it in tests) {
         // Started while the phone's clock was ahead, so it would begin a
@@ -271,7 +284,7 @@ final class TestStore {
           final test = await writer.one(ProgressTests.table, id);
           if (test == null || test.ended != null) continue;
           final old = rows
-              .where((it) => it.id == test.planExerciseId)
+              .where((it) => it.row.id == test.planExerciseId)
               .firstOrNull;
           await _putBack(writer, test, old);
           await writer.erase(ProgressTests.table, id);
@@ -289,10 +302,14 @@ final class TestStore {
     for (final record in test.records) {
       final id = record.planExerciseId;
       final row = id == null ? null : await reader.one(PlanExercises.table, id);
-      isExact = isExact && row != null && record.isAllOf(row);
-      if (row == null) continue;
+      if (row == null) {
+        isExact = false;
+        continue;
+      }
+      final (row: _, :goals) = await reader.withGoals(row);
+      isExact = isExact && record.isAllOf(goals);
       final plan = (await reader.one(Plans.table, row.planId))!;
-      if (record.isStillIn(row)) {
+      if (record.isStillIn(goals)) {
         changes.add((
           record: record,
           planName: plan.name,
@@ -319,7 +336,7 @@ final class TestStore {
   }) {
     final now = _now();
     return _database.write((writer) async {
-      final changed = <(ProgressTest, PlanExercise?)>[];
+      final changed = <(ProgressTest, PlanRow?)>[];
       for (final ProgressTest(:id) in test.records) {
         final record = await writer.one(ProgressTests.table, id);
         if (record == null || record.ended != null) continue;
@@ -333,15 +350,16 @@ final class TestStore {
         final row = !goBack || record.planExerciseId == null
             ? null
             : await writer.one(PlanExercises.table, record.planExerciseId!);
-        if (row != null && record.isStillIn(row)) {
+        final found = row == null ? null : await writer.withGoals(row);
+        if (found != null && record.isStillIn(found.goals)) {
           await _setNumbers(
             writer,
-            row.id,
+            found.row.id,
             sets: record.setsBack,
             effort: record.effortBack,
             changed: now.utc,
           );
-          changed.add((record, row));
+          changed.add((record, found));
         } else {
           changed.add((record, null));
         }
@@ -357,18 +375,20 @@ final class TestStore {
             ProgressTests.decision(null),
           ]);
           if (old == null) continue;
-          final row = await writer.one(PlanExercises.table, old.id);
-          final isAsLeft =
-              row != null &&
-              row.sets == (record.setsBack ?? old.sets) &&
-              row.target.isSameAs(record.effortBack ?? old.target);
-          if (!isAsLeft) continue;
+          final row = await writer.one(PlanExercises.table, old.row.id);
+          if (row == null) continue;
+          final left = SetGoals.same(
+            record.setsBack ?? old.goals.sets,
+            record.effortBack ?? old.goals.target,
+          );
+          // What the user did after that is newer.
+          if (!(await writer.withGoals(row)).goals.isSameAs(left)) continue;
           await _setNumbers(
             writer,
-            old.id,
-            sets: old.sets,
-            effort: old.target,
-            changed: old.numbersChanged,
+            row.id,
+            sets: old.goals.sets,
+            effort: old.goals.target,
+            changed: old.row.numbersChanged,
           );
         }
       });
@@ -409,29 +429,34 @@ final class TestStore {
       for (final it in tests)
         if (OpenTest.of([it], now: now)?.isOver(now) ?? false) it.exerciseId,
     };
-    final question = questionAfterWorkout(
-      [
-        for (final id in ids)
-          if (glances[id] case final glance?)
-            if ([...answers.where((it) => it.exerciseId == id)] case final its)
-              AskedExercise(
-                exerciseId: id,
-                trend: glance.trend,
-                tests: [...tests.where((it) => it.exerciseId == id)],
-                answers: its,
-                isCareful: isCarefulWith(its, careful, now: now),
-              ),
-      ],
-      now: now,
-      asksWhyWeaker: false,
-    );
-    if (question == null) return null;
-    final id = question.exercise.exerciseId;
-    if (question.kind == QuestionKind.tryChange &&
-        (await read(id, list))!.suggestions.isEmpty) {
-      return null;
+    final askable = [
+      for (final id in ids)
+        if (glances[id] case final glance?)
+          if ([...answers.where((it) => it.exerciseId == id)] case final its)
+            AskedExercise(
+              exerciseId: id,
+              trend: glance.trend,
+              tests: [...tests.where((it) => it.exerciseId == id)],
+              answers: its,
+              isCareful: isCarefulWith(its, careful, now: now),
+            ),
+    ];
+    while (true) {
+      final question = questionAfterWorkout(
+        askable,
+        now: now,
+        asksWhyWeaker: false,
+      );
+      if (question == null) return null;
+      final id = question.exercise.exerciseId;
+      if (question.kind != QuestionKind.tryChange ||
+          (await read(id, list))!.suggestions.isNotEmpty) {
+        return (kind: question.kind, exercise: glances[id]!);
+      }
+      // There is nothing to try here, such as where the sets differ. That must
+      // not keep the question about another exercise away for ever.
+      askable.remove(question.exercise);
     }
-    return (kind: question.kind, exercise: glances[id]!);
   }
 
   /// "I'm fine with this": no question about it for three months.
@@ -483,21 +508,23 @@ final class TestStore {
   static Future<void> _putBack(
     Writer writer,
     ProgressTest test,
-    PlanExercise? old,
+    PlanRow? old,
   ) async {
     if (old == null) return;
-    final row = await writer.one(PlanExercises.table, old.id);
-    if (row == null || !test.isStillIn(row)) return;
+    final row = await writer.one(PlanExercises.table, old.row.id);
+    if (row == null) return;
+    if (!test.isStillIn((await writer.withGoals(row)).goals)) return;
     await _setNumbers(
       writer,
-      old.id,
-      sets: test.setsBack == null ? null : old.sets,
-      effort: test.effortBack == null ? null : old.target,
-      changed: old.numbersChanged,
+      row.id,
+      sets: test.setsBack == null ? null : old.goals.sets,
+      effort: test.effortBack == null ? null : old.goals.target,
+      changed: old.row.numbersChanged,
     );
   }
 
-  /// Null leaves the number as it is. [changed] goes with the [effort]: from
+  /// Null leaves the number as it is. Only for a place where all sets are the
+  /// same, see [TestChange.isStillIn]. [changed] goes with the [effort]: from
   /// then on the plan counts more than the last workout.
   static Future<void> _setNumbers(
     Writer writer,
@@ -506,15 +533,16 @@ final class TestStore {
     required Effort? effort,
     required DateTime? changed,
   }) async {
-    final changes = [
-      if (sets != null) PlanExercises.sets(sets),
-      if (effort != null) ...[
-        PlanExercises.target(effort),
+    if (sets == null && effort == null) return;
+    final row = (await writer.one(PlanExercises.table, id))!;
+    await writer.setGoals(
+      id,
+      SetGoals.same(sets ?? row.sets, effort ?? row.target),
+    );
+    if (effort != null) {
+      await writer.change(PlanExercises.table, id, [
         PlanExercises.numbersChanged(changed),
-      ],
-    ];
-    if (changes.isNotEmpty) {
-      await writer.change(PlanExercises.table, id, changes);
+      ]);
     }
   }
 }

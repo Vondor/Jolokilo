@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:jolokilo/data/database.dart';
+import 'package:jolokilo/data/plans/plan_goals.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/records.dart';
+import 'package:jolokilo/domain/plans/set_goals.dart';
 
 final _made = DateTime.utc(2026, 10);
 
@@ -87,4 +89,29 @@ Future<void> fillEditorPlans(Writer writer) async {
     ('pull_up', 3, Effort(reps: 8), 90),
     ('plank', 3, Effort(seconds: 45), 0),
   ]);
+}
+
+/// Gives some exercises of [fillEditorPlans] a goal for each set.
+Future<void> fillDifferentSets(Writer writer) async {
+  Effort kilos(double kilos, int reps) =>
+      Effort(weightGrams: (kilos * 1000).round(), reps: reps);
+  for (final MapEntry(key: id, value: goals) in {
+    'push_bench_press': [
+      kilos(60, 12),
+      kilos(70, 10),
+      kilos(80, 8),
+      kilos(70, 10),
+    ],
+    'push_incline_press': [kilos(60, 10), kilos(60, 8), kilos(60, 6)],
+    'push_overhead_press': [kilos(40, 8), kilos(42.5, 8), kilos(45, 8)],
+    'kinds_own': [for (var i = 0; i < 12; i++) kilos(80 + i * 2.5, 20 - i)],
+    'kinds_pull_up': const [Effort(reps: 10), Effort(reps: 8), Effort(reps: 6)],
+    'kinds_plank': const [
+      Effort(seconds: 60),
+      Effort(seconds: 45),
+      Effort(seconds: 30),
+    ],
+  }.entries) {
+    await writer.setGoals(id, SetGoals.each(goals));
+  }
 }

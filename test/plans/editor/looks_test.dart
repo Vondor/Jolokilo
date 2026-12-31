@@ -9,6 +9,7 @@ import 'package:jolokilo/features/plans/change_plan_page.dart';
 import 'package:jolokilo/features/plans/new_plan_page.dart';
 import 'package:jolokilo/features/plans/plan_exercise_page.dart';
 import 'package:jolokilo/features/plans/plan_page.dart';
+import 'package:jolokilo/widgets/app_row.dart';
 
 import '../../support/looks.dart';
 import '../../support/services.dart';
@@ -37,6 +38,16 @@ Future<AppServices> _notChecked(WidgetTester tester) => openServices(
   },
 );
 
+/// "Push" with a pyramid and with sets that differ in one number only, and
+/// "kinds" with long ones.
+Future<AppServices> _different(WidgetTester tester) => openServices(
+  tester,
+  fill: (writer) async {
+    await fillEditorPlans(writer);
+    await fillDifferentSets(writer);
+  },
+);
+
 void main() {
   // Pictures 1.2, 1.5, 1.7 and 1.8.
   testLooks('plan_new', page: NewPlanPage.new, services: openServices);
@@ -55,6 +66,40 @@ void main() {
   );
 
   // Without a picture.
+  testLooks(
+    'plan_sets_differ',
+    page: PlanPage.new,
+    argument: 'push',
+    services: _different,
+  );
+  testLooks(
+    'plan_sets_differ_long',
+    page: PlanPage.new,
+    argument: 'kinds',
+    services: _different,
+  );
+  testLooks(
+    'plan_exercise_each',
+    page: PlanExercisePage.new,
+    argument: 'push_bench_press',
+    services: _different,
+  );
+  testLooks(
+    'plan_exercise_each_seconds',
+    page: PlanExercisePage.new,
+    argument: 'kinds_plank',
+    services: _different,
+  );
+  testLooks(
+    'plan_exercise_each_off',
+    page: PlanExercisePage.new,
+    argument: 'push_bench_press',
+    services: _different,
+    prepare: (tester) async {
+      await tester.tap(find.byType(AppSwitchRow).first);
+      await tester.pumpAndSettle();
+    },
+  );
   testLooks(
     'plan_empty',
     page: PlanPage.new,

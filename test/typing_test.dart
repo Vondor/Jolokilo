@@ -9,6 +9,7 @@ import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/app/tabs_page.dart';
 import 'package:jolokilo/data/history/history_queries.dart';
 import 'package:jolokilo/data/muscles/limits_store.dart';
+import 'package:jolokilo/data/plans/plan_goals.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/domain/muscles/set_limits.dart';
@@ -213,6 +214,45 @@ void main() {
     expectSet(row.target, seconds: 100);
   });
 
+  testWidgets('an exercise in a plan, each set', (tester) async {
+    setPhone(tester);
+    services = await openServices(tester, fill: fillEditorPlans);
+    await startApp(tester, services: services);
+    AppRoute.planExercise
+        .open<void>(
+          tester.element(find.byType(Scaffold).first),
+          argument: 'push_bench_press',
+        )
+        .ignore();
+    await tester.pumpAndSettle();
+    await tap(tester, text('Different for each set'));
+    await type(tester, 'Weight', erase, shows: '');
+    await press(tester, '62.5');
+    await type(tester, 'Repetitions', '$erase${erase}15', shows: '15');
+    // Closed, so that only one set has fields.
+    await tap(tester, text('Set 1'));
+    await tap(tester, text('Set 4'));
+    await type(tester, 'Weight', '100', shows: '100');
+    await type(tester, 'Repetitions', '3', shows: '3');
+    // "1" on the way takes the other sets away for a moment only.
+    await type(tester, 'Sets', '$erase${erase}10', shows: '10');
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pumpAndSettle();
+    await type(tester, 'Sets', '5', shows: '5');
+    await tap(tester, text('Save'));
+    final row = (await services.database.read.one(
+      PlanExercises.table,
+      'push_bench_press',
+    ))!;
+    final goals = (await services.database.read.withGoals(row)).goals.each;
+    expect(goals, hasLength(5));
+    expectSet(goals[0], grams: 62500, reps: 15);
+    expectSet(goals[1], grams: 80000, reps: 8);
+    expectSet(goals[2], grams: 80000, reps: 8);
+    expectSet(goals[3], grams: 100000, reps: 3);
+    expectSet(goals[4], grams: 100000, reps: 3);
+  });
+
   testWidgets('cardio', (tester) async {
     await workout(tester, 'push');
     await services.workouts.finish(
@@ -282,6 +322,7 @@ void main() {
       'lib/features/cardio/cardio_page.dart',
       'lib/features/muscles/limits_page.dart',
       'lib/features/muscles/often_page.dart',
+      'lib/features/plans/editor/set_goals_list.dart',
       'lib/features/plans/plan_exercise_page.dart',
       'lib/features/workout/parts/effort_entry.dart',
     ]);

@@ -54,8 +54,8 @@ Separate agents build and test. The first milestone is planned in detail; each l
 | **M2.13** | Save everything as a file | 6.7 | M2.2, M2.3 | standard | - |
 | **M2.14** | Test build for a phone, tester round 1 | - | all of M2 | standard | S, R |
 | **M2.15a** | Goals per set (D-059): storage and model, nothing to see yet | - | M2.8, M2.9, M2.13, M3.2a | strong, data layout | M |
-| **M2.15b** | Goals per set on the plan page | needs a picture | M2.15a, M5.4 | standard | - |
-| **M2.15c** | Goals per set in the workout: goal, today and last time for each set; the rules | needs a picture | M2.15b | strong, the training record | - |
+| **M2.15b** | Goals per set on the plan page | needs a picture | M2.15c, M5.4 | standard | - |
+| **M2.15c** | Goals per set in the workout: goal, today and last time for each set; the rules | needs a picture | M2.15a | strong, the training record | - |
 | **M3.1** | The bin | 6.6 | M2 | strong, deletes data for good | - |
 | **M3.2a** | Backup file: make it, check it, keep the last ten, restore it | - | M3.1 | strong, all the user's data | - |
 | **M3.2b** | A folder on the phone as a place for backups | - | M2 | strong, Android's file access | - |
@@ -315,37 +315,43 @@ Files: `.github/workflows/`, `android/`, `README.md`.
 
 ### M2.15 Goals per set
 
-The next piece of work (D-059). Each set of an exercise in a plan can have its own goal. Three pull requests, one after the other:
+Each set of an exercise in a plan can have its own goal (D-059). Three pull requests, one after the other: a, then c, then b, so that no plan could have sets that the workout does not show yet.
 
 **a. Storage and model.** Files: `lib/data/layout_v2.dart`, `lib/domain/plans/set_goals.dart`, `lib/data/plans/`, `lib/data/export/`, `lib/data/backup/`.
 
-- [ ] An update changes no row that is there. Tested with a filled database of version 1, also with an update that breaks off halfway.
-- [ ] Changing, copying, deleting and bringing back a plan, starting a workout, the file with all data, backup and restore keep every goal. A backup of version 1 can be restored.
-- [ ] Nothing on the screen changes.
+- [x] An update changes no row that is there. Tested with a filled database of version 1, also with an update that breaks off halfway.
+- [x] Changing, copying, deleting and bringing back a plan, starting a workout, the file with all data, backup and restore keep every goal. A backup of version 1 can be restored.
+- [x] Nothing on the screen changes.
 
 **b. Plan page.** The same in every set stays one quick entry; a goal for each set is one step away.
 
-- [ ] First of all the 8-week test learns to write goals: `TestStore` (`test_store.dart`) writes sets and weight on its own. Until it uses `Writer.setGoals`, no page may make sets that differ.
-- [ ] The page of a plan and the time a workout takes ("about 50 minutes") know all goals.
+- [x] First of all the 8-week test learns to write goals: `TestStore` (`test_store.dart`) writes sets and weight on its own. Until it uses `Writer.setGoals`, no page may make sets that differ.
+- [x] The page of a plan and the time a workout takes ("about 50 minutes") know all goals.
 
 **c. Workout and rules.** Every set shows its goal, what was done today and last time.
 
-- [ ] [`WORKOUT_RULES.md`](WORKOUT_RULES.md) says first what holds if the sets differ, then the code follows. A test for each case.
+- [x] [`WORKOUT_RULES.md`](WORKOUT_RULES.md) says first what holds if the sets differ, then the code follows. A test for each case.
 
-What still takes one number for all sets, for whoever builds b and c:
+What took one number for all sets before, and what it does now if the sets differ:
 
-| Where | What to look at |
+| Where | Now |
 |---|---|
-| `workout_view.dart`: the proposal behind "Same again" | the goal of this set; a step of a pyramid is not "the user changed the weight today" |
-| `warmups.dart` | the light first sets of a pyramid are planned, not warm-ups |
-| `pairs.dart` | "last time" for a set is found by the closest weight, not by its place |
-| `workout_page.dart`, `sets_table.dart`, `change_set_page.dart`, `rest_page.dart` | goal of each set, and of the next one |
-| `rest_texts.dart`, `running_rest.dart`, `workout_service.dart` (`log`) | the next set in the notification and what its button stores |
-| `test_store.dart`, `plan_change.dart`, `open_test.dart` (M5.4) | suggestion, start, end and way back of the 8-week test |
-| `duration.dart`, `home_queries.dart` | how long a workout takes |
-| `plan_exercise_page.dart`, `plan_page.dart` | show and change goals |
-| `past_workout_page.dart`, `workout_done_page.dart` | whether a past workout shows its goals |
-| Progress (`comparable.dart`, `exercise_progress.dart`) | works from the sets done; check that the light sets of a pyramid don't disturb it |
+| `workout_view.dart`, `own_goals.dart`: the proposal behind "Same again" | the numbers of this set: last time, or its goal if the plan was changed since |
+| `warmups.dart`, `own_goals.dart` | planned sets are no warm-ups, however light |
+| `pairs.dart` | the same set of the plan with the same goal goes first, then the closest weight |
+| `workout_page.dart`, `sets_table.dart`, `change_set_page.dart`, `rest_page.dart` | show the goal of each set, and of the next one |
+| `rest_texts.dart`, `running_rest.dart`, `workout_service.dart` (`log`) | nothing to change: they take the numbers of the next set, and those are its own |
+| `duration.dart`, `home_queries.dart` | count the repetitions or seconds of each set |
+| `plan_exercise_page.dart`, `plan_page.dart` | show and change every goal |
+| `past_workout_page.dart`, `workout_done_page.dart` | no goals there: what was done counts (D-059) |
+
+What still takes one number for all sets, on purpose:
+
+| Where | What happens if the sets differ |
+|---|---|
+| `test_store.dart`, `plan_change.dart`, `open_test.dart`: the 8-week test | nothing is suggested, and the page says why. Sets made different during a test stay as they are when it ends ([`PROGRESS_RULES.md`](PROGRESS_RULES.md)) |
+| `plan_editor.dart`: "Use this weight in all my plans" | such a plan neither gives nor takes a weight |
+| Progress (`comparable.dart`, `exercise_progress.dart`) | works from the sets done and takes the heaviest one; a pyramid gives the same trend as its heaviest set alone (`pyramid_test.dart`) |
 
 Muscle counts need nothing: they count sets, not weights.
 

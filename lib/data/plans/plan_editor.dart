@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:math';
+
 import '../../domain/exercises/known_exercise.dart';
 import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
@@ -196,11 +198,7 @@ final class PlanEditor {
       ]);
 
       final others = await _others(writer, old);
-      final heaviest = <String, int>{};
-      for (final (:planId, planName: _, :row) in others) {
-        final its = row.target.weightGrams ?? -1;
-        if (its >= (heaviest[planId] ?? -1)) heaviest[planId] = its;
-      }
+      final heaviest = _heaviest(others);
       for (final (:planId, planName: _, :row) in others) {
         final its = row.target.weightGrams ?? -1;
         final follows =
@@ -283,6 +281,18 @@ Future<List<PlanExercise>> _rowsOf(Reader reader, String exerciseId) => reader
 
 typedef _Other = ({String planId, String planName, PlanExercise row});
 
+/// The heaviest weight of the exercise by the id of the plan, -1 for none.
+Map<String, int> _heaviest(List<_Other> others) {
+  final heaviest = <String, int>{};
+  for (final (:planId, planName: _, :row) in others) {
+    heaviest[planId] = max(
+      heaviest[planId] ?? -1,
+      row.target.weightGrams ?? -1,
+    );
+  }
+  return heaviest;
+}
+
 /// The exercise in every plan that is in use, except [notIn].
 Future<List<_Other>> _elsewhere(
   Reader reader,
@@ -305,8 +315,10 @@ Future<List<_Other>> _elsewhere(
 ];
 
 /// Adds one row to a plan. If the user has "Use this weight in all my plans" on
-/// for the exercise, this plan takes part with the heaviest weight so far;
-/// where the sets differ there is no such weight.
+/// for the exercise, this plan takes part with the heaviest weight so far. As in
+/// [PlanEditor.changeExercise], only the heaviest place in each plan counts,
+/// and where its sets differ there is no such weight: a lighter place beside a
+/// pyramid is meant to be light.
 Future<void> addPlanExercise(
   Writer writer, {
   required String id,
@@ -321,11 +333,15 @@ Future<void> addPlanExercise(
     writer,
     exerciseId,
   )).any((it) => it.weightInAllPlans);
+  final others = [
+    if (isOn) ...await _elsewhere(writer, exerciseId, notIn: planId),
+  ];
+  final heaviest = _heaviest(others);
   final shared = [
-    if (isOn)
-      for (final it in await _elsewhere(writer, exerciseId, notIn: planId))
-        if (!(await writer.withGoals(it.row)).goals.differ)
-          it.row.target.weightGrams,
+    for (final it in others)
+      if ((it.row.target.weightGrams ?? -1) == heaviest[it.planId] &&
+          !(await writer.withGoals(it.row)).goals.differ)
+        it.row.target.weightGrams,
   ];
   final weights = [...shared.nonNulls]..sort();
   await writer.add(

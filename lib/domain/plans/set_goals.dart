@@ -50,6 +50,11 @@ final class SetGoals {
 
   bool get differ => own.isNotEmpty;
 
+  /// The goals of all sets in their order.
+  List<Effort> get each => [
+    for (var place = 1; place <= sets; place++) of(place),
+  ];
+
   /// The goal of the set with this place, from 1. A set beyond the last one
   /// goes on like it.
   Effort of(int place) => own[min(place, sets)] ?? target;
