@@ -198,19 +198,20 @@ const _bestMustFall = 1 / 4;
 
 /// Why the line of [look] goes down although nobody has to have got weaker, or
 /// null. The older half of the workouts is compared with the newer one, and
-/// only within plans that are in both: a light plan that came in beside a heavy
-/// one, or took its place, pulls the line down by itself.
+/// only what is alike in both: a light plan that came in beside a heavy one, or
+/// took its place, pulls the line down by itself, and so does a later place in
+/// the workout. An earlier place makes nobody weaker, so it is compared.
 Missing? _notAFall(_Look look) {
   final (:measure, :line, onePercent: _) = look.shown!;
   final values = having(measure, look.values);
   final half = values.length ~/ 2;
   final plans = {for (final it in values.take(half)) it.planId}
     ..retainAll({for (final it in values.skip(half)) it.planId});
-  final before = [
+  var before = [
     for (final it in values.take(half))
       if (plans.contains(it.planId)) it,
   ];
-  final after = [
+  var after = [
     for (final it in values.skip(half))
       if (plans.contains(it.planId)) it,
   ];
@@ -220,6 +221,27 @@ Missing? _notAFall(_Look look) {
   if (placesBefore.isNotEmpty &&
       placesAfter.isNotEmpty &&
       medianOf(placesAfter) - medianOf(placesBefore) >= 1) {
+    return Missing.changedTraining;
+  }
+  // Some may still be from before the exercise moved back, or after it. Without
+  // them the numbers must fall just as clearly.
+  bool isAlike(WorkoutValue old, WorkoutValue now) =>
+      old.planId == now.planId &&
+      (old.place == null || now.place == null || old.place! >= now.place!);
+  final all = before.length + after.length;
+  (before, after) = (
+    [
+      for (final it in before)
+        if (after.any((now) => isAlike(it, now))) it,
+    ],
+    [
+      for (final it in after)
+        if (before.any((old) => isAlike(old, it))) it,
+    ],
+  );
+  final alike = [...before, ...after];
+  if (alike.length < all &&
+      _Look(alike, look.firstDay).direction != Direction.down) {
     return Missing.changedTraining;
   }
   // The second best, so that a single workout doesn't decide here either.

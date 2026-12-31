@@ -96,6 +96,68 @@ void main() {
     );
   });
 
+  test('moved to a later place: no fall, whenever that was', () {
+    for (var moved = 4; moved < 91; moved++) {
+      for (final places in [1, 2, 3]) {
+        final trend = _trend(
+          (day, i) => day < moved
+              ? _on(80, i, place: 1)
+              : _on(80 - 2.5 * places, i, place: 1 + places),
+        );
+        expect(
+          trend.state,
+          isNot(TrendState.falling),
+          reason: '$places later from day $moved',
+        );
+      }
+    }
+  });
+
+  test('moved two places back, 5 % less: hardly anybody is asked', () {
+    var asked = 0;
+    for (var seed = 0; seed < 30; seed++) {
+      final person = Person(seed, strength: (day) => day < 90 ? 100 : 95);
+      final values = [
+        for (final it in valuesOf(person.train(200), now: onDay(200)))
+          WorkoutValue(
+            workoutId: it.workoutId,
+            started: it.started,
+            done: it.done,
+            best: it.best,
+            estimatedMax: it.estimatedMax,
+            planId: 'A',
+            place: it.started.utc.isBefore(onDay(90, hour: 0).utc) ? 0 : 2,
+          ),
+      ];
+      final isAsked = [
+        for (final (i, it) in values.indexed)
+          if (!it.started.utc.isBefore(onDay(90, hour: 0).utc))
+            trendOf(
+                  values.sublist(0, i + 1),
+                  now: it.started,
+                  moreIsStronger: true,
+                ).state ==
+                TrendState.falling,
+      ].contains(true);
+      if (isAsked) asked++;
+    }
+    expect(asked, lessThanOrEqualTo(2));
+  });
+
+  test('a real fall is seen although the place changes', () {
+    // Moved early on, and now one place, now the next.
+    for (final place in <int Function(int day, int i)>[
+      (day, _) => day < 14 ? 0 : 2,
+      (_, i) => i % 3 == 0 ? 1 : 0,
+      (_, i) => i % 4,
+    ]) {
+      final trend = _trend(
+        (day, i) => _on(_down(day), i, place: place(day, i)),
+      );
+      expect(trend.state, TrendState.falling);
+    }
+  });
+
   test('light weeks, also at the end, are no fall', () {
     for (var end = 60; end <= 91; end++) {
       final trend = _trend(
