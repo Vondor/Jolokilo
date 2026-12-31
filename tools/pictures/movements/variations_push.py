@@ -61,13 +61,16 @@ def incline_dumbbell_bench_with_palms_facing_in(lowered):
     return incline_press(lowered, dumbbell)
 
 
-def decline_barbell_bench_press(lowered, load=barbell):
-    """Head low, the legs held by pads; the bar comes to the lower chest."""
+def decline_barbell_bench_press(lowered, load=barbell, rail=False):
+    """Head low, the legs held by pads; the bar comes to the lower chest. On a
+    `rail` it moves straight up."""
     hip, slope = (246, 266), 17
     shoulder = at(hip, slope + 180, TORSO)
     knee = at(hip, slope, 93)
     ankle = at(knee, -78, SHIN)
     hand = (shoulder[0] + 48, shoulder[1] - 32) if lowered else at(shoulder, 84, 121.9)
+    if rail:
+        hand = (shoulder[0] + 44, shoulder[1] - (34 if lowered else 113.6))
     held = load(hand)
     under = [at(at(hip, slope - 90, 33), slope, along) for along in (-128, 84)]
     pads = [at(at(knee, -78, along), side, 25) for along, side in ((62, 12), (14, 192))]

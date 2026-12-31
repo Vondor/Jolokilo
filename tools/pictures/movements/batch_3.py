@@ -5,7 +5,6 @@
 import math
 
 from ..parts import (
-    ARROW,
     BENT_TORSO,
     CARD,
     FIGURE,
@@ -26,6 +25,7 @@ from ..parts import (
     barbell_front,
     bench,
     cable_tower,
+    clock,
     disc,
     dot,
     draw,
@@ -131,13 +131,13 @@ def overhead_triceps_extension(lowered, roped=False):
     return smaller(draw(body, *held), 0.8) + up_down(350, lowered, 160)
 
 
-def wrist_curl(lowered):
+def wrist_curl(lowered, load=lambda at: barbell(at, 36)):
     """The forearms lie on the thighs, only the hands move."""
     hip = (140, 296)
     wrist = (255, 272)
     turn = -72 if lowered else 48
     held = at(wrist, turn, 30)
-    plate = barbell(held, 36)
+    plate = load(held)
     return draw(
         pose(hip, 56, wrist, leg(hip, (235, 386)), elbow=-1),
         [*bench((104, 327), (184, 327), 124, 164), *plate.behind],
@@ -176,15 +176,9 @@ def plank(_):
     knee = at(hip, slope + 180, THIGH)
     ankle = at(knee, slope + 180, SHIN)
     hand = (shoulder[0] + FOREARM, shoulder[1] + UPPER_ARM)
-    clock = (230, 190)
     return draw(
         pose(hip, slope, hand, Leg(knee, ankle, at(ankle, -82, FOOT)), elbow=-1)
-    ) + [
-        dot(clock, 40, ARROW),
-        dot(clock, 34, CARD),
-        line([(clock[0], clock[1] - 20), clock, (clock[0] + 14, clock[1] + 10)], 6, ARROW),
-        line([(clock[0], clock[1] - 44), (clock[0], clock[1] - 52)], 8, ARROW),
-    ]
+    ) + clock((230, 190))
 
 
 MOVEMENTS = drawn(
