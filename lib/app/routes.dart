@@ -27,7 +27,9 @@ import '../features/plans/plan_menu_page.dart';
 import '../features/plans/plan_page.dart';
 import '../features/plans/plans_page.dart';
 import '../features/progress/exercise_progress_page.dart';
+import '../features/progress/getting_weaker_page.dart';
 import '../features/progress/no_change_page.dart';
+import '../features/progress/pain_page.dart';
 import '../features/progress/test_result_page.dart';
 import '../features/settings/language_page.dart';
 import '../features/settings/look_page.dart';
@@ -99,6 +101,13 @@ enum AppRoute {
 
   /// Needs the id of the exercise.
   noChange(NoChangePage.new),
+
+  /// Needs the id of the exercise.
+  gettingWeaker(GettingWeakerPage.new),
+
+  /// Needs the id of the exercise, or null from the settings. `openPain` opens
+  /// it from an exercise.
+  pain(PainPage.new),
 
   /// Needs the id of the exercise.
   testResult(TestResultPage.new),

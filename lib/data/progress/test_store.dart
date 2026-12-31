@@ -9,6 +9,7 @@ import '../../domain/model/records.dart';
 import '../../domain/muscles/set_limits.dart';
 import '../../domain/muscles/trained_sets.dart';
 import '../../domain/plans/set_goals.dart';
+import '../../domain/progress/careful.dart';
 import '../../domain/progress/exercise_progress.dart';
 import '../../domain/progress/open_test.dart';
 import '../../domain/progress/plan_change.dart';
@@ -35,6 +36,7 @@ final class ExerciseToTry {
     this.test,
     this.back = const WaysBack(),
     this.hurts = false,
+    this.carefulWith = const [],
     this.suggestions = const [],
     this.isTooMuch = false,
     this.setsDiffer = false,
@@ -51,6 +53,10 @@ final class ExerciseToTry {
 
   /// Whether something hurts, so that nothing more is suggested.
   final bool hurts;
+
+  /// Every part the user is careful with, also one that this exercise does not
+  /// use.
+  final List<BodyRegion> carefulWith;
 
   /// The best first. Empty during a test, where something hurts, and unless
   /// the exercise stands still.
@@ -121,13 +127,19 @@ final class TestStore {
     );
     final its = [...tests.where((it) => it.exerciseId == exerciseId)];
     final test = OpenTest.of(its, now: now);
-    final hurts = isCarefulWith(answers, careful, now: now);
+    final regions = carefulRegions(careful, now: now);
+    final hurts = isCarefulWith(
+      progress.exercise,
+      answers: answers,
+      regions: regions,
+    );
     if (test != null || progress.trend.state != TrendState.flat) {
       return ExerciseToTry(
         progress,
         test: test,
         back: test == null ? const WaysBack() : await _back(test),
         hurts: hurts,
+        carefulWith: regions,
       );
     }
     final isTooMuch = await _hasManySets(progress.exercise, list, now);
@@ -135,6 +147,7 @@ final class TestStore {
     return ExerciseToTry(
       progress,
       hurts: hurts,
+      carefulWith: regions,
       isTooMuch: isTooMuch,
       setsDiffer: !hurts && haveDifferentSets(places),
       suggestions: suggestedChanges(
@@ -429,6 +442,7 @@ final class TestStore {
       for (final it in tests)
         if (OpenTest.of([it], now: now)?.isOver(now) ?? false) it.exerciseId,
     };
+    final regions = carefulRegions(careful, now: now);
     final askable = [
       for (final id in ids)
         if (glances[id] case final glance?)
@@ -438,15 +452,15 @@ final class TestStore {
               trend: glance.trend,
               tests: [...tests.where((it) => it.exerciseId == id)],
               answers: its,
-              isCareful: isCarefulWith(its, careful, now: now),
+              isCareful: isCarefulWith(
+                glance.exercise,
+                answers: its,
+                regions: regions,
+              ),
             ),
     ];
     while (true) {
-      final question = questionAfterWorkout(
-        askable,
-        now: now,
-        asksWhyWeaker: false,
-      );
+      final question = questionAfterWorkout(askable, now: now);
       if (question == null) return null;
       final id = question.exercise.exerciseId;
       if (question.kind != QuestionKind.tryChange ||

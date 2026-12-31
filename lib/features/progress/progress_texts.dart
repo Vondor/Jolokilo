@@ -35,7 +35,8 @@ extension ProgressTexts on AppLocalizations {
       Missing.direction => progressNotJudged,
       Missing.steadiness ||
       Missing.sameWay ||
-      Missing.hiddenLoad => progressUnclear,
+      Missing.hiddenLoad ||
+      Missing.changedTraining => progressUnclear,
     },
   };
 
@@ -81,6 +82,7 @@ extension ProgressTexts on AppLocalizations {
       Missing.steadiness => (title, progressWhySteadiness),
       Missing.sameWay => (title, progressWhySameWay),
       Missing.hiddenLoad => (title, progressWhyHiddenLoad),
+      Missing.changedTraining => (title, weakerChanged),
     };
   }
 

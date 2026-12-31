@@ -8,8 +8,6 @@ import '../../app/services.dart';
 import '../../app/stored.dart';
 import '../../app/theme.dart';
 import '../../data/progress/test_store.dart';
-import '../../domain/progress/exercise_progress.dart';
-import '../../domain/progress/judging.dart';
 import '../../domain/progress/plan_change.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_box.dart';
@@ -20,7 +18,6 @@ import '../../widgets/fit_text.dart';
 import '../exercises/message_page.dart';
 import '../plans/list/plan_actions.dart';
 import 'progress_chart.dart';
-import 'progress_texts.dart';
 import 'try_texts.dart';
 
 extension TestStoreOfApp on AppServices {
@@ -103,7 +100,7 @@ class _NoChangePageState extends State<NoChangePage> {
           header: true,
           child: FitText(texts.tryTitle, style: context.text.headline),
         ),
-        _chart(context, it.progress),
+        RecentChart(it.progress),
         Text(texts.tryNoClear, style: context.text.bodyMuted),
         Semantics(
           liveRegion: true,
@@ -124,21 +121,6 @@ class _NoChangePageState extends State<NoChangePage> {
             style: context.text.bodyMuted,
           ),
       ],
-    );
-  }
-
-  Widget _chart(BuildContext context, ExerciseProgress progress) {
-    final trend = progress.trend;
-    final measure = trend.measure!;
-    final shown = having(measure, progress.valuesIn(ProgressSpan.months));
-    return ProgressChart(
-      measure: measure,
-      what: AppLocalizations.of(context)
-          .measureName(measure, hasWeight: shown.last.best.weightGrams != null),
-      dots: [for (final it in shown) (day: it.day, value: measure.of(it)!)],
-      today: progress.today,
-      trend: lineOfTrend(trend),
-      height: 170,
     );
   }
 

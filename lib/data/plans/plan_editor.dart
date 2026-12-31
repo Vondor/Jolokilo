@@ -96,6 +96,55 @@ final class PlanEditor {
   });
 
   Future<Undo> removeExercise(String id) => _database.write((writer) async {
+    final putBack = await _take(writer, id);
+    return () => _database.write(putBack);
+  });
+
+  /// Puts another exercise in the places [ids], with as many sets and as much
+  /// rest. The repetitions or seconds stay if it logs the same kind of numbers.
+  /// The weight does not: that of the old one says nothing about the new one.
+  /// A place that is gone by now is left out. Null if none is left.
+  Future<Undo?> swapExercise(List<String> ids, String exerciseId) =>
+      _database.write((writer) async {
+        final exercise = await writer.one(Exercises.table, exerciseId);
+        if (exercise == null || exercise.deletion != null) return null;
+        final undo = <Future<void> Function(Writer writer)>[];
+        for (final id in ids) {
+          final old = await writer.one(PlanExercises.table, id);
+          if (old == null || old.exerciseId == exerciseId) continue;
+          final was = await writer.one(Exercises.table, old.exerciseId);
+          final putBack = await _take(writer, id);
+          final added = newId();
+          await addPlanExercise(
+            writer,
+            id: added,
+            planId: old.planId,
+            exerciseId: exerciseId,
+            position: old.position,
+            sets: old.sets,
+            target: was?.kind == exercise.kind
+                ? Effort(reps: old.target.reps, seconds: old.target.seconds)
+                : firstNumbers(exercise.kind).target,
+            restSeconds: old.restSeconds,
+          );
+          undo.add((Writer writer) async {
+            await writer.erase(PlanExercises.table, added);
+            await putBack(writer);
+          });
+        }
+        if (undo.isEmpty) return null;
+        return () => _database.write((writer) async {
+          for (final it in undo) {
+            await it(writer);
+          }
+        });
+      });
+
+  /// Takes a place out of its plan. The answer puts it back.
+  static Future<Future<void> Function(Writer writer)> _take(
+    Writer writer,
+    String id,
+  ) async {
     final old = await writer.one(PlanExercises.table, id);
     final goals = await writer.goalRowsOf(id);
     // Erasing takes the way back to this place from a test.
@@ -104,32 +153,30 @@ final class PlanEditor {
       where: [ProgressTests.planExerciseId(id)],
     );
     await writer.erase(PlanExercises.table, id);
-    return () async {
+    return (Writer writer) async {
       if (old == null) return;
-      await _database.write((writer) async {
-        if (await writer.one(PlanExercises.table, id) != null) return;
-        final exercise = await writer.one(Exercises.table, old.exerciseId);
-        if (exercise == null || (exercise.deletion?.isErased ?? false)) {
-          throw StateError('The exercise was erased');
-        }
-        // The switch may have been changed meanwhile.
-        final others = await _rowsOf(writer, old.exerciseId);
-        await writer.add(PlanExercises.table, old);
-        for (final it in goals) {
-          await writer.add(SetGoalRows.ofPlans, it);
-        }
-        for (final test in tests) {
-          if (await writer.one(ProgressTests.table, test.id) == null) continue;
-          await writer.change(ProgressTests.table, test.id, [
-            ProgressTests.planExerciseId(id),
-          ]);
-        }
-        if (others.firstOrNull case final other?) {
-          await _switchAll(writer, old.exerciseId, on: other.weightInAllPlans);
-        }
-      });
+      if (await writer.one(PlanExercises.table, id) != null) return;
+      final exercise = await writer.one(Exercises.table, old.exerciseId);
+      if (exercise == null || (exercise.deletion?.isErased ?? false)) {
+        throw StateError('The exercise was erased');
+      }
+      // The switch may have been changed meanwhile.
+      final others = await _rowsOf(writer, old.exerciseId);
+      await writer.add(PlanExercises.table, old);
+      for (final it in goals) {
+        await writer.add(SetGoalRows.ofPlans, it);
+      }
+      for (final test in tests) {
+        if (await writer.one(ProgressTests.table, test.id) == null) continue;
+        await writer.change(ProgressTests.table, test.id, [
+          ProgressTests.planExerciseId(id),
+        ]);
+      }
+      if (others.firstOrNull case final other?) {
+        await _switchAll(writer, old.exerciseId, on: other.weightInAllPlans);
+      }
     };
-  });
+  }
 
   /// Puts the exercises of a plan in the order of [ids].
   Future<void> sortExercises(String planId, List<String> ids) =>

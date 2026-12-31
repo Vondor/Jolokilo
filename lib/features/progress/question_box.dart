@@ -45,22 +45,34 @@ class QuestionBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final (:kind, :exercise) = question;
+    final (:kind, :exercise) = this.question;
     final id = exercise.exercise.id;
-    final isResult = kind == QuestionKind.testResult;
-    final route = isResult ? AppRoute.testResult : AppRoute.noChange;
+    final (route, question, button) = switch (kind) {
+      QuestionKind.testResult => (
+        AppRoute.testResult,
+        texts.tryAskOver,
+        texts.tryAskResult,
+      ),
+      QuestionKind.whyWeaker => (
+        AppRoute.gettingWeaker,
+        texts.weakerQuestion,
+        texts.weakerAnswer,
+      ),
+      QuestionKind.tryChange => (
+        AppRoute.noChange,
+        texts.tryAskFlat,
+        texts.tryAskLook,
+      ),
+    };
     return AppBox(
       children: [
         Text(
           exercise.exercise.nameIn(texts.localeName),
           style: context.text.boxTitle,
         ),
-        Text(
-          isResult ? texts.tryAskOver : texts.tryAskFlat,
-          style: context.text.body,
-        ),
+        Text(question, style: context.text.body),
         AppButton.secondary(
-          isResult ? texts.tryAskResult : texts.tryAskLook,
+          button,
           size: AppButtonSize.small,
           onPressed: () => unawaited(route.open<void>(context, argument: id)),
         ),

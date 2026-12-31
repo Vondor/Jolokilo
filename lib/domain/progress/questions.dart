@@ -110,14 +110,11 @@ final class ProgressQuestion {
 /// workout in their order, and any other with a test that is over.
 ///
 /// A test that is over comes first, then the exercise that fell most, then the
-/// first that stands still. The others wait for another workout.
-///
-/// Without [asksWhyWeaker] a fall is passed over, as long as the app has no
-/// page for it (M5.5).
+/// first that stands still. The others wait for another workout. Where something
+/// hurts the user is not asked why it goes down.
 ProgressQuestion? questionAfterWorkout(
   List<AskedExercise> exercises, {
   required Moment now,
-  bool asksWhyWeaker = true,
 }) {
   for (final it in exercises) {
     if (!_mayAsk(QuestionKind.testResult, it, now)) continue;
@@ -128,11 +125,11 @@ ProgressQuestion? questionAfterWorkout(
     }
   }
   final falling = [
-    if (asksWhyWeaker)
-      for (final it in exercises)
-        if (it.trend.state == TrendState.falling &&
-            _mayAsk(QuestionKind.whyWeaker, it, now))
-          it,
+    for (final it in exercises)
+      if (it.trend.state == TrendState.falling &&
+          !it.isCareful &&
+          _mayAsk(QuestionKind.whyWeaker, it, now))
+        it,
   ];
   if (falling.isNotEmpty) {
     return ProgressQuestion._(
@@ -178,11 +175,11 @@ List<ProgressChange> changesToTry(AskedExercise exercise) {
 
 bool _mayAsk(QuestionKind kind, AskedExercise it, Moment now) {
   final answers = it.answers.where((it) => it.question == kind.stored);
-  final newest = _newest(answers);
+  final newest = newestAnswer(answers);
   if (newest == null) return true;
   // "Never again" stays, also if the clock was ahead when it was said.
   if (newest.askAgainDay == null) return false;
-  final counting = _newest(_notFromTheFuture(answers, now));
+  final counting = newestAnswer(_notFromTheFuture(answers, now));
   if (counting == null) return true;
   final again = counting.askAgainDay;
   return again != null && daysSince(again, today: now.day) >= 0;
@@ -202,22 +199,10 @@ bool _justEnded(ProgressTest test, Moment now) => switch (test.ended) {
   _ => false,
 };
 
-/// Whether nothing may be suggested, because something hurts: the user said so
-/// when asked about this exercise, or is careful with any part of the body.
-/// Which exercises load which part is not known yet (M5.5), so until then a
-/// part that hurts stops the suggestions for all of them.
-bool isCarefulWith(
-  Iterable<ProgressAnswer> answers,
-  Iterable<CarefulWith> careful, {
-  required Moment now,
-}) =>
-    _newest(answers.where((it) => it.question == QuestionKind.whyWeaker.stored))
-            ?.answer ==
-        WeakerReason.pain.stored ||
-    careful.any(
-      (it) =>
-          it.untilDay == null || daysSince(it.untilDay!, today: now.day) <= 0,
-    );
+/// Stored as an answer to [QuestionKind.whyWeaker] when the user is not careful
+/// any more. What was before says nothing about what comes, so the trend starts
+/// afresh that day.
+const painOver = 'pain_over';
 
 /// What the user can answer to [QuestionKind.tryChange] besides trying it.
 const answerFine = 'fine';
@@ -233,7 +218,8 @@ Iterable<ProgressAnswer> _notFromTheFuture(
   Moment now,
 ) => answers.where((it) => !it.asked.utc.isAfter(now.utc));
 
-ProgressAnswer? _newest(Iterable<ProgressAnswer> answers) {
+/// Null if there are none.
+ProgressAnswer? newestAnswer(Iterable<ProgressAnswer> answers) {
   ProgressAnswer? newest;
   for (final it in answers) {
     if (newest == null || it.asked.utc.isAfter(newest.asked.utc)) newest = it;
@@ -249,13 +235,15 @@ int restingDays(QuestionKind kind) => switch (kind) {
 };
 
 /// The day from which [trendOf] counts, or null: the newest day on which the
-/// user said that a fall was on purpose, or came from being ill or a break.
+/// user said that a fall was on purpose, or came from being ill or a break, or
+/// that nothing hurts any more.
 String? countFromDay(Iterable<ProgressAnswer> answers, {required Moment now}) {
   final fresh = {
     for (final it in WeakerReason.values)
       if (it.startsAfresh) it.stored,
+    painOver,
   };
-  return _newest(
+  return newestAnswer(
     _notFromTheFuture(answers, now).where(
       (it) =>
           it.question == QuestionKind.whyWeaker.stored &&

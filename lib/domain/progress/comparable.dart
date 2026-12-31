@@ -85,10 +85,19 @@ final class WorkoutValue {
     required this.done,
     required this.best,
     required this.estimatedMax,
+    this.planId,
+    this.place,
   });
 
   final String workoutId;
   final Moment started;
+
+  /// The plan of the workout, or null for one without a plan.
+  final String? planId;
+
+  /// How many other exercises were begun before it in the workout, as really
+  /// done and not as planned. Null if that isn't known.
+  final int? place;
 
   /// Every set that counts.
   final List<Effort> done;
@@ -110,6 +119,8 @@ typedef DoneInWorkout = ({
   Moment started,
   ExerciseKind kind,
   List<Effort> done,
+  String? planId,
+  int? place,
 });
 
 /// One value for each workout that counts, the oldest first. Left out are
@@ -125,6 +136,8 @@ List<WorkoutValue> valuesOf(
         workoutId: workout.id,
         started: workout.started,
         kind: kind,
+        planId: workout.planId,
+        place: null,
         done: [
           for (final set in sets)
             if (set.deletion == null && !set.countsAsWarmup) set.done,
@@ -167,5 +180,7 @@ WorkoutValue _valueOf(DoneInWorkout it) {
     done: done,
     best: best,
     estimatedMax: highest,
+    planId: it.planId,
+    place: it.place,
   );
 }

@@ -83,6 +83,7 @@ The app names a set by its repetitions, in everyday words (D-010). The studies b
 | No gain for 6 weeks means something should change | **Only for beginners.** Among 14,690 people doing a small amount of training, strength rose 30 to 50 % in the first year and almost levelled off after 1 to 2 years. For experienced people, 6 flat weeks are normal. | [14] |
 | A 4-week test shows whether a change worked | **Too short for most.** Even a tested maximum varies by about 4 % (median) from one test to the next [15]. In our own simulation (two workouts a week), a 4-week test only recognises a gain of about 5 to 10 %, an 8-week test about 3.5 to 7.5 %. | [15], simulation |
 | Light sets before a heavy one do not count | **Supported indirectly.** Sets that end closer to the limit lead to more muscle growth, and warm-ups end far from it. No study found tests warm-up sets themselves. For strength, closeness to the limit mattered little. | [16] |
+| An exercise done later in the workout goes worse | **Supported for repetitions.** A review found that more repetitions are managed in an exercise that comes first in the workout. It does not say how much an estimated maximum falls for each place, nor is it about workouts that change from week to week. Only its summary was read. | [77] |
 | A lighter week helps | **Not as a routine.** A planned week off in the middle of 9 weeks brought no more muscle and slightly less strength. The study did not look at people whose performance was falling. For them, recovery is the usual advice [6]. | [6], [17] |
 
 What follows (proposed, Q-008):
@@ -90,6 +91,8 @@ What follows (proposed, Q-008):
 - The app waits longer before it calls an experienced user's trend flat: about 6 weeks for beginners, about 3 months after 1 to 2 years of training. The exact numbers are our choice.
 - A test lasts 8 weeks, and "can't tell yet" is a possible result. The app says "it worked" only if the gain is clearly larger than the user's normal ups and downs.
 - A lighter week is suggested only when performance falls, never as a routine.
+- If an exercise has moved to a later place in the workout, the app doesn't call lower numbers "weaker". From which place on is our choice (D-061).
+- **Pain:** what the app says about it (stop the exercise if it hurts, use less weight or another exercise for now, see a doctor or physio if it stays) is general caution and our own choice, not a finding. We looked for no study on it and claim none. The app names no cause and calls no exercise safe. Which muscles belong to which part of the body is our own rough choice, too, only used to suggest nothing more there.
 
 ## Which muscles an exercise trains
 
@@ -263,5 +266,6 @@ An exercise the user adds starts with 3 sets of 10 repetitions, or of 30 seconds
 74. Schoenfeld B, Kolber MJ, Contreras B, Hanney WJ: [Roman Chair Back Extension Is/Is Not a Safe and Effective Exercise?](https://bretcontreras.com/wp-content/uploads/Roman-Chair-Back-Extension-IsIs-Not-a-Safe-and-Effective-Exercise.pdf) Strength and Conditioning Journal, 2017. Two opinions against each other.
 75. Bengtsson V, Aasa U, Öhberg F, Berglund L: [Thoracolumbar and Lumbopelvic Spinal Alignment During the Deadlift Exercise](https://pmc.ncbi.nlm.nih.gov/articles/PMC9528690). International Journal of Sports Physical Therapy, 2022, 17(6):1063-1074. 24 lifters at 70 % of their estimated maximum; injuries were not studied.
 76. Saraceni N, Kent P, Ng L, et al.: To Flex or Not to Flex? Is There a Relationship Between Lumbar Spine Flexion During Lifting and Low Back Pain? Journal of Orthopaedic and Sports Physical Therapy, 2020, 50(3):121-130. [doi:10.2519/jospt.2020.9218](https://doi.org/10.2519/jospt.2020.9218). Not read itself: numbers and loads from the [summary of the authors' university](https://www.curtin.edu.au/news/media-release/curtin-study-prompts-re-think-of-lifting-with-a-straight-back/), the quality of the evidence from a [later paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC8294511) that cites it.
+77. Simão R, de Salles BF, Figueiredo T, Dias I, Willardson JM: Exercise order in resistance training. Sports Medicine, 2012, 42(3):251-265. [doi:10.2165/11597240-000000000-00000](https://doi.org/10.2165/11597240-000000000-00000). A review; only its [summary](https://read.qxmd.com/read/22292516/exercise-order-in-resistance-training) was read.
 
 The simulation assumes even progress, 2 to 4.2 % random variation per workout, 10 % false "it worked" and 80 % detection.
