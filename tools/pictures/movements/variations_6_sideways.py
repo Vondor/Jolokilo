@@ -7,7 +7,7 @@ import math
 
 from ..extras import View
 from ..parts import CARD, SUPPORT, drawn, line, moving, smaller
-from ..space import Trunk, add, figure, hull, straight_leg
+from ..space import Trunk, add, figure, hull, on_floor, straight_leg
 
 # Things on the floor
 
@@ -27,7 +27,11 @@ def cuboid(view, middle, deep, wide, high, low=0):
     ahead, aside = middle
     x, y = (ahead - deep / 2, ahead + deep / 2), (aside - wide / 2, aside + wide / 2)
     corners = [(a, b, h) for a in x for b in y for h in (low, high)]
-    return solid(view, corners, [[(x[1], y[0], high), (x[1], y[1], high)]])
+    corner = (x[1], y[0], high)
+    edges = [[corner, (x[1], y[1], high)]]
+    if view.turn < 1.4:  # also seen from its side
+        edges += [[corner, (x[0], y[0], high)], [corner, (x[1], y[0], low)]]
+    return solid(view, corners, edges)
 
 
 def cone_at(view, ahead, aside, high=62):
@@ -241,7 +245,8 @@ def side_hop_sprint(lowered):
         )
         shapes = [shapes[0], *cone_at(view, -60, 60), *shapes[1:]]
         way = moving([(342, 320), (404, 338)], True)
-    return smaller(shapes, 0.84) + way
+    shapes = on_floor(smaller(shapes, 0.84), view, (-80, 196), (-42, 80), 0.84)
+    return shapes + way
 
 
 def beside_box(view, side, case, hands=OUT):
@@ -324,7 +329,8 @@ def alternate_leg_diagonal_bound(lowered):
     way = to_side((150, 390), (300, 390), 26)
     if lowered:
         way = moving([(460 - x, y) for x, y in _arc((150, 390), (300, 390), 26)], True)
-    return smaller([shapes[0], stripe, *shapes[1:]], 0.86) + way
+    shapes = smaller([shapes[0], stripe, *shapes[1:]], 0.86)
+    return on_floor(shapes, view, (-230, 75), (-190, 190), 0.86) + way
 
 
 def carioca_quick_step(lowered):

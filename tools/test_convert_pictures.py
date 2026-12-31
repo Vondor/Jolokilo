@@ -8,9 +8,10 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import convert_pictures as c
-from pictures import movements
+from pictures import extras, movements
 from pictures import parts as m
 from pictures.movements.batch_1 import romanian_deadlift, row
 
@@ -169,7 +170,6 @@ class Movements(unittest.TestCase):
         "cable_russian_twists": 15,
         "kneeling_cable_crunch_with_alternating_oblique_twists": 45,
         "spider_crawl": 60,
-        "cable_judo_flip": 15,
         "advanced_kettlebell_windmill": 5,
         "bent_press": 5,
         "rack_delivery": 35,
@@ -233,6 +233,8 @@ class Movements(unittest.TestCase):
 
     def test_limbs_are_equally_long_in_both_steps(self):
         for name, *steps in self.steps():
+            if name == "cable_judo_flip":  # first from the front, then from the side
+                continue
             first, second = map(limbs, steps)
             self.assertEqual(first.keys(), second.keys(), name)
             for part in first:
@@ -291,7 +293,8 @@ class Movements(unittest.TestCase):
                 "power_snatch_from_blocks", "push_press_behind_the_neck", "rack_pull_with_bands",
                 "reverse_band_box_squat", "reverse_band_deadlift", "reverse_band_power_squat",
                 "rocket_jump", "shotgun_row", "sled_drag_harness", "sled_push", "sled_row",
-                "smith_machine_pistol_squat", "snatch_balance", "snatch_from_blocks",
+                "smith_machine_hip_raise", "smith_machine_pistol_squat", "snatch_balance",
+                "snatch_from_blocks",
                 "split_clean", "split_jerk", "split_jump", "split_snatch", "squat_with_bands",
                 "squat_with_chains", "squats_with_bands", "standing_concentration_curl",
                 "standing_long_jump", "two_arm_kettlebell_clean", "two_arm_kettlebell_jerk",
@@ -582,8 +585,62 @@ class Movements(unittest.TestCase):
     def test_only_the_floor_is_as_low_as_the_floor(self):
         floor = edges(m.FLOOR)[1]
         for name, *steps in self.steps():
-            for shape in [shape for step in steps for shape in step[1:]]:
-                self.assertLessEqual(edges(shape)[3], floor + 1.5, f"{name}: {shape}")
+            for step in steps:
+                if step[0][0] == "polygon":
+                    continue  # a piece of floor: see the next test
+                for shape in step[1:]:
+                    self.assertLessEqual(edges(shape)[3], floor + 1.5, f"{name}: {shape}")
+
+    def test_whoever_is_seen_from_above_is_on_a_piece_of_floor(self):
+        """Otherwise the figure seems to fly over the line."""
+        def inside(corners, x, y):
+            sides = [
+                (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+                for (ax, ay), (bx, by) in zip(corners, [*corners[1:], corners[0]])
+            ]
+            return all(side > 0 for side in sides) or all(side < 0 for side in sides)
+
+        views = []
+        plain = extras.View.__init__
+
+        def noted(view, x, y, turn=55, tilt=12):
+            views.append(turn)
+            plain(view, x, y, turn, tilt)
+
+        # In these jumps to the side, seen from the front, the feet stand on the line.
+        on_the_line = {
+            "lateral_cone_hops", "side_standing_long_jump", "lateral_box_jump", "lateral_bound",
+            "single_leg_lateral_hop", "side_to_side_box_shuffle", "single_leg_stride_jump",
+            "carioca_quick_step", "medicine_ball_full_twist",
+        }
+        # In the air or on a bench, the feet too.
+        off_the_floor = {"side_hop_sprint", "decline_oblique_crunch", "external_rotation",
+                         "decline_dumbbell_flyes"}
+        found = set()
+        with mock.patch.object(extras.View, "__init__", noted):
+            for name, movement in movements.MOVEMENTS.items():
+                views.clear()
+                steps = [movement(lowered) for lowered in (True, False)]
+                for step in steps:
+                    self.assertEqual(step[0][0] == "polygon", step[0] != m.FLOOR, name)
+                if steps[0][0] == m.FLOOR:
+                    if views:
+                        self.assertIn(name, on_the_line)
+                        self.assertLessEqual(set(views), {0, 90}, name)
+                    continue
+                found.add(name)
+                for step in steps:
+                    _, ink, corners, _ = step[0]
+                    self.assertEqual(ink, m.SUPPORT, name)
+                    if name in off_the_floor:
+                        continue
+                    lowest = max(
+                        (point for kind, ink, points, _ in step
+                         if (kind, ink) == ("line", m.FIGURE) for point in points),
+                        key=lambda point: point[1],
+                    )
+                    self.assertTrue(inside(corners, *lowest), f"{name}: {lowest}")
+        self.assertLessEqual({"elbow_to_knee", "frog_sit_ups", "spider_crawl"}, found)
 
     def test_nothing_covers_the_number_of_the_step(self):
         # Middle and radius as in lib/pictures/exercise_picture.dart.

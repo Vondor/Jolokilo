@@ -5,7 +5,7 @@ from the front and a little from above."""
 
 import math
 
-from ..extras import ARM, View, ball, bending, cord, moved, tower_beside
+from ..extras import ARM, View, ball, bending, cord, tower_beside
 from ..parts import (
     CARD,
     FIGURE,
@@ -37,7 +37,7 @@ from ..parts import (
     smaller,
     swing,
 )
-from ..space import Trunk, add, figure, flat, handle_at, pad, post, round_plate, times
+from ..space import Trunk, add, figure, flat, handle_at, on_floor, pad, post, round_plate, times
 from .variations_3_push import bell
 from .variations_4_core import on_decline, on_the_side
 
@@ -52,7 +52,7 @@ def head_hand(trunk, side):
 
 
 def lying_view():
-    return View(206, 352, 32, 24)
+    return View(222, 352, 32, 24)
 
 
 def turning_crunch(lowered, feet, trunk, things=(), knees=None, free=None, view=None, order=None):
@@ -88,7 +88,8 @@ def elbow_to_knee(lowered):
     shapes = turning_crunch(
         lowered, [foot, crossed], CRUNCHED, knees=((0, -0.1, 1), (-0.2, 1, 0.5))
     )
-    return shapes + moving(swing((160, 330), 168, 150, 112), not lowered)
+    shapes = on_floor(shapes, lying_view(), (-205, 160), (-66, 78))
+    return shapes + moving(swing((176, 330), 168, 150, 112), not lowered)
 
 
 def oblique_crunches(lowered):
@@ -108,14 +109,15 @@ def oblique_crunches(lowered):
         free=(-30, 112, 10),
         order={"leg-1": 60, "leg1": 50},
     )
-    return moved(shapes, 0, -5) + moving(swing((160, 330), 168, 150, 112), not lowered)
+    shapes = on_floor(shapes, view, (-205, 190), (-66, 122))
+    return shapes + moving(swing((176, 330), 168, 150, 112), not lowered)
 
 
 def decline_oblique_crunch(lowered):
     """On a sloping bench, one hand on the thigh: from half up the elbow goes to the
     other knee."""
     view = View(206, 300, 32, 20)
-    slope = 17
+    slope, low = 17, -88
     hip = (0, 0, 22)
     body = Trunk(hip, 180 + slope - 38 - 2) if lowered else Trunk(hip, 128, 30, 0, -48)
     base = Trunk(hip, 180 + slope)
@@ -126,7 +128,7 @@ def decline_oblique_crunch(lowered):
     ]
     ends = base(150, 0, -24), base(-70, 0, -24)
     things = [
-        ((-200, 0, -90), [line([view(end), (view(end)[0], 398)], 10, SUPPORT) for end in ends]),
+        ((-200, 0, -90), [line([view(end), view((*end[:2], low))], 10, SUPPORT) for end in ends]),
         ((-200, 0, -80), pad(view, base, 156, -84, 28, 26)),
         (feet[0], pads),
     ]
@@ -137,13 +139,14 @@ def decline_oblique_crunch(lowered):
         feet,
         things=things,
     )
+    shapes = on_floor(shapes, view, (-185, 135), (-52, 52), up=low)
     return shapes + moving(swing((190, 280), 206, 122, 94), not lowered)
 
 
 def alternate_heel_touchers(lowered):
     """Seen from above: the shoulders are a little off the floor and bend to one
     side until the hand is at the heel, then to the other side."""
-    view = View(196, 250, 16, 62)
+    view = View(212, 250, 16, 62)
     side = -1 if lowered else 1
     body = Trunk(FLAT, 180, 16, side * 26)
     feet = [(52, s * 34, 12) for s in (-1, 1)]
@@ -157,7 +160,8 @@ def alternate_heel_touchers(lowered):
         ((0, -1, 0), (0, 1, 0)),
         ((0.3, -0.5, 1), (0.3, 0.5, 1)),
     )
-    way = swing((190, 250), 166, -30, 30)
+    way = swing((206, 250), 166, -30, 30)
+    shapes = on_floor(shapes, view, (-178, 120), (-105, 105))
     return shapes + moving(way, not lowered)
 
 
@@ -178,6 +182,7 @@ def frog_sit_ups(lowered):
         ((0.4, 1, 0), (0.4, -1, 0)),
         order={"arm-1": 30, "arm1": 30},
     )
+    shapes = on_floor(shapes, view, (-195, 130), (-85, 85))
     return shapes + moving(swing((190, 330), 170, 152, 116), not lowered)
 
 
@@ -278,6 +283,7 @@ def plate_twist(lowered):
         ((0.2, -0.5, 1), (0.2, 0.5, 1)),
         things=[(add(middle, (0, side * 2, -4)), plate)],
     )
+    shapes = on_floor(shapes, view, (-60, 160), (-140, 140))
     return shapes + moving(swing((220, 254), 180, 60, 120), not lowered)
 
 
@@ -307,6 +313,7 @@ def seated_barbell_twist(lowered):
         ((0.3, -0.2, 1), (0.3, 0.2, 1)),
         things=things,
     )
+    shapes = on_floor(shapes, view, (-120, 140), (-110, 110))
     return shapes + moving(swing((220, 176), 146, 123, 57), not lowered)
 
 
@@ -330,7 +337,8 @@ def cable_russian_twists(lowered):
         ((1, -0.1, 0.8), (1, 0.1, 0.8)),
         things=things,
     )
-    return [shapes[0], *tower, *shapes[1:], *cord([pulley, seen]), *handle_at(seen)] + moving(
+    shapes = [shapes[0], *tower, *shapes[1:], *cord([pulley, seen]), *handle_at(seen)]
+    return on_floor(shapes, view, (-110, 110), (-190, 120)) + moving(
         swing((256, 196), 146, 92, 44), not lowered
     )
 
@@ -362,19 +370,20 @@ def kneeling_cable_crunch_with_alternating_oblique_twists(lowered):
         ((-1, 0, 0), (-1, 0, 0)),
         held=lambda side, hand: [*cord([hand, neck], 6), dot(hand, 11, FIGURE)],
     )
-    return [shapes[0], *tower, line([pulley, neck], 5, WEIGHT), *shapes[1:]] + moving(
+    shapes = [shapes[0], *tower, line([pulley, neck], 5, WEIGHT), *shapes[1:]]
+    return on_floor(shapes, view, (-130, 246), (-90, 90)) + moving(
         [(70, 130), (70, 196)], not lowered
     )
 
 
 def spider_crawl(lowered):
     """In the push-up position: one knee comes out to the side up to the elbow."""
-    view = View(206, 330, 24, 32)
+    view = View(222, 330, 24, 32)
     body = Trunk((0, 0, 62), 16)
     hands = [(104, s * 62, 10) for s in (-1, 1)]
     back = (-172, 14, 16)
     near = (-172, -14, 16) if lowered else (-30, -98, 40)
-    return figure(
+    shapes = figure(
         view,
         body,
         hands,
@@ -382,37 +391,47 @@ def spider_crawl(lowered):
         ((-0.6, -1, 0.4), (-0.6, 1, 0.4)),
         ((1, -1, 0.2), (0, 0, -1)),
         ((0, 0, -1) if lowered else (-1, 0, -0.4), (0, 0, -1)),
-    ) + moving([(120, 372), (186, 384)], not lowered)
+    )
+    shapes = on_floor(shapes, view, (-190, 170), (-98, 90))
+    return shapes + moving([(136, 372), (202, 384)], not lowered)
 
 
 def cable_judo_flip(lowered):
-    """Beside a low pulley, the rope over the shoulder: the trunk bends down to the
-    other side, as in a judo throw."""
+    """Beside a low pulley, the rope over the shoulder. Then, as in a judo throw, one
+    turns away from the pulley and bends forward until the trunk is almost level."""
     x, low = 216, 204
-    tilt = 0 if lowered else -52
     tower, pulley = tower_beside(74, 380, 0 if lowered else 50, -1, 90)
+    way = moving(swing((x, low), 190, 58, 24), not lowered)
+    if not lowered:
+        hip = (178, 216)
+        legs = leg(hip, (136, 382)), leg(hip, (224, 386))
+        body = pose(hip, -8, (306, 256), *legs, elbow=-1, low=16, neck=-14)
+        over = at(body.shoulder, 100, 25)
+        return draw(
+            body,
+            [*tower, line([pulley, over], 5, WEIGHT)],
+            front=[*cord([over, body.hand], 7), *handle_at(body.hand)],
+        ) + way
 
     def left(shoulder):
-        return at(shoulder, tilt - 104, 46), target()
+        return at(shoulder, -104, 46), target()
 
     def right(shoulder):
-        return at(shoulder, tilt - 76, 46), target()
+        return at(shoulder, -76, 46), target()
 
     def target():
-        return at(at((x, low - 18), 90 + tilt, TORSO - 33), tilt, 6)
+        return (x + 6, low - TORSO + 15)
 
-    over = at(at((x, low - 18), 90 + tilt, TORSO - 6), tilt + 180, 34)
+    over = (x - 34, low - TORSO - 12)
     shapes = bending(
         x,
         low,
-        tilt,
+        0,
         [left, right],
         feet=52,
         over=[*cord([over, target()], 7), *handle_at(target())],
     )
-    return [shapes[0], *tower, line([pulley, over], 5, WEIGHT), *shapes[1:]] + moving(
-        swing((x, low), 190, 58, 24), not lowered
-    )
+    return [shapes[0], *tower, line([pulley, over], 5, WEIGHT), *shapes[1:]] + way
 
 
 # Kettlebells and a ball

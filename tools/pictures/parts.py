@@ -367,16 +367,30 @@ def barbell(at, plate=PLATE):
     return Load([dot(at, plate, WEIGHT)], [], [dot(at, 7, CARD)])
 
 
-def smith(at, plate=PLATE, top=20):
-    """A barbell that runs up and down on a rail, so its x has to stay the same."""
+def smith(at, plate=PLATE, top=20, post=-66):
+    """A barbell that runs up and down on a rail, so its x has to stay the same.
+
+    What makes the machine known at a glance: the thin rail with the sleeve that
+    carries the bar, and `post` beside it the thick upright with a row of hooks to
+    hang the bar in, joined by a beam above and a foot below."""
     held = barbell(at, plate)
-    x = at[0]
-    rail = [
-        line([(x, top), (x, 398)], 10, SUPPORT),
-        line([(x - 44, top), (x + 44, top)], 10, SUPPORT),
-        line([(x - 44, 399), (x + 44, 399)], 10, SUPPORT),
+    x, y = at
+    out = 1 if post > 0 else -1
+    hooks = [top + 34 + 40 * i for i in range(int((398 - top - 60) / 40) + 1)]
+    tip_x = x + post - out * 16
+    frame = [
+        line([(x, top), (x, 398)], 8, SUPPORT),
+        line([(x + post, top), (x + post, 398)], 14, SUPPORT),
+        line([(x + post + out * 8, top), (x - out * 14, top)], 12, SUPPORT),
+        line([(x + post + out * 20, 399), (x - out * 40, 399)], 10, SUPPORT),
+        *(
+            line([(x + post, low), (tip_x, low), (tip_x, low - 7)], 5, SUPPORT)
+            for low in hooks
+        ),
     ]
-    return held._replace(behind=[*rail, *held.behind])
+    sleeve = [(x, max(top + 18, y - plate - 16)), (x, min(384, y + plate + 16))]
+    carriage = [line(sleeve, 28, CARD), line(sleeve, 20, SUPPORT)]
+    return held._replace(behind=[*frame, *carriage, *held.behind])
 
 
 def on_back(hip, lean, up=65):

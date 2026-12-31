@@ -49,7 +49,6 @@ from ..parts import (
     seat,
     sitting_legs,
     smaller,
-    smith,
     swing,
     two_towers,
     up_down,
@@ -58,7 +57,7 @@ from .approved import bench_press
 from .batch_2 import triceps_pushdown
 from .batch_3 import sideways
 from .variations_2_push import push_up, stool
-from .variations_push import decline_barbell_bench_press, one_above, small_disc
+from .variations_push import decline_barbell_bench_press, one_above, rail_beyond, small_disc
 
 ARM = UPPER_ARM + FOREARM - 0.1
 STANDING = (180, 203.05)
@@ -68,7 +67,7 @@ STANDING = (180, 203.05)
 
 
 def smith_machine_close_grip_bench_press(lowered):
-    return bench_press(lowered, smith, close=True, rail=True)
+    return bench_press(lowered, rail_beyond, close=True, rail=True)
 
 
 def neck_press(lowered):
