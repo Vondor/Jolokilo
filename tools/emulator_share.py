@@ -278,13 +278,22 @@ class ShareCheck:
         self.save.tap(r"^New plan or folder$")
         self.save.tap(r"^Get a plan from a file$")
         time.sleep(5)
-        name = r"^Jolokilo-.*\.json$"
+        # Android 7 puts the number of a copy behind the ending.
+        name = r"^Jolokilo-.*\.json( \(\d+\))?$"
         if not any(re.search(name, words) for words, _, _ in self.save.nodes()):
             self.save.tap(r"^Show roots$")
             self.save.tap(r"^Downloads$")
         self.save.wait_for(name)
         self.picture("pick")
-        self.save.tap(name)
+        # A tap does nothing while the window is still moving.
+        for _ in range(5):
+            files = [it for words, it, _ in self.save.nodes() if re.search(name, words, re.M)]
+            if files:
+                self.shell(f"input tap {files[0][0]} {files[0][1]}")
+            time.sleep(5)
+            nodes = self.save.nodes()
+            if nodes and not any(re.search(name, words, re.M) for words, _, _ in nodes):
+                break
         self.save.wait_for("all of somebody’s training")
         print("picked in Android's window: a saved export is refused with its own words")
 
