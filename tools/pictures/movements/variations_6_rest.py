@@ -35,11 +35,11 @@ from .variations_6_strongman import beams
 def iron_cross(lowered):
     """Standing with the arms out to the sides; into the squat the straight arms come
     together in front."""
-    view = View(230, 384, 62, 14)
+    view = View(230, 384, 35, 14)
     feet = [(0, s * 40, 14) for s in (-1, 1)]
     if lowered:
         body = Trunk((-56, 0, 104), 66)
-        hands = [add(body.shoulder(s), (ARM * 0.94, -s * 26, 0)) for s in (-1, 1)]
+        hands = [add(body.shoulder(s), (ARM * 0.99, -s * 26, 0)) for s in (-1, 1)]
     else:
         body = Trunk((0, 0, 194), 90)
         hands = [add(body.shoulder(s), (0, s * ARM, 0)) for s in (-1, 1)]
