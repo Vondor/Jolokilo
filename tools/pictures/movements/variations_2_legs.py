@@ -64,39 +64,6 @@ def plie_dumbbell_squat(lowered):
     return [*shapes[:-2], *held, *shapes[-2:]] + up_down(400, lowered, 200)
 
 
-def hack_squat(lowered):
-    """The back and the shoulders on a sled that runs on a slope."""
-    slope, ankle = 118, (318, 372)
-    step = at(ankle, -62, 18)
-    top = at(ankle, 121, SHIN + THIGH - 0.5)
-    hip = at(top, slope + 180, 84) if lowered else top
-    shoulder = at(hip, slope, TORSO)
-    low = at(top, slope + 90, 44)
-    rail = [
-        at(low, slope, 150),
-        at(low, slope + 180, (398 - low[1]) / math.sin(math.radians(slope))),
-    ]
-    behind = at(hip, slope + 90, 30)
-    pad = [at(behind, slope, -6), at(behind, slope, 116)]
-    top_pad = [at(at(shoulder, slope + 90, out), slope, 15) for out in (30, -2)]
-    plate = at(at(behind, slope, 40), slope + 90, 34)
-    hand = (shoulder[0] + 42, shoulder[1] - 12)
-    shapes = draw(
-        pose(hip, slope, hand, leg(hip, ankle, 28), elbow=-1, neck=slope - 14),
-        [
-            line(rail, 10, SUPPORT),
-            line([rail[1], (386, 398)], 10, SUPPORT),
-            line([at(step, 208, 14), at(step, 28, 52), (step[0] + 60, 398)], 10, SUPPORT),
-            line([at(behind, slope, 40), plate], 10, WEIGHT),
-            dot(plate, 30, WEIGHT),
-            dot(plate, 7, CARD),
-            line(pad, 16, WEIGHT),
-        ],
-        front=[line(top_pad, 22, CARD), line(top_pad, 13, WEIGHT)],
-    )
-    return smaller(shapes, 0.94) + moving([(372, 250), (340, 190)], not lowered)
-
-
 def onward(y):
     """Walking lunges go forward with every step."""
     return moving([(300, y), (366, y)], True)
@@ -420,7 +387,6 @@ def standing_barbell_calf_raise(lowered):
 MOVEMENTS = drawn(
     box_squat,
     plie_dumbbell_squat,
-    hack_squat,
     barbell_walking_lunge,
     bodyweight_walking_lunge,
     barbell_step_ups,
