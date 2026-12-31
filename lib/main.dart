@@ -16,6 +16,7 @@ import 'data/database_opener.dart';
 import 'data/exercises/exercise_list.dart';
 import 'data/exercises/exercise_store.dart';
 import 'platform/backup/backup_folder.dart';
+import 'platform/backup/phone_key_store.dart';
 
 void main() {
   LicenseRegistry.addLicense(() async* {
@@ -42,6 +43,7 @@ Future<Backups> _backups(JolokiloDatabase? database) async => Backups(
   factory: databaseFactory,
   folder: await getDatabasesPath(),
   database: database,
+  password: const BackupPassword(store: PhoneKeyStore()),
   onProblem: reportToConsole,
 );
 

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/// A small app around the real [BackupFolder], because no page uses it yet.
+/// A small app around the real [BackupFolder] and [PhoneKeyStore].
 /// Only for `tools/check_backup_folder.py`, which writes a question as a file
 /// into the app's cache and waits for the file with the answer. It is built
 /// like the real app, with the same Android part:
@@ -16,6 +16,8 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:jolokilo/platform/backup/backup_folder.dart';
 import 'package:jolokilo/platform/backup/backup_place.dart';
+import 'package:jolokilo/platform/backup/key_store.dart';
+import 'package:jolokilo/platform/backup/phone_key_store.dart';
 import 'package:jolokilo/platform/files/save_window.dart';
 
 Future<void> main() async {
@@ -35,6 +37,7 @@ Future<void> main() async {
 
 Future<void> _answer(Directory cache, Map<String, Object?> asked) async {
   const folder = BackupFolder();
+  const keys = PhoneKeyStore();
   final name = asked['name'] as String? ?? '';
   final file = File(asked['path'] as String? ?? '');
 
@@ -72,11 +75,28 @@ Future<void> _answer(Directory cache, Map<String, Object?> asked) async {
         await folder.read(name, file);
       case 'delete':
         await folder.delete(name);
+      case 'read key':
+        final key = await keys.read();
+        value = key == null ? null : utf8.decode(key);
+      case 'write key':
+        await keys.write(utf8.encode(name));
+      case 'write two keys':
+        await Future.wait([
+          keys.write(utf8.encode('first')),
+          keys.write(utf8.encode(name)),
+        ]);
+      case 'clear key':
+        await keys.clear();
+      case 'composed':
+        value = (await keys.composed(name)).runes.toList();
       default:
         problem = 'unknown question';
     }
   } on PlaceException catch (error) {
     problem = error.problem.name;
+    detail = error.detail;
+  } on KeyStoreProblem catch (error) {
+    problem = 'key store';
     detail = error.detail;
   } catch (error) {
     problem = 'something else than a PlaceException';

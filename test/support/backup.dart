@@ -26,6 +26,9 @@ final class FoldersOfTest implements BackupFolder {
   /// Runs while the window is open.
   Future<void> Function()? whileOpen;
 
+  /// Runs before each file is written.
+  Future<void> Function()? whileWriting;
+
   /// False as after the memory card was taken out.
   var isThere = true;
 
@@ -57,7 +60,11 @@ final class FoldersOfTest implements BackupFolder {
   @override
   Future<List<PlacedFile>> list() async => _place.list();
   @override
-  Future<void> write(String name, File from) async => _place.write(name, from);
+  Future<void> write(String name, File from) async {
+    await whileWriting?.call();
+    return _place.write(name, from);
+  }
+
   @override
   Future<void> read(String name, File to) async => _place.read(name, to);
   @override

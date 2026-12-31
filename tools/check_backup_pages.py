@@ -6,26 +6,33 @@
     python3 tools/check_backup_pages.py app-release.apk screenshots/
 
 Taps through the pages as a person would: turns the backup on, gets an older
-state back, gets everything back on a phone that is new to the app, and once
-more after the database was damaged, which Android's SQLite would delete. What
-is stored is looked at with adb. Needs an emulator that allows `adb root`.
+state back, gets everything back on a phone that is new to the app, sets a
+password, loses its key and enters it again, takes that to one more new phone,
+and gets everything back once more after the database was damaged, which
+Android's SQLite would delete. What is stored is looked at with adb, and a
+locked backup is opened with tools/open_backup.py, without the app. That needs
+the Python package `cryptography`. Needs an emulator that allows `adb root`.
 """
 
+import base64
 import re
 import sqlite3
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 from check_backup_folder import FOLDER, OLDER, ROOTS, SHOWN, FolderCheck, adb, expect, shell
 from check_on_emulator import print_app_log, wait_for
 from emulator_database import DatabaseCheck, become_root
+from open_backup import PROTECTION, database_of, parts, prepared
 
 ENDING = ".jolokilo"
 USE = r"^Use this backup$"
 BACK = r"^Everything is back"
 REPLACE = r"^Yes, replace everything$"
+PASSWORD = "three green lamps"
 
 WORKOUT = """INSERT INTO workout (id, plan_name, state, started_utc_ms, started_offset_min,
     started_day, ended_utc_ms, ended_offset_min, ended_day)
@@ -107,6 +114,9 @@ class PagesCheck(FolderCheck):
         self.after_a_workout()
         self.replace()
         self.new_phone()
+        self.password()
+        self.key_gone()
+        self.new_phone_with_password()
         self.damaged()
         self.expect_no_crash()
 
@@ -130,6 +140,7 @@ class PagesCheck(FolderCheck):
         workouts, plans = self.stored()
         expect("workouts", workouts, {"first"})
         self.plans = plans
+        self.workouts = workouts
 
     def replace(self):
         # With nowhere to go this one is in the app only.
@@ -181,6 +192,148 @@ class PagesCheck(FolderCheck):
         self.wait_for_backups(len(before) + 1)
         expect("everything is back", self.stored(), ({"first"}, self.plans))
 
+    def restart(self):
+        shell(f"am force-stop {self.app_id}")
+        self.start()
+
+    def fields(self):
+        """The middle of each field for text, from top to bottom."""
+        for _ in range(20):
+            if self.screen.nodes():
+                root = ElementTree.fromstring(shell("cat /data/local/tmp/ui.xml"))
+                found = []
+                for node in root.iter("node"):
+                    if node.get("class") == "android.widget.EditText":
+                        sides = map(int, re.findall(r"-?\d+", node.get("bounds")))
+                        left, top, right, bottom = sides
+                        found.append(((left + right) // 2, (top + bottom) // 2))
+                if found:
+                    return sorted(found, key=lambda it: it[1])
+            time.sleep(1)
+        self.screen.picture("failed")
+        sys.exit("FAILED  no field for text")
+
+    def type(self, text, place=0):
+        """In the place of what is in the field."""
+        time.sleep(1.5)
+        x, y = self.fields()[place]
+        shell(f"input tap {x} {y}")
+        time.sleep(2)
+        shell("input keyevent KEYCODE_MOVE_END; input keyevent " + "KEYCODE_DEL " * 30)
+        shell("input text '" + text.replace(" ", "%s") + "'")
+        time.sleep(1)
+        self.screen.close_keyboard()
+
+    def set_password(self):
+        self.type(PASSWORD)
+        self.type(PASSWORD, 1)
+        self.screen.picture("password")
+        self.tap(r"^Set password$")
+
+    def newest(self):
+        """What is in the newest backup of the folder."""
+        folder = f"{SHOWN}/{FOLDER}"
+        names = [it for it in shell(f"ls -t '{folder}'").splitlines() if it.endswith(ENDING)]
+        return adb("exec-out", f"cat '{folder}/{names[0]}'", text=False)
+
+    def expect_locked(self):
+        """The newest one is, and it holds what is on the phone."""
+        content = self.newest()
+        _, header, _ = parts(content)
+        expect("locked", header["protection"], PROTECTION)
+        file = self.database.folder / "unlocked.db"
+        file.write_bytes(database_of(content, lambda: PASSWORD))
+        database = sqlite3.connect(file)
+        ids = {it for (it,) in database.execute("SELECT id FROM workout")}
+        database.close()
+        expect("opened without the app", ids, self.workouts)
+        return header
+
+    def expect_no_secret(self, header):
+        """Neither the password nor its key in any file of the app or in the log."""
+        from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
+
+        key = Argon2id(
+            salt=bytes.fromhex(header["salt"]), length=32, iterations=header["passes"],
+            lanes=header["lanes"], memory_cost=header["memory_kib"],
+        ).derive(prepared(PASSWORD).encode())
+        secrets = [PASSWORD.encode(), key, key.hex().encode(), key.hex().upper().encode(),
+                   base64.b64encode(key)[:42]]
+        files = shell(f"find /data/data/{self.app_id} -type f").splitlines()
+        found = {"the log": adb("exec-out", "logcat -d", text=False)}
+        for path in files:
+            found[path] = adb("exec-out", f"cat '{path}'", text=False)
+        expect("the stored key is there", any("backup_key" in it for it in files), True)
+        print(f"    looked into {len(files)} files")
+        where = [path for path, content in found.items() if any(it in content for it in secrets)]
+        expect("neither password nor key can be read", where, [])
+
+    def password(self):
+        before = len(self.backups())
+        self.restart()
+        self.open_backup()
+        self.tap(r"^Password for the backup")
+        self.screen.wait_for(r"^Forgotten means gone")
+        self.set_password()
+        self.screen.wait_for(r"^Backed up")
+        self.wait_for_backups(before + 1)
+        self.screen.picture("locked")
+        self.expect_no_secret(self.expect_locked())
+
+        # The app is ended and does not ask at its next start.
+        self.train("third")
+        self.workouts = {"first", "third"}
+        self.start()
+        self.wait_for_backups(before + 2)
+        self.expect_locked()
+
+    def key_gone(self):
+        """As if Android had lost the key that locks the one of the app."""
+        before = self.backups()
+        self.train("fourth")
+        store = f"/data/data/{self.app_id}/shared_prefs/backup_key.xml"
+        text = shell(f"cat {store}")
+        changed = re.sub(r"backup-\w", "backup-lost", text, count=1)
+        expect("a name to change", changed != text, True)
+        file = self.database.folder / "store.xml"
+        file.write_text(changed)
+        adb("push", str(file), "/data/local/tmp/store")
+        shell(f"cat /data/local/tmp/store > {store}")
+        self.start()
+        self.screen.wait_for(r"^No backups without your password")
+        time.sleep(10)
+        self.screen.picture("key-gone")
+        expect("no backup without the password", self.backups(), before)
+        self.tap(r"^Enter password again$")
+        self.set_password()
+        self.workouts |= {"fourth"}
+        self.wait_for_backups(len(before) + 1)
+        self.expect_locked()
+
+    def new_phone_with_password(self):
+        before = self.backups()
+        shell(f"pm clear {self.app_id}")
+        self.start()
+        self.tap(r"^I have a backup$")
+        self.tap(r"^Pick the folder$")
+        self.picked()
+        self.tap(USE)
+        self.screen.wait_for(r"^This backup has a password")
+        self.type("three red lamps")
+        self.tap(r"^Open$")
+        time.sleep(3)
+        # Only after the check does the button say this again.
+        self.screen.wait_for(r"^Open$")
+        self.screen.picture("wrong-password")
+        self.type(PASSWORD)
+        self.tap(r"^Open$")
+        self.screen.wait_for(BACK)
+        self.screen.picture("new-phone-password")
+        self.tap(r"^Yes, turn backup on$")
+        self.wait_for_backups(len(before) + 1)
+        self.expect_locked()
+        expect("everything is back", self.stored(), (self.workouts, self.plans))
+
     def damaged(self):
         good = self.database.pull("good.db").read_bytes()
         file = self.database.folder / "damaged.db"
@@ -194,7 +347,7 @@ class PagesCheck(FolderCheck):
         self.screen.wait_for(r"^Use this backup\?")
         self.tap(USE)
         self.screen.wait_for(BACK)
-        expect("everything is back once more", self.stored(), ({"first"}, self.plans))
+        expect("everything is back once more", self.stored(), (self.workouts, self.plans))
         kept = f"{Path(self.database.path).parent}/damaged/000001.db"
         content = adb("exec-out", f"cat {kept}", text=False)
         expect("the damaged file is kept", content == file.read_bytes(), True)

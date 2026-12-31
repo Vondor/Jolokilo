@@ -21,6 +21,7 @@ class AppTextField extends StatelessWidget {
     this.onSubmitted,
     this.autofocus = false,
     this.obscure = false,
+    this.isSecret = false,
     this.maxLength,
     this.maxLines = 1,
     this.keyboardType,
@@ -43,6 +44,7 @@ class AppTextField extends StatelessWidget {
        onSubmitted = null,
        autofocus = false,
        obscure = false,
+       isSecret = false,
        maxLength = null,
        maxLines = 1,
        keyboardType = null,
@@ -66,6 +68,10 @@ class AppTextField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
   final bool autofocus;
   final bool obscure;
+
+  /// The keyboard neither learns nor corrects what is typed, and no other app is
+  /// asked to fill it in or to store it.
+  final bool isSecret;
   final int? maxLength;
   final int maxLines;
   final TextInputType? keyboardType;
@@ -99,8 +105,15 @@ class AppTextField extends StatelessWidget {
                   FocusManager.instance.primaryFocus?.unfocus(),
               autofocus: autofocus,
               obscureText: obscure,
+              enableSuggestions: !isSecret,
+              autocorrect: isSecret ? false : null,
+              enableIMEPersonalizedLearning: !isSecret,
+              // Null asks nobody; an empty list lets Android guess.
+              autofillHints: isSecret ? null : const [],
               maxLines: maxLines,
-              keyboardType: keyboardType,
+              keyboardType: isSecret
+                  ? TextInputType.visiblePassword
+                  : keyboardType,
               inputFormatters: [
                 if (maxLength != null)
                   LengthLimitingTextInputFormatter(maxLength),

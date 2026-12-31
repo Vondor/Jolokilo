@@ -61,6 +61,7 @@ class BackupJob extends ChangeNotifier {
   });
 
   /// `on`, `covers`: what was in the last good backup, as [BackupContent],
+  /// `covers_salt`: which key it needs, see [Backups.passwordState],
   /// `waiting_since_utc_ms`: since when something waits to be backed up,
   /// `choosing`: Android's window was opened to turn it on or to move it,
   /// `ask`: see [asks].
@@ -105,7 +106,14 @@ class BackupJob extends ChangeNotifier {
 
   /// The last one since the app started, if it was good, and its name in the
   /// folder.
-  ({BackupContent content, String name})? _made;
+  ({BackupContent content, String name, String? salt})? _made;
+
+  /// Not read again each time something is stored: only this object changes it,
+  /// and if the key can't be used any more, the next backup finds out.
+  ({BackupPasswordState state, String? salt}) _password = (
+    state: BackupPasswordState.off,
+    salt: null,
+  );
 
   /// Goes up when one begins and when one ends. What was read across that is
   /// not compared: it can be from before and what is covered from after it.
@@ -154,8 +162,10 @@ class BackupJob extends ChangeNotifier {
   /// The last one that was tried.
   BackupRun? get last => _damaged ?? _last;
 
-  /// Why the last one failed; null if it worked or there was none.
+  /// Why the last one failed; null if it worked or there was none. Without its
+  /// password the next one would fail, so nothing says that all is well.
   BackupFailure? get failure => switch (last) {
+    _ when _damaged == null && needsPassword => BackupFailure.passwordGone,
     null => null,
     final run => BackupFailure.of(run),
   };
@@ -164,6 +174,12 @@ class BackupJob extends ChangeNotifier {
   bool get hasFailed => _failedHere || failure != null;
 
   bool get isDatabaseDamaged => _damaged != null;
+
+  BackupPasswordState get password => _password.state;
+
+  /// There are no backups until the user enters a password again. This can't
+  /// wait for a week: trying again by itself does not help.
+  bool get needsPassword => isOn && password == BackupPasswordState.gone;
 
   /// For how many days nothing was backed up although something waits for it
   /// and it was tried; null within the first week.
@@ -182,9 +198,12 @@ class BackupJob extends ChangeNotifier {
     _isOver = false;
     try {
       _failedHere = backups!.wasCutOff;
+      await _readPassword();
       if (after != null && after.problem == null && after.isFromFolder) {
         final content = await backups!.content();
-        await _store((it) => it.isOn ? it.covered(content.text) : it);
+        await _store(
+          (it) => it.isOn ? it.covered(content.text, _password.salt) : it,
+        );
       }
     } catch (error, trace) {
       _report(error, trace);
@@ -267,12 +286,16 @@ class BackupJob extends ChangeNotifier {
         null => isTraining || _isDue || stored.covers == null,
         final content => stored.covers != content.text,
       };
+      // Or the last one has another password, or none.
+      isDue = isDue || stored.coversSalt != _password.salt;
       final since = stored.waitingSince;
       if (!isDue) {
         // What was new is as it was before, so nothing waits.
         if (since != null && content != null) {
           final covers = content.text;
-          stored = await _store((it) => it.isOn ? it.covered(covers) : it);
+          stored = await _store(
+            (it) => it.isOn ? it.covered(covers, it.coversSalt) : it,
+          );
         }
       } else if (since == null || since.isAfter(_now().utc)) {
         // Also if the clock was wrong and is right now.
@@ -314,7 +337,9 @@ class BackupJob extends ChangeNotifier {
       _ => _atMostEvery - now.difference(since).abs(),
     };
     final covers = _stored.covers;
-    if (covers == null || BackupContent(covers).newest != content.newest) {
+    if (covers == null ||
+        _stored.coversSalt != _password.salt ||
+        BackupContent(covers).newest != content.newest) {
       // A workout goes at once, and again only after a while.
       return _tried?.content?.newest == content.newest
           ? rest(_tried!.at)
@@ -355,7 +380,7 @@ class BackupJob extends ChangeNotifier {
 
   Future<bool> _isInFolder() async {
     final made = _made;
-    if (made == null) return false;
+    if (made == null || made.salt != _password.salt) return false;
     try {
       if (await backups!.content() != made.content) return false;
     } catch (error, trace) {
@@ -364,7 +389,9 @@ class BackupJob extends ChangeNotifier {
       return false;
     }
     if (!await backups!.has(folder, made.name)) return false;
-    await _store((it) => it.isOn ? it.covered(made.content.text) : it);
+    await _store(
+      (it) => it.isOn ? it.covered(made.content.text, made.salt) : it,
+    );
     return true;
   }
 
@@ -382,24 +409,30 @@ class BackupJob extends ChangeNotifier {
         _isChanging = false;
         _made = null;
         // What was entered while it began can be in it already.
-        BackupContent? held;
+        ({String content, String? salt})? held;
         final run = await backups!.backUp(
           folder,
           placeName: _place,
-          onGood: (content, name) {
-            held = content;
+          onGood: (content, name, salt) {
+            held = (content: content.text, salt: salt);
             _tried = (content: content, at: _tried!.at);
-            _made = (content: content, name: name);
+            _made = (content: content, name: name, salt: salt);
           },
         );
         final failure = BackupFailure.of(run);
         _failedHere = failure != null;
         _damaged = failure == BackupFailure.databaseDamaged ? run : null;
+        // The key can be back too: nobody knows why it was gone.
+        final isGone = failure == BackupFailure.passwordGone;
+        if (isGone != (password == BackupPasswordState.gone)) {
+          await _readPassword();
+        }
         // Not if it was turned off or moved meanwhile.
         if (failure == null && held != null) {
           await _store(
-            (it) =>
-                it.isOn && folders == _folders ? it.covered(held!.text) : it,
+            (it) => it.isOn && folders == _folders
+                ? it.covered(held!.content, held!.salt)
+                : it,
           );
         }
       } catch (error, trace) {
@@ -423,6 +456,30 @@ class BackupJob extends ChangeNotifier {
       }
       if (_running == null) await countThem();
     });
+  }
+
+  Future<void> _readPassword() async =>
+      _password = await backups!.passwordState();
+
+  /// Every backup from now on has the password [prepared], see
+  /// [Backups.preparePassword], and the first one is made at once if the backup
+  /// is on. Throws if the phone can't keep the key; then nothing is changed.
+  Future<void> setPassword(String prepared) =>
+      _changePassword(() => backups!.setPassword(prepared));
+
+  /// Every backup from now on has none.
+  Future<void> removePassword() => _changePassword(backups!.removePassword);
+
+  Future<void> _changePassword(Future<void> Function() change) async {
+    try {
+      await change();
+    } finally {
+      await _readPassword();
+      if (!_isOver) notifyListeners();
+    }
+    // Not only once something new is stored: the user wants the next file to
+    // be the way they just said, and to see that it is.
+    if (isOn && !_isOver) unawaited(_backUp());
   }
 
   /// Only for the number on the page.
@@ -545,6 +602,7 @@ final class _Stored {
   const _Stored({
     this.isOn = false,
     this.covers,
+    this.coversSalt,
     this.waitingSince,
     this.isChoosing = false,
     this.asks = false,
@@ -556,6 +614,10 @@ final class _Stored {
       isOn: json['on'] == true,
       covers: switch (json['covers']) {
         final String key => key,
+        _ => null,
+      },
+      coversSalt: switch (json['covers_salt']) {
+        final String salt => salt,
         _ => null,
       },
       waitingSince: switch (json['waiting_since_utc_ms']) {
@@ -571,6 +633,7 @@ final class _Stored {
 
   final bool isOn;
   final String? covers;
+  final String? coversSalt;
   final DateTime? waitingSince;
   final bool isChoosing;
   final bool asks;
@@ -578,17 +641,23 @@ final class _Stored {
   /// In a folder that was just picked nothing is backed up yet. What waited
   /// goes on waiting: only a good backup ends that.
   _Stored get turnedOn => _Stored(isOn: true, waitingSince: waitingSince);
-  _Stored covered(String key) =>
-      _Stored(isOn: isOn, covers: key, isChoosing: isChoosing);
+  _Stored covered(String content, String? salt) => _Stored(
+    isOn: isOn,
+    covers: content,
+    coversSalt: salt,
+    isChoosing: isChoosing,
+  );
   _Stored waiting(DateTime since) => _Stored(
     isOn: isOn,
     covers: covers,
+    coversSalt: coversSalt,
     waitingSince: since,
     isChoosing: isChoosing,
   );
   _Stored choosing({required bool isChoosing}) => _Stored(
     isOn: isOn,
     covers: covers,
+    coversSalt: coversSalt,
     waitingSince: waitingSince,
     isChoosing: isChoosing,
     asks: asks,
@@ -600,6 +669,7 @@ final class _Stored {
       : {
           'on': isOn,
           'covers': ?covers,
+          'covers_salt': ?coversSalt,
           'waiting_since_utc_ms': ?waitingSince?.millisecondsSinceEpoch,
           if (isChoosing) 'choosing': true,
           if (asks) 'ask': true,

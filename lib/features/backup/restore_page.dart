@@ -24,6 +24,7 @@ import '../../widgets/app_page.dart';
 import '../../widgets/app_radio_row.dart';
 import '../../widgets/fit_text.dart';
 import '../../widgets/tap_guard.dart';
+import 'backup_password_page.dart';
 import 'backup_texts.dart';
 import 'backup_warning.dart';
 import 'pick_folder.dart';
@@ -46,6 +47,11 @@ class RestorePage extends StatefulWidget {
 
   @override
   State<RestorePage> createState() => _RestorePageState();
+}
+
+extension on FoundBackup {
+  bool get canBeUsed =>
+      state == BackupState.good || state == BackupState.locked;
 }
 
 /// Something that can be taken.
@@ -124,7 +130,7 @@ class _RestorePageState extends State<RestorePage> {
     }
     if (!mounted || load != _loads) return;
     TapGuard.of(context)?.changed();
-    final good = found.where((it) => it.state == BackupState.good);
+    final good = found.where((it) => it.canBeUsed);
     final own = good.where((it) => it.series == ownSeries).firstOrNull;
     setState(() {
       _isLoading = false;
@@ -181,18 +187,16 @@ class _RestorePageState extends State<RestorePage> {
     setState(() => _isChecking = true);
     final backups = _backups!;
     try {
-      final ReadyRestore ready;
+      final ReadyRestore? ready;
       ({int plans, int workouts, int weights})? here;
       try {
         ready = switch (choice) {
           (earlier: final earlier?, backup: _) => await backups.prepareEarlier(
             earlier,
           ),
-          (:final backup, earlier: _) => await backups.prepare(
-            _folder,
-            backup!.name,
-          ),
+          (:final backup, earlier: _) => await _prepare(backup!.name),
         };
+        if (ready == null) return;
         if (!_isRescue) here = await backups.contentHere();
       } on RestoreProblem catch (error, trace) {
         reportToConsole(error, trace);
@@ -217,6 +221,26 @@ class _RestorePageState extends State<RestorePage> {
     } finally {
       if (mounted) setState(() => _isChecking = false);
     }
+  }
+
+  /// Null if a password is needed and the user does not give it.
+  Future<ReadyRestore?> _prepare(String name) async {
+    final backups = _backups!;
+    try {
+      return await backups.prepare(_folder, name);
+    } on RestoreProblem catch (error) {
+      if (error.kind != RestoreProblemKind.passwordNeeded) rethrow;
+    }
+    if (!mounted) return null;
+    return await openWithPassword(
+      context,
+      open: (typed) async => await backups.prepare(
+        _folder,
+        name,
+        password: await backups.preparePassword(typed),
+      ),
+      discard: backups.discard,
+    );
   }
 
   Future<bool> _ask(
@@ -383,9 +407,7 @@ class _RestorePageState extends State<RestorePage> {
   Widget _list(BuildContext context, AppLocalizations texts) {
     // Up to the third that can be used.
     var good = 0;
-    final few =
-        1 +
-        _found.indexWhere((it) => it.state == BackupState.good && ++good == 3);
+    final few = 1 + _found.indexWhere((it) => it.canBeUsed && ++good == 3);
     final shown = _showsAll || few == 0
         ? _found.length
         : min(max(few, _firstOwn + 1), _found.length);
@@ -406,9 +428,7 @@ class _RestorePageState extends State<RestorePage> {
   /// The one that is chosen at first is never hidden. -1 without.
   int get _firstOwn => _ownSeries == null
       ? -1
-      : _found.indexWhere(
-          (it) => it.state == BackupState.good && it.series == _ownSeries,
-        );
+      : _found.indexWhere((it) => it.canBeUsed && it.series == _ownSeries);
 
   Widget _row(BuildContext context, AppLocalizations texts, FoundBackup it) {
     final now = _services?.now() ?? Moment.now();
@@ -417,17 +437,19 @@ class _RestorePageState extends State<RestorePage> {
           ? it.name
           : backupTime(context, it.made!, now: now),
       sub: switch (it.state) {
-        BackupState.good when _marksOthers && it.series != _ownSeries =>
-          '${texts.backupHolds(it.workouts!, it.plans!)}\n'
-              '${texts.backupFromElsewhere}',
-        BackupState.good => texts.backupHolds(it.workouts!, it.plans!),
+        BackupState.good || BackupState.locked => [
+          texts.backupHolds(it.workouts!, it.plans!),
+          if (_marksOthers && it.series != _ownSeries)
+            texts.backupFromElsewhere,
+          if (it.state == BackupState.locked) texts.backupRowLocked,
+        ].join('\n'),
         BackupState.newer => texts.backupIsNewer,
         BackupState.damaged => texts.backupRowDamaged,
         null => texts.backupRowNotRead,
       },
       chosen: _chosen?.backup == it,
-      canBeUsed: it.state == BackupState.good,
-      onTap: it.state != BackupState.good || _isChecking
+      canBeUsed: it.canBeUsed,
+      onTap: !it.canBeUsed || _isChecking
           ? null
           : () => setState(() => _chosen = (backup: it, earlier: null)),
     );

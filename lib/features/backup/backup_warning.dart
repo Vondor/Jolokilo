@@ -24,12 +24,19 @@ import 'backup_texts.dart';
 import 'pick_folder.dart';
 
 /// The box on the first page after a week without a backup (6.5), and at once
-/// if the database turned out to be damaged.
+/// if the database turned out to be damaged or a password has to be entered
+/// again.
 class BackupWarning extends StatefulWidget {
-  /// [days] without a backup. Null if the database is damaged.
-  const BackupWarning({required this.days, super.key});
+  /// [days] without a backup. Null if the database is damaged, or if there is
+  /// none until a password is entered.
+  const BackupWarning({
+    required this.days,
+    this.needsPassword = false,
+    super.key,
+  });
 
   final int? days;
+  final bool needsPassword;
 
   /// The box, if there is something to say today and the user has not put it
   /// off on the day [putOffOn].
@@ -42,9 +49,11 @@ class BackupWarning extends StatefulWidget {
     // Nothing is stored any more: this can't wait.
     if (backup.isDatabaseDamaged) return const BackupWarning(days: null);
     final days = backup.daysWithout;
-    return days == null || isReminderPutOff(putOffOn, today: services.now().day)
+    final needsPassword = backup.needsPassword;
+    return days == null && !needsPassword ||
+            isReminderPutOff(putOffOn, today: services.now().day)
         ? null
-        : BackupWarning(days: days);
+        : BackupWarning(days: days, needsPassword: needsPassword);
   }
 
   @override
@@ -132,7 +141,12 @@ class _BackupWarningState extends State<BackupWarning> {
       child: AppBox(
         gap: 10,
         children: [
-          if (days == null)
+          if (widget.needsPassword)
+            WarningTitle(
+              texts.backupPasswordGoneTitle,
+              onTap: () => AppRoute.backup.open<void>(context),
+            )
+          else if (days == null)
             WarningTitle(texts.backupDamagedHereTitle)
           else
             WarningTitle(
@@ -140,10 +154,18 @@ class _BackupWarningState extends State<BackupWarning> {
               onTap: () => AppRoute.backup.open<void>(context),
             ),
           Text(
-            texts.whyNotBackedUp(_backup.failure, _backup.folderName),
+            widget.needsPassword
+                ? texts.backupPasswordGone
+                : texts.whyNotBackedUp(_backup.failure, _backup.folderName),
             style: context.text.body.copyWith(fontSize: 17),
           ),
-          if (days != null) ...[
+          if (widget.needsPassword) ...[
+            AppButton.primary(
+              texts.backupPasswordEnter,
+              onPressed: () => AppRoute.backupPassword.open<void>(context),
+            ),
+            AppButton.quiet(texts.backupRemindLater, onPressed: _putOff),
+          ] else if (days != null) ...[
             if (isGone) ...[
               AppButton.primary(texts.backupPickAgain, onPressed: _pick),
               AppButton.secondary(

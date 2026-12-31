@@ -13,7 +13,6 @@ import 'package:jolokilo/data/database_problem.dart';
 import 'package:jolokilo/data/layout.dart';
 import 'package:jolokilo/data/layout_v1.dart';
 import 'package:jolokilo/data/layout_v2.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'backup/support.dart';
 import 'made_up_version_3.dart';
@@ -144,11 +143,7 @@ void main() {
       await backUp();
       if (loss == 'damaged') damage();
       if (loss == 'missing') fileOf(folder).deleteSync();
-      final rescue = Backups(
-        factory: databaseFactoryFfi,
-        folder: folder.path,
-        database: null,
-      );
+      final rescue = backupsOf(folder, null);
       await rescue.restore(
         await rescue.prepare(place, place.files.keys.single),
       );

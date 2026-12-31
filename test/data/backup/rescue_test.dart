@@ -28,11 +28,8 @@ void main() {
   late String before;
   late Uint8List damaged;
 
-  Backups rescue([DatabaseFactory? factory]) => Backups(
-    factory: factory ?? databaseFactoryFfi,
-    folder: folder.path,
-    database: null,
-  );
+  Backups rescue([DatabaseFactory? factory]) =>
+      backupsOf(folder, null, factory: factory);
 
   Future<String> openAndRead() async {
     final database = await openerFor(folder).open();

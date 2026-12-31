@@ -6,6 +6,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +22,7 @@ import 'package:jolokilo/platform/backup/backup_folder.dart';
 import 'package:jolokilo/platform/backup/backup_place.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import '../data/backup/support.dart' show MemoryPlace;
+import '../data/backup/support.dart' show FolderKeyStore, MemoryPlace;
 import '../data/support.dart';
 import '../support/backup.dart';
 import '../support/services.dart';
@@ -644,6 +645,140 @@ void main() {
       await settle();
       expect(job.isRead, isTrue, reason: '$it');
     }
+  });
+
+  group('the password', () {
+    const password = 'three green lamps';
+
+    /// How each file in the folder is locked, the oldest first.
+    List<bool> locked() => [
+      for (final it in folders.first.files.values)
+        latin1.decode(it.take(600).toList()).contains('"salt"'),
+    ];
+
+    test('set, changed and removed: a new backup each time at once', () async {
+      await turnOn();
+      expect(job.password, BackupPasswordState.off);
+      await job.setPassword(password);
+      expect(job.isRunning, isTrue);
+      await settle();
+      expect(job.password, BackupPasswordState.on);
+      expect(locked(), [false, true]);
+      await job.setPassword('another one here');
+      await settle();
+      expect(locked(), [false, true, true]);
+      await job.removePassword();
+      await settle();
+      expect(job.password, BackupPasswordState.off);
+      expect(locked(), [false, true, true, false]);
+      expect((job.failure, job.isWaiting), (null, false));
+      // And nothing more by itself.
+      await job.look();
+      await settle();
+      expect(made(), 4);
+    });
+
+    test('while a backup runs: that one is not the last word', () async {
+      await turnOn();
+      final go = Completer<void>();
+      var isFirst = true;
+      folders.whileWriting = () async {
+        if (isFirst) {
+          isFirst = false;
+          await go.future;
+        }
+      };
+      unawaited(job.backUp());
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await job.setPassword(password);
+      go.complete();
+      await settle();
+      expect(locked(), [false, false, true]);
+      expect(job.isWaiting, isFalse);
+    });
+
+    test(
+      'the app is closed right after it was set: at the next start',
+      () async {
+        await turnOn();
+        // Only what is stored, as if everything after it never came.
+        final backups = job.backups!;
+        await backups.setPassword(await backups.preparePassword(password));
+        await close();
+        await open();
+        await settle();
+        expect(locked(), [false, true]);
+        await close();
+        await open();
+        await settle();
+        expect(made(), 2);
+      },
+    );
+
+    test('with the backup off only the next one gets it', () async {
+      await job.setPassword(password);
+      await settle();
+      expect((job.password, made()), (BackupPasswordState.on, 0));
+      await turnOn();
+      expect(locked(), [true]);
+      await job.turnOff();
+      expect(job.password, BackupPasswordState.on);
+    });
+
+    test(
+      'turned off and on: one more only if the password is another',
+      () async {
+        await turnOn();
+        await job.setPassword(password);
+        await settle();
+        await job.turnOff();
+        await turnOn();
+        expect(made(), 2);
+        await job.turnOff();
+        await job.removePassword();
+        await turnOn();
+        expect(locked(), [false, true, false]);
+      },
+    );
+
+    test('the key is gone: said at the next start, not after a week, and '
+        'nothing is made until it is entered again', () async {
+      await turnOn();
+      await job.setPassword(password);
+      await settle();
+      expect(job.needsPassword, isFalse);
+      await close();
+      FolderKeyStore(folder).lose();
+      await open();
+      await settle();
+      expect(job.needsPassword, isTrue);
+      expect(job.failure, BackupFailure.passwordGone);
+      expect(job.daysWithout, isNull);
+      await workout();
+      await settle();
+      expect(made(), 2);
+      await job.setPassword(password);
+      await settle();
+      expect((job.needsPassword, job.failure), (false, null));
+      expect(locked(), [false, true, true]);
+    });
+
+    test('the key goes while the app is open, and comes back', () async {
+      await turnOn();
+      await job.setPassword(password);
+      await settle();
+      final keys = FolderKeyStore(folder);
+      final stored = keys.file.readAsBytesSync();
+      keys.lose();
+      await workout();
+      await settle();
+      expect((job.needsPassword, made()), (true, 2));
+      keys.file.writeAsBytesSync(stored);
+      clock = clock.add(const Duration(hours: 2));
+      await job.look();
+      await settle();
+      expect((job.needsPassword, job.failure, made()), (false, null, 3));
+    });
   });
 
   test('every reason for a failure is told apart', () async {

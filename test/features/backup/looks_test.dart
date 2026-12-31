@@ -8,6 +8,7 @@ import 'package:jolokilo/app/backup_job.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/backup/backups.dart';
 import 'package:jolokilo/features/backup/backup_page.dart';
+import 'package:jolokilo/features/backup/backup_password_page.dart';
 import 'package:jolokilo/features/backup/restore_page.dart';
 import 'package:jolokilo/l10n/generated/app_localizations.dart';
 import 'package:jolokilo/platform/backup/backup_place.dart';
@@ -118,6 +119,98 @@ void main() {
     prepare: (tester) async {
       await waitUntil(tester, () => job(tester).count == 10);
       await done(tester);
+    },
+  );
+
+  looks(
+    'backup_locked',
+    page: BackupPage.new,
+    services: (tester) async {
+      await count(10);
+      return openWithBackup(
+        tester,
+        folders,
+        runs: [(at(29, 17, 42), null)],
+        password: BackupPasswordState.on,
+      );
+    },
+    prepare: (tester) async {
+      await waitUntil(tester, () => job(tester).count == 10);
+      await done(tester);
+    },
+  );
+
+  Future<AppServices> withoutKey(WidgetTester tester) => openWithBackup(
+    tester,
+    folders,
+    runs: [(at(28, 18, 42), null)],
+    password: BackupPasswordState.gone,
+  );
+
+  looks(
+    'backup_password_gone',
+    page: BackupPage.new,
+    services: withoutKey,
+    prepare: done,
+  );
+
+  looks('home_password_gone', services: withoutKey, prepare: done);
+
+  // The page for the password.
+
+  looks('backup_password', page: BackupPasswordPage.new, services: empty);
+
+  looks(
+    'backup_password_change',
+    page: BackupPasswordPage.new,
+    services: (tester) => openWithBackup(
+      tester,
+      folders,
+      runs: [(at(29, 17, 42), null)],
+      password: BackupPasswordState.on,
+    ),
+    prepare: done,
+  );
+
+  looks(
+    'backup_password_again',
+    page: BackupPasswordPage.new,
+    services: withoutKey,
+    prepare: done,
+  );
+
+  looks(
+    'backup_password_short',
+    page: BackupPasswordPage.new,
+    services: empty,
+    prepare: (tester) async {
+      await lookAt(tester);
+      final its = texts(tester, BackupPasswordPage);
+      await tester.enterText(find.byType(TextField).first, 'short');
+      await reach(tester, its.backupPasswordShow, BackupPasswordPage);
+      await tester.pumpAndSettle();
+      await reach(tester, its.backupPasswordSet, BackupPasswordPage);
+      await tester.pumpAndSettle();
+      expect(find.text(its.backupPasswordShort(10)), findsOneWidget);
+    },
+  );
+
+  looks(
+    'backup_password_remove',
+    page: BackupPasswordPage.new,
+    services: (tester) => openWithBackup(
+      tester,
+      folders,
+      runs: [(at(29, 17, 42), null)],
+      password: BackupPasswordState.on,
+    ),
+    prepare: (tester) async {
+      await done(tester);
+      await lookAt(tester);
+      final its = texts(tester, BackupPasswordPage);
+      await reach(tester, its.backupPasswordRemove, BackupPasswordPage);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
     },
   );
 
@@ -304,6 +397,37 @@ void main() {
       return openWithBackup(tester, folders, runs: [(at(29, 18, 42), null)]);
     },
     prepare: listed,
+  );
+
+  Future<AppServices> lockedOnes(WidgetTester tester) async {
+    folders.picked = 'Gym copies';
+    await tester.runAsync(() => putFiles(folders, ten, locked: true));
+    return empty(tester);
+  }
+
+  looks(
+    'restore_locked',
+    page: RestorePage.new,
+    services: lockedOnes,
+    prepare: listed,
+  );
+
+  looks(
+    'restore_password_wrong',
+    page: RestorePage.new,
+    services: lockedOnes,
+    prepare: (tester) async {
+      await listed(tester);
+      await lookAt(tester);
+      final its = texts(tester, RestorePage);
+      await reach(tester, its.backupUse, RestorePage);
+      await waitForText(tester, its.backupPasswordAsk);
+      await tester.pumpAndSettle();
+      await lookAt(tester);
+      await tester.enterText(find.byType(TextField), 'something else');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await waitForText(tester, its.backupPasswordWrong);
+    },
   );
 
   looks(

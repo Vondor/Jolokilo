@@ -76,6 +76,8 @@ The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
 - M3.2c Pages for backup and restore. Status: done; most states have no approved picture and wait for the maintainer's judgement. PR: #76
 
+- M3.3 A password for the backup. Status: done; the states without an approved picture wait for the maintainer's judgement. PR: #143
+
 - M3.6 "No backup for a week" on the first page and under "More". Status: done. PR: #100
 
 ## M4: muscles

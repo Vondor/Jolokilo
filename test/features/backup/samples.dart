@@ -8,12 +8,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/backup_job.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/backup/backup_file.dart';
+import 'package:jolokilo/data/backup/backup_lock.dart';
+import 'package:jolokilo/data/backup/backups.dart';
 import 'package:jolokilo/data/backup/content.dart';
 import 'package:jolokilo/data/layout.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
 
+import '../../data/backup/support.dart' show cheap;
 import '../../support/backup.dart';
 import '../home/samples.dart';
 
@@ -30,9 +33,15 @@ Future<void> putFiles(
   List<(Moment made, int workouts, int plans)> backups, {
   int? layout,
   String series = '0123456789abcdef0123456789abcdef',
+
+  /// With a password nobody here knows.
+  bool locked = false,
 }) async {
   final folder = Directory.systemTemp.createTempSync('jolokilo');
   try {
+    final foreign = locked
+        ? await BackupKey.derive('somebody else', KeyRecipe.fresh(cheap))
+        : null;
     final inside = File('${folder.path}/inside')
       ..writeAsBytesSync(List.filled(500, 7));
     for (final (index, (made, workouts, plans)) in backups.indexed) {
@@ -46,9 +55,13 @@ Future<void> putFiles(
           number: backups.length - index,
           plans: plans,
           workouts: workouts,
-          databaseBytes: 500,
+          databaseBytes: 500 + (locked ? lockTagBytes : 0),
+          lock: locked
+              ? (recipe: foreign!.recipe, nonce: DatabaseLock.newNonce())
+              : null,
         ),
         inside,
+        key: foreign,
       );
       folders.first.files['jolokilo-$layout-$index-${series[0]}.jolokilo'] =
           file.readAsBytesSync();
@@ -79,13 +92,25 @@ Future<AppServices> openWithBackup(
   String? covers,
   Moment? waitingSince,
 
+  /// `gone`: there was one, but this phone has no key for it.
+  BackupPasswordState password = BackupPasswordState.off,
+
   /// Gets the clock of the app, which stands still at 18:00 on 29 December.
   void Function(Clock clock)? clock,
 }) async {
   folders.picked = 'Gym copies';
   final (services, itsClock) = await openSplit(tester, backupFolder: folders);
   clock?.call(itsClock);
+  String? salt;
+  if (password == BackupPasswordState.on) {
+    final backups = services.backup.backups!;
+    await tester.runAsync(() => backups.setPassword('three green lamps'));
+    salt = (await backups.passwordState()).salt;
+  }
   await services.database.write((writer) async {
+    if (password == BackupPasswordState.gone) {
+      await writer.setSetting(Backups.passwordSetting, true);
+    }
     for (final (index, (time, failure)) in runs.indexed) {
       await writer.add(
         BackupRuns.table,
@@ -100,6 +125,7 @@ Future<AppServices> openWithBackup(
           : upToDate
           ? content.text
           : 'something else',
+      'covers_salt': ?salt,
       'waiting_since_utc_ms': ?waitingSince?.utc.millisecondsSinceEpoch,
     });
   });

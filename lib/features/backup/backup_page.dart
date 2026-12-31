@@ -24,7 +24,7 @@ import 'backup_warning.dart';
 import 'pick_folder.dart';
 
 /// Pictures 6.1 while the backup is off, and 6.2 while it is on. Google Drive,
-/// Nextcloud and the password get their rows with M3.3 to M3.5.
+/// Nextcloud get their rows with M3.4 and M3.5.
 class BackupPage extends StatefulWidget {
   const BackupPage({super.key});
 
@@ -91,7 +91,10 @@ class _BackupPageState extends State<BackupPage> {
       title: texts.backupTitle,
       bottom: [
         _Note(AppIcons.lock, texts.backupOnlyThere),
-        _Note(AppIcons.info, texts.backupNoPassword),
+        if (_backup.password == BackupPasswordState.off)
+          _Note(AppIcons.info, texts.backupNoPassword)
+        else
+          _Note(AppIcons.info, texts.backupHasPassword),
       ],
       children: [
         if (_backup.asks)
@@ -149,12 +152,24 @@ class _BackupPageState extends State<BackupPage> {
     );
     return AppPage(
       title: texts.backupTitle,
-      bottom: [_Note(AppIcons.info, texts.backupNoPasswordHere)],
+      bottom: [
+        _Note(
+          AppIcons.info,
+          _backup.password == BackupPasswordState.off
+              ? texts.backupNoPasswordHere
+              : texts.backupHasPasswordHere,
+        ),
+      ],
       footer: [
         if (isGone && !_backup.isRunning)
           AppButton.primary(
             texts.backupPickAgain,
             onPressed: () => unawaited(pickBackupFolder(context)),
+          ),
+        if (_backup.needsPassword && !_backup.isRunning)
+          AppButton.primary(
+            texts.backupPasswordEnter,
+            onPressed: () => AppRoute.backupPassword.open<void>(context),
           ),
         if (!_backup.isDatabaseDamaged) now,
       ],
@@ -166,6 +181,15 @@ class _BackupPageState extends State<BackupPage> {
         ),
         Column(
           children: [
+            AppRow(
+              title: texts.backupPassword,
+              sub: switch (_backup.password) {
+                BackupPasswordState.off => texts.backupPasswordOff,
+                BackupPasswordState.on => texts.backupPasswordOn,
+                BackupPasswordState.gone => texts.backupPasswordEnter,
+              },
+              onTap: () => AppRoute.backupPassword.open<void>(context),
+            ),
             AppRow(
               title: texts.backupGetBack,
               sub: switch (_backup.count) {

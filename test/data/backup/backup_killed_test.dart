@@ -183,6 +183,50 @@ void main() {
     expect(restored, greaterThan(2));
   }, timeout: const Timeout(Duration(minutes: 5)));
 
+  test('killed while it locks: the good one stays, and nothing half comes '
+      'after it', () async {
+    final at = Directory('${root.path}/place')..createSync();
+    final place = FolderPlace(at);
+    await use((database) async {
+      await fill(database);
+      await finishWorkout(database);
+      // Enough for the locking to take a moment.
+      await database.write((it) => it.setSetting('much', 'x' * 8000000));
+      final backups = backupsOf(folder, database);
+      await backups.setPassword('three green lamps');
+      final run = await backups.backUp(place, placeName: 'folder');
+      expect(run.failure, isNull, reason: '$problems');
+    });
+    final first = at.listSync().whereType<File>().single;
+    final bytes = first.readAsBytesSync();
+    final before = await use(training);
+    for (var attempt = 0; attempt < 8; attempt++) {
+      final child = await Child.start([
+        folder.path,
+        at.path,
+      ], program: 'test/data/backup/child.dart');
+      await child.says(attempt.isEven ? 'open' : 'prepared');
+      await Future<void>.delayed(Duration(milliseconds: 60 + attempt * 110));
+      await child.kill();
+      expect(first.readAsBytesSync(), bytes);
+      await use((database) async {
+        expect(await training(database), before, reason: '$attempt');
+        final backups = backupsOf(folder, database);
+        final state = await backups.passwordState();
+        expect(state.state, BackupPasswordState.on);
+        await backups.discard(
+          await backups.prepare(place, first.uri.pathSegments.last),
+        );
+      });
+      for (final it in at.listSync().whereType<File>()) {
+        // Whatever the child has put there: never an open one.
+        final start = String.fromCharCodes(it.readAsBytesSync().take(600));
+        if (start.contains('\n{')) expect(start, contains('"salt"'));
+        if (it.path != first.path) it.deleteSync();
+      }
+    }
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
   test('a real process, killed at any moment', () async {
     final at = Directory('${root.path}/place')..createSync();
     final place = FolderPlace(at);

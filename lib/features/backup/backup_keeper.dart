@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/backup_job.dart';
 import '../../app/services.dart';
 import '../../app/theme.dart';
+import '../../data/backup/backups.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_icon.dart';
@@ -71,6 +72,8 @@ class _BackupKeeperState extends State<BackupKeeper> {
         texts.backupKeepOn(texts.folderNamed(_backup.folderName)),
         style: context.text.body,
       ),
+      if (_backup.password == BackupPasswordState.on)
+        Text(texts.backupKeepPassword, style: context.text.body),
       AppButton.primary(
         texts.backupKeepOnYes,
         onPressed: () => Navigator.pop(context, true),
