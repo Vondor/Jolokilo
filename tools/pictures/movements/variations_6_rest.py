@@ -35,7 +35,7 @@ from .variations_6_strongman import beams
 def iron_cross(lowered):
     """Standing with the arms out to the sides; into the squat the straight arms come
     together in front."""
-    view = View(230, 384, 35, 14)
+    view = View(230, 381, 35, 14)
     feet = [(0, s * 40, 14) for s in (-1, 1)]
     if lowered:
         body = Trunk((-56, 0, 104), 66)
