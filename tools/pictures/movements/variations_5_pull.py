@@ -511,7 +511,7 @@ def on_side(lowered, view, body):
     hand = add(elbow, tuple(60 * part / size for part in way))
     under = add(body.shoulder(-side), (92, 0, 6))
     hands = {side: hand, -side: under}
-    pole = {side: (-1, 0, 1), -side: (0, front_[1], 0.2)}
+    pole = {side: (-1, 0, 1 if lowered else -1), -side: (0, front_[1], 0.2)}
     feet = [(-132, front_[1] * 34, body(0, s * 16)[2]) for s in (-1, 1)]
     knee = (0, front_[1], 0)
     lowest = body(0, -side * 16)[2] - 24
