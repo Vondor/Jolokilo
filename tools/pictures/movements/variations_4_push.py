@@ -9,6 +9,7 @@ from ..extras import (
     ARM,
     STANDING,
     ball,
+    bare_bar_along,
     before_figure,
     chain,
     cord,
@@ -33,7 +34,6 @@ from ..parts import (
     bar,
     barbell,
     bench,
-    between,
     dot,
     draw,
     drawn,
@@ -57,13 +57,12 @@ from .batch_3 import plank
 from .variations_2_pull import on_slanted_bench
 from .variations_2_push import flyes_on_a_bench, push_up, stool
 from .variations_3_push import (
-    HIGH,
-    READY,
     at_the_waist,
     back_to_forehead,
     bell,
     nothing,
     on_the_floor,
+    one_arm,
     overhead_extension,
     pressing,
 )
@@ -95,17 +94,19 @@ def incline_cable_flye(lowered):
 
 
 def suspended_push_up(lowered):
-    """The hands in two straps that hang from above."""
-    ankle, up = (62, 363), 26
-    hand = (62 + 285 * math.cos(math.radians(up)) - 8, 359)
+    """The hands hold two handles that hang well above the floor."""
+    ankle, up = (62, 363), 34
+    hand = (62 + 285 * math.cos(math.radians(up)) - 8, 324)
     x, y = hand
     straps = [
         line([(x - 40, 24), (x + 40, 24)], 10, SUPPORT),
         line([(x, 24), (x - 13, y)], 5, SUPPORT),
         line([(x, 24), (x + 13, y)], 5, SUPPORT),
-        line([(x - 15, y), (x + 15, y)], 9, SUPPORT),
     ]
-    return push_up(lowered, ankle, 8, up, hand, -82, behind=straps) + up_down(434, lowered, 210)
+    ends = [(x - 17, y), (x + 17, y)]
+    handle = [line(ends, 18, CARD), line(ends, 10, SUPPORT), dot(hand, 10, FIGURE)]
+    shapes = push_up(lowered, ankle, 15, up, hand, -82, behind=straps)
+    return [*shapes, *handle] + up_down(434, lowered, 210)
 
 
 def with_ball(lowered, near, far, hip=STANDING, way=((330, 120), (392, 120))):
@@ -278,19 +279,13 @@ def one_arm_floor_press(lowered):
 
     def along(hand):
         x, y = hand
-        ends = (x - 104, x + 104)
         rod = [(x - 122, y), (x + 122, y)]
         return Load(
             [],
             [],
             [
                 line(rod, 16, CARD),
-                line(rod, 8, WEIGHT),
-                *(
-                    line([(end, y - 32), (end, y + 32)], width, ink)
-                    for end in ends
-                    for width, ink in ((24, CARD), (15, WEIGHT))
-                ),
+                *bare_bar_along(hand, half=122),
                 dot(hand, 10, FIGURE),
             ],
         )
@@ -552,24 +547,21 @@ def seated_cable_shoulder_press(lowered):
     )
 
 
-def one_bell(lowered, start, hip=(200, 200), **figure):
+def one_bell(lowered, hip=(200, 200), **figure):
     x, y = hip[0], hip[1] - TORSO
-    right = start if lowered else front_arms(x, y, HIGH, -1)[1]
-    return front(hip, [at_the_waist(x, y, -1), right], over=bell(right[-1], x), **figure)
+    right, weight = one_arm(x, y, 1, bell, lowered)
+    return front(hip, [at_the_waist(x, y, -1), right], over=weight, **figure)
 
 
 def kettlebell_arnold_press(lowered):
     """The hand starts in front of the shoulder with the palm to the body and turns
     on the way up."""
-    x, y = 200, 98
-    start = [(x + dx, y + dy) for dx, dy in ((SHOULDERS, 0), (52, 56), (44, 2))]
-    return smaller(one_bell(lowered, start), 0.8) + up_down(380, lowered, 180)
+    return smaller(one_bell(lowered), 0.8) + up_down(380, lowered, 180)
 
 
 def kettlebell_seated_press(lowered):
     """Sitting on the floor with spread legs."""
     x, low = 210, 366
-    y = low - TORSO
     legs = [
         [
             (x + side * 16, low),
@@ -579,16 +571,14 @@ def kettlebell_seated_press(lowered):
         ]
         for side in (-1, 1)
     ]
-    right = front_arms(x, y, READY, -1)[1]
-    return one_bell(lowered, right, (x, low), legs=legs) + up_down(400, lowered, 200)
+    return one_bell(lowered, (x, low), legs=legs) + up_down(400, lowered, 200)
 
 
 def kettlebell_seesaw_press(lowered):
     """While one arm goes up, the other one comes down."""
     x, y = 230, 98
-    low, high = front_arms(x, y, READY, -1), front_arms(x, y, HIGH, -1)
-    arms = [high[0], low[1]] if lowered else [low[0], high[1]]
-    over = [shape for arm in arms for shape in bell(arm[-1], x)]
+    held = one_arm(x, y, -1, bell, not lowered), one_arm(x, y, 1, bell, lowered)
+    arms, over = [arm for arm, _ in held], [shape for _, weight in held for shape in weight]
     return (
         smaller(front((x, 200), arms, over=over), 0.8)
         + up_down(400, lowered, 180)
@@ -597,12 +587,21 @@ def kettlebell_seesaw_press(lowered):
 
 
 def standing_palm_in_one_arm_dumbbell_press(lowered):
-    """The palm faces the head, so the dumbbell is seen from its end."""
-
-    def load(hand, _):
-        return small_disc(hand).front
-
-    return smaller(pressing(lowered, load, other="waist"), 0.8) + up_down(380, lowered, 180)
+    """The palm faces the head, so the dumbbell is seen from its end. The other hand
+    holds on to the top of an upright bench."""
+    x, y = 220, 98
+    right, held = one_arm(x, y, 1, lambda hand, _: small_disc(hand).front, lowered)
+    top = (x - 104, y + 88)
+    shoulder = (x - SHOULDERS, y)
+    left = [shoulder, fold(shoulder, top, 1), top]
+    pad_ = [
+        line([(top[0], 300), (top[0], 398)], 10, SUPPORT),
+        line([(top[0] - 30, 399), (top[0] + 30, 399)], 10, SUPPORT),
+        line([(top[0], top[1] + 22), (top[0], 320)], 26, SUPPORT),
+        line([(top[0], 330), (top[0] + 30, 330)], 18, SUPPORT),
+    ]
+    shapes = front((x, 200), [left, right], behind=pad_, over=held)
+    return smaller(shapes, 0.8) + up_down(380, lowered, 180)
 
 
 def over_the_head(lowered, hip, legs, behind=()):

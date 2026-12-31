@@ -4,11 +4,12 @@
 
 import math
 
+from ..extras import free_arm
 from ..parts import (
     CARD,
     FIGURE,
-    FOREARM,
     FOOT,
+    FOREARM,
     SHIN,
     SUPPORT,
     THIGH,
@@ -21,8 +22,8 @@ from ..parts import (
     barbell_front,
     bench,
     cable_tower,
-    dot,
     disc,
+    dot,
     draw,
     drawn,
     dumbbell,
@@ -73,8 +74,9 @@ def one_arm_dumbbell_row(lowered):
     ) + up_down(370, lowered, 260)
 
 
-def seated_cable_rows(lowered):
-    """The trunk stays upright, the handle comes to the belly."""
+def seated_cable_rows(lowered, one=False):
+    """The trunk stays upright, the handle comes to the belly. With `one` arm the other
+    hand is at the waist."""
     hip = (140, 312)
     hand = hang(hip, 88, -10) if lowered else (196, 262)
     held = low_tower(hand, 0 if lowered else 60, (352, 246), 412)
@@ -83,12 +85,18 @@ def seated_cable_rows(lowered):
         pose(hip, 88, hand, leg(hip, (314, 332), 76), elbow=-1, hollow=True),
         [*bench((104, 345), (252, 345), 124, 232), *held.behind, line(sole, 10, SUPPORT),
          line([sole[1], (sole[1][0], 398)], 10, SUPPORT)],
-        front=held.front,
+        free_arm(at(hip, 88, TORSO), (162, 292), 1) if one else (),
+        held.front,
     ) + moving([(230, 180), (292, 180)], lowered)
 
 
-def t_bar_row_with_handle(lowered):
-    """One end of the bar stays on the floor behind the feet."""
+def seated_one_arm_cable_pulley_rows(lowered):
+    return seated_cable_rows(lowered, one=True)
+
+
+def t_bar_row_with_handle(lowered, one=False, beside=False):
+    """One end of the bar stays on the floor behind the feet. With `one` arm the other
+    hand lies on the knee; `beside` the bar, the bar passes in front of the legs."""
     hip, lean = (146, 226), 32
     hand = hang(hip, lean, -90) if lowered else (216, 252)
     ground = (54, 392)
@@ -98,10 +106,23 @@ def t_bar_row_with_handle(lowered):
         line([at(at(hand, turn, along), turn + side, 34) for side in (90, 270)], 14, WEIGHT)
         for along in (56, 74)
     ]
+    end = at(plate, turn, 34)
+    far = [] if beside else [line([ground, end], 9, WEIGHT)]
+    other = free_arm(at(hip, lean, TORSO), (212, 270), 1) if one else []
+    rod = [line([ground, end], 19, CARD), line([ground, end], 9, WEIGHT)] if beside else []
     return draw(
         pose(hip, lean, hand, leg(hip, (196, 386)), elbow=-1, hollow=True),
-        [line([ground, at(plate, turn, 34)], 9, WEIGHT), *discs],
+        [*far, *discs],
+        [*other, *rod],
     ) + up_down(400, lowered)
+
+
+def bent_over_one_arm_long_bar_row(lowered):
+    return t_bar_row_with_handle(lowered, one=True)
+
+
+def one_arm_long_bar_row(lowered):
+    return t_bar_row_with_handle(lowered, one=True, beside=True)
 
 
 def close_grip_front_lat_pulldown(lowered):
@@ -123,22 +144,43 @@ def close_grip_front_lat_pulldown(lowered):
     ) + up_down(320, not lowered, 180)
 
 
-def chin_up(lowered):
-    """From the side, for the same reason: until the chin is over the bar."""
+def chin_up(lowered, v_bar=False):
+    """From the side, for the same reason: until the chin is over the bar. The `v_bar`
+    hangs over the bar: its two handles are close together and point forward."""
     grip = (232, 6)
     shoulder = (218, 127) if lowered else (204, 28)
-    hip = at(shoulder, 266, TORSO)
+    lean = 86
+    if v_bar:
+        shoulder = (206, 124) if lowered else (186, 30)
+        lean = 98
+    hip = at(shoulder, lean + 180, TORSO)
     knee = at(hip, 272, THIGH)
     ankle = at(knee, 205, SHIN)
     post = 312
+    top = (grip[0], grip[1] - 44) if v_bar else grip
+    around = [dot(top, 14, CARD), dot(top, 10, SUPPORT)]
+    if v_bar:
+        handle = [(grip[0] - 24, grip[1]), (grip[0] + 24, grip[1])]
+        stem = [handle[0], top, handle[1], handle[0]]
+        around = [
+            line(stem, 16, CARD),
+            line(stem, 7, WEIGHT),
+            *around,
+            dot((grip[0] - 9, grip[1]), 11, FIGURE),
+            dot((grip[0] + 9, grip[1]), 11, FIGURE),
+        ]
     return smaller(
         draw(
-            pose(hip, 86, grip, Leg(knee, ankle, at(ankle, 235, FOOT)), elbow=-1, neck=80),
-            [line([(post, 6), (post, 398)], 10, SUPPORT), line([grip, (post, 6)], 10, SUPPORT)],
-            front=[dot(grip, 14, CARD), dot(grip, 10, SUPPORT)],
+            pose(hip, lean, grip, Leg(knee, ankle, at(ankle, 235, FOOT)), elbow=-1, neck=lean - 6),
+            [line([(post, top[1]), (post, 398)], 10, SUPPORT), line([top, (post, top[1])], 10, SUPPORT)],
+            front=around,
         ),
-        0.88,
+        0.8 if v_bar else 0.88,
     ) + up_down(390, lowered, 200)
+
+
+def v_bar_pullup(lowered):
+    return chin_up(lowered, v_bar=True)
 
 
 def straight_arm_pulldown(lowered):
@@ -240,9 +282,13 @@ MOVEMENTS = drawn(
     smith_machine_bent_over_row,
     one_arm_dumbbell_row,
     seated_cable_rows,
+    seated_one_arm_cable_pulley_rows,
     t_bar_row_with_handle,
+    bent_over_one_arm_long_bar_row,
+    one_arm_long_bar_row,
     close_grip_front_lat_pulldown,
     chin_up,
+    v_bar_pullup,
     straight_arm_pulldown,
     barbell_curl,
     seated_dumbbell_curl,

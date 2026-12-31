@@ -127,8 +127,8 @@ const variations6Jumps = <String, List<List<PictureShape>>>{
       DotShape(PictureInk.figure, 250.4, 131.6, 18.72),
       StrokeShape(PictureInk.card, [235.8, 164.4, 283.9, 169.5, 327.3, 151.9], 23.400000000000002),
       StrokeShape(PictureInk.figure, [235.8, 164.4, 283.9, 169.5, 327.3, 151.9], 15.600000000000001),
-      StrokeShape(PictureInk.arrow, [50, 130, 110, 130], 6),
-      PolygonShape(PictureInk.arrow, [110, 118, 122, 130, 110, 142]),
+      StrokeShape(PictureInk.arrow, [338, 236, 366, 272, 382, 316, 388, 362], 6),
+      PolygonShape(PictureInk.arrow, [399.9, 360.4, 389.6, 373.9, 376.1, 363.6]),
     ],
   ],
   'frog_hops': [

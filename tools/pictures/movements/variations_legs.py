@@ -4,10 +4,12 @@
 
 import math
 
+from ..extras import bare_bar
 from ..parts import (
     CARD,
     FIGURE,
     FOOT,
+    PLATE,
     SHIN,
     SUPPORT,
     THIGH,
@@ -40,7 +42,7 @@ from ..parts import (
     smith,
     up_down,
 )
-from .batch_1 import heels, leg_press, lunge, on_toes, romanian_deadlift
+from .batch_1 import heels, lunge, on_toes
 
 NOTHING = [], [], []
 
@@ -155,14 +157,26 @@ def stiff_legged_dumbbell_deadlift(lowered):
     return stiff_legged_barbell_deadlift(lowered, dumbbell)
 
 
+def wide_stance_stiff_legs(lowered):
+    """From the front, where one sees how far apart the feet are: the legs stay almost
+    straight, the trunk comes down level and points at the viewer."""
+    x, low, feet = 220, 222, 100
+    torso = -4 if lowered else TORSO
+    y = low - torso
+    arms = front_arms(x, y, (50, 121), -1)
+    held = barbell_front(x, y + 121, 142, PLATE - 2)
+    shapes = front_wide((x, low), torso, arms, feet, over=held)
+    return shapes + up_down(420, lowered, 200)
+
+
 def good_morning(lowered):
-    """The bar lies on the upper back while the hips go back."""
+    """The bare bar lies on the upper back while the hips go back."""
     hip, lean = ((144, 215), 18) if lowered else ((198, 203.05), 88)
     hand = on_back(hip, lean, 80 if lowered else 65)
     body = pose(
         hip, lean, hand, leg(hip, (200, 386)), neck=24 if lowered else None, hollow=True
     )
-    return draw(body, *barbell(hand)) + hips(62 if lowered else 98, hip[1], lowered)
+    return draw(body, *bare_bar(hand)) + hips(62 if lowered else 98, hip[1], lowered)
 
 
 def barbell_lunge(lowered):
@@ -266,6 +280,7 @@ MOVEMENTS = drawn(
     sumo_deadlift,
     trap_bar_deadlift,
     stiff_legged_barbell_deadlift,
+    wide_stance_stiff_legs,
     stiff_legged_dumbbell_deadlift,
     good_morning,
     barbell_lunge,

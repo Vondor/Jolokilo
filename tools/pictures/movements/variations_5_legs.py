@@ -5,7 +5,7 @@ the head."""
 
 import math
 
-from ..extras import ARM, STANDING, View, cord, limb
+from ..extras import ARM, STANDING, View, bell_at_shoulder, cord, limb, moved, racked_arm
 from ..parts import (
     CARD,
     FIGURE,
@@ -52,9 +52,7 @@ from .variations_2_legs import bell as hanging_bell
 from .variations_3_push import bell
 from .variations_4_legs import (
     ARROW_X,
-    DEEP,
     FLOOR_START,
-    HALF,
     HUNG,
     SPLIT,
     SWUNG,
@@ -71,9 +69,8 @@ from .variations_legs import on_chest
 
 
 def clean_and_jerk(lowered):
-    """From the floor over the shoulders until it is caught over the head with one
-    foot in front and one behind."""
-    shapes = start(FLOOR_START) if lowered else held_high(SPLIT, 88, 200, *split_legs(SPLIT))
+    """From the floor over the shoulders until one stands upright below the bar."""
+    shapes = start(FLOOR_START) if lowered else held_high(STANDING, 88)
     return smaller(shapes, 0.8) + up_down(ARROW_X, lowered, 230)
 
 
@@ -92,10 +89,10 @@ def jerk_balance(lowered):
 
 
 def squat_jerk(lowered):
-    """From the shoulders: a short dip and push, then the bar is caught with straight
-    arms in a deep squat. That is step 2, as in the snatch balance."""
-    shapes = dipped(barbell) if lowered else held_high(*DEEP)
-    return smaller(shapes, 0.8) + moving([(340, 200), (340, 266)], True)
+    """From the shoulders: a short dip and push; one drops under the bar into a squat
+    and stands up with it."""
+    shapes = dipped(barbell) if lowered else held_high(STANDING, 88)
+    return smaller(shapes, 0.8) + up_down(ARROW_X, lowered, 220)
 
 
 def rack_delivery(lowered):
@@ -114,14 +111,15 @@ def rack_delivery(lowered):
 
 
 def kneeling_jump_squat(lowered):
-    """From the knees, sitting on the heels, with one jump onto both feet."""
+    """From the knees, sitting on the heels, with one jump onto both feet and
+    then up."""
     if lowered:
         knee = (246, 386)
         hip, lean = at(knee, 146, THIGH), 66
         legs = kneeling(hip, knee)
         way = moving([(370, 340), (370, 274)], True)
     else:
-        hip, lean = (162, 330), 66
+        hip, lean = STANDING, 88
         legs = leg(hip, (200, 386))
         way = up_down(370, False, 250)
     hand = on_back(hip, lean)
@@ -172,12 +170,12 @@ def smith_machine_hang_power_clean(lowered):
         body = pose(hip, lean, hand, leg(hip, (200, 386)), elbow=-1, hollow=True)
     else:
         rail = hang((156, 226), 42, -92)[0]
-        hip, lean = (180, 232), 82
-        hand, elbow = on_chest(hip, lean)
-        shift = rail - hand[0]
+        hip, lean = STANDING, 88
+        shift = rail - on_chest(hip, lean)[0][0]
         hip = (hip[0] + shift, hip[1])
         hand, elbow = on_chest(hip, lean)
-        body = pose(hip, lean, hand, leg(hip, (200, 386)), hollow=True)._replace(elbow=elbow)
+        legs = leg(hip, (200 + shift, 386))
+        body = pose(hip, lean, hand, legs, hollow=True)._replace(elbow=elbow)
     return draw(body, *smith(hand)) + up_down(370, lowered, 230)
 
 
@@ -197,21 +195,21 @@ def cable_deadlifts(lowered):
 
 
 def leverage_deadlift(lowered):
-    """Standing inside a machine: its handles are beside the body and turn around a
-    point behind it."""
+    """Standing inside a machine, the back to it: its handles are beside the body and
+    turn around a point behind it."""
     hip, lean = ((139, 296), 46) if lowered else ((198, 203.05), 88)
     hand = hang(hip, lean, -90)
-    pivot = (432, 300)
+    pivot = (-36, 300)
     if not lowered:
         hand = hang(hip, lean, -88)
     turn = -math.degrees(math.atan2(hand[1] - pivot[1], hand[0] - pivot[0]))
-    plate = at(pivot, turn, math.dist(pivot, hand) - 74)
+    plate = at(pivot, turn, 84)
     body = pose(hip, lean, hand, leg(hip, (200, 386)), elbow=-1, hollow=True)
-    return draw(
+    shapes = draw(
         body,
         [
-            line([(432, 398), pivot], 10, SUPPORT),
-            line([(236, 399), (440, 399)], 10, SUPPORT),
+            line([pivot, (pivot[0], 398)], 10, SUPPORT),
+            line([(-54, 399), (160, 399)], 10, SUPPORT),
             line([pivot, hand], 9, WEIGHT),
             dot(plate, 32, WEIGHT),
             dot(plate, 7, CARD),
@@ -222,7 +220,8 @@ def leverage_deadlift(lowered):
             line([(hand[0] - 14, hand[1]), (hand[0] + 14, hand[1])], w, ink)
             for w, ink in ((20, CARD), (11, WEIGHT))
         ],
-    ) + up_down(320, lowered, 120)
+    )
+    return moved(shapes, 100) + up_down(410, lowered, 200)
 
 
 def jefferson_squats(lowered):
@@ -255,16 +254,29 @@ def jefferson_squats(lowered):
 
 
 def squat_with_plate_movers(lowered):
-    """The bar on the shoulders, seen from the front: standing with the feet together
-    beside a plate, then wide with one foot on the plate. The squat is step 1."""
-    x, low, torso, feet = (214, 292, 84, 96) if lowered else (214, 203, 102, 30)
+    """The bar on the shoulders, seen from the front: a wide squat with one foot on a
+    plate. Then a step to its other side, where the inner foot pushes the plate over the
+    floor to where one stood before."""
+    x, low, torso, feet = (190, 292, 84, 96) if lowered else (286, 204, 102, 30)
     y = low - torso
     way = (SHOULDERS, 0), (84, 26), (74, -16)
     arms = [[(x + side * dx, y + dy) for dx, dy in way] for side in (-1, 1)]
-    shapes = front_wide((x, low), torso, arms, feet)
     rod = barbell_front(x, y - 16, 118, 38)
-    plate = [bar(276, 393, 88, 9, 4, WEIGHT)]
-    return [shapes[0], *rod, *plate, *shapes[1:]] + up_down(420, lowered, 190)
+    if lowered:
+        shapes = front_wide((x, low), torso, arms, feet)
+        plate = [bar(246, 393, 88, 9, 4, WEIGHT)]
+        way = up_down(400, True, 190)
+    else:
+        inner, outer = (x - 62, 379), (x + 22, 383)
+        legs = [
+            [(x + side * 16, low), joint((x + side * 16, low), ankle, THIGH, SHIN, side), ankle,
+             (ankle[0] + side * 14, ankle[1] + 4)]
+            for side, ankle in ((-1, inner), (1, outer))
+        ]
+        shapes = front((x, low), arms, legs=legs)
+        plate = [bar(156, 393, 88, 9, 4, WEIGHT)]
+        way = moving([(156, 370), (92, 370)], True)
+    return [shapes[0], *rod, *plate, *shapes[1:]] + way
 
 
 def weighted_squat(lowered):
@@ -380,15 +392,14 @@ def alternating_hang_clean(lowered):
     """From the front: one weight is at the shoulder while the other one hangs; they
     change places."""
     x, y = 220, 98
-    ready, low = front_arms(x, y, (62, -30), -1), front_arms(x, y, (58, 120), -1)
-    arms = [low[0], ready[1]] if lowered else [ready[0], low[1]]
+    low = front_arms(x, y, (58, 120), -1)
+    arms = [low[0], racked_arm(x, y, 1)] if lowered else [racked_arm(x, y, -1), low[1]]
     hands = [arm[-1] for arm in arms]
     up_hand, low_hand = (hands[1], hands[0]) if lowered else (hands[0], hands[1])
-    lx, ly = low_hand
-    hangs = hanging_bell((lx, ly), -90)[2]
+    hangs = hanging_bell(low_hand, -90)[2]
     side = 1 if lowered else -1
     return (
-        front((x, 200), arms, over=[*bell(up_hand, x), *hangs])
+        front((x, 200), arms, over=[*bell_at_shoulder(up_hand, side), *hangs])
         + up_down(x + side * 146, False, 160)
         + up_down(x - side * 146, True, 200)
     )
@@ -443,9 +454,9 @@ def one_arm_open_palm_kettlebell_clean(lowered):
 
 
 def one_arm_kettlebell_clean_and_jerk(lowered):
-    """From between the legs over the shoulder; caught over the head with bent
-    knees."""
-    shapes = kettlebell_from(lowered, 1, HUNG, bells_high(*HALF, 1))
+    """From between the legs over the shoulder until one stands upright with
+    a straight arm."""
+    shapes = kettlebell_from(lowered, 1, HUNG, bells_high(STANDING, 88, 1))
     return smaller(shapes, 0.8) + up_down(ARROW_X, lowered, 230)
 
 
@@ -483,33 +494,32 @@ def lying_down(arm_up=90):
 
 
 def kettlebell_turkish_get_up_lunge_style(lowered):
-    """From lying on the back over half kneeling to standing; the arm stays straight up
-    all the time. Step 2 shows the half kneeling."""
-    if lowered:
-        return smaller(lying_down(), 0.8) + up_down(ARROW_X, lowered, 220)
-    hip = (190, 296)
-    legs = leg(hip, (94, 374), 186), leg(hip, (268, 386))
-    return smaller(with_free_arm(hip, 90, legs), 0.8) + up_down(ARROW_X, lowered, 220)
+    """From lying on the back over half kneeling to standing upright; the arm stays
+    straight up all the time."""
+    shapes = lying_down() if lowered else up_from_the_floor()
+    return smaller(shapes, 0.8) + up_down(ARROW_X, lowered, 220)
 
 
-def with_free_arm(hip, lean, legs):
+def up_from_the_floor():
+    """The eyes follow the weight, so the head is tilted back."""
+    return with_free_arm(STANDING, 88, [leg(STANDING, (200, 386))], 98)
+
+
+def with_free_arm(hip, lean, legs, neck):
     shoulder = at(hip, lean, TORSO)
     hand = at(shoulder, 90, ARM)
     free = at(shoulder, -128, UPPER_ARM)
     other = [shoulder, free, at(free, -70, FOREARM)]
     return draw(
-        pose(hip, lean, hand, *legs, elbow=-1, neck=lean + 4),
+        pose(hip, lean, hand, *legs, elbow=-1, neck=neck),
         [line(other, 20, FIGURE)],
         front=bell(hand, hand[0] - 1),
     )
 
 
 def kettlebell_turkish_get_up_squat_style(lowered):
-    """The same way, but over a deep squat: both feet stand on the floor."""
-    if lowered:
-        return smaller(lying_down(), 0.8) + up_down(ARROW_X, lowered, 220)
-    hip = (164, 326)
-    shapes = with_free_arm(hip, 72, [leg(hip, (200, 386))])
+    """The same start and end; on the way both feet stand on the floor in a squat."""
+    shapes = lying_down() if lowered else up_from_the_floor()
     return smaller(shapes, 0.8) + up_down(ARROW_X, lowered, 220)
 
 

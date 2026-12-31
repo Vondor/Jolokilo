@@ -8,6 +8,7 @@ import math
 from ..extras import (
     ARM,
     View,
+    bare_bar_along,
     bending,
     cord,
     limb,
@@ -44,6 +45,7 @@ from ..parts import (
     fold,
     front,
     front_limbs,
+    joint,
     leg,
     line,
     low_tower,
@@ -313,14 +315,15 @@ def wind_sprints(lowered):
 
 
 def butt_ups(lowered):
-    """On the forearms: from a straight body the hips go up high."""
+    """On the forearms: from a straight body the hips go up high, the legs stay
+    straight."""
     if lowered:
         return plank(True)[:-4] + up_down(410, lowered, 200)
     shoulder = (322, 328)
     hand = (shoulder[0] + FOREARM, shoulder[1] + UPPER_ARM)
-    ankle = (118, 362)
-    lean = -42
+    lean = -44
     hip = at(shoulder, 180 + lean, TORSO)
+    ankle = (hip[0] - math.sqrt(182.9**2 - (362 - hip[1]) ** 2), 362)
     return draw(pose(hip, lean, hand, leg(hip, ankle, -70), elbow=-1, neck=-28)) + up_down(
         410, lowered, 200
     )
@@ -444,20 +447,10 @@ def smith_machine_hip_raise(lowered):
 
 
 def barbell_side_bend(lowered):
-    """The bar lies on the shoulders and tilts with the trunk."""
-    x, low, tilt = 236, 200, 24 if lowered else 0
-
-    def behind():
-        pivot = (x, low - 18)
-        middle = at(pivot, 90 + tilt, TORSO - 14)
-        ends = [at(middle, tilt + turn, 112) for turn in (180, 0)]
-        plates = [
-            line([at(end, tilt + 90, 36), at(end, tilt - 90, 36)], 16, WEIGHT) for end in ends
-        ]
-        far = [at(middle, tilt + turn, 132) for turn in (180, 0)]
-        return middle, [line(far, 8, WEIGHT), *plates]
-
-    middle, held = behind()
+    """The bare bar lies on the shoulders and tilts with the trunk."""
+    x, low, tilt = 236, 200, 48 if lowered else 0
+    middle = at((x, low - 18), 90 + tilt, TORSO - 14)
+    held = bare_bar_along(middle, tilt)
     hands = [at(middle, tilt + turn, 84) for turn in (180, 0)]
     arms = [reaching(hands[0], 1), reaching(hands[1], -1)]
     shapes = bending(x, low, tilt, arms, behind=held)
@@ -583,17 +576,18 @@ def pallof_press(lowered):
     """Beside the tower, half from the front: the hands go from the chest straight
     forward, and nothing else moves. The cable pulls to the side."""
     return beside_tower(lowered, 24 if lowered else 104) + moving(
-        [(300, 90), (356, 98)], not lowered
+        [(236, 66), (290, 78)], not lowered
     )
 
 
 def beside_tower(lowered, ahead):
     """Half from the front beside a tower: both hands hold one handle in front of the
-    chest."""
-    view = View(238, 384, 42, 12)
+    chest. The tower is at the side of the left hand, so the cable stays clear of the
+    body."""
+    view = View(164, 384, 42, 12)
     height = 18 + SHIN + THIGH + TORSO - 26
     hand = (ahead, 0, height)
-    tower, pulley = tower_beside(64, 134, 0 if lowered else 44, -1, 84)
+    tower, pulley = tower_beside(404, 126, 0 if lowered else 44, 1, 70)
     middle = view(hand)
     shapes = standing_in_space(
         view,
@@ -603,7 +597,7 @@ def beside_tower(lowered, ahead):
         elbows=((0, -1, -0.8), (0, 1, -0.8)),
         over=[*cord([pulley, middle]), dot(middle, 14, CARD), dot(middle, 10, WEIGHT)],
     )
-    return on_floor(shapes, view, (-60, 45), (-220, 80))
+    return on_floor(shapes, view, (-80, 80), (-60, 330))
 
 
 def pallof_press_with_rotation(lowered):
@@ -634,9 +628,10 @@ def diagonal(lowered, low_start):
     tower, pulley = tower_beside(404, 380 if low_start else 52, 0 if lowered else 60, 1, 52)
     down = lowered == low_start
     side = 1 if lowered else -1
-    height = 92 if down else -78
     centre = low - TORSO
-    hand = (x + side * (60 if down else 72), centre + height)
+    if down:
+        return low_end(x, side, [*tower, line([pulley, (0, 0)], 5, WEIGHT)], lowered)
+    hand = (x + side * 72, centre - 78)
     arms = []
     for end in (-1, 1):
         start = (x + end * 30 + side * 6, centre)
@@ -655,9 +650,44 @@ def diagonal(lowered, low_start):
     return shapes
 
 
+def low_end(x, side, tower, waiting):
+    """In a small squat, bent and turned to one side: both hands are at that knee."""
+    low = 252 if waiting else 230
+    hand = x + side * 60, low - 6
+    *posts, (kind, ink, (pulley, _), width) = tower
+    cable = (kind, ink, (pulley, hand), width)
+
+    def straight_to(shoulder):
+        return between(shoulder, hand, 0.51), hand
+
+    return bending(
+        x,
+        low,
+        -side * 20,
+        [straight_to, straight_to],
+        legs=front_squat_legs(x, low, 56),
+        behind=posts,
+        over=[
+            *([cable] if waiting else cord([pulley, hand])),
+            dot(hand, 14, CARD),
+            dot(hand, 10, WEIGHT),
+        ],
+    )
+
+
+def front_squat_legs(x, low, feet):
+    legs = []
+    for side in (-1, 1):
+        start, ankle = (x + side * 16, low), (x + side * feet, 383)
+        legs.append(
+            [start, joint(start, ankle, THIGH, SHIN, side), ankle, (ankle[0] + side * 7, 388)]
+        )
+    return legs
+
+
 def standing_cable_wood_chop(lowered):
     """From the high pulley diagonally down to the other side."""
-    return diagonal(lowered, False) + moving([(300, 190), (246, 262)], not lowered)
+    return diagonal(lowered, False) + moving([(330, 178), (284, 238)], not lowered)
 
 
 def standing_cable_lift(lowered):
@@ -739,17 +769,14 @@ def spell_caster(lowered):
 
 def landmine_180s(lowered):
     """The bar turns around a point on the floor in front: straight arms swing its
-    end from one hip over the head height to the other hip."""
-    x, low = 224, 204
+    end from one hip over the head height to the other hip; trunk and hips turn."""
+    x, low = 224, 216
     side = 1 if lowered else -1
-    y = low - TORSO
-    hand = (x + side * 70, y + 82)
-    arms = []
-    for end in (-1, 1):
-        start = (x + end * 30 + side * 8, y)
-        reach = math.dist(start, hand)
-        elbow = fold(start, hand, side) if reach < 121.5 else between(start, hand, 0.51)
-        arms.append([start, elbow, hand])
+    hand = (x + side * 55, low - 9)
+
+    def straight_to(shoulder):
+        return between(shoulder, hand, 0.51), hand
+
     foot = (x, 398)
     end = at(hand, -math.degrees(math.atan2(hand[1] - foot[1], hand[0] - foot[0])), 34)
     turn = -math.degrees(math.atan2(hand[1] - foot[1], hand[0] - foot[0]))
@@ -760,9 +787,15 @@ def landmine_180s(lowered):
         line([at(end, turn + 90, 34), at(end, turn - 90, 34)], 15, WEIGHT),
         dot((foot[0], 392), 11, SUPPORT),
     ]
-    return front((x, low), arms, feet=60, near=pole) + moving(
-        swing((x, 190), 172, 40, 140), lowered is False
+    shapes = bending(
+        x,
+        low,
+        -side * 16,
+        [straight_to, straight_to],
+        legs=front_squat_legs(x, low, 74),
+        over=[*pole, dot(hand, 11, FIGURE)],
     )
+    return shapes + moving(swing((x, 196), 174, 32, 148), lowered is False)
 
 
 MOVEMENTS = drawn(

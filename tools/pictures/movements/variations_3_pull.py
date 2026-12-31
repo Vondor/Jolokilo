@@ -4,6 +4,7 @@
 
 import math
 
+from ..extras import free_arm
 from ..parts import (
     CARD,
     FIGURE,
@@ -60,6 +61,15 @@ ARM = UPPER_ARM + FOREARM - 0.1
 
 def two_arm_kettlebell_row(lowered):
     return row(lowered, kettlebell)
+
+
+def one_arm_kettlebell_row(lowered):
+    """The other hand lies on the thigh."""
+
+    def load(hand):
+        return kettlebell(hand)._replace(near=free_arm(at((146, 226), 32, TORSO), (208, 262), 1))
+
+    return row(lowered, load)
 
 
 def lying_t_bar_row(lowered):
@@ -406,6 +416,7 @@ def cable_wrist_curl(lowered):
 
 MOVEMENTS = drawn(
     two_arm_kettlebell_row,
+    one_arm_kettlebell_row,
     lying_t_bar_row,
     leverage_high_row,
     low_pulley_row_to_neck,

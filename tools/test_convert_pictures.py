@@ -139,7 +139,7 @@ class Movements(unittest.TestCase):
         "russian_twist": 55,
         "standing_cable_wood_chop": 25,
         "standing_cable_lift": 25,
-        "landmine_180s": 10,
+        "landmine_180s": 35,
         "squat_with_bands": 5,
         "squat_with_chains": 5,
         "reverse_band_power_squat": 5,
@@ -185,7 +185,7 @@ class Movements(unittest.TestCase):
         "external_rotation": 30,
         "push_up_to_side_plank": 45,
         "around_the_worlds": 40,
-        "cross_over_with_bands": 20,
+        "cross_over_with_bands": 30,
         "back_flyes_with_bands": 20,
         "sled_reverse_flye": 35,
         "alternating_deltoid_raise": 20,
@@ -318,6 +318,12 @@ class Movements(unittest.TestCase):
                 "quick_leap", "return_push_from_stance", "sandbag_load",
                 "single_leg_butt_kick", "single_leg_hop_progression", "single_leg_push_off",
                 "sledgehammer_swings", "tire_flip", "vertical_swing",
+                # With one arm; the other hand lies on a leg or at the waist.
+                "bent_over_one_arm_long_bar_row", "one_arm_kettlebell_row",
+                "one_arm_long_bar_row", "seated_bent_over_one_arm_dumbbell_triceps_extension",
+                "seated_one_arm_cable_pulley_rows",
+                "standing_bent_over_one_arm_dumbbell_triceps_extension",
+                "scissors_jump",
             },
         )
 
@@ -517,7 +523,7 @@ class Movements(unittest.TestCase):
                 # Hanging free, the toes point away.
                 "muscle_up",
                 # The fifth round: kneeling.
-                "kettlebell_turkish_get_up_lunge_style", "kneeling_cable_triceps_extension",
+                "kneeling_cable_triceps_extension",
                 "kneeling_jump_squat",
                 # The sixth round: kneeling.
                 "chest_push_single_response", "kneeling_arm_drill",
@@ -590,6 +596,21 @@ class Movements(unittest.TestCase):
                     continue  # a piece of floor: see the next test
                 for shape in step[1:]:
                     self.assertLessEqual(edges(shape)[3], floor + 1.5, f"{name}: {shape}")
+
+    def test_a_lift_ends_standing_upright(self):
+        # Except where the split or the drop under the bar is what the exercise is about.
+        for name in ("clean", "power_clean", "hang_clean", "power_clean_from_blocks", "snatch",
+                     "power_snatch", "power_snatch_from_blocks", "clean_and_jerk", "power_jerk",
+                     "squat_jerk", "smith_machine_hang_power_clean", "two_arm_kettlebell_jerk",
+                     "double_kettlebell_jerk", "one_arm_kettlebell_jerk",
+                     "one_arm_kettlebell_clean_and_jerk", "kneeling_jump_squat",
+                     "kettlebell_turkish_get_up_lunge_style",
+                     "kettlebell_turkish_get_up_squat_style"):
+            step = movements.MOVEMENTS[name](False)
+            hip, knee, ankle = next(points for kind, ink, points, _ in step
+                                    if (kind, ink) == ("line", m.CARD) and len(points) == 3)
+            straight = math.dist(hip, knee) + math.dist(knee, ankle)
+            self.assertGreater(math.dist(hip, ankle), 0.99 * straight, name)
 
     def test_whoever_is_seen_from_above_is_on_a_piece_of_floor(self):
         """Otherwise the figure seems to fly over the line."""
