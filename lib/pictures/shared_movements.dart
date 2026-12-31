@@ -15,6 +15,7 @@ const sharedMovements = <String, String>{
   'front_squat_clean_grip': 'front_barbell_squat',
   'narrow_stance_leg_press': 'leg_press',
   'axle_deadlift': 'deadlift',
+  'narrow_stance_hack_squats': 'hack_squat',
 
   'wide_grip_barbell_bench_press': 'bench_press',
   'close_grip_ez_bar_press': 'close_grip_barbell_bench_press',

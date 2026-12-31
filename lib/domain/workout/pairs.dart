@@ -21,10 +21,16 @@ import 'warmups.dart';
 ///    counted at the same place, if that is still there.
 ///
 /// Two warm-ups are never compared.
+///
+/// If the planned sets differ, [belong] says for a set of today and one of
+/// last time, by their indexes, whether both are the same set of the plan with
+/// the same goal. After those with the same numbers at the same place, such
+/// sets go together.
 List<LoggedSet?> pairWithLastTime(
   List<LoggedSet> today,
-  List<LoggedSet> lastTime,
-) {
+  List<LoggedSet> lastTime, {
+  bool Function(int index, int before)? belong,
+}) {
   final found = <int, LoggedSet>{};
   final left = lastTime.asMap().map(MapEntry.new);
   void pair(int index, int? before) {
@@ -40,6 +46,12 @@ List<LoggedSet?> pairWithLastTime(
   final places = [for (var index = 0; index < today.length; index++) index];
   for (final index in places) {
     pairSame(index, [index]);
+  }
+  if (belong != null) {
+    for (final index in places) {
+      if (found.containsKey(index)) continue;
+      pair(index, left.keys.where((it) => belong(index, it)).firstOrNull);
+    }
   }
   for (final index in places) {
     if (!found.containsKey(index)) pairSame(index, [...left.keys]);

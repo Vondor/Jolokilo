@@ -12,9 +12,14 @@ import '../../../domain/workout/workout_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/fit_text.dart';
+import '../../exercises/exercise_texts.dart';
 import 'workout_texts.dart';
 
 /// Today's sets beside those of last time (2.1). A saved set can be tapped.
+///
+/// If the plan asks for something else from set to set (D-059), every planned
+/// set also shows its goal, in the place of today's numbers and later below
+/// them. If not, one line of the page says it for all.
 class SetsTable extends StatelessWidget {
   const SetsTable(
     this.exercise, {
@@ -38,35 +43,38 @@ class SetsTable extends StatelessWidget {
     final lastTime = exercise.lastTime;
     final next = exercise.next.number;
     final rows = max(exercise.setsPlanned ?? 0, showsNext ? next : 0);
-    Effort? before(int number) =>
-        lastTime?.sets.elementAtOrNull(number - 1)?.done;
+    final whenBefore = lastTime != null
+        ? texts.workoutLastTime(
+            dayOf(context, lastTime.workout.started, now: now),
+          )
+        : !exercise.goalsDiffer || exercise.sets.isNotEmpty
+        ? null
+        : exercise.isFirstInPlan
+        ? texts.workoutFirstTimeInPlan
+        : texts.workoutFirstTime;
+
+    // A phone this narrow, or a text this large on it, leaves no room for goal
+    // and last time side by side.
+    final isNarrow =
+        exercise.goalsDiffer &&
+        MediaQuery.sizeOf(context).width <
+            MediaQuery.textScalerOf(context).scale(350);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: hasLargeText(context)
-              ? lastTime == null
+          child: hasLargeText(context) || isNarrow
+              ? whenBefore == null
                     ? null
-                    : Text(
-                        texts.workoutLastTime(
-                          dayOf(context, lastTime.workout.started, now: now),
-                        ),
-                        style: style,
-                      )
+                    : Text(whenBefore, style: style)
               : Row(
                   spacing: 8,
                   children: [
                     const SizedBox(width: _Line.nameWidth),
                     Expanded(child: Text(texts.workoutToday, style: style)),
-                    if (lastTime != null)
-                      Text(
-                        texts.workoutLastTime(
-                          dayOf(context, lastTime.workout.started, now: now),
-                        ),
-                        style: style,
-                      ),
+                    if (whenBefore != null) Text(whenBefore, style: style),
                   ],
                 ),
         ),
@@ -74,13 +82,19 @@ class SetsTable extends StatelessWidget {
           _Line(
             name: texts.setName(set),
             done: set.set,
-            before: set.number == null ? null : before(set.number!),
+            before: set.number == null
+                ? null
+                : exercise.lastTimeAt(set.number!),
+            goal: exercise.ownGoalOf(set.number),
+            isNarrow: isNarrow,
             onTap: () => onTap(set),
           ),
         for (var number = next; number <= rows; number++)
           _Line(
             name: texts.workoutSet(number),
-            before: before(number),
+            before: exercise.lastTimeAt(number),
+            goal: exercise.ownGoalOf(number),
+            isNarrow: isNarrow,
             isNow: showsNext && number == next,
           ),
       ],
@@ -92,6 +106,8 @@ class _Line extends StatelessWidget {
   const _Line({
     required this.name,
     required this.before,
+    required this.goal,
+    required this.isNarrow,
     this.done,
     this.isNow = false,
     this.onTap,
@@ -102,6 +118,12 @@ class _Line extends StatelessWidget {
   final String name;
   final LoggedSet? done;
   final Effort? before;
+
+  /// Null if the page says it once for all sets.
+  final Effort? goal;
+
+  /// Whether last time stands below the goal instead of beside it.
+  final bool isNarrow;
   final bool isNow;
   final VoidCallback? onTap;
 
@@ -112,6 +134,7 @@ class _Line extends StatelessWidget {
     final style = context.text.rowTitle;
     final done = this.done;
     final before = this.before;
+    final goal = this.goal;
     final nameText = Text(
       name,
       style: style.copyWith(
@@ -123,7 +146,11 @@ class _Line extends StatelessWidget {
       if (done != null || isNow)
         Flexible(
           child: FitText(
-            done == null ? texts.workoutNow : texts.effortShort(done.done),
+            done == null
+                ? texts.workoutNow
+                : goal == null
+                ? texts.effortShort(done.done)
+                : texts.effortShort(done.done).replaceAll(' ', '\u00a0'),
             style: style.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
@@ -133,7 +160,26 @@ class _Line extends StatelessWidget {
     final note = done?.note;
     final beforeText = before == null
         ? null
-        : Text(texts.effortShort(before), style: context.text.bodyMuted);
+        : goal == null && !isNarrow
+        ? Text(texts.effortShort(before), style: context.text.bodyMuted)
+        // Three numbers in a row of the table: each says what it is, also to
+        // somebody who listens.
+        : large || isNarrow
+        ? FitText(
+            texts.workoutLastTimeSet(texts.effortUnbroken(before)),
+            style: context.text.sub,
+          )
+        : Text(
+            texts.effortShort(before),
+            semanticsLabel: texts.workoutLastTimeSet(texts.effort(before)),
+            style: context.text.bodyMuted,
+          );
+    final goalText = goal == null
+        ? null
+        : FitText(
+            texts.workoutGoal(texts.effortUnbroken(goal)),
+            style: context.text.sub,
+          );
 
     return MergeSemantics(
       child: Semantics(
@@ -157,7 +203,12 @@ class _Line extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (large) ...[
+                    if (large && goalText != null) ...[
+                      nameText,
+                      if (today.isNotEmpty) Row(spacing: 8, children: today),
+                      goalText,
+                      ?beforeText,
+                    ] else if (large) ...[
                       Wrap(
                         spacing: 12,
                         alignment: WrapAlignment.spaceBetween,
@@ -174,8 +225,18 @@ class _Line extends StatelessWidget {
                             ),
                             child: nameText,
                           ),
-                          Expanded(child: Row(spacing: 8, children: today)),
-                          ?beforeText,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (today.isNotEmpty)
+                                  Row(spacing: 8, children: today),
+                                ?goalText,
+                                if (isNarrow) ?beforeText,
+                              ],
+                            ),
+                          ),
+                          if (!isNarrow) ?beforeText,
                         ],
                       ),
                     if (note != null) FitText(note, style: context.text.sub),
