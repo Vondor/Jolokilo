@@ -540,6 +540,12 @@ final class TestStore {
   /// Null leaves the number as it is. Only for a place where all sets are the
   /// same, see [TestChange.isStillIn]. [changed] goes with the [effort]: from
   /// then on the plan counts more than the last workout.
+  ///
+  /// A friend's place where the user never trained the exercise keeps its mark
+  /// instead: only the test changed it, so its weight is still not the user's
+  /// and going back leaves nothing behind. It needs no time, a workout there
+  /// starts from the plan anyway. Where he did train it, only the time brings
+  /// the new numbers into the next workout, also after going back.
   static Future<void> _setNumbers(
     Writer writer,
     String id, {
@@ -553,10 +559,25 @@ final class TestStore {
       id,
       SetGoals.same(sets ?? row.sets, effort ?? row.target),
     );
-    if (effort != null) {
+    if (effort != null &&
+        !(row.hasFriendsWeight && !await _isTrained(writer, row))) {
       await writer.change(PlanExercises.table, id, [
         PlanExercises.numbersChanged(changed),
       ]);
     }
+  }
+
+  /// Whether a workout with this plan could be the last time of the exercise,
+  /// now or later: one that still runs, or whose sets are in the bin, counts.
+  static Future<bool> _isTrained(Reader reader, PlanExercise place) async {
+    final found = await reader.sql(
+      'SELECT 1 FROM workout w '
+      'JOIN workout_exercise e ON e.workout_id = w.id '
+      "WHERE w.plan_id = ? AND e.exercise_id = ? AND (w.state <> 'finished' "
+      'OR EXISTS (SELECT 1 FROM logged_set s '
+      'WHERE s.workout_exercise_id = e.id)) LIMIT 1',
+      [place.planId, place.exerciseId],
+    );
+    return found.isNotEmpty;
   }
 }
