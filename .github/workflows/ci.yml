@@ -371,7 +371,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       # GitHub checks out the pull request merged with main; the first parent is main.
-      - run: git checkout -q --detach HEAD^1
+      - run: git checkout -q --detach 34e0b21
       - run: sh tools/ci-install-flutter.sh
       - run: flutter pub get --enforce-lockfile
       - name: Build the APK
