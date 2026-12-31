@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import '../../domain/exercises/exercise_warning.dart';
 import '../../domain/exercises/muscle_choice.dart';
 import '../../domain/model/choices.dart';
 import '../../domain/model/records.dart';
@@ -68,6 +69,10 @@ extension ExerciseTexts on AppLocalizations {
     BodyPartGroup.arms => exercisesPartArms,
     BodyPartGroup.shoulders => exercisesPartShoulders,
     BodyPartGroup.belly => exercisesPartBelly,
+  };
+
+  String exerciseWarning(ExerciseWarning warning) => switch (warning) {
+    ExerciseWarning.barToThroat => exercisesBarToThroat,
   };
 
   String exerciseKind(ExerciseKind kind) => switch (kind) {

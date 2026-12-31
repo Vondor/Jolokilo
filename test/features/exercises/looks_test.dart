@@ -78,6 +78,12 @@ void main() {
     services: openServices,
   );
   testLooks(
+    'exercise_warning',
+    page: ExercisePage.new,
+    argument: const ExerciseToPick('neck_press', isPicked: false),
+    services: openServices,
+  );
+  testLooks(
     'exercise_own',
     page: ExercisePage.new,
     argument: ownId,

@@ -6,6 +6,7 @@ import 'package:jolokilo/app/routes.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/exercises/exercise_library.dart';
 import 'package:jolokilo/data/tables.dart';
+import 'package:jolokilo/domain/exercises/exercise_warning.dart';
 import 'package:jolokilo/domain/exercises/known_exercise.dart';
 import 'package:jolokilo/domain/exercises/muscle_choice.dart';
 import 'package:jolokilo/domain/model/choices.dart';
@@ -448,6 +449,92 @@ void main() {
       await tester.pumpAndSettle();
       await tap(tester, 'Don’t save');
       expect(page, findsNothing);
+    }
+  });
+
+  group('the bar comes down to the throat:', () {
+    final warnings = {
+      'en':
+          'The bar comes down to your throat here. Set the safety bars just '
+          'above your throat, or have a spotter.',
+      'de':
+          'Hier kommt die Stange bis zum Hals herunter. Stell die '
+          'Sicherheitsstangen knapp über Halshöhe ein oder lass dich von '
+          'jemandem sichern.',
+      'pl':
+          'Sztanga schodzi tu aż do gardła. Ustaw belki asekuracyjne tuż nad '
+          'wysokością gardła albo ćwicz z kimś, kto cię asekuruje.',
+    };
+
+    testWidgets('every exercise with a warning is in the list and shows it, '
+        'others do not', (tester) async {
+      final context = await start(tester);
+      final list = await services.exerciseList;
+      final ids = ExerciseWarning.barToThroat.exercises;
+      expect(ids, {'barbell_guillotine_bench_press', 'neck_press'});
+      expect(list.byKey.keys, containsAll(ids));
+      for (final id in [...ids, 'bench_press', ownId]) {
+        AppRoute.exercise.open<void>(context, argument: id).ignore();
+        await tester.pumpAndSettle();
+        expect(
+          find.text(warnings['en']!),
+          ids.contains(id) ? findsOneWidget : findsNothing,
+          reason: id,
+        );
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('whoever picks the exercise sees it before taking it, and it '
+        'is read aloud before the pictures', (tester) async {
+      final reader = tester.ensureSemantics();
+      final context = await start(tester);
+      pickExercise(context).ignore();
+      await tester.pumpAndSettle();
+      await type(tester, 'neck press');
+      await tap(tester, 'Neck Press');
+      expect(find.text('Take this exercise').hitTestable(), findsOneWidget);
+      expect(find.text(warnings['en']!).hitTestable(), findsOneWidget);
+      final spoken = [
+        for (final node in tester.semantics.simulatedAccessibilityTraversal())
+          node.label,
+      ];
+      final at = spoken.indexOf(warnings['en']!);
+      expect(at, isNonNegative);
+      expect(
+        at,
+        lessThan(
+          spoken.indexWhere((it) => it.startsWith('Body from the front')),
+        ),
+      );
+      reader.dispose();
+    });
+
+    for (final MapEntry(key: language, value: text) in warnings.entries) {
+      testWidgets('fits the smallest phone with the largest text, $language', (
+        tester,
+      ) async {
+        setPhone(
+          tester,
+          size: const Size(320, 568),
+          language: language,
+          textScale: 2,
+        );
+        services = await openServices(tester);
+        await startApp(tester, services: services);
+        AppRoute.exercise
+            .open<void>(
+              tester.element(find.byType(Scaffold).first),
+              argument: 'neck_press',
+            )
+            .ignore();
+        await tester.pumpAndSettle();
+        await lookAt(tester);
+        expect(find.text(text), findsOneWidget);
+        expectNothingCutOff(tester);
+        await expectEverythingInReach(tester);
+      });
     }
   });
 

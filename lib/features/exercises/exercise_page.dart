@@ -9,6 +9,7 @@ import '../../app/routes.dart';
 import '../../app/services.dart';
 import '../../app/theme.dart';
 import '../../data/exercises/exercise_library.dart';
+import '../../domain/exercises/exercise_warning.dart';
 import '../../domain/exercises/known_exercise.dart';
 import '../../domain/exercises/results.dart';
 import '../../domain/model/choices.dart';
@@ -21,8 +22,10 @@ import '../../pictures/muscle.dart';
 import '../../pictures/trained_marks.dart';
 import '../../widgets/app_box.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/app_icon.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
+import '../../widgets/fit_text.dart';
 import 'exercise_texts.dart';
 import 'message_page.dart';
 import 'own_exercise_page.dart';
@@ -151,6 +154,21 @@ class _ExercisePageState extends State<ExercisePage> {
           ),
       ],
       children: [
+        // Before the pictures, so that nobody has to scroll to it.
+        if (ExerciseWarning.of(exercise.id) case final warning?)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              AppIcon(AppIcons.info, color: context.colors.muted),
+              Expanded(
+                child: FitText(
+                  texts.exerciseWarning(warning),
+                  style: context.text.body,
+                ),
+              ),
+            ],
+          ),
         // Only the exercise's own drawing: that of a similar one would show a
         // wrong grip or machine.
         if (ExercisePicture.hasMovement(exercise.id))

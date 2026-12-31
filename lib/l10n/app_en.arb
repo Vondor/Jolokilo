@@ -338,6 +338,8 @@
   "@exercisesSureGuessText": {"placeholders": {"basic": {"type": "String"}}},
   "exercisesOwnTitle": "Your own exercise",
   "exercisesOwnText": "You chose these muscles yourself.",
+  "exercisesBarToThroat": "The bar comes down to your throat here. Set the safety bars just above your throat, or have a spotter.",
+  "@exercisesBarToThroat": {"description": "At exercises such as the Neck Press. Safety bars are the bars of a rack that catch the weight."},
   "exercisesNotOnPicture": "Not on the picture: {muscles}",
   "@exercisesNotOnPicture": {"placeholders": {"muscles": {"type": "String"}}},
   "exercisesSoFar": "My results so far",

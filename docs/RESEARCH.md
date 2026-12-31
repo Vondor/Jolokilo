@@ -162,6 +162,21 @@ Read on 2026-12-30 by Claude (claude-opus-5-6) for the pictures of the Romanian 
 
 What follows for the pictures, all **our own choice:** the figure keeps a visible natural hollow and never a round back, because that is what is taught and because it fits experience from training, which is no proof. It shows how the lift is taught, not a measured spine, and the hollow is drawn a little stronger than in life so that it can be seen on a phone. In the back extension the figure turns at the hips [73]; the version that rounds the back over the pad on purpose [74] is not shown. The app does not say that a round back causes injury, nor that this position prevents it.
 
+## A bar that comes down to the throat
+
+Read on 2026-12-31 by Claude (claude-opus-5-6) for the line at two exercises (D-061). In the Neck Press and the Barbell Guillotine Bench Press the bar comes down to the neck, or to an inch above it, by the instructions of the [list the exercises come from](https://github.com/yuhonas/free-exercise-db).
+
+| Question | Finding | Sure? | Source |
+|---|---|---|---|
+| Can a bar that is not pressed up again harm the throat? | Yes. Three deaths are described, all from a bar on the neck in a bench press; one bar with its plates weighed only 33 kg. | Solid that it happens: described cases, not a comparison | [77], [78] |
+| How often? | Rarely. For the USA, one of these papers names 20 deaths in weight training from 1999 to 2002, 12 of them in the bench press, 4 from pressure on the neck. | Likely; numbers of the US product safety agency, not read there | [77] |
+| Does a spotter help? | It is general advice for bench presses, from an army health service, a journal of family doctors and both case reports. In two of the three deaths there was neither a spotter nor a safety guard; the third man was found dead in a private gym. | Agreed advice, not proof | [77], [78], [79], [80] |
+| Do safety bars help? | Only if they are high enough. In one of the deaths they were there, but set at the height of the bench, so the bar still reached the neck. | Likely, one case and plain mechanics | [77] |
+
+**What it does not show:** none of the sources is about these two exercises; the deaths happened in bench presses whose exact form is not known. Nobody measured how much more often a bar gets stuck on the neck here, nor by how much a spotter or safety bars lower the risk. That a bar which is meant to end at the neck leaves less room for a mistake is **our own conclusion**. So is "just above your throat": the bar then stops a little before the neck. The line says nothing about shoulders and does not call the exercises forbidden or the ordinary bench press safe.
+
+[78] was read only in its published summary.
+
 ## Starter plans
 
 The plans behind "New plan" ([`starter_plans.dart`](../lib/domain/plans/starter_plans.dart)). No study tested these plans; they are **our own choice** (label: guess) within what the studies above support.
@@ -263,5 +278,9 @@ An exercise the user adds starts with 3 sets of 10 repetitions, or of 30 seconds
 74. Schoenfeld B, Kolber MJ, Contreras B, Hanney WJ: [Roman Chair Back Extension Is/Is Not a Safe and Effective Exercise?](https://bretcontreras.com/wp-content/uploads/Roman-Chair-Back-Extension-IsIs-Not-a-Safe-and-Effective-Exercise.pdf) Strength and Conditioning Journal, 2017. Two opinions against each other.
 75. Bengtsson V, Aasa U, Öhberg F, Berglund L: [Thoracolumbar and Lumbopelvic Spinal Alignment During the Deadlift Exercise](https://pmc.ncbi.nlm.nih.gov/articles/PMC9528690). International Journal of Sports Physical Therapy, 2022, 17(6):1063-1074. 24 lifters at 70 % of their estimated maximum; injuries were not studied.
 76. Saraceni N, Kent P, Ng L, et al.: To Flex or Not to Flex? Is There a Relationship Between Lumbar Spine Flexion During Lifting and Low Back Pain? Journal of Orthopaedic and Sports Physical Therapy, 2020, 50(3):121-130. [doi:10.2519/jospt.2020.9218](https://doi.org/10.2519/jospt.2020.9218). Not read itself: numbers and loads from the [summary of the authors' university](https://www.curtin.edu.au/news/media-release/curtin-study-prompts-re-think-of-lifting-with-a-straight-back/), the quality of the evidence from a [later paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC8294511) that cites it.
+77. Bandou R, Idota N, Akasaka Y, Ikegaya H: [A Case of Fatal Asphyxia by a Barbell during a Bench Press](https://www.mdpi.com/2673-6756/2/1/1). Forensic Sciences, 2022, 2(1):1-6. One case, and older ones summed up.
+78. Jumbelic MI: [Traumatic asphyxia in weightlifters](https://ojp.gov/ncjrs/virtual-library/abstracts/traumatic-asphyxia-weightlifters). Journal of Forensic Sciences, 2007, 52(3):702-705. Two cases.
+79. U.S. Army Public Health Center: [Weight-Training Injuries: Bench Press](https://ph.health.mil/PHC%20Resource%20Library/BenchPress_FS_12-023-1119.pdf), fact sheet 12-023-1119. Advises a capable spotter; speaks of weights on the chest, not on the neck.
+80. American Family Physician: [Weight-Training and Weight-Lifting Safety](https://www.aafp.org/pubs/afp/issues/2003/0115/p371.html), 2003. Advice for patients: use spotters for the major lifts, such as the bench press.
 
 The simulation assumes even progress, 2 to 4.2 % random variation per workout, 10 % false "it worked" and 80 % detection.
