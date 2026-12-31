@@ -574,9 +574,9 @@ def tower_lines(view, tower, pulley, hand):
 
 def pallof_press(lowered):
     """Beside the tower, half from the front: the hands go from the chest straight
-    forward, and nothing else moves. The cable pulls to the side."""
-    return beside_tower(lowered, 24 if lowered else 104) + moving(
-        [(236, 66), (290, 78)], not lowered
+    forward, to the viewer, and nothing else moves. The cable pulls to the side."""
+    return beside_tower(lowered, 24 if lowered else 112) + moving(
+        [(222, 196), (262, 229)], not lowered
     )
 
 
@@ -584,10 +584,11 @@ def beside_tower(lowered, ahead):
     """Half from the front beside a tower: both hands hold one handle in front of the
     chest. The tower is at the side of the left hand, so the cable stays clear of the
     body."""
-    view = View(164, 384, 42, 12)
+    view = View(150, 374, 62, 26)
     height = 18 + SHIN + THIGH + TORSO - 26
     hand = (ahead, 0, height)
-    tower, pulley = tower_beside(404, 126, 0 if lowered else 44, 1, 70)
+    post_x, foot = view((0, 270, 0))
+    tower, pulley = tower_beside(post_x, foot - 210, 0 if lowered else 44, 1, foot - 290, foot)
     middle = view(hand)
     shapes = standing_in_space(
         view,
@@ -597,7 +598,7 @@ def beside_tower(lowered, ahead):
         elbows=((0, -1, -0.8), (0, 1, -0.8)),
         over=[*cord([pulley, middle]), dot(middle, 14, CARD), dot(middle, 10, WEIGHT)],
     )
-    return on_floor(shapes, view, (-80, 80), (-60, 330))
+    return on_floor(shapes, view, (-70, 90), (-70, 296))
 
 
 def pallof_press_with_rotation(lowered):

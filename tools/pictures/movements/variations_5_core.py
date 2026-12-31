@@ -325,7 +325,8 @@ def cable_russian_twists(lowered):
     body = Trunk((0, 0, 92), 180, 0, 0, twist)
     up = body.high[1]
     hand = add(body(TORSO, 0, 0), tuple(115.8 * part for part in up))
-    tower, pulley = tower_beside(64, 150, 0 if lowered else 44, -1, 80)
+    post_x, foot = view((0, -206, 0))
+    tower, pulley = tower_beside(post_x, 150, 0 if lowered else 44, -1, 76, foot)
     seen = view(hand)
     things = [((-90, 0, 30), [dot(view((-84, 0, 46)), 46, SUPPORT)])]
     shapes = figure(
@@ -338,7 +339,7 @@ def cable_russian_twists(lowered):
         things=things,
     )
     shapes = [shapes[0], *tower, *shapes[1:], *cord([pulley, seen]), *handle_at(seen)]
-    return on_floor(shapes, view, (-110, 110), (-190, 120)) + moving(
+    return on_floor(shapes, view, (-90, 110), (-226, 120)) + moving(
         swing((256, 196), 146, 92, 44), not lowered
     )
 

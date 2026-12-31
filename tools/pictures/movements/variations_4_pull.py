@@ -133,7 +133,7 @@ def gironda_sternum_chins(lowered):
 def muscle_up(lowered, kip=False):
     """From hanging on the rings until straight arms carry the body above them. With a
     `kip`, the legs swing forward and up first."""
-    ring, hook = (226, 27), -166
+    ring, hook = (226, 60), -176
     shoulder = at(ring, 262, ARM) if lowered else at(ring, 92, ARM)
     hip, lean, legs = at(shoulder, 270, TORSO), 90, limb(at(shoulder, 270, TORSO), 308, 182, 24)
     if kip:
@@ -154,8 +154,8 @@ def muscle_up(lowered, kip=False):
         dot(ring, 10, FIGURE),
     ]
     return smaller(
-        draw(pose(hip, lean, ring, legs, elbow=-1, neck=lean - 6), straps, front=around), 0.69
-    ) + (moving(swing((214, 142), 204, -58, -10), True) if kip and lowered else up_down(390, lowered, 200))
+        draw(pose(hip, lean, ring, legs, elbow=-1, neck=lean - 6), straps, front=around), 0.67
+    ) + (moving(swing((214, 158), 204, -58, -10), True) if kip and lowered else up_down(390, lowered, 200))
 
 
 def kipping_muscle_up(lowered):

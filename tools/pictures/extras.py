@@ -360,13 +360,13 @@ def standing_in_space(
     ]
 
 
-def tower_beside(x, height, lifted, side=1, top=60):
+def tower_beside(x, height, lifted, side=1, top=60, foot=400):
     """A tower beside the figure with its pulley at `height`: what is behind the
-    figure, and the pulley, from which the cable starts."""
+    figure, and the pulley, from which the cable starts. `foot` is where it stands."""
     pulley = (x - side * 30, height)
-    lowest = 380 if height < 250 else 330
+    lowest = foot - (20 if height < 250 else 70)
     return [
-        line([(x, top), (x, 400)], 10, SUPPORT),
+        line([(x, top), (x, foot)], 10, SUPPORT),
         line([(x, height), pulley], 10, SUPPORT),
         dot(pulley, 12, SUPPORT),
         dot(pulley, 5, CARD),

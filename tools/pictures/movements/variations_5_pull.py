@@ -26,6 +26,7 @@ from ..parts import (
     dot,
     draw,
     drawn,
+    dumbbell,
     fold,
     front,
     front_arms,
@@ -548,6 +549,47 @@ def on_side(lowered, view, body):
     return shapes + moving(swing((x, y), 86, 176, 112), not lowered)
 
 
+def dumbbell_lying_supination(lowered):
+    """On the side, but here the arm below works: the forearm is held out in front of the
+    bench and turns, so that the dumbbell goes from level to upright."""
+    view = View(222, 256, 6, 34)
+    body = Trunk((0, 0, 0), 0, roll=90)
+    below, above = sorted((-1, 1), key=lambda s: body.shoulder(s)[2])
+    front_ = body.high[1][1]
+    shoulder = body.shoulder(below)
+    elbow = add(shoulder, (-50, front_ * 30, 6))
+    hand = add(elbow, (-14, front_ * FOREARM * 0.97, 0))
+    hands = {below: hand, above: body(4, above * 42, 4)}
+    pole = {below: (-1, front_ * 0.6, 0), above: (0.2, 0, 1)}
+    knee = (0, front_, 0)
+    feet = [(-132, front_ * 34, body(0, s * 16)[2]) for s in (-1, 1)]
+    lowest = body(0, below * 16)[2] - 24
+    floor = -120
+    top = [(-150, 34, lowest), (190, 34, lowest), (190, -34, lowest), (-150, -34, lowest)]
+    legs = [
+        line([view((a, 0, lowest)), view((a, 0, floor))], 10, SUPPORT) for a in (-120, 160)
+    ]
+    shapes = figure(
+        view,
+        body,
+        [hands[-1], hands[1]],
+        feet,
+        [pole[-1], pole[1]],
+        (knee, knee),
+        ((-1, 0, 0), (-1, 0, 0)),
+        held=lambda s, place: turned_dumbbell(place, 0 if lowered else 90) if s == below else [],
+        things=[((0, 0, -300), legs), ((0, 0, -200), flat(view, top))],
+        order={f"arm{below}": 300, f"arm{above}": 200, "head": 60},
+    )
+    shapes = on_floor(shapes, view, (-185, 205), (-96, 66), up=floor)
+    return shapes + moving(swing(view(hand), 56, -35, -145), not lowered)
+
+
+def turned_dumbbell(hand, angle):
+    """In the fist of a forearm that points at the viewer."""
+    return [*dumbbell(hand, angle, 1.1).near, dot(hand, 11, FIGURE)]
+
+
 MOVEMENTS = drawn(
     rocky_pull_ups_pulldowns,
     mixed_grip_chin,
@@ -571,4 +613,5 @@ MOVEMENTS = drawn(
     incline_inner_biceps_curl,
     dumbbell_lying_pronation,
     external_rotation,
+    dumbbell_lying_supination,
 )

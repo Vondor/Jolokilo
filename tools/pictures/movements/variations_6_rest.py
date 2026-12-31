@@ -167,17 +167,17 @@ def plyo_kettlebell_pushups(lowered):
 
 
 def clock_push_up(lowered):
-    """From low on the floor a push into the air and a little to one side; with each one
-    the body turns on around the feet like the hand of a clock."""
+    """From low on the floor a fast push; the hands land a little to one side. With each
+    one the body turns on around the feet like the hand of a clock."""
     view = View(200, 340, 72, 26)
     if lowered:
         hands = [(24, s * 62, 10) for s in (-1, 1)]
         shapes = push_up_in_space(view, 58, hands)
     else:
-        hands = [(-18, 120 + s * 62, 62) for s in (-1, 1)]
-        shapes = push_up_in_space(view, 158, hands, heading=26)
+        hands = [(-10 - s * 24, 122 + s * 56, 10) for s in (-1, 1)]
+        shapes = push_up_in_space(view, 128, hands, heading=26)
     way = [(214, 392), (262, 390), (310, 380), (352, 362)]
-    return on_floor(shapes, view, (-290, 90), (-108, 200)) + moving(way, True)
+    return on_floor(shapes, view, (-290, 90), (-108, 215)) + moving(way, True)
 
 
 # A sloping bench and a bar in a corner
