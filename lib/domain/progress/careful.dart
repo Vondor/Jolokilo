@@ -6,68 +6,13 @@
 library;
 
 import '../exercises/known_exercise.dart';
-import '../model/choices.dart';
 import '../model/day.dart';
 import '../model/moment.dart';
 import '../model/records.dart';
+import 'body_region.dart';
 import 'questions.dart';
 
-/// What the user can name, in the order of picture 4.6.
-///
-/// [muscles] are those that move or hold this part. That is our own rough
-/// choice, not a finding about what is good or bad for it. It is only used to
-/// be silent about an exercise, never to call one safe.
-enum BodyRegion implements Stored {
-  lowerBack('lower_back', {TrainedMuscle.lowerBack, TrainedMuscle.abs}),
-  knee('knee', {
-    TrainedMuscle.frontThighs,
-    TrainedMuscle.backThighs,
-    TrainedMuscle.calves,
-  }),
-  shoulder('shoulder', {
-    TrainedMuscle.frontShoulders,
-    TrainedMuscle.sideShoulders,
-    TrainedMuscle.rearShoulders,
-    TrainedMuscle.chest,
-    TrainedMuscle.lats,
-    TrainedMuscle.upperBack,
-  }),
-  elbow('elbow', {
-    TrainedMuscle.biceps,
-    TrainedMuscle.triceps,
-    TrainedMuscle.forearms,
-  }),
-  hip('hip', {
-    TrainedMuscle.glutes,
-    TrainedMuscle.frontThighs,
-    TrainedMuscle.backThighs,
-    TrainedMuscle.innerThighs,
-    TrainedMuscle.outerHips,
-    TrainedMuscle.abs,
-  }),
-
-  /// The app does not know which part it is, so it is careful with everything.
-  other('other', {});
-
-  const BodyRegion(this.stored, this.muscles);
-  @override
-  final String stored;
-  final Set<TrainedMuscle> muscles;
-
-  /// [other] for a part that this app does not know.
-  static BodyRegion of(String stored) =>
-      values.where((it) => it.stored == stored).firstOrNull ?? other;
-
-  /// Whether [exercise] uses this part, as main or helping muscle. One without
-  /// known muscles might.
-  bool isUsedBy(KnownExercise exercise) =>
-      this == other ||
-      exercise.muscles.isEmpty ||
-      MuscleRole.values
-          .where((it) => it != MuscleRole.light)
-          .expand(exercise.musclesWith)
-          .any(muscles.contains);
-}
+export 'body_region.dart';
 
 /// The parts the user is careful with today, in the order of the page.
 List<BodyRegion> carefulRegions(

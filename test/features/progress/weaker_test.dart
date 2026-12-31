@@ -12,6 +12,7 @@ import 'package:jolokilo/features/progress/getting_weaker_page.dart';
 import 'package:jolokilo/features/progress/pain_page.dart';
 import 'package:jolokilo/features/settings/settings_page.dart';
 import 'package:jolokilo/features/workout/workout_done_page.dart';
+import 'package:jolokilo/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/looks.dart';
@@ -35,8 +36,9 @@ Future<void> _back(WidgetTester tester) async {
 Future<AppServices> _start(
   WidgetTester tester, {
   List<String> plans = const ['Pull'],
+  String language = 'en',
 }) async {
-  setPhone(tester);
+  setPhone(tester, language: language);
   final services = await openProgress(
     tester,
     fill: (Writer writer) async {
@@ -159,6 +161,42 @@ void main() {
     await lookAt(tester);
     expect((await _places(services)).single.exerciseId, _rdl);
   });
+
+  for (final (language, leg, sentence) in const [
+    (
+      'en',
+      'Leg curl',
+      '“Leg curl” instead of “Romanian deadlift”, in: Pull. '
+          'Sets and rest stay. You enter the weight yourself.',
+    ),
+    (
+      'de',
+      'Beinbeuger',
+      '„Beinbeuger“ statt „Rumänisches Kreuzheben“, in: Pull. '
+          'Sätze und Pause bleiben. Das Gewicht trägst du selbst ein.',
+    ),
+    (
+      'pl',
+      'Uginanie nóg',
+      '„Uginanie nóg” zamiast „Rumuński martwy ciąg”, w: Pull. '
+          'Serie i przerwa zostają. Ciężar wpisujesz samodzielnie.',
+    ),
+  ]) {
+    testWidgets('the new exercise takes the place of the hurting one: '
+        '$language', (tester) async {
+      final texts = lookupAppLocalizations(Locale(language));
+      await _start(tester, language: language);
+      await openPage(tester, const GettingWeakerPage(), argument: _rdl);
+      await _tap(tester, texts.weakerPain);
+      await _tap(tester, texts.painRegion('lowerBack'));
+      await _tap(tester, texts.painOthers);
+      await tester.enterText(find.byType(EditableText), leg);
+      await lookAt(tester);
+      await _tap(tester, leg);
+      await _tap(tester, texts.exercisesTake);
+      expect(find.text(sentence), findsOneWidget);
+    });
+  }
 
   testWidgets('without a plan nothing pretends to change', (tester) async {
     await _start(tester, plans: const []);

@@ -239,8 +239,8 @@ class _PainPageState extends State<PainPage> {
       context,
       title: texts.painSwapTitle,
       text: texts.painSwapText(
-        name(other),
         name(exercise),
+        name(other),
         {for (final it in view.places) it.planName}.join(', '),
       ),
       yes: texts.painSwap,
