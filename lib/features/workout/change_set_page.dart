@@ -212,6 +212,9 @@ class _SetFormState extends State<_SetForm> {
     final request = widget.request;
     final saved = _saved;
     final name = request.exercise.exercise.exerciseName;
+    final goal = request.exercise.ownGoalOf(
+      saved == null ? request.exercise.next.number : saved.number,
+    );
     return ListenableBuilder(
       listenable: _entry,
       builder: (context, _) {
@@ -249,6 +252,11 @@ class _SetFormState extends State<_SetForm> {
             ),
           ],
           children: [
+            if (goal != null)
+              FitText(
+                texts.workoutGoal(texts.effortUnbroken(goal)),
+                style: context.text.bodyMuted,
+              ),
             ...effortFields(_entry),
             if (hint case (final title, final text))
               AppBox(

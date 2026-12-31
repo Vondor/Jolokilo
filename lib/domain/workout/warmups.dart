@@ -18,6 +18,14 @@ extension WarmupOfSet on LoggedSet {
   bool get countsAsWarmup => warmupByUser ?? isWarmup;
 }
 
+/// Whether somebody who is expected to lift [expectedGrams] and has done only
+/// lighter sets of these [weights] isn't on the way up to it.
+bool isLightDay(
+  List<int> weights,
+  int expectedGrams, {
+  required bool isFinished,
+}) => _Day(weights, null).isLight(expectedGrams, isFinished: isFinished);
+
 /// Which of [sets], all of one exercise in one workout and in their order, the
 /// app takes for warm-ups. The rules in words are in `docs/WORKOUT_RULES.md`.
 ///

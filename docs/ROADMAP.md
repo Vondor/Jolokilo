@@ -4,7 +4,7 @@
 |---|---|---|---|
 | M0 | Project setup: rules, docs, CI, repository settings | Alpha | in progress |
 | M1 | Product description approved, open questions answered, two sample pictures | Alpha | in progress |
-| M2 | Train: plan, train, log and rest with the app in the gym; save everything as a file | Alpha | first 14 steps done, goals per set (M2.15) in progress; some screens wait for the maintainer's judgement |
+| M2 | Train: plan, train, log and rest with the app in the gym; save everything as a file | Alpha | all steps done; some screens wait for the maintainer's judgement |
 | M3 | Safe: automatic backup, restore, bin | Alpha | in progress |
 | M4 | Muscles: how well plans and training cover them; pictures of the basic movements | Alpha | in progress |
 | M5 | Progress: charts, trends, body data | Alpha | in progress |
@@ -60,11 +60,11 @@ The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
 - M2.14 Test build for a phone, tester round 1 ([`TEST_BUILD.md`](TEST_BUILD.md)). Status: done; tester round 1 is done, its findings are fixed in #44. PR: #43
 
-- M2.15a Goals per set (D-059): storage and model. The next piece of work, in three steps, see [`BUILD_PLAN.md`](BUILD_PLAN.md#m215-goals-per-set). Status: built, waits for the maintainer's consent to the new data layout. PR: #116
+- M2.15a Goals per set (D-059): storage and model, see [`BUILD_PLAN.md`](BUILD_PLAN.md#m215-goals-per-set). Status: done; the maintainer agreed to the new data layout on 2026-12-31. PR: #116
 
-- M2.15b Goals per set on the plan page. Status: open
+- M2.15b Goals per set on the plan page. Status: done; the page waits for the maintainer's judgement. PR: #122
 
-- M2.15c Goals per set in the workout, and its rules. Status: open
+- M2.15c Goals per set in the workout, and its rules. Status: done; the pages wait for the maintainer's judgement. PR: #123
 
 ## M3: safe
 

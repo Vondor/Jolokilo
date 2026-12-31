@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import '../../domain/model/records.dart';
+import '../../domain/plans/set_goals.dart';
 import '../../domain/workout/workout_view.dart';
 import '../database.dart';
 import '../tables.dart';
@@ -50,6 +51,23 @@ extension WorkoutQueries on Reader {
     orderBy: 'position, rowid',
   );
 
+  /// What the plan asked for in each set when the workout started. Null for an
+  /// exercise that was added during it.
+  Future<SetGoals?> goalsOf(WorkoutExercise exercise) async =>
+      switch (exercise.planned) {
+        null => null,
+        PlannedCopy(:final sets, :final target) => SetGoals.stored(
+          sets,
+          target,
+          await all(
+            SetGoalRows.ofWorkouts,
+            where: [
+              {SetGoalRows.ofWorkouts.key: exercise.id},
+            ],
+          ),
+        ),
+      };
+
   /// The rest that runs, unless the set it followed was removed.
   Future<RunningRest?> restOf(String workoutId) async {
     final rest = await one(RunningRests.table, workoutId);
@@ -71,12 +89,7 @@ extension WorkoutQueries on Reader {
             ],
             orderBy: 'rowid',
           ),
-          ownGoals: await all(
-            SetGoalRows.ofWorkouts,
-            where: [
-              {SetGoalRows.ofWorkouts.key: exercise.id},
-            ],
-          ),
+          goals: await goalsOf(exercise),
           allSets: await setsOf(exercise.id),
           lastTime: await lastTimeOf(exercise, workout),
         ),
@@ -131,9 +144,13 @@ extension WorkoutQueries on Reader {
     if (found.isEmpty) return null;
     final then = WorkoutExercises.table.recordOf(found.single);
     final before = (await one(Workouts.table, then.workoutId))!;
-    return LastTime(before, then, [
-      ...(await setsOf(then.id)).where((it) => it.deletion == null),
-    ], isElsewhere: before.planId != workout.planId);
+    return LastTime(
+      before,
+      then,
+      [...(await setsOf(then.id)).where((it) => it.deletion == null)],
+      goals: await goalsOf(then),
+      isElsewhere: before.planId != workout.planId,
+    );
   }
 
   /// Newest first. A workout whose sets were all removed is left out.

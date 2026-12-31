@@ -59,7 +59,7 @@ void main() {
     }),
     prepare: (tester) async {
       final line = find.textContaining(
-        RegExp('different sets|Sätze hier verschieden|ćwiczenia są różne'),
+        RegExp('sets are different|Sätze hier verschieden|ćwiczenia są różne'),
       );
       await tester.scrollUntilVisible(
         line,
