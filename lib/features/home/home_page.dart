@@ -163,7 +163,11 @@ class _HomePageState extends State<HomePage> {
         ),
         cardio,
       ] else ...[
-        ?BackupWarning.ifNeeded(context, putOffOn: content.reminderPutOffOn),
+        ?BackupWarning.ifNeeded(
+          context,
+          putOffOn: content.reminderPutOffOn,
+          passwordPutOffOn: content.passwordPutOffOn,
+        ),
         if (content.next case final next?)
           _Next(next.plan, content)
         else

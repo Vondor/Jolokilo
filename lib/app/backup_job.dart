@@ -25,6 +25,7 @@ final class RestoreNote {
     required this.isFromFolder,
     this.weights = 0,
     this.problem,
+    this.unusedKey,
   });
 
   final Moment made;
@@ -38,6 +39,9 @@ final class RestoreNote {
 
   /// Null if it worked. If not, nothing was changed.
   final RestoreProblemKind? problem;
+
+  /// Of the backup, if it had a password and new ones here have none.
+  final BackupKey? unusedKey;
 }
 
 /// Backs up by itself after each workout, into the folder the user picked, and
@@ -110,10 +114,7 @@ class BackupJob extends ChangeNotifier {
 
   /// Not read again each time something is stored: only this object changes it,
   /// and if the key can't be used any more, the next backup finds out.
-  ({BackupPasswordState state, String? salt}) _password = (
-    state: BackupPasswordState.off,
-    salt: null,
-  );
+  PasswordInForce _password = (state: BackupPasswordState.off, salt: null);
 
   /// Goes up when one begins and when one ends. What was read across that is
   /// not compared: it can be from before and what is covered from after it.
@@ -198,7 +199,13 @@ class BackupJob extends ChangeNotifier {
     _isOver = false;
     try {
       _failedHere = backups!.wasCutOff;
-      await _readPassword();
+      try {
+        _password = await backups!.passwordState(repair: true);
+      } catch (error, trace) {
+        // What it says is more important than the repair.
+        _report(error, trace);
+        await _readPassword();
+      }
       if (after != null && after.problem == null && after.isFromFolder) {
         final content = await backups!.content();
         await _store(
@@ -463,18 +470,31 @@ class BackupJob extends ChangeNotifier {
 
   /// Every backup from now on has the password [prepared], see
   /// [Backups.preparePassword], and the first one is made at once if the backup
-  /// is on. Throws if the phone can't keep the key; then nothing is changed.
+  /// is on. Throws if the phone can't store it, see [Backups.setPassword].
   Future<void> setPassword(String prepared) =>
       _changePassword(() => backups!.setPassword(prepared));
 
   /// Every backup from now on has none.
   Future<void> removePassword() => _changePassword(backups!.removePassword);
 
-  Future<void> _changePassword(Future<void> Function() change) async {
+  /// The same with the password of the backup that was just restored, see
+  /// [RestoreNote.unusedKey].
+  Future<void> usePassword(BackupKey key) =>
+      _changePassword(() => backups!.usePassword(key));
+
+  Future<void> _changePassword(
+    Future<PasswordInForce> Function() change,
+  ) async {
     try {
-      await change();
+      _password = await change();
+    } catch (_) {
+      try {
+        await _readPassword();
+      } catch (error, trace) {
+        _report(error, trace);
+      }
+      rethrow;
     } finally {
-      await _readPassword();
       if (!_isOver) notifyListeners();
     }
     // Not only once something new is stored: the user wants the next file to

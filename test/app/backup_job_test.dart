@@ -741,6 +741,22 @@ void main() {
       },
     );
 
+    test('the database fails: thrown, and nothing is said to be on', () async {
+      await turnOn();
+      await services.database.write(
+        (writer) => writer.run(
+          'CREATE TRIGGER no BEFORE INSERT ON setting '
+          "WHEN NEW.key = '${Backups.passwordSetting}' "
+          "BEGIN SELECT RAISE(ABORT, 'test'); END",
+        ),
+      );
+      await expectLater(job.setPassword(password), throwsException);
+      expect(job.password, BackupPasswordState.off);
+      await job.backUp();
+      await settle();
+      expect(locked(), [false, false]);
+    });
+
     test('the key is gone: said at the next start, not after a week, and '
         'nothing is made until it is entered again', () async {
       await turnOn();

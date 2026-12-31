@@ -28,6 +28,7 @@ import 'content.dart';
 import 'rebuild.dart';
 
 export 'backup_file.dart' show BackupState;
+export 'backup_lock.dart' show BackupKey;
 export 'backup_password.dart' show BackupPassword, BackupPasswordState;
 export 'content.dart' show BackupContent;
 
@@ -247,6 +248,9 @@ final class Backups {
   /// this one is still there when the key is gone.
   static const passwordSetting = 'backup_password';
 
+  /// The day on which the user last put off entering a lost password again.
+  static const passwordPutOffSetting = 'backup_password_put_off';
+
   /// Settings that say something about this phone, not about the training: a
   /// restored database keeps what they say here. The questions for permissions
   /// would otherwise never be asked on a new phone.
@@ -256,6 +260,7 @@ final class Backups {
     // Whether and where this phone makes backups, see `BackupJob`.
     'backup',
     passwordSetting,
+    passwordPutOffSetting,
   ];
 
   final DatabaseFactory _factory;
@@ -283,43 +288,96 @@ final class Backups {
   /// [BackupPassword.prepare].
   Future<String> preparePassword(String typed) => _password.prepare(typed);
 
-  /// Whether there is a password, and which key goes with it: `salt` is no
-  /// secret and another one for each key.
-  Future<({BackupPasswordState state, String? salt})> passwordState() async {
-    try {
-      return switch (await _key()) {
-        null => (state: BackupPasswordState.off, salt: null),
-        final key => (state: BackupPasswordState.on, salt: key.recipe.salt),
-      };
-    } on BackupPasswordGone {
-      return (state: BackupPasswordState.gone, salt: null);
-    }
-  }
+  // Two things say that there is a password: the key on the phone and
+  // [passwordSetting] in the database. They can't change in one step, so:
+  // - as long as one of them says so, no backup goes out without it;
+  // - the setting comes first and goes first. If the app is killed in between,
+  //   either the password is asked for again or it is still on;
+  // - if the second step fails, the first one is taken back.
+
+  /// Whether there is a password, and which key goes with it. With [repair] the
+  /// setting is written if only the key is there: after a kill in between, or
+  /// when an older copy of the database took over.
+  Future<PasswordInForce> passwordState({bool repair = false}) =>
+      _passwordInTurn(() async {
+        final BackupKey? key;
+        try {
+          key = await _keyNow();
+        } on BackupPasswordGone {
+          return (state: BackupPasswordState.gone, salt: null);
+        }
+        if (key == null) return (state: BackupPasswordState.off, salt: null);
+        if (repair && !await _isPasswordNoted()) await _notePassword(true);
+        return (state: BackupPasswordState.on, salt: key.recipe.salt);
+      });
 
   /// All backups from now on get the password that [preparePassword] gave. One
   /// that is being made keeps the one it began with, and those that exist stay
-  /// as they are. Throws a [KeyStoreProblem] if the phone can't keep the key.
-  Future<void> setPassword(String prepared) async {
-    // The key first: if the app is killed in between, that says enough.
-    await _password.set(prepared);
-    await _setPasswordSetting(true);
+  /// as they are. If it throws, everything is as it was, or, if not even that
+  /// could be stored, the password is [BackupPasswordState.gone].
+  Future<PasswordInForce> setPassword(String prepared) async =>
+      usePassword(await _password.make(prepared));
+
+  /// The same with the key of a backup that was opened, see [restore].
+  Future<PasswordInForce> usePassword(BackupKey key) =>
+      _passwordInTurn(() async {
+        final wasNoted = await _isPasswordNoted();
+        final before = await _password.stored();
+        await _notePassword(true);
+        try {
+          await _password.keep(key);
+        } catch (_) {
+          // Not if the key of before is lost now: then it has to be asked for.
+          if (!wasNoted && before.isSame(await _password.stored())) {
+            await _noteAgain(false);
+          }
+          rethrow;
+        }
+        return (state: BackupPasswordState.on, salt: key.recipe.salt);
+      });
+
+  /// All backups from now on have none. If it throws, it is still on.
+  Future<PasswordInForce> removePassword() => _passwordInTurn(() async {
+    final wasNoted = await _isPasswordNoted();
+    await _notePassword(false);
+    try {
+      await _password.remove();
+    } catch (_) {
+      if (wasNoted) await _noteAgain(true);
+      rethrow;
+    }
+    return (state: BackupPasswordState.off, salt: null);
+  });
+
+  Future<bool> _isPasswordNoted() async =>
+      await _inUse?.read.setting(passwordSetting) == true;
+
+  Future<void> _notePassword(bool isOn) => _database.write((writer) async {
+    await writer.setSetting(passwordSetting, isOn ? true : null);
+    // If it is ever lost again, that is said at once.
+    await writer.setSetting(passwordPutOffSetting, null);
+  });
+
+  /// After something failed already, and that is what the caller has to hear.
+  Future<void> _noteAgain(bool isOn) async {
+    try {
+      await _notePassword(isOn);
+    } catch (error, trace) {
+      _onProblem?.call(error, trace);
+    }
   }
 
-  /// All backups from now on have none.
-  Future<void> removePassword() async {
-    // The other way round: if the app is killed in between, it is still on.
-    await _setPasswordSetting(null);
-    await _password.remove();
-  }
-
-  Future<void> _setPasswordSetting(bool? value) =>
-      _database.write((writer) => writer.setSetting(passwordSetting, value));
+  /// Not in the turn of the backups: nobody should wait for one that runs.
+  Future<R> _passwordInTurn<R>(Future<R> Function() action) =>
+      _inTurn(action, of: 'password');
 
   /// Null without a password. Throws a [BackupPasswordGone] if there is one, but
   /// not its key: never does a backup go out without it by itself.
-  Future<BackupKey?> _key() async {
+  Future<BackupKey?> _key() => _passwordInTurn(_keyNow);
+
+  Future<BackupKey?> _keyNow() async {
     final key = await _password.key();
-    if (key == null && await _inUse?.read.setting(passwordSetting) == true) {
+    if (key == null && await _isPasswordNoted()) {
       throw const BackupPasswordGone();
     }
     return key;
@@ -1038,10 +1096,13 @@ final class Backups {
   /// It closes the database: after it, whether it worked or threw a
   /// [RestoreProblem], the app has to open it again as at its start. No page
   /// may use the old one meanwhile.
-  Future<void> restore(ReadyRestore ready) => _inTurn(() async {
+  ///
+  /// Returns the key of the backup if it was locked, but the next ones are not:
+  /// for [usePassword], if the user wants that.
+  Future<BackupKey?> restore(ReadyRestore ready) => _inTurn(() async {
     try {
       await _refuseRunningWorkout();
-      final (:file, :newKey) = await _finish(ready);
+      final (:file, :newKey, :unusedKey) = await _finish(ready);
       await _refuseRunningWorkout();
       await _inUse?.close();
       try {
@@ -1069,6 +1130,7 @@ final class Backups {
       } on FileSystemException {
         // One copy too many does no harm.
       }
+      return unusedKey;
     } catch (error) {
       throw _problemOf(error);
     } finally {
@@ -1099,8 +1161,10 @@ final class Backups {
   /// Only the password can be new. If the phone has none, those who get a locked
   /// backup back want the next ones locked too: so the password of the backup
   /// becomes that of the phone, `newKey`. Not if they back up without one here:
-  /// that was their choice.
-  Future<({File file, BackupKey? newKey})> _finish(ReadyRestore ready) async {
+  /// that was their choice, and the backup's is the `unusedKey`.
+  Future<({File file, BackupKey? newKey, BackupKey? unusedKey})> _finish(
+    ReadyRestore ready,
+  ) async {
     if (!ready._folder.existsSync()) {
       throw StateError('Used already, or another one was prepared since');
     }
@@ -1127,7 +1191,10 @@ final class Backups {
       BackupPasswordState.off when _isTurnedOn(settings['backup']) => null,
       _ => ready._key,
     };
-    if (newKey != null) state = BackupPasswordState.on;
+    if (newKey != null) {
+      state = BackupPasswordState.on;
+      settings[passwordPutOffSetting] = null;
+    }
     settings[passwordSetting] = state == BackupPasswordState.off ? null : true;
     final opener = DatabaseOpener(
       _factory,
@@ -1150,7 +1217,11 @@ final class Backups {
       await database.close();
     }
     if (!opener.files.isInOnePiece) throw StateError('Not in one piece');
-    return (file: opener.files.database, newKey: newKey);
+    return (
+      file: opener.files.database,
+      newKey: newKey,
+      unusedKey: state == BackupPasswordState.off ? ready._key : null,
+    );
   }
 
   /// `BackupJob` writes it.
@@ -1251,22 +1322,27 @@ final class Backups {
     if (file.existsSync()) await file.delete();
   }
 
-  /// Also between several objects: they share the files.
-  Future<R> _inTurn<R>(Future<R> Function() action) async {
-    final before = _turns[_work.path];
+  /// Also between several objects: they share the files. Each kind [of] thing
+  /// has turns of its own.
+  Future<R> _inTurn<R>(Future<R> Function() action, {String of = ''}) async {
+    final what = '${_work.path}/$of';
+    final before = _turns[what];
     final mine = Completer<void>();
-    _turns[_work.path] = mine.future;
+    _turns[what] = mine.future;
     try {
       await before;
       return await action();
     } finally {
       mine.complete();
-      if (_turns[_work.path] == mine.future) _turns.remove(_work.path);
+      if (_turns[what] == mine.future) _turns.remove(what);
     }
   }
 
   static final _turns = <String, Future<void>>{};
 }
+
+/// `salt` is no secret and another one for each key; null without a key.
+typedef PasswordInForce = ({BackupPasswordState state, String? salt});
 
 typedef _Copy = ({File file, ExportCounts counts, BackupContent content});
 

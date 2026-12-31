@@ -6,6 +6,7 @@ import '../../domain/plans/next_plan.dart';
 import '../../domain/plans/plan_library.dart';
 import '../../domain/workout/duration.dart';
 import '../../domain/workout/workout_view.dart';
+import '../backup/backups.dart';
 import '../columns.dart';
 import '../database.dart';
 import '../history/history_queries.dart';
@@ -24,6 +25,7 @@ final class HomeContent {
     required this.unfinished,
     required this.newestPast,
     this.reminderPutOffOn,
+    this.passwordPutOffOn,
   });
 
   final PlanLibrary library;
@@ -43,20 +45,30 @@ final class HomeContent {
 
   /// The day on which the user put off "No backup for a week", as stored.
   final Object? reminderPutOffOn;
+
+  /// The same for entering a lost password again.
+  final Object? passwordPutOffOn;
 }
 
 /// The setting with the day of [putOffBackupReminder].
 const backupReminderSetting = 'backup_reminder_put_off';
 
-/// "Remind me in a week", said [on] this day.
+/// "Remind me in a week", said [on] this day: about a lost password, or about
+/// a week without a backup.
 Future<void> putOffBackupReminder(
   JolokiloDatabase database, {
   required String on,
-}) => database.write((writer) => writer.setSetting(backupReminderSetting, on));
+  bool ofPassword = false,
+}) => database.write(
+  (writer) => writer.setSetting(
+    ofPassword ? Backups.passwordPutOffSetting : backupReminderSetting,
+    on,
+  ),
+);
 
-Future<Object?> _reminderPutOff(Reader reader) async {
+Future<Object?> _putOff(Reader reader, String setting) async {
   try {
-    return await reader.setting(backupReminderSetting);
+    return await reader.setting(setting);
   } on FormatException {
     // Not even JSON: as if it was never put off, rather than no first page.
     return null;
@@ -88,7 +100,8 @@ Future<HomeContent> readHome(JolokiloDatabase database) async {
       lastDone: {for (final it in trained) it.planId: it.day},
       unfinished: view == null || view.isEmpty ? null : view,
       newestPast: await reader.newestPast(),
-      reminderPutOffOn: await _reminderPutOff(reader),
+      reminderPutOffOn: await _putOff(reader, backupReminderSetting),
+      passwordPutOffOn: await _putOff(reader, Backups.passwordPutOffSetting),
     );
   });
 }

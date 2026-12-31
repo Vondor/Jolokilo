@@ -183,6 +183,92 @@ void main() {
     expect(restored, greaterThan(2));
   }, timeout: const Timeout(Duration(minutes: 5)));
 
+  for (final (what, from, to) in [
+    ('set', null, 'three green lamps'),
+    ('changed', 'another one here', 'three green lamps'),
+    ('removed', 'another one here', null),
+  ]) {
+    test('the password is $what, and the app ends at any step: the one before '
+        'or the new one, or it asks; never open by itself', () async {
+      await use((database) async {
+        await fill(database);
+        await finishWorkout(database);
+        if (from != null) await backupsOf(folder, database).setPassword(from);
+      });
+      final start = Directory('${root.path}/start');
+      copyTree(folder, start);
+      final ends = <String>{};
+      for (var step = 1; ; step++) {
+        copyTree(start, folder);
+        final app = Dying(step);
+        final keys = FolderKeyStore(folder)
+          ..before = ((step) async => app.change('before $step'))
+          ..after = ((step) async => app.change('after $step'));
+        final before = await keys.read();
+        await app
+            .run(() async {
+              final database = await openerFor(
+                folder,
+                factory: app.factory,
+              ).open();
+              final backups = backupsOf(
+                folder,
+                database,
+                factory: app.factory,
+                keys: keys,
+              );
+              await (to == null
+                  ? backups.removePassword()
+                  : backups.setPassword(to));
+            })
+            .catchError((_) {});
+        await app.closeAll();
+        if (app.isDead) ends.add(app.lastStep!);
+
+        final isNew = '${await keys.read()}' != '$before';
+        final expected = !app.isDead || isNew
+            ? (to == null ? BackupPasswordState.off : BackupPasswordState.on)
+            : from == null
+            ? null
+            : BackupPasswordState.on;
+        await use((database) async {
+          final backups = backupsOf(folder, database);
+          final (:state, salt: _) = await backups.passwordState(repair: true);
+          final noted = await database.read.setting(Backups.passwordSetting);
+          expect(
+            state,
+            expected ??
+                anyOf(BackupPasswordState.off, BackupPasswordState.gone),
+            reason: app.lastStep,
+          );
+          expect(noted, state == BackupPasswordState.off ? isNull : isTrue);
+          final place = MemoryPlace();
+          await backups.backUp(place, placeName: 'folder');
+          expect([
+            for (final it in await backups.list(place)) it.state,
+          ], state == BackupPasswordState.gone ? isEmpty : [BackupState.good]);
+          for (final it in place.files.values) {
+            expect(
+              String.fromCharCodes(it.take(600)).contains('"salt"'),
+              state == BackupPasswordState.on,
+            );
+          }
+          if (state != BackupPasswordState.on) return;
+          // And if the key is lost as well, nothing goes out open.
+          FolderKeyStore(folder).file.deleteSync();
+          expect(
+            (await backups.passwordState()).state,
+            BackupPasswordState.gone,
+          );
+        });
+        if (!app.isDead) break;
+      }
+      final step = to == null ? 'clear' : 'write';
+      expect(ends, containsAll(['before $step', 'after $step']));
+      expect(ends.length, greaterThan(2));
+    });
+  }
+
   test('killed while it locks: the good one stays, and nothing half comes '
       'after it', () async {
     final at = Directory('${root.path}/place')..createSync();

@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/backup_job.dart';
 import 'package:jolokilo/app/services.dart';
+import 'package:jolokilo/data/backup/backup_lock.dart' show KeyRecipe;
 import 'package:jolokilo/data/backup/backups.dart';
 import 'package:jolokilo/features/backup/backup_page.dart';
 import 'package:jolokilo/features/backup/backup_password_page.dart';
@@ -16,6 +17,7 @@ import 'package:jolokilo/widgets/app_radio_row.dart';
 import 'package:jolokilo/widgets/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/backup/support.dart' show cheap;
 import '../../support/looks.dart';
 import '../../support/services.dart';
 import '../workout/samples.dart';
@@ -586,15 +588,18 @@ void main() {
   Future<AppServices> after(
     WidgetTester tester, {
     RestoreProblemKind? problem,
+    BackupKey? unusedKey,
+    AppServices? services,
   }) async {
     folders.picked = 'Gym copies';
-    return (await used(tester))
+    return (services ?? await used(tester))
       ..restoreNote = RestoreNote(
         made: at(12, 18, 42),
         plans: 17,
         workouts: 412,
         isFromFolder: true,
         problem: problem,
+        unusedKey: unusedKey,
       );
   }
 
@@ -603,6 +608,24 @@ void main() {
     services: after,
     prepare: (tester) async {
       await waitForText(tester, onHome(tester).backupBackTitle);
+      await known(tester);
+    },
+  );
+  looks(
+    'restored_open',
+    services: (tester) async => after(
+      tester,
+      unusedKey: await tester.runAsync(
+        () => BackupKey.derive('three green lamps', KeyRecipe.fresh(cheap)),
+      ),
+      services: await openWithBackup(
+        tester,
+        folders,
+        runs: [(at(29, 17, 42), null)],
+      ),
+    ),
+    prepare: (tester) async {
+      await waitForText(tester, onHome(tester).backupBackOpen);
       await known(tester);
     },
   );

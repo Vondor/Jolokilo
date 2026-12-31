@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:convert';
+import 'dart:typed_data';
+
 import '../../platform/backup/key_store.dart';
 import 'backup_lock.dart';
 
@@ -60,25 +63,69 @@ final class BackupPassword {
     }
   }
 
-  /// Makes the key for all backups from now on. It is read back once, so that
-  /// "done" is true. Throws a [KeyStoreProblem]; then all is as it was.
-  Future<void> set(String prepared) async =>
-      keep(await BackupKey.derive(prepared, KeyRecipe.fresh(_cost)));
+  /// A new key for the password. It takes a moment, and nothing is stored.
+  Future<BackupKey> make(String prepared) =>
+      BackupKey.derive(prepared, KeyRecipe.fresh(_cost));
 
-  Future<void> keep(BackupKey key) async {
-    await _store.write(key.toStored());
-    if (!key.isSame(await _keyBack())) {
-      throw const KeyStoreProblem('Not as stored');
-    }
-  }
+  /// Stores the key for all backups from now on. What counts is what the phone
+  /// gives back afterwards, not what it says about storing it. Throws a
+  /// [KeyStoreProblem] if that is not [key]; then the one before is put back.
+  Future<void> keep(BackupKey key) => _change(
+    () => _store.write(key.toStored()),
+    until: (now) => now.isSame((isReadable: true, key: key.toStored())),
+  );
 
-  Future<BackupKey> _keyBack() async {
+  /// The same for having none.
+  Future<void> remove() => _change(
+    _store.clear,
+    until: (now) => now.isSame((isReadable: true, key: null)),
+  );
+
+  Future<void> _change(
+    Future<void> Function() change, {
+    required bool Function(StoredKey now) until,
+  }) async {
+    final before = await stored();
+    var problem = const KeyStoreProblem('Not as stored');
     try {
-      return (await key())!;
-    } catch (_) {
-      throw const KeyStoreProblem('Can not be read back');
+      await change();
+    } on KeyStoreProblem catch (error) {
+      problem = error;
     }
+    final now = await stored();
+    if (until(now)) return;
+    if (before.isReadable && !now.isSame(before)) {
+      try {
+        await switch (before.key) {
+          null => _store.clear(),
+          final key => _store.write(key),
+        };
+      } on KeyStoreProblem {
+        // Whoever asks next finds out what is there.
+      }
+    }
+    throw problem;
   }
 
-  Future<void> remove() => _store.clear();
+  Future<StoredKey> stored() async {
+    try {
+      return (isReadable: true, key: await _store.read());
+    } on KeyStoreProblem {
+      return (isReadable: false, key: null);
+    }
+  }
+}
+
+/// What the phone gives back: nothing, a key, or that it can't open what is
+/// there.
+typedef StoredKey = ({bool isReadable, Uint8List? key});
+
+extension SameKey on StoredKey {
+  bool isSame(StoredKey other) =>
+      isReadable == other.isReadable && _text == other._text;
+
+  String? get _text => switch (key) {
+    null => null,
+    final key => base64Encode(key),
+  };
 }

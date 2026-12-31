@@ -115,7 +115,7 @@ class _BackupPasswordPageState extends State<BackupPasswordPage> {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final isSet = _before != BackupPasswordState.off;
-    return AppPage(
+    final page = AppPage(
       title: texts.backupPasswordTitle,
       footer: [
         if (_problem case final problem?)
@@ -189,6 +189,9 @@ class _BackupPasswordPageState extends State<BackupPasswordPage> {
           Text(texts.backupPasswordHelps, style: context.text.bodyMuted),
       ],
     );
+    // It is a moment only. Whoever went back in it would not see whether the
+    // password counts now.
+    return PopScope(canPop: !_isWorking, child: page);
   }
 }
 

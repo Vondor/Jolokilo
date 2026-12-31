@@ -113,6 +113,13 @@ final class FolderKeyStore implements KeyStore {
 
   var refuses = false;
 
+  /// Run before and after `write` and `clear`; can throw.
+  Future<void> Function(String step)? before;
+  Future<void> Function(String step)? after;
+
+  /// Changes what is stored.
+  Uint8List Function(Uint8List key)? spoil;
+
   void _refuse() {
     if (refuses) throw const KeyStoreProblem('test');
   }
@@ -129,13 +136,17 @@ final class FolderKeyStore implements KeyStore {
   @override
   Future<void> write(Uint8List key) async {
     _refuse();
-    file.writeAsBytesSync(key);
+    await before?.call('write');
+    file.writeAsBytesSync(spoil?.call(key) ?? key);
+    await after?.call('write');
   }
 
   @override
   Future<void> clear() async {
     _refuse();
+    await before?.call('clear');
     if (file.existsSync()) file.deleteSync();
+    await after?.call('clear');
   }
 
   /// As after the phone lost what opens it.

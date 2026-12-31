@@ -4,6 +4,7 @@
 package io.github.vondor.jolokilo
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
@@ -103,12 +104,11 @@ internal class BackupKeyStore(private val app: Context) {
             val cipher = Cipher.getInstance(CIPHER)
             cipher.init(Cipher.ENCRYPT_MODE, generator.generateKey())
             val locked = cipher.doFinal(content)
-            val isStored = store.edit()
-                .putString(NAME, name)
-                .putString(NONCE, text(cipher.iv))
-                .putString(LOCKED, text(locked))
-                .commit()
-            if (!isStored) throw IOException()
+            change {
+                it.putString(NAME, name)
+                    .putString(NONCE, text(cipher.iv))
+                    .putString(LOCKED, text(locked))
+            }
         } catch (error: Exception) {
             deleteKeys { it == name }
             throw error
@@ -118,9 +118,22 @@ internal class BackupKeyStore(private val app: Context) {
     }
 
     private fun clear(): Any? {
-        if (!store.edit().clear().commit()) throw IOException()
+        change { it.clear() }
         deleteKeys { true }
         return null
+    }
+
+    /**
+     * If Android can't write the file, the old one stays, but what it has in
+     * memory is the new one already. So that goes back, too: otherwise the key
+     * from before would count as lost until the app starts again.
+     */
+    private fun change(edit: (SharedPreferences.Editor) -> Unit) {
+        val before = listOf(NAME, NONCE, LOCKED).associateWith { store.getString(it, null) }
+        if (store.edit().also(edit).commit()) return
+        // Without a value, putString removes it. In memory this always works.
+        store.edit().also { before.forEach { (name, value) -> it.putString(name, value) } }.commit()
+        throw IOException()
     }
 
     /** One key too many does no harm; the next change deletes it. */

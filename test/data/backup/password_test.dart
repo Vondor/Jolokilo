@@ -5,6 +5,7 @@
 /// getting them back here and on another phone.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -95,14 +96,15 @@ void main() {
   Matcher problem(RestoreProblemKind kind) =>
       throwsA(isA<RestoreProblem>().having((it) => it.kind, 'kind', kind));
 
-  Future<void> restore(Phone to, String name, [String? typed]) async {
+  Future<BackupKey?> restore(Phone to, String name, [String? typed]) async {
     final ready = await to.backups.prepare(
       place,
       name,
       password: typed == null ? null : await to.backups.preparePassword(typed),
     );
-    await to.backups.restore(ready);
+    final unusedKey = await to.backups.restore(ready);
     await to.open();
+    return unusedKey;
   }
 
   group('making', () {
@@ -296,21 +298,142 @@ void main() {
       expect((await phone.backups.passwordState()).salt, salt);
     });
 
-    test('killed between the key and the note: never an open one', () async {
-      // Setting: the key is there, the note is not.
-      await phone.set(password);
-      await phone.database.write(
-        (writer) => writer.setSetting(Backups.passwordSetting, null),
-      );
-      expect(await stateOf(await backUp(phone)), BackupState.locked);
-    });
-
-    test('an older copy of the database from before the password', () async {
+    test('an older copy of the database from before the password: locked, and '
+        'repaired in case the key is lost, too', () async {
       await phone.set(password);
       await phone.database.write(
         (writer) => writer.setSetting(Backups.passwordSetting, null),
       );
       expect(await phone.state(), BackupPasswordState.on);
+      expect(await stateOf(await backUp(phone)), BackupState.locked);
+      await phone.backups.passwordState(repair: true);
+      phone.keys.file.deleteSync();
+      expect(await phone.state(), BackupPasswordState.gone);
+    });
+  });
+
+  group('what is said and what is so are the same', () {
+    /// From now on the database does not take what says that there is a
+    /// password, or that there is none.
+    Future<void> breakSetting() async {
+      for (final what in ['INSERT', 'UPDATE', 'DELETE']) {
+        final row = what == 'DELETE' ? 'OLD' : 'NEW';
+        await phone.database.write(
+          (writer) => writer.run(
+            'CREATE TRIGGER no_$what BEFORE $what ON setting '
+            "WHEN $row.key = '${Backups.passwordSetting}' "
+            "BEGIN SELECT RAISE(ABORT, 'test'); END",
+          ),
+        );
+      }
+    }
+
+    Future<Object?> noted() =>
+        phone.database.read.setting(Backups.passwordSetting);
+
+    test('setting, but the database fails: there is none', () async {
+      await breakSetting();
+      await expectLater(phone.set(password), throwsException);
+      expect(await phone.state(), BackupPasswordState.off);
+      expect(phone.keys.file.existsSync(), isFalse);
+      expect(await stateOf(await backUp(phone)), BackupState.good);
+    });
+
+    test('changing, but the database fails: the old one', () async {
+      await phone.set(password);
+      final before = await phone.backups.passwordState();
+      await breakSetting();
+      await expectLater(phone.set('another one here'), throwsException);
+      expect(await phone.backups.passwordState(), before);
+    });
+
+    test('removing, but the database fails: it is still on', () async {
+      await phone.set(password);
+      final before = await phone.backups.passwordState();
+      await breakSetting();
+      await expectLater(phone.backups.removePassword(), throwsException);
+      expect(await phone.backups.passwordState(), before);
+      expect(await stateOf(await backUp(phone)), BackupState.locked);
+    });
+
+    test('removing, but the key stays: on, also in the database', () async {
+      await phone.set(password);
+      final before = await phone.backups.passwordState();
+      phone.keys.before = (_) => throw const KeyStoreProblem('test');
+      await expectLater(
+        phone.backups.removePassword(),
+        throwsA(isA<KeyStoreProblem>()),
+      );
+      expect(await phone.backups.passwordState(), before);
+      expect(await noted(), isTrue);
+    });
+
+    test('the phone stores something else: the old one is back', () async {
+      final bad = Uint8List.fromList([1, 2, 3]);
+      phone.keys.spoil = (_) => bad;
+      await expectLater(phone.set(password), throwsA(isA<KeyStoreProblem>()));
+      expect(
+        (await phone.state(), await noted()),
+        (BackupPasswordState.off, null),
+      );
+
+      phone.keys.spoil = null;
+      await phone.set(password);
+      final before = await phone.backups.passwordState();
+      var isFirst = true;
+      phone.keys.spoil = (key) {
+        final stored = isFirst ? bad : key;
+        isFirst = false;
+        return stored;
+      };
+      await expectLater(
+        phone.set('another one here'),
+        throwsA(isA<KeyStoreProblem>()),
+      );
+      expect(await phone.backups.passwordState(), before);
+    });
+
+    test('nor can it be put back: asked for, never open', () async {
+      phone.keys.after = (step) async {
+        if (step == 'write') phone.keys.lose();
+      };
+      phone.keys.before = (step) async {
+        if (step == 'clear') throw const KeyStoreProblem('test');
+      };
+      await expectLater(phone.set(password), throwsA(isA<KeyStoreProblem>()));
+      expect(await phone.state(), BackupPasswordState.gone);
+      expect(BackupFailure.of(await run(phone)), BackupFailure.passwordGone);
+    });
+
+    test('the phone says no, but has done it: done', () async {
+      phone.keys.after = (_) => throw const KeyStoreProblem('test');
+      expect(
+        (await phone.backups.setPassword(password)).state,
+        BackupPasswordState.on,
+      );
+      expect(await phone.state(), BackupPasswordState.on);
+      expect(
+        (await phone.backups.removePassword()).state,
+        BackupPasswordState.off,
+      );
+      expect(await phone.state(), BackupPasswordState.off);
+    });
+
+    test('a backup that begins in between waits for the moment', () async {
+      final written = Completer<void>();
+      final go = Completer<void>();
+      phone.keys.before = (_) async {
+        written.complete();
+        await go.future;
+      };
+      final setting = phone.set(password);
+      await written.future;
+      final made = backUp(phone);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(place.files, isEmpty);
+      go.complete();
+      await setting;
+      expect(await stateOf(await made), BackupState.locked);
     });
   });
 
@@ -375,16 +498,22 @@ void main() {
       expect((await other.backups.passwordState()).salt, salt);
     });
 
-    test('one that backs up without a password goes on so', () async {
+    test('one that backs up without a password goes on so, until the user '
+        'takes that of the backup', () async {
       await phone.set(password);
       final name = await backUp(phone);
       final other = await newPhone();
       await other.database.write(
         (writer) => writer.setSetting('backup', {'on': true}),
       );
-      await restore(other, name, password);
+      final key = await restore(other, name, password);
       expect(await other.state(), BackupPasswordState.off);
       expect(other.keys.file.existsSync(), isFalse);
+      await other.backups.usePassword(key!);
+      final next = await backUp(other);
+      expect(await stateOf(next), BackupState.locked);
+      final third = await newPhone();
+      expect(await restore(third, next, password), isNull);
     });
 
     test('one without a password brings none and takes none', () async {

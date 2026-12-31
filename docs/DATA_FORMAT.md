@@ -272,7 +272,7 @@ A question the app asked, about an exercise or a muscle.
 
 `backup` says whether this phone backs up by itself, see [`backup_job.dart`](../lib/app/backup_job.dart): `on`; `covers`, what was in the last good backup: the ids of the newest finished workout and cardio entry, and a checksum (FNV-1a, 64 bits) over every row and column of the training, plans and body data in their order ([`content.dart`](../lib/data/backup/content.dart)). An update that adds a table changes it, so one more backup is made after it; `covers_salt`, the salt of the key it is locked with, missing without a password; `waiting_since_utc_ms`, since when something newer waits; `choosing`, only while Android's window for the folder is open; `ask`, after an older state took the place of a lost database, until the user has said whether the backup goes on. No row means off.
 
-`backup_reminder_put_off` is the day on which the user last put off "No backup for a week", such as `"2026-12-29"`. The reminder stays away for seven days from then (D-056).
+`backup_reminder_put_off` is the day on which the user last put off "No backup for a week", such as `"2026-12-29"`. The reminder stays away for seven days from then (D-056). `backup_password_put_off` is the same for "No backups without your password": a week of its own, and it goes whenever a password is set or removed.
 
 ### `backup_run`
 
@@ -346,7 +346,7 @@ That copy is also what goes into the backup. Nobody is locked out while it is ma
 
 Then, after the user's yes, the database is closed and copied to `copies-before-restore/`, and the new one takes its place with a rename. If the app is killed before that rename, the old one is there, after it the new one. The last 12 copies stay, so all ten backups can be tried and the way back still exists. Restoring is refused while a workout runs.
 
-These stay as they are on the phone: `backup_run`, and the settings `asked_for_rest_signal`, `asked_for_exact_rest`, `backup` and `backup_password`, since a new phone has to be asked again and has no right to the folder.
+These stay as they are on the phone: `backup_run`, and the settings `asked_for_rest_signal`, `asked_for_exact_rest`, `backup`, `backup_password` and `backup_password_put_off`, since a new phone has to be asked again and has no right to the folder.
 
 **Without a database.** If the database can't be opened, a backup or the newest good copy can still take its place. The old file is not deleted: the empty file `jolokilo.db.keep-old` says so during the exchange, and the old one goes to `damaged/` with what SQLite kept beside it. The last three stay there, and nothing in the app reads them. What takes the place loses `backup_series`, and its `backup` becomes `ask`. If the app is killed on the way, the next start finishes the exchange.
 
@@ -381,13 +381,15 @@ The two lines stay readable without the password: when the backup was made and h
 
 **The key on the phone.** The password is never stored. The key, its salt and cost are, because backups are made without asking: locked with AES-256-GCM by a key that Android's Keystore makes and never gives away, in the app's preferences `backup_key` ([`BackupKeyStore.kt`](../android/app/src/main/kotlin/io/github/vondor/jolokilo/BackupKeyStore.kt)). Android neither backs these up nor copies them to another phone. All backups with one key have the same `salt`.
 
+**Setting and removing.** The key and `backup_password` can't change in one step, so the row comes first and goes first. If the second step fails, the first one is taken back, and the app reports a failure; whether the key is stored is judged by reading it back. If the app is killed in between, setting ends in the state below, in which the app asks, and removing leaves the password on. If only the key is there at a start, the row is written again.
+
 **If the phone loses it.** A password is on if there is a key or if `backup_password` says so. If it is on and the key can't be read, no backup is made, `backup_run` gets `password_gone`, and the app asks for the password: never does it go on without one by itself. A password entered then makes a new key. The files from before open with what was typed at their time.
 
 **Making.** A locked file is read back like any other and then opened once and compared with the database, so that a file that does not open is found at once and not on the next phone. Locking and opening go piece by piece in a thread of their own: a big file needs no more memory than a small one, about 64 MB for making the key and less than 1 MB after that. Measured on a computer: 0.7 seconds for the key, once for each password; 0.6 seconds to lock 10 MB and as much to open them; 26 and 28 seconds for 450 MB. A phone is slower, perhaps several times; the app can be used meanwhile.
 
 **Changing and removing** count for the backups from then on, and one is made at once. The files that are there keep what they were made with. **Which ones go:** a locked file is whole if its checksum is right; to open all ten after each workout would keep the phone busy. It counts as one of the ten good ones if its salt and cost are those of the key on this phone, since it was opened when it was made. One with another password does not count, because the user may have forgotten it; it is deleted only when there are ten newer ones that count. Files without a password count as before.
 
-**Restoring.** The key on the phone opens its own files, so nobody is asked on the phone that made them. For others the app asks; a wrong password changes nothing. A phone that has no password yet and does not back up takes over the password of the backup it restored: its key is stored after the exchange. A phone that has a password, or backs up without one, keeps it so.
+**Restoring.** The key on the phone opens its own files, so nobody is asked on the phone that made them. For others the app asks; a wrong password changes nothing. A phone that has no password yet and does not back up takes over the password of the backup it restored: its key is stored after the exchange. A phone that has a password, or backs up without one, keeps it so. In the second case the app says after the exchange that new backups have none, and offers the password of the backup.
 
 ## Versions of the layout
 

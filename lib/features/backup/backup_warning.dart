@@ -39,10 +39,12 @@ class BackupWarning extends StatefulWidget {
   final bool needsPassword;
 
   /// The box, if there is something to say today and the user has not put it
-  /// off on the day [putOffOn].
+  /// off on the day [putOffOn]. A lost password has a day of its own,
+  /// [passwordPutOffOn]: it is another reason, and nobody knew of it before.
   static BackupWarning? ifNeeded(
     BuildContext context, {
     required Object? putOffOn,
+    required Object? passwordPutOffOn,
   }) {
     final services = context.services;
     final backup = services.backup;
@@ -51,7 +53,10 @@ class BackupWarning extends StatefulWidget {
     final days = backup.daysWithout;
     final needsPassword = backup.needsPassword;
     return days == null && !needsPassword ||
-            isReminderPutOff(putOffOn, today: services.now().day)
+            isReminderPutOff(
+              needsPassword ? passwordPutOffOn : putOffOn,
+              today: services.now().day,
+            )
         ? null
         : BackupWarning(days: days, needsPassword: needsPassword);
   }
@@ -119,7 +124,11 @@ class _BackupWarningState extends State<BackupWarning> {
   Future<void> _putOff() async {
     final services = context.services;
     try {
-      await putOffBackupReminder(services.database, on: services.now().day);
+      await putOffBackupReminder(
+        services.database,
+        on: services.now().day,
+        ofPassword: widget.needsPassword,
+      );
     } catch (error, trace) {
       reportToConsole(error, trace);
       if (mounted) {

@@ -73,32 +73,34 @@ Future<T?> showAppSheet<T>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  builder: (context) => SingleChildScrollView(
-    padding: EdgeInsets.fromLTRB(
-      AppSizes.page,
-      AppSizes.page,
-      AppSizes.page,
-      24 +
-          MediaQuery.viewInsetsOf(context).bottom +
-          MediaQuery.viewPaddingOf(context).bottom,
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSizes.gap,
-      children: [
-        if (icon != null)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppIcon(icon, size: 44, color: context.colors.accent),
+  // Above the keyboard, not below it: only then does a field scroll into view.
+  builder: (context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        AppSizes.page,
+        AppSizes.page,
+        AppSizes.page,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSizes.gap,
+        children: [
+          if (icon != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppIcon(icon, size: 44, color: context.colors.accent),
+            ),
+          Semantics(
+            header: true,
+            namesRoute: true,
+            child: FitText(title, style: context.text.pageTitle),
           ),
-        Semantics(
-          header: true,
-          namesRoute: true,
-          child: FitText(title, style: context.text.pageTitle),
-        ),
-        ...children(context),
-      ],
+          ...children(context),
+        ],
+      ),
     ),
   ),
 );
