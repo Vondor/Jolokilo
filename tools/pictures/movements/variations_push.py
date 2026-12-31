@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Variations of bench press, overhead press and triceps."""
 
+from ..extras import free_arm
 from ..parts import (
-    PLATE,
     FOREARM,
+    PLATE,
     SHIN,
     SUPPORT,
     TORSO,
@@ -210,18 +211,25 @@ def cable_rope_overhead_triceps_extension(lowered):
     return overhead_triceps_extension(lowered, roped=True)
 
 
-def lying_triceps_press(lowered):
-    """The upper arms stay upright, the bar comes to the forehead."""
+def lying_triceps_press(lowered, to_chin=False):
+    """The upper arms stay upright, the bar comes to the forehead or `to_chin`; then the
+    head is off the end of the bench."""
     hip = (284, 288)
     shoulder = at(hip, 180, TORSO)
-    elbow = at(shoulder, 93, UPPER_ARM)
-    hand = at(elbow, 190 if lowered else 91, FOREARM)
+    elbow = at(shoulder, 72 if to_chin else 93, UPPER_ARM)
+    low = 217 if to_chin else 190
+    hand = at(elbow, low if lowered else 91, FOREARM)
     held = barbell(hand, 30)
+    start = 172 if to_chin else 116
     return draw(
-        pose(hip, 180, hand, leg(hip, (372, 386)), elbow=-1),
-        [*bench((116, 320), (300, 320), 150, 280), *held.behind],
+        pose(hip, 180, hand, leg(hip, (372, 386)), elbow=-1, neck=196 if to_chin else None),
+        [*bench((start, 320), (300, 320), max(start + 14, 150), 280), *held.behind],
         front=held.front,
     ) + moving(swing(elbow, 96, 112, 166)[::-1], not lowered)
+
+
+def lying_close_grip_barbell_triceps_press_to_chin(lowered):
+    return lying_triceps_press(lowered, to_chin=True)
 
 
 def one_above(hand):
@@ -258,9 +266,9 @@ def dips_triceps_version(lowered):
     return dips(lowered, upright=True)
 
 
-def tricep_dumbbell_kickback(lowered):
+def tricep_dumbbell_kickback(lowered, one=False):
     """Bent forward with a held back, the upper arm level beside the body: only
-    the forearm moves."""
+    the forearm moves. With `one` arm the other hand lies on the thigh."""
     hip, lean = (140, 226), 24
     shoulder = at(hip, lean, TORSO)
     elbow = at(shoulder, 188, UPPER_ARM)
@@ -268,7 +276,14 @@ def tricep_dumbbell_kickback(lowered):
     hand = at(elbow, turn, FOREARM)
     body = pose(hip, lean, hand, leg(hip, (200, 386)), elbow=-1, hollow=True)
     held = dumbbell(hand, turn + 90, 0.9).near
-    return draw(body, front=held) + moving(swing(elbow, 96, 254, 212), not lowered)
+    other = free_arm(shoulder, (204, 262), 1) if one else []
+    return draw(body, near=other, front=held) + moving(
+        swing(elbow, 96, 254, 212), not lowered
+    )
+
+
+def standing_bent_over_one_arm_dumbbell_triceps_extension(lowered):
+    return tricep_dumbbell_kickback(lowered, one=True)
 
 
 MOVEMENTS = drawn(
@@ -291,8 +306,10 @@ MOVEMENTS = drawn(
     triceps_pushdown_rope_attachment,
     cable_rope_overhead_triceps_extension,
     lying_triceps_press,
+    lying_close_grip_barbell_triceps_press_to_chin,
     standing_dumbbell_triceps_extension,
     bench_dips,
     dips_triceps_version,
     tricep_dumbbell_kickback,
+    standing_bent_over_one_arm_dumbbell_triceps_extension,
 )

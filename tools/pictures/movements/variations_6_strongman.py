@@ -6,7 +6,7 @@ their real size beside the figure (its 370 units stand for about 1.75 m): a ston
 
 import math
 
-from ..extras import ARM, View
+from ..extras import ARM, View, mirrored
 from ..parts import (
     CARD,
     FIGURE,
@@ -300,8 +300,8 @@ def rickshaw_carry(lowered):
 
 
 def car_deadlift(lowered):
-    """Standing between the handles of a long frame that carries a car and turns around
-    its far end."""
+    """Standing between the handles of a long frame, the back to the car that it carries;
+    the frame turns around its far end."""
     pivot = (745, 392)
     hip, lean = ((52, 268), 52) if lowered else ((92, 204), 88)
     hand = (96, hang(hip, lean, -98.9 if lowered else -90)[1])
@@ -343,7 +343,7 @@ def car_deadlift(lowered):
     ]
     shapes = draw(
         pose(hip, lean, hand, leg(hip, (90, 386)), elbow=-1, hollow=True),
-        [*beam, dot(pivot, 14, SUPPORT)],
+        mirrored([*beam, dot(pivot, 14, SUPPORT)], 96),
         front=[dot(hand, 11, FIGURE)],
     )
     # Small, so that the whole car fits.
@@ -352,14 +352,14 @@ def car_deadlift(lowered):
         (
             kind,
             ink,
-            [(x - 62, y) for x, y in place]
+            [(x + 224, y) for x, y in place]
             if kind in ("line", "curve", "polygon")
-            else (place[0] - 62, *place[1:]),
+            else (place[0] + 224, *place[1:]),
             size,
         )
         for kind, ink, place, size in small[1:]
     ]
-    return small + up_down(40, lowered, 200)
+    return small + up_down(434, lowered, 130)
 
 
 # From the front and half from the front

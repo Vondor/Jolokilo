@@ -5,7 +5,6 @@
 import math
 
 from ..parts import (
-    BENT_TORSO,
     CARD,
     FIGURE,
     FOOT,
@@ -30,9 +29,9 @@ from ..parts import (
     dot,
     draw,
     drawn,
+    fold,
     front,
     front_arms,
-    front_bent,
     leg,
     line,
     moving,
@@ -87,12 +86,27 @@ def side_raise(lowered):
 
 
 def reverse_fly(lowered):
-    """Bent forward: the arms, slightly bent, open from below the chest."""
-    hip = x, low = 230, 200
-    y = low - BENT_TORSO
-    arms = front_arms(x, y, (36, 121) if lowered else (156, 14), -1)
-    held = [shape for *_, hand in arms for shape in disc(hand, 20).front]
-    return front_bent(hip, arms, held) + sideways(x, y, lowered)
+    """The chest on a slanted bench: the arms, slightly bent, open to the sides; the
+    palms face each other below."""
+    return on_the_chest(lowered, lambda hand: disc(hand, 20).front)
+
+
+def on_the_chest(lowered, load):
+    """From the front, face down on a slanted bench, which hides the trunk."""
+    x, low = 230, 202
+    y = low - 92
+    arms = front_arms(x, y, (44, 121) if lowered else (156, 14), -1)
+    held = [shape for *_, hand in arms for shape in load(hand)]
+    body = front((x, low), arms, feet=40, over=held)
+    pad = [(x - 12, y + 24), (x + 12, y + 24), (x + 12, 322), (x - 12, 322), (x - 12, y + 24)]
+    bench_ = [
+        line([(x, 330), (x, 398)], 10, SUPPORT),
+        line([(x - 34, 399), (x + 34, 399)], 10, SUPPORT),
+        line(pad, 38, CARD),
+        line(pad, 28, SUPPORT),
+    ]
+    trunk = next(i for i, shape in enumerate(body) if shape[0] == "curve")
+    return [*body[: trunk + 1], *bench_, *body[trunk + 1 :]] + sideways(x, y, lowered)
 
 
 def upright_row(lowered):
@@ -104,8 +118,9 @@ def upright_row(lowered):
     return front(hip, arms, near=barbell_front(hip[0], top + hand[1])) + up_down(400, lowered, 170)
 
 
-def overhead_triceps_extension(lowered, roped=False):
-    """With the back to a low pulley: the elbows stay up beside the head."""
+def overhead_triceps_extension(lowered, roped=False, one=False):
+    """With the back to a low pulley: the elbows stay up beside the head. With `one` arm
+    the other hand holds the elbow of the working arm."""
     hip = (202, 203.05)
     lean = 86
     shoulder = at(hip, lean, TORSO)
@@ -128,7 +143,19 @@ def overhead_triceps_extension(lowered, roped=False):
     if roped:
         held = rope(held, hand, 215 if lowered else 92)
     body = pose(hip, lean, hand, leg(hip, (200, 386)), elbow=-1, neck=66)
+    if one:
+        other = [shoulder, fold(shoulder, elbow, -1), elbow]
+        shapes = draw(
+            body,
+            [*held.behind, line(other, 20, FIGURE)],
+            front=held.front,
+        )
+        return smaller(shapes, 0.8) + up_down(350, lowered, 160)
     return smaller(draw(body, *held), 0.8) + up_down(350, lowered, 160)
+
+
+def standing_low_pulley_one_arm_triceps_extension(lowered):
+    return overhead_triceps_extension(lowered, one=True)
 
 
 def wrist_curl(lowered, load=lambda at: barbell(at, 36)):
@@ -187,6 +214,7 @@ MOVEMENTS = drawn(
     reverse_fly,
     upright_row,
     overhead_triceps_extension,
+    standing_low_pulley_one_arm_triceps_extension,
     wrist_curl,
     crunch,
     leg_raise,

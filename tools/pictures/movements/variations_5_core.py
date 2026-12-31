@@ -5,7 +5,7 @@ from the front and a little from above."""
 
 import math
 
-from ..extras import ARM, View, ball, bending, cord, tower_beside
+from ..extras import ARM, View, ball, bell_at_shoulder, bending, cord, racked_arm, tower_beside
 from ..parts import (
     CARD,
     FIGURE,
@@ -506,23 +506,24 @@ def double_kettlebell_windmill(lowered):
 
 def bent_press(lowered):
     """The trunk bends to the side below the weight until the pressing arm is
-    straight and the free hand is at the knee."""
-    x, low = 224, 207
-    tilt = 0 if lowered else 58
+    straight and the free hand is on the floor."""
+    x, low = 240, 212
+    tilt = 0 if lowered else 100
 
     def free(shoulder):
-        turn = -98 if lowered else -104
+        turn = -98 if lowered else -90
         return at(shoulder, turn, UPPER_ARM), at(shoulder, turn, ARM)
 
     def press(shoulder):
         if lowered:
-            hand = (shoulder[0] + 34, shoulder[1] - 22)
-            return fold(shoulder, hand, -1), hand
+            return racked_arm(x, shoulder[1], 1)[1:]
         return at(shoulder, 90, UPPER_ARM), at(shoulder, 90, ARM)
 
-    shapes = bending(
-        x, low, tilt, [free, press], legs=spread(x, low), over=lambda _, hand: bell(hand, x)
-    )
+    def held(_, hand):
+        return bell_at_shoulder(hand) if lowered else bell(hand, x)
+
+    feet = (x - 86, 383), (x + 86, 383)
+    shapes = bending(x, low, tilt, [free, press], legs=spread(x, low, feet), over=held)
     return smaller(shapes, 0.78) + moving(
         [(2 * x - px, py) for px, py in swing((x, 262), 180, 46, 14)], not lowered
     )
@@ -579,11 +580,27 @@ def kettlebell_pass_between_the_legs(lowered):
 
 
 def kettlebell_figure_8(lowered):
-    """Between the legs to the other hand and then around the outside of the leg."""
-    if lowered:
-        return between_the_legs(0, 1, both=True) + moving([(204, 392), (270, 392)], True)
-    way = swing((330, 330), 62, -44, 46)
-    return between_the_legs(86, 1) + moving(way, True)
+    """Bent forward with the feet far apart: one hand brings the weight from the front
+    between the legs, the other one reaches round from behind the other leg and takes
+    it. Then the same to the other side."""
+    x, low, torso = 230, 250, 40
+    y = low - torso
+    gives = 1 if lowered else -1
+    near, far = (x + gives * 38, y), (x - gives * 38, y)
+    hand, takes = (x + gives * 12, 316), (x - gives * 13, 316)
+    arm = [near, fold(near, hand, gives), hand]
+    behind = [far, fold(far, takes, -gives), takes]
+    floor, *shapes = front_wide((x, low), torso, [arm], 104, over=hanging_ball((x, 318)))
+    way = swing((x - gives * 118, 330), 66, -50, 40)
+    if gives == 1:
+        way = [(2 * (x - 118) - px, py) for px, py in way]
+    return [
+        floor,
+        *front_limbs([behind], 20),
+        *shapes,
+        dot(takes, 11, FIGURE),
+        *moving(way, True),
+    ]
 
 
 # With bands
