@@ -617,9 +617,19 @@ void main() {
       expect(await question('squat.0'), isNull);
     });
 
-    test('a falling exercise is passed over until there is a page', () async {
-      await database.write((it) => train(it, 'romanian_deadlift', falling));
-      expect(await question('romanian_deadlift.13'), isNull);
+    test('a falling exercise comes before one that stands still', () async {
+      await fillFlat();
+      await database.write((it) async {
+        await train(it, 'romanian_deadlift', falling);
+        await it.change(WorkoutExercises.table, 'romanian_deadlift.13', [
+          WorkoutExercises.workoutId('$_bench.15'),
+        ]);
+      });
+      final asked = (await question('$_bench.15'))!;
+      expect(asked.kind, QuestionKind.whyWeaker);
+      expect(asked.exercise.exercise.id, 'romanian_deadlift');
+      await store.putOff(QuestionKind.whyWeaker, 'romanian_deadlift');
+      expect((await question('$_bench.15'))!.kind, QuestionKind.tryChange);
     });
 
     test('a test that is over comes after any workout, and can wait', () async {

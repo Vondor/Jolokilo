@@ -25,6 +25,7 @@ Plain-language term map: the word users see, the internal term, and a one-line e
 | Cardio | cardio entry | Running, cycling and the like, logged as one simple entry |
 | Estimated max | estimated maximum | What you could probably lift once, worked out from weight and repetitions |
 | Trend line | trend | A straight line worked out from the dots of a chart; it is no workout itself |
+| Careful with | `careful_with`, `BodyRegion` | A part of the body the user says hurts; for exercises that use it the app suggests nothing more until the user takes it back |
 | Body weight | measurement of `weight` | What you weigh, entered whenever you like under Progress, My body |
 | Body part | `body_part` | Anything measured on the body: weight, body fat, muscle mass, waist, upper arm, or one the user adds, in cm |
 | Share | `SharedPlans` | Give a plan or a folder to a friend as a file ([`SHARE_FORMAT.md`](SHARE_FORMAT.md)); workouts, notes and body data are never in it |

@@ -1,0 +1,57 @@
+// SPDX-FileCopyrightText: 2026 Jolokilo contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+/// Where something hurts, and for which exercises the app therefore suggests
+/// nothing more. In words: `docs/PROGRESS_RULES.md`.
+library;
+
+import '../exercises/known_exercise.dart';
+import '../model/day.dart';
+import '../model/moment.dart';
+import '../model/records.dart';
+import 'body_region.dart';
+import 'questions.dart';
+
+export 'body_region.dart';
+
+/// The parts the user is careful with today, in the order of the page.
+List<BodyRegion> carefulRegions(
+  Iterable<CarefulWith> careful, {
+  required Moment now,
+}) {
+  final open = {
+    for (final it in careful)
+      if (it.untilDay == null || daysSince(it.untilDay!, today: now.day) <= 0)
+        BodyRegion.of(it.region),
+  };
+  return [...BodyRegion.values.where(open.contains)];
+}
+
+/// Whether the user's last word about why it goes down here was pain. "Not now"
+/// is no word about it.
+bool hurtsHere(Iterable<ProgressAnswer> answers) =>
+    newestAnswer(
+      answers.where(
+        (it) =>
+            it.question == QuestionKind.whyWeaker.stored && it.answer != null,
+      ),
+    )?.answer ==
+    WeakerReason.pain.stored;
+
+/// Whether nothing more may be suggested for [exercise]: it uses a part the
+/// user is careful with, or the user said that it hurts.
+bool isCarefulWith(
+  KnownExercise exercise, {
+  required Iterable<ProgressAnswer> answers,
+  required List<BodyRegion> regions,
+}) => hurtsHere(answers) || regions.any((it) => it.isUsedBy(exercise));
+
+/// Whether pain in [exercise] is over once the user is not careful with
+/// [ended] any more, but still with [left]. The app stores where it hurts and
+/// in which exercise, but not which of them belong together. So it is over when
+/// the exercise uses the part that is fine again, and for all with the last one.
+bool isPainOver(
+  KnownExercise exercise, {
+  required BodyRegion ended,
+  required List<BodyRegion> left,
+}) => left.isEmpty || ended != BodyRegion.other && ended.isUsedBy(exercise);

@@ -106,6 +106,8 @@ The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
 - M5.3 Body data. Status: done. PR: #67, #101
 
+- M5.5 "Getting weaker", reasons, pain. Status: done; some states have no approved picture and wait for the maintainer's judgement. PR: #136
+
 ## M6: any AI
 
 - M6.1 AI switches, questions, hidden while off. Status: done. PR: #85

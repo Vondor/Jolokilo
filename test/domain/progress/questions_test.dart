@@ -129,12 +129,11 @@ void main() {
     expect(after(-8), isNotNull);
   });
 
-  test('a fall is passed over as long as nothing can ask about it', () {
-    final question = questionAfterWorkout(
-      [_asked('falls', _fallingMuch), _asked('flat', _flat)],
-      now: onDay(90),
-      asksWhyWeaker: false,
-    )!;
+  test('where something hurts nobody is asked why it goes down', () {
+    final question = _question([
+      _asked('hurts', _fallingMuch, isCareful: true),
+      _asked('flat', _flat),
+    ])!;
     expect(question.kind, QuestionKind.tryChange);
   });
 

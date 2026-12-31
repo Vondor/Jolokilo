@@ -23,10 +23,11 @@ ExerciseWorkout workoutOn(
   List<Effort> sets, {
   ExerciseKind kind = ExerciseKind.weightAndReps,
   int hour = 18,
+  String? plan,
 }) => ExerciseWorkout(
   Workout(
     id: 'w$day.$hour',
-    planId: null,
+    planId: plan,
     folderId: null,
     planName: null,
     folderName: null,

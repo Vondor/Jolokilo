@@ -55,11 +55,12 @@ A straight line through the dots, on the **real days**: two workouts a week apar
 - **Training over the whole time** means that the first and the last workout in the 91 days are at least 84 days apart, or that the training began before them. Until 30 December 2026 only the first counted. Then whoever trained every ten days read "no change" on the day of the workout and "not enough data" on most days after it, although nothing was missing. If the workouts cover fewer than 84 days, the results have to be steadier in return: a change of 5 % in 84 days must have been seen (ours).
 - **Beginner or not** is something the app does not know, because a new user may have trained for years. Without an answer it takes the longer time.
 - **One workout never decides.** "Stronger" or "weaker" is said only if it stays true whichever single workout is left out. A dot far off is also moved closer, so that it does not hide a trend.
+- **A line that falls is not enough for "weaker"** (ours, D-061). The older half of its workouts is compared with the newer half, and only within plans that are in both. "Weaker" is said only if the second-best workout has fallen by at least a quarter of what the line fell; in an even fall it is about half. So a few bad days, or a light plan beside a heavy one, don't make anybody weaker who still lifts as much on good days. "Second best", so that no single workout decides here either.
 - **Never too exact.** The app assumes a scatter of at least 1 %, also if somebody logs the same numbers every time. In studies even a tested maximum differs by about 4 % from one test to the next [15].
 - **Good and bad days come in rows.** If neighbouring workouts are alike, they count as fewer. The usual correction for this is used, up to a limit, so that a step up that is kept is still seen.
 - **Percent of strength:** for kilos one percent is one percent. For repetitions one repetition is a thirtieth of the weight, as in the formula, so at 12 repetitions 5 % are about 2 repetitions. Seconds count a third, because they vary more. Both are ours.
 
-**Reasons for "not enough data":** the direction isn't known (see above; more workouts won't help, so the page must not promise that); too few workouts; none for three weeks; not long enough; the change too small or the results too different to be sure; more weight with fewer repetitions, or the other way round; fewer repetitions or seconds in an exercise without kilos.
+**Reasons for "not enough data":** the direction isn't known (see above; more workouts won't help, so the page must not promise that); too few workouts; none for three weeks; not long enough; the change too small or the results too different to be sure; more weight with fewer repetitions, or the other way round; fewer repetitions or seconds in an exercise without kilos; lower numbers, but with another plan or later in the workout.
 
 ### Changed training
 
@@ -68,7 +69,9 @@ A straight line through the dots, on the **real days**: two workouts a week apar
 - **Long sets:** "stronger" needs more weight or more repetitions, and the other one must not fall clearly. Both as one number must rise as well. This number is never shown.
 - **0 kg now and then,** such as dips with a plate on some days: the load is the own body, which these rules don't know. To say how much a plate is in percent they assume 60 kg (ours), so 5 kg are about 8 %, not thousands. The line is never drawn below 0 kg.
 - **A long break:** after 21 days without the exercise the trend starts afresh. Strength itself mostly holds for about 4 weeks [D]; 21 days are ours, on the safe side.
-- **After an answer:** "I was ill or had a break" and "I lowered it on purpose" start the trend afresh that day.
+- **Another plan** (ours, D-061): if no plan is in both halves of a falling line, before and after can't be compared, and the app says that instead of "weaker". If a plan is in one half only, its workouts can still pull the line down, because the line goes through all of them. So the line of the other workouts must fall, too: clearly by itself, or by at least four fifths of what the whole line fell. With made-up people who go to their limit and take a new plan with 5 % less, that brings the question down from 0.6 to 0.1 times a year for each exercise, as often as without a new plan (0.2). A real fall is seen as often and as early as before if it is in one plan, in several that go on, or with another plan now and then. If it begins right with a new plan or soon after, it is seen some weeks later, because nobody can tell the two apart before.
+- **Later in the workout:** more repetitions are managed in an exercise that comes first [77]. If the usual place has moved back by one or more, lower numbers are not called "weaker". If it moved back some weeks ago, so that the usual place is the same again, only the workouts at the same or an earlier place are compared, and their line must fall, too, as above. With made-up people who move an exercise two places back and lift 5 % less there, that brings the question down to how often it comes without any move (0.1 instead of 0.3 times a year for each exercise for people who go to their limit, 0.6 instead of 1.0 for those who stop at the plan). A real fall that starts later is still seen, 3 to 4 days later in the middle. Counted is the order in which the exercises were really done; the limit is ours.
+- **After an answer:** "I was ill or had a break", "I lowered it on purpose" and "it no longer hurts" start the trend afresh that day.
 - **A wrong clock:** a workout from the future is left out until that day has come. One dated far back lies outside the 91 days. An answer given while the phone's clock was ahead doesn't count either, except "never ask again"; so the question may come once more. If the phone itself is ahead, the app says that there was nothing lately, not that somebody got weaker. A workout with a wrong day inside the 91 days can't be recognised.
 
 ## After eight weeks: did it help?
@@ -90,12 +93,34 @@ After a workout, at most one:
 
 - A test that was started while the phone's clock was ahead does not count as running until that day has come. So it does not block suggestions (ours), and it is ended when a new one starts.
 - During a test no other change of that exercise is suggested, and for 42 days after it none is asked about, so that the next one stands on mostly new workouts (ours). Falling performance is still asked about.
-- **Until M5.5 the app does not ask "why weaker"**, because it has no page for the answer. Such an exercise is passed over.
 - After an answer the same question about the same exercise rests: 42 days for "why weaker", 91 for a suggestion (ours); "I'm fine with this" is such an answer. An answer can also end it for good. "Not now" puts any question off for 7 days (ours). What rests is only the question: the page of the exercise still offers the suggestion.
 - **What is suggested:** one more set, then a little more weight, then fewer sets. More sets bring more growth, but less and less per set (study [2]); the order is ours. For sets of 21 or more repetitions, and exercises without kilos, longer sets take the place of more weight. If the main muscle already gets "a lot" of sets, fewer sets come first and more sets not at all. What was tried before comes last.
-- **Where something hurts** nothing is suggested (ours, for safety): if pain was the last answer to "why weaker", or the user is careful with any part of the body. Which exercise loads which part is not known yet (M5.5), so until then one part stops the suggestions for all exercises. A result never leans to "keep" then if the test was about more.
-- **A lighter week** only for falling performance, and only if the reason is bad sleep, stress or little food, or unknown. As a routine it brought nothing in a study [17]; for falling performance recovery is the usual advice [6].
+- **Where something hurts** nothing is suggested and nothing is asked, see [below](#getting-weaker-and-pain). A result never leans to "keep" then if the test was about more.
+- **A lighter week** only for falling performance, and only if the reason is bad sleep, stress or little food, or unknown. As a routine it brought nothing in a study [17]; for falling performance recovery is the usual advice [6]. **Not built yet:** no page offers it.
 - The rules only say what may be asked. Nothing changes until the user says yes.
+
+## Getting weaker, and pain
+
+All of this is ours, unless a study is named (D-061). Code: [`careful.dart`](../lib/domain/progress/careful.dart), [`careful_store.dart`](../lib/data/progress/careful_store.dart).
+
+- The app asks, it never says why. The page says that it is only about the logged numbers. No answer changes a plan, a weight or a workout.
+
+| Answer | What follows |
+|---|---|
+| Something hurts | the page "Where does it hurt?" |
+| I was ill or had a break; I lowered it on purpose | the trend starts afresh that day |
+| Bad sleep, stress or little food; I don't know | the question rests for 42 days |
+| Not now | the question rests for 7 days |
+
+- **Careful with a part of the body:** one or more of lower back, knee, shoulder, elbow, hip, other. It holds until the user takes it back, on the same page or in the settings, without any time limit.
+- **Which exercises:** those that train a muscle that moves or holds that part, in whatever role, and those with a certain word in their name, such as "deadlift", "clean" or "squat". The words are needed because most muscles in the list aren't checked yet, and what holds a weight is often missing there. Both tables are in [`body_region.dart`](../lib/domain/progress/body_region.dart). They are a rough choice of ours and no finding; they only decide where the app stays silent. "Other", and exercises without known muscles, count for everything.
+- **In doubt an exercise counts.** All 741 were gone through for each part: lower back 476, knee 303, shoulder 478, elbow 483, hip 425 are covered. Not covered, on purpose: for the lower back curls, raises and pushdowns, also while standing, and what is done lying or on a pad; for the shoulder squats with the bar on the back; for the knee pushing and pulling with the arms while standing.
+- **Own exercises** go by the muscles the user chose, and by their name if it is an English one.
+- **What it does:** no suggestion, no "why weaker" and no lean to "keep" for these exercises. The trend and the chart stay.
+- **What the page advises:** stop if it hurts, less weight or another exercise for now, a doctor or physio if it keeps hurting. General caution, no finding, no diagnosis and no treatment.
+- **Other exercises** are those for the same main muscle; the ones that use the painful part come last. That does not mean that the first ones are safe, and the app doesn't say so. The swap names the plans and asks first; sets and rest stay, the weight is not carried over, "Undo" follows.
+- **"It no longer hurts"** starts the trend afresh for the exercises where pain was the answer. The database holds the part and the answer, but not that they belong together. So the pain in an exercise is over when a part it uses is fine again, and in all of them with the last part.
+- Parts and answers are in the file with all data and in the backup. A shared plan never holds them.
 
 ## Trying a change
 
@@ -132,16 +157,16 @@ Measured with 150 made-up people for each line (for tests up to 600), whose true
 
 | Made-up person | "weaker", share of looks | asked "why weaker", times a year | "stronger", share of looks | "no change", share of looks | "not enough data", share of looks |
 |---|---|---|---|---|---|
-| to the limit, scatter 2 % | 0.2 % | 0.15 | 1.3 % | 83.0 % | 15.5 % |
-| to the limit, scatter 4.2 % | 0.2 % | 0.13 | 1.7 % | 11.2 % | 87.0 % |
+| to the limit, scatter 2 % | 0.2 % | 0.13 | 1.3 % | 83.0 % | 15.5 % |
+| to the limit, scatter 4.2 % | 0.2 % | 0.12 | 1.7 % | 11.2 % | 87.0 % |
 | long sets, scatter 3 % | 0.2 % | 0.15 | 1.2 % | 36.3 % | 62.3 % |
-| stops at the plan, scatter 2 % | 4.3 % | 0.95 | 9.6 % | 81.7 % | 4.5 % |
-| stops at the plan, scatter 4.2 % | 2.4 % | 0.87 | 7.7 % | 56.0 % | 33.9 % |
-| bad days in rows, a little | 0.9 % | 0.39 | 3.0 % | 27.4 % | 68.6 % |
-| bad days in rows, a lot | 2.9 % | 1.11 | 6.7 % | 17.7 % | 72.7 % |
-| once a week | 0.2 % | 0.08 | 0.8 % | 15.4 % | 83.7 % |
+| stops at the plan, scatter 2 % | 2.6 % | 0.71 | 9.6 % | 81.7 % | 6.1 % |
+| stops at the plan, scatter 4.2 % | 1.9 % | 0.75 | 7.7 % | 56.0 % | 34.4 % |
+| bad days in rows, a little | 0.9 % | 0.39 | 3.0 % | 27.4 % | 68.7 % |
+| bad days in rows, a lot | 2.7 % | 1.07 | 6.7 % | 17.7 % | 72.9 % |
+| once a week | 0.1 % | 0.07 | 0.8 % | 15.4 % | 83.7 % |
 | every fourth week 15 % lighter | 0.0 % | 0.00 | 0.0 % | 0.5 % | 99.5 % |
-| two weeks away every 90 days | 0.4 % | 0.19 | 2.5 % | 22.1 % | 75.0 % |
+| two weeks away every 90 days | 0.4 % | 0.18 | 2.5 % | 22.1 % | 75.1 % |
 
 ### Something changes in truth
 
@@ -150,15 +175,15 @@ Measured with 150 made-up people for each line (for tests up to 600), whose true
 | 1 % a month stronger | 0.0 % | 0.04 | 11.9 % | 26.5 % | 61.5 % |
 | 2 % a month stronger | 0.0 % | 0.01 | 42.6 % | 6.7 % | 50.7 % |
 | 4 % a month stronger | 0.0 % | 0.00 | 90.3 % | 0.3 % | 9.4 % |
-| 1 % a month weaker | 4.5 % | 1.47 | 0.2 % | 18.1 % | 77.2 % |
+| 1 % a month weaker | 3.9 % | 1.31 | 0.2 % | 18.1 % | 77.9 % |
 
 | A fall that starts one day | seen within 3 months | after, in the middle |
 |---|---|---|
-| 5 % weaker in 42 days, scatter 2.0 % | 97 % | 44 days |
-| 5 % weaker in 42 days, scatter 4.2 % | 48 % | 55 days |
-| 10 % weaker in 42 days, scatter 2.0 % | 100 % | 30 days |
-| 10 % weaker in 42 days, scatter 4.2 % | 98 % | 44 days |
-| 10 % weaker in 21 days, scatter 3.0 % | 99 % | 27 days |
+| 5 % weaker in 42 days, scatter 2.0 % | 95 % | 44 days |
+| 5 % weaker in 42 days, scatter 4.2 % | 46 % | 58 days |
+| 10 % weaker in 42 days, scatter 2.0 % | 100 % | 34 days |
+| 10 % weaker in 42 days, scatter 4.2 % | 97 % | 48 days |
+| 10 % weaker in 21 days, scatter 3.0 % | 99 % | 30 days |
 
 ### Seldom trained
 
@@ -180,7 +205,7 @@ Looked at on **every day** of a year, not only after a workout, because the page
 | every 5 to 16 days, 1 % a month stronger, scatter 4.2 % | 0.0 % | 1.9 % | 0.9 % | 4.0 % | 94.1 % |
 | every 5 to 16 days, 2 % a month stronger, scatter 2.0 % | 0.0 % | 11.5 % | 1.3 % | 7.5 % | 81.0 % |
 | every 5 to 16 days, 2 % a month stronger, scatter 4.2 % | 0.0 % | 4.4 % | 0.7 % | 3.0 % | 92.6 % |
-| every 5 to 16 days, 1 % a month weaker, scatter 2.0 % | 0.8 % | 0.0 % | 4.2 % | 17.9 % | 81.3 % |
+| every 5 to 16 days, 1 % a month weaker, scatter 2.0 % | 0.7 % | 0.0 % | 4.2 % | 17.9 % | 81.3 % |
 | every 5 to 16 days, 1 % a month weaker, scatter 4.2 % | 0.5 % | 0.1 % | 0.7 % | 3.2 % | 96.2 % |
 
 The change touches only "no change": "weaker" and "stronger" stay exactly as they were. The price: people who get 2 % a month stronger now read "no change" in up to 8 % of the looks instead of about 1 %, about as often as those who train twice a week (6.7 %).
@@ -212,12 +237,12 @@ The change touches only "no change": "weaker" and "stronger" stay exactly as the
 
 - A false "it worked" comes in about 2 to 4 of 100 tests that had no effect, for people who go to their limit and whose bad days come by chance. That is less than the 10 of 100 assumed in [`RESEARCH.md`](RESEARCH.md).
 - False alarms are rare for people who go to their limit: one exercise in seven a year. Light weeks and holidays cause hardly any.
-- A fall of 10 % is nearly always seen, after four to six weeks.
+- A fall of 10 % is nearly always seen, after four to seven weeks.
 
 **Not good:**
 
-- **Whoever stops at the planned repetitions** gets a false "it worked" in 13 of 100 tests, and is asked "why weaker" nearly once a year **for each exercise**. With ten exercises that is almost once a month. Their log only moves in steps of 2.5 kg, so a few bad days look like weeks with less weight. The app can't tell that from getting weaker.
-- **Whoever has bad days in long rows** is asked about as often, with 9 of 100 false "it worked".
+- **Whoever stops at the planned repetitions** gets a false "it worked" in 13 of 100 tests, and is asked "why weaker" about three times in four years **for each exercise**. With ten exercises that is seven times a year (nearly ten before D-061). Their log only moves in steps of 2.5 kg, so a few bad days look like weeks with less weight. The app can't tell that from getting weaker.
+- **Whoever has bad days in long rows** is asked about once a year, with 9 of 100 false "it worked".
 - **Whoever gets stronger anyway often gets a wrong "it worked".** At 1 % a month in 31 of 100 tests for people who go to their limit, and in **57 of 100** for those who stop at the plan; a second simulation with other made-up people gave 60. At 2 % a month in 86 and 97 of 100. They are better than before, but not because of the change.
 - **"No change" is said to people who do get stronger:** in 27 % of the looks at 1 % a month, in 7 % at 2 % a month. Over a year of looking after every workout nearly all of them see it at least once.
 - Seen over a whole year, about half of the people for whom nothing changes, or more, also see "getting stronger" at least once.
@@ -244,7 +269,7 @@ The change touches only "no change": "weaker" and "stronger" stay exactly as the
 
 ## Known limits
 
-- Lighter and heavier plans for the same exercise are one trend. That makes the scatter larger, so the app says "not enough data" more often.
+- Lighter and heavier plans for the same exercise are one trend. That makes the scatter larger, so the app says "not enough data" more often. Whoever changes the plan every few weeks may never read "weaker", also when it is true (D-061).
 - Own exercises and those with bands are not judged at all, see the top.
 - Whoever logs help under an exercise without help, such as assisted pull-ups as "Pull-up" or an assisted machine as "Dip Machine", is misread. The app can't notice that.
 - For plates on a belt without any day at 0 kg, percent means the plates alone, so 5 to 10 kg reads as double.

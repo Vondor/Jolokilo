@@ -25,7 +25,9 @@ import '../../widgets/time_chart.dart';
 import '../exercises/message_page.dart';
 import '../history/history_texts.dart';
 import '../workout/parts/workout_texts.dart';
+import 'getting_weaker_page.dart';
 import 'no_change_page.dart';
+import 'pain_page.dart';
 import 'progress_chart.dart';
 import 'progress_texts.dart';
 import 'test_result_page.dart';
@@ -180,7 +182,30 @@ class _ExerciseProgressPageState extends State<ExerciseProgressPage> {
           Text(title, style: context.text.sectionTitle),
           Text(why, style: context.text.bodyMuted),
         ]),
-      if (all.suggestions.isNotEmpty)
+      if (all.hurts)
+        _box([
+          Text(texts.carefulHere, style: context.text.sectionTitle),
+          Text(
+            texts.carefulHereText(texts.regionNames(all.carefulWith)),
+            style: context.text.bodyMuted,
+          ),
+          AppButton.secondary(
+            texts.carefulChange,
+            size: AppButtonSize.small,
+            onPressed: () => unawaited(openPain(context, progress.exercise.id)),
+          ),
+        ])
+      else if (canAskWhy(all))
+        AppButton.secondary(
+          texts.weakerAsk,
+          onPressed: () => unawaited(
+            AppRoute.gettingWeaker.open<void>(
+              context,
+              argument: progress.exercise.id,
+            ),
+          ),
+        )
+      else if (all.suggestions.isNotEmpty)
         AppButton.secondary(
           texts.tryWhat,
           onPressed: () => unawaited(

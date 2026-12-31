@@ -25,7 +25,31 @@ const _counting =
 
 const _columns =
     'SELECT e.exercise_id, e.kind, s.weight_g, s.reps, s.duration_s, w.id, '
-    'w.started_utc_ms, w.started_offset_min, w.started_day';
+    'w.started_utc_ms, w.started_offset_min, w.started_day, w.plan_id';
+
+/// The first counting set of every exercise in a workout, the earliest first:
+/// in which order they were really done.
+Future<Map<(String, String), int>> _placesIn(
+  Reader reader, {
+  required String where,
+  required List<Object?> values,
+}) async {
+  final counted = <String, int>{};
+  final places = <(String, String), int>{};
+  for (final row in await reader.sql(
+    'SELECT w.id, e.exercise_id $_counting AND $where GROUP BY e.id '
+    'ORDER BY w.id, MIN(s.logged_utc_ms), e.position, e.id',
+    values,
+  )) {
+    final String workout = row.value(Workouts.id);
+    final place = counted.update(workout, (it) => it + 1, ifAbsent: () => 0);
+    if (row.value(WorkoutExercises.exerciseId) case final id?) {
+      // Of an exercise that is there twice, the first.
+      places.putIfAbsent((workout, id), () => place);
+    }
+  }
+  return places;
+}
 
 /// What the pages about progress ask.
 extension ProgressQueries on JolokiloDatabase {
@@ -51,11 +75,17 @@ extension ProgressQueries on JolokiloDatabase {
     if (last.isEmpty) return const [];
     // A day more than needed, because days are those of the place.
     final since = now.utc.subtract(const Duration(days: daysThatMatter + 1));
+    final sinceDay = since.toIso8601String().split('T').first;
     final recent = _byExercise(
       await reader.sql(
         '$_columns $_counting AND w.started_day >= ? '
         'AND e.exercise_id IS NOT NULL',
-        [time, since.toIso8601String().split('T').first],
+        [time, sinceDay],
+      ),
+      await _placesIn(
+        reader,
+        where: 'w.started_day >= ?',
+        values: [time, sinceDay],
       ),
     );
     final answers = <String?, List<ProgressAnswer>>{};
@@ -101,7 +131,18 @@ extension ProgressQueries on JolokiloDatabase {
       );
       return ExerciseProgress(
         exercise,
-        done: _byExercise(rows)[exerciseId] ?? const [],
+        done:
+            _byExercise(
+              rows,
+              await _placesIn(
+                reader,
+                where:
+                    'w.id IN (SELECT workout_id FROM workout_exercise '
+                    'WHERE exercise_id = ?)',
+                values: [now.utc.millisecondsSinceEpoch, exerciseId],
+              ),
+            )[exerciseId] ??
+            const [],
         answers: await reader.all(
           ProgressAnswers.table,
           where: [ProgressAnswers.exerciseId(exerciseId)],
@@ -117,15 +158,21 @@ const _startedDay = Field<String>('started_day');
 
 /// One entry for each exercise and workout, also if the workout has the
 /// exercise twice.
-Map<String, List<DoneInWorkout>> _byExercise(List<Row> rows) {
+Map<String, List<DoneInWorkout>> _byExercise(
+  List<Row> rows,
+  Map<(String, String), int> places,
+) {
   final all = <String, Map<String, DoneInWorkout>>{};
   for (final row in rows) {
     final String workout = row.value(Workouts.id);
-    ((all[row.value<String>(_exerciseId)] ??= {})[workout] ??= (
+    final exercise = row.value(_exerciseId);
+    ((all[exercise] ??= {})[workout] ??= (
       workoutId: workout,
       started: row.moment(Workouts.started),
       kind: row.choice(WorkoutExercises.kind, ExerciseKind.values),
       done: [],
+      planId: row.value(Workouts.planId),
+      place: places[(workout, exercise)],
     )).done.add(row.effort(LoggedSets.done));
   }
   return {

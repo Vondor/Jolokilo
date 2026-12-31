@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/services.dart';
 import '../../domain/model/day.dart';
 import '../../domain/progress/comparable.dart';
+import '../../domain/progress/exercise_progress.dart';
+import '../../domain/progress/judging.dart';
 import '../../domain/progress/statistics.dart';
 import '../../domain/progress/trend.dart';
 import '../../l10n/formats.dart';
@@ -99,6 +101,30 @@ class ProgressChart extends StatelessWidget {
       ),
       if (gap > 0) texts.progressLongestGap(gap),
     ].join(' ');
+  }
+}
+
+/// The last 3 months of an exercise that has a trend, with its line.
+class RecentChart extends StatelessWidget {
+  const RecentChart(this.progress, {this.height = 170, super.key});
+
+  final ExerciseProgress progress;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final trend = progress.trend;
+    final measure = trend.measure!;
+    final shown = having(measure, progress.valuesIn(ProgressSpan.months));
+    return ProgressChart(
+      measure: measure,
+      what: AppLocalizations.of(context)
+          .measureName(measure, hasWeight: shown.last.best.weightGrams != null),
+      dots: [for (final it in shown) (day: it.day, value: measure.of(it)!)],
+      today: progress.today,
+      trend: lineOfTrend(trend),
+      height: height,
+    );
   }
 }
 

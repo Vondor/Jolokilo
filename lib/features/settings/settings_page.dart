@@ -5,13 +5,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
 import '../../app/settings.dart';
+import '../../app/stored.dart';
 import '../../app/theme.dart';
+import '../../domain/progress/careful.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../platform/version/app_version.dart';
 import '../../widgets/app_messages.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
 import '../ai/ai_texts.dart';
+import '../progress/pain_page.dart';
 import 'language_page.dart';
 import 'look_page.dart';
 
@@ -49,6 +52,19 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  /// [regions] is null while they are read.
+  static Widget _carefulRow(BuildContext context, List<BodyRegion>? regions) {
+    final texts = AppLocalizations.of(context);
+    return AppRow(
+      title: texts.carefulSetting,
+      sub: switch (regions) {
+        null || [] => texts.carefulNothing,
+        _ => texts.regionNames(regions),
+      },
+      onTap: () => AppRoute.pain.open<void>(context),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
@@ -78,6 +94,11 @@ class _SettingsPageState extends State<SettingsPage> {
           title: texts.restVibrates,
           on: settings.restVibrates,
           onChanged: (on) => _save(context, settings.setRestVibrates(on)),
+        ),
+        Stored(
+          read: (services) => services.careful.regions(),
+          onError: (context) => _carefulRow(context, null),
+          builder: _carefulRow,
         ),
         AppRow(
           title: texts.aiSettings,

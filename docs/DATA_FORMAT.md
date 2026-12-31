@@ -235,7 +235,7 @@ A question the app asked, about an exercise or a muscle.
 | `id` | |
 | `exercise_id`, `muscle` | exactly one of the two |
 | `question` | |
-| `answer` | empty if the user did not want to answer or put it off; `fine` for "I'm fine with this" |
+| `answer` | empty if the user did not want to answer or put it off; `fine` for "I'm fine with this". For the question `why_weaker`: `pain`, `ill_or_break`, `sleep_stress_food`, `on_purpose`, `unknown`, and `pain_over` once the user says that it no longer hurts |
 | `asked_*` | moment |
 | `ask_again_day` | from then on the app may ask again; empty: never |
 
@@ -244,7 +244,7 @@ A question the app asked, about an exercise or a muscle.
 | Column | Meaning |
 |---|---|
 | `id` | |
-| `region` | what hurts, for example `lower_back` or `knee` |
+| `region` | what hurts: `lower_back`, `knee`, `shoulder`, `elbow`, `hip` or `other`. An app that doesn't know a value treats it like `other` |
 | `since_day`, `until_day` | until: empty as long as it lasts |
 
 ### `setting`

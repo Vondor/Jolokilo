@@ -36,6 +36,8 @@ List<DoneInWorkout> _doneBy(Person person, {required bool isMixed}) => [
       workoutId: it.workout.id,
       started: it.workout.started,
       kind: it.kind,
+      planId: null,
+      place: null,
       done: isMixed && i % 3 == 0
           ? [kilos(100, 15)]
           : [for (final set in it.sets) set.done],
@@ -141,6 +143,8 @@ void main() {
               expect(lately.length, greaterThanOrEqualTo(fewestWorkouts));
             case Missing.sameWay:
               expect(lately.length, greaterThanOrEqualTo(fewestWorkouts));
+            case Missing.changedTraining:
+              fail('no plan and no order changed: $reason');
             case Missing.direction || Missing.hiddenLoad:
               fail('a squat has kilos: $reason');
             case null:

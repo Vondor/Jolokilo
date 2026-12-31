@@ -55,13 +55,21 @@ typedef OnChoose = void Function(
 });
 
 /// Lets the user choose one exercise, for example another one during a
-/// workout. Null if the user went back.
+/// workout. Null if the user went back. With [muscle] the list starts with the
+/// exercises that mainly train it. Those that [comesLast] says are at its end.
 Future<KnownExercise?> pickExercise(
   BuildContext context, {
   String? title,
+  TrainedMuscle? muscle,
+  bool Function(KnownExercise exercise)? comesLast,
 }) async => (await _pick(
   context,
-  _PickRequest(title: title, onlyOne: true),
+  _PickRequest(
+    title: title,
+    onlyOne: true,
+    muscle: muscle,
+    comesLast: comesLast,
+  ),
 )).firstOrNull;
 
 Future<List<KnownExercise>> _pick(
@@ -79,6 +87,7 @@ final class _PickRequest {
     required this.title,
     required this.onlyOne,
     this.muscle,
+    this.comesLast,
     this.onChoose,
   });
 
@@ -86,6 +95,7 @@ final class _PickRequest {
   final String? title;
   final bool onlyOne;
   final TrainedMuscle? muscle;
+  final bool Function(KnownExercise exercise)? comesLast;
   final OnChoose? onChoose;
 }
 
@@ -205,6 +215,12 @@ class _PickExercisePageState extends State<PickExercisePage> {
             it.musclesWith(MuscleRole.main).any(muscles.contains))
           it,
     ];
+    if (_request.comesLast case final comesLast?) {
+      _shown = [
+        ..._shown.where((it) => !comesLast(it)),
+        ..._shown.where(comesLast),
+      ];
+    }
   }
 
   void _filter(BodyPartGroup? group, [TrainedMuscle? muscle]) => setState(() {

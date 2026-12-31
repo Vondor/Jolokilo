@@ -67,6 +67,10 @@ enum Missing {
   /// Fewer repetitions or seconds in an exercise that logs no kilos: the user
   /// may have added weight (`loadIsHidden`).
   hiddenLoad,
+
+  /// The numbers fell, but the exercise is now done with another plan or later
+  /// in the workout, so before and after are not the same thing.
+  changedTraining,
 }
 
 final class Trend {
@@ -161,9 +165,13 @@ Trend trendOf(
     return cannotSay(Missing.hiddenLoad);
   }
   if (direction != Direction.unclear) {
+    final shown = long.direction == direction ? long : recent;
+    if (direction == Direction.down) {
+      if (_notAFall(shown) case final missing?) return cannotSay(missing);
+    }
     return say(
       direction == Direction.up ? TrendState.rising : TrendState.falling,
-      long.direction == direction ? long : recent,
+      shown,
     );
   }
   if (recent.isOpposed || long.isOpposed) return cannotSay(Missing.sameWay);
@@ -184,6 +192,83 @@ Trend trendOf(
   );
 }
 
+/// The second best workout of the newer half must have fallen by at least this part of
+/// what the line fell. In an even fall it is about a half.
+const _bestMustFall = 1 / 4;
+
+/// Where some workouts can't be compared, the line of the others must fall
+/// clearly by itself, or by at least this part of what the line of all fell. The
+/// second is enough because they are fewer: without it the real fall of somebody
+/// who does another plan now and then would often stay hidden.
+const _alikeMustFall = 4 / 5;
+
+/// Why the line of [look] goes down although nobody has to have got weaker, or
+/// null. The older half of the workouts is compared with the newer one, and
+/// only what is alike in both: a light plan that came in beside a heavy one, or
+/// took its place, pulls the line down by itself, and so does a later place in
+/// the workout. An earlier place makes nobody weaker, so it is compared.
+Missing? _notAFall(_Look look) {
+  final (:measure, :line, onePercent: _) = look.shown!;
+  final values = having(measure, look.values);
+  final half = values.length ~/ 2;
+  final plans = {for (final it in values.take(half)) it.planId}
+    ..retainAll({for (final it in values.skip(half)) it.planId});
+  var before = [
+    for (final it in values.take(half))
+      if (plans.contains(it.planId)) it,
+  ];
+  var after = [
+    for (final it in values.skip(half))
+      if (plans.contains(it.planId)) it,
+  ];
+  if (before.isEmpty) return Missing.changedTraining;
+  final placesBefore = [for (final it in before) ?it.place?.toDouble()];
+  final placesAfter = [for (final it in after) ?it.place?.toDouble()];
+  if (placesBefore.isNotEmpty &&
+      placesAfter.isNotEmpty &&
+      medianOf(placesAfter) - medianOf(placesBefore) >= 1) {
+    return Missing.changedTraining;
+  }
+  // Some may still be from before the exercise moved back, or after it.
+  bool isAlike(WorkoutValue old, WorkoutValue now) =>
+      old.planId == now.planId &&
+      (old.place == null || now.place == null || old.place! >= now.place!);
+  (before, after) = (
+    [
+      for (final it in before)
+        if (after.any((now) => isAlike(it, now))) it,
+    ],
+    [
+      for (final it in after)
+        if (before.any((old) => isAlike(old, it))) it,
+    ],
+  );
+  // Those of a plan that is in one half only were left out above. They count
+  // here, too: the line of all goes through them, so it can fall just because
+  // a lighter plan took the place of the old one.
+  final alike = [...before, ...after];
+  if (alike.length < values.length) {
+    final same = _Look(alike, look.firstDay);
+    final fallsAsMuch = switch (same.shown) {
+      (measure: final its, line: final itsLine, onePercent: _) =>
+        its == measure &&
+            itsLine.change.amount <= line.change.amount * _alikeMustFall,
+      null => false,
+    };
+    if (same.direction != Direction.down && !fallsAsMuch) {
+      return Missing.changedTraining;
+    }
+  }
+  // The second best, so that a single workout doesn't decide here either.
+  double best(List<WorkoutValue> some) {
+    final numbers = [for (final it in some) measure.of(it)!]..sort();
+    return numbers[max(0, numbers.length - 2)];
+  }
+
+  final fell = best(before) - best(after);
+  return fell < -line.change.amount * _bestMustFall ? Missing.steadiness : null;
+}
+
 List<WorkoutValue> _sinceTheBreak(List<WorkoutValue> values) {
   for (var i = values.length - 1; i > 0; i--) {
     if (daysSince(values[i - 1].day, today: values[i].day) >= breakDays) {
@@ -197,7 +282,7 @@ typedef _Shown = ({Measure measure, TrendLine line, double onePercent});
 
 /// What a stretch of time shows.
 final class _Look {
-  _Look(List<WorkoutValue> values, this.firstDay) {
+  _Look(this.values, this.firstDay) {
     if (values.isEmpty) return;
     final judged = [
       for (final measure in measuresFor(values)) ?_judge(measure, values),
@@ -219,6 +304,8 @@ final class _Look {
         )
         .shown;
   }
+
+  final List<WorkoutValue> values;
 
   /// Days are counted from here.
   final String firstDay;
