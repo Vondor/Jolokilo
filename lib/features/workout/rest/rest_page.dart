@@ -11,6 +11,7 @@ import '../../../app/services.dart';
 import '../../../app/stored.dart';
 import '../../../app/theme.dart';
 import '../../../domain/model/records.dart';
+import '../../../domain/workout/effort_rules.dart';
 import '../../../domain/workout/times.dart';
 import '../../../domain/workout/workout_view.dart';
 import '../../../l10n/formats.dart';
@@ -228,6 +229,14 @@ class _RestPageState extends State<RestPage> {
               texts.effortUnbroken(next.next.numbers),
               textAlign: TextAlign.center,
               style: context.text.result,
+            ),
+          // Only where the large numbers are not the goal.
+          if (next.ownGoalOf(next.next.number) case final goal?
+              when !next.next.isReady || !goal.isSameAs(next.next.numbers))
+            FitText(
+              texts.workoutGoal(texts.effortUnbroken(goal)),
+              textAlign: TextAlign.center,
+              style: context.text.lead,
             ),
         ],
       ],
