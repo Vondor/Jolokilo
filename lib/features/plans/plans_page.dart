@@ -19,6 +19,7 @@ import '../../widgets/app_messages.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
 import '../../widgets/fit_text.dart';
+import '../share/get_from_file.dart';
 import 'list/archive_page.dart';
 import 'list/folder_page.dart';
 import 'list/new_folder_page.dart';
@@ -47,6 +48,10 @@ class PlansPage extends StatelessWidget {
         AppButton.secondary(
           texts.plansNewFolder,
           onPressed: () => Navigator.pop(context, _newFolder),
+        ),
+        AppButton.secondary(
+          texts.shareGet,
+          onPressed: () => Navigator.pop(context, getPlanFromFile),
         ),
         AppButton.quiet(
           texts.commonCancel,
@@ -106,6 +111,10 @@ class PlansPage extends StatelessWidget {
           AppButton.primary(
             texts.plansNewPlan,
             onPressed: () => _newPlan(context),
+          ),
+          AppButton.secondary(
+            texts.shareGet,
+            onPressed: () => getPlanFromFile(context),
           ),
         ] else if (library != null) ...[
           if (current != null) _CurrentFolder(current, library),

@@ -124,12 +124,12 @@ Map<String, Object?> exportFields(Columns row, {required bool withBin}) {
     if (column.startsWith('deleted_') && !withBin) continue;
     if (column.endsWith('_utc_ms')) {
       final name = column.substring(0, column.length - '_utc_ms'.length);
-      fields['${name}_at'] = value == null
+      final time = value == null
           ? null
-          : isoTime(
-              DateTime.fromMillisecondsSinceEpoch(value as int, isUtc: true),
-              row['${name}_offset_min'] as int?,
-            );
+          : DateTime.fromMillisecondsSinceEpoch(value as int, isUtc: true);
+      fields['${name}_at'] = time == null || PlanExercise.isByFriend(time)
+          ? null
+          : isoTime(time, row['${name}_offset_min'] as int?);
     } else if (column.endsWith('_offset_min') ||
         // The day of a moment is the first part of its time.
         column.endsWith('_day') &&

@@ -197,6 +197,8 @@ void main() {
       _problemOf(utf8.encode('{\n  "format": "jolokilo-export",\n')),
       ShareProblem.isExport,
     );
+    // Of another file that is too big, that is not what matters.
+    expect(_problemOf(Uint8List(ShareLimits.bytes + 1)), ShareProblem.notPlans);
     // Both can be big, and it still helps to know what they are.
     expect(
       _problemOf(
@@ -271,6 +273,30 @@ void main() {
       _of({'format': 'jolokilo-plans', 'format_version': 9, 'plans': 1}),
       ShareProblem.newer,
     );
+  });
+
+  test('a field that is there twice', () {
+    final good = jsonEncode(_good());
+    ShareProblem? of(String from, String to) {
+      expect(good, contains(from));
+      return _problemOf(utf8.encode(good.replaceFirst(from, to)));
+    }
+
+    for (final (from, to) in [
+      ('"folder"', '"folder":"Other","folder"'),
+      ('"rest_s"', '"rest_s":60, "rest_s"'),
+      ('"reps":12', '"reps":12,"reps" \n :12'),
+      // Written in another way it is still the same name.
+      ('"reps":12', r'"reps":12,"\u0072eps":12'),
+      ('"main"}', '"main","front_thighs":"main"}'),
+      // Also where the app does not look.
+      ('"folder"', r'"x":[{"\"":1,"\"":2}],"folder"'),
+    ]) {
+      expect(of(from, to), broken, reason: to);
+    }
+    // The same name in another object, or as a text, is none.
+    expect(of('"folder"', '"x":{"folder":["a","a"]},"folder"'), isNull);
+    expect(of('My split', r'\"folder\":\\'), isNull);
   });
 
   test('numbers outside what a page takes', () {

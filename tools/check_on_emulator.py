@@ -10,8 +10,8 @@ and the dark background colour when the phone says so, never flashes in the
 other one while opening, goes away with the back button, and logs no crash.
 Android before 10 has no dark mode, so there only light is checked. Then the
 database, see emulator_database.py, saving everything as a file, see
-emulator_save.py, the version in the settings, and the end of a rest, see
-emulator_rest.py. With --long-rest only the rest of 10 minutes, which would
+emulator_save.py, sharing plans with another app, see emulator_share.py, the
+version in the settings, and the end of a rest, see emulator_rest.py. With --long-rest only the rest of 10 minutes, which would
 double the time of the others. Uses only adb; it clears the emulator's log, changes its dark mode setting and restarts adb as root.
 """
 
@@ -26,6 +26,7 @@ from pathlib import Path
 from emulator_database import DatabaseCheck, become_root
 from emulator_rest import RestCheck
 from emulator_save import SaveCheck
+from emulator_share import ShareCheck
 
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "android/app/src/main/res"
@@ -266,6 +267,7 @@ def check(app_id, api, pictures, long_rest):
 
     database.run()
     save.run()
+    ShareCheck(app_id, database, save, install).run()
     check_version(app_id, start, save)
     rest.run(long_rest=False)
 
