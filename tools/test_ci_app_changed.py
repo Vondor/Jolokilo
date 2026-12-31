@@ -108,6 +108,8 @@ class FolderTest(unittest.TestCase):
             "lib/data/layout.dart",
             "lib/data/layout_v3.dart",
             "lib/data/database_opener.dart",
+            "lib/data/columns.dart",
+            "lib/data/patience.dart",
             "pubspec.lock",
             "tools/check_update.py",
             "tools/ci-app-changed.sh",

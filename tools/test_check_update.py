@@ -3,6 +3,7 @@
 """python3 -m unittest discover -s tools"""
 
 import json
+import shutil
 import sqlite3
 import tempfile
 import unittest
@@ -23,6 +24,7 @@ class Update(unittest.TestCase):
     def database(self, version):
         """One as the app made it with this layout, with its list of exercises."""
         file = self.folder / f"{version}.db"
+        file.unlink(missing_ok=True)
         layout = ROOT / f"test/data/version_{version}.sql"
         database = sqlite3.connect(file)
         database.executescript(layout.read_text(encoding="utf-8"))
@@ -82,10 +84,42 @@ class Update(unittest.TestCase):
         self.change("UPDATE workout_set_goal SET reps = 9 WHERE position = 3")
         self.assertEqual(len(list(c.losses(kept, c.read(self.file)))), 3)
 
-    def test_a_lost_table_is_seen(self):
+    def test_every_lost_or_emptied_table_is_seen(self):
         kept = c.fill(self.file)
-        self.change("DROP TABLE plan_set_goal")
-        self.assertEqual(len(list(c.losses(kept, c.read(self.file)))), 3)
+        for do in "DELETE FROM", "DROP TABLE":
+            for table, rows in c.ROWS.items():
+                with self.subTest(table, do=do):
+                    copy = self.folder / "copy.db"
+                    shutil.copy(self.file, copy)
+                    with sqlite3.connect(copy) as database:
+                        database.execute(f"{do} {table}")
+                    database.close()
+                    lost = list(c.losses(kept, c.read(copy)))
+                    self.assertEqual(len(lost), len(rows))
+                    self.assertTrue(all(f"('{table}'," in it for it in lost))
+
+    def test_every_table_of_every_layout_is_compared_or_has_a_reason(self):
+        layouts = sorted((ROOT / "test/data").glob("version_*.sql"))
+        self.assertGreaterEqual(len(layouts), 2)
+        for layout in layouts:
+            with self.subTest(layout.name):
+                version = int(layout.stem.removeprefix("version_"))
+                c.expect_known_tables(self.database(version), "this layout")
+        self.assertTrue(all(c.NOT_COMPARED.values()))
+        self.assertFalse(c.NOT_COMPARED.keys() & c.ROWS.keys())
+
+    def test_an_unknown_new_table_fails(self):
+        self.change("CREATE TABLE android_metadata (locale TEXT)")
+        self.assertEqual(c.unknown_tables(self.file), [])
+        self.change("CREATE TABLE something_new (id TEXT)")
+        with self.assertRaisesRegex(SystemExit, "FAILED  the new build .*: something_new. "):
+            c.expect_known_tables(self.file, "the new build")
+
+    def test_the_rows_keep_the_foreign_keys(self):
+        c.fill(self.file)
+        with sqlite3.connect(self.file) as database:
+            self.assertEqual(database.execute("PRAGMA foreign_key_check").fetchall(), [])
+        database.close()
 
 
 if __name__ == "__main__":

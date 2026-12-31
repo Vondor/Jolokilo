@@ -17,7 +17,8 @@
 # `bundle` is the other way round: the bundle for Google Play holds the same app
 # as the APK, so it is only tried if one of the files here changes how it is made.
 # `update` works like that, too: the app goes over the one before it only if the
-# layout of the database, what brings it up to date, or this check itself changes.
+# layout of the database, what brings it up to date or reads and writes its rows
+# underneath (columns.dart, patience.dart), or this check itself changes.
 
 set -eu
 
@@ -48,7 +49,7 @@ if echo "$changed" | grep -qE '^(android|\.github/workflows|tools/test-build)/|^
 else
     echo bundle=false
 fi
-if echo "$changed" | grep -qE '^lib/data/(layout|database)[a-z0-9_]*\.dart$|^pubspec\.lock$|^tools/(check_update\.py|emulator_database\.py|ci-sign-test-build\.sh|ci-app-changed\.sh)$|^\.github/workflows/ci\.yml$'; then
+if echo "$changed" | grep -qE '^lib/data/((layout|database)[a-z0-9_]*|columns|patience)\.dart$|^pubspec\.lock$|^tools/(check_update\.py|emulator_database\.py|ci-sign-test-build\.sh|ci-app-changed\.sh)$|^\.github/workflows/ci\.yml$'; then
     echo update=true
 else
     echo update=false
