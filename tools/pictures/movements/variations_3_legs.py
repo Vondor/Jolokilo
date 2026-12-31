@@ -4,6 +4,7 @@
 
 import math
 
+from ..extras import bare_bar, bare_bar_along, bells_at_shoulders, racked
 from ..parts import (
     CARD,
     FIGURE,
@@ -20,13 +21,12 @@ from ..parts import (
     at,
     bar,
     barbell,
-    barbell_front,
     bench,
+    disc,
     dot,
     draw,
     drawn,
     dumbbell,
-    disc,
     front,
     front_arms,
     hang,
@@ -118,7 +118,7 @@ def kneeling_squat(lowered):
     hip, lean = (at(knee, 146, THIGH), 62) if lowered else (at(knee, 94, THIGH), 88)
     hand = on_back(hip, lean)
     body = pose(hip, lean, hand, kneeling(hip, knee), hollow=True)
-    return draw(body, *barbell(hand)) + up_down(370, lowered, 230)
+    return draw(body, *bare_bar(hand)) + up_down(370, lowered, 230)
 
 
 def freehand_jump_squat(lowered):
@@ -156,13 +156,8 @@ def two_bells(hand):
     return Load([], far.front, near.front)
 
 
-def racked(hip, lean):
-    """The hands below the chin, the elbows down."""
-    return at(at(hip, lean, TORSO), -18, 38), -1
-
-
 def front_squats_with_two_kettlebells(lowered):
-    return squatting(lowered, racked, two_bells, 68, (158, 326))
+    return squatting(lowered, racked, bells_at_shoulders(2), 68, (158, 326))
 
 
 # Split squats and steps
@@ -225,7 +220,7 @@ def barbell_side_split_squat(lowered):
         legs.append([start, knee, ankle, (ankle[0] + side * 14, ankle[1] + 4)])
     y = low - TORSO
     return front(
-        (x, low), front_arms(x, y, (78, 0), -1), legs=legs, behind=barbell_front(x, y - 2)
+        (x, low), front_arms(x, y, (78, 0), -1), legs=legs, behind=bare_bar_along((x, y - 2))
     ) + moving([(420, 200), (420, 266)], lowered)
 
 
@@ -312,7 +307,7 @@ def seated_good_mornings(lowered):
     """Sitting on a bench: the back stays held while it leans forward."""
     hip, lean = (150, 296), 36 if lowered else 86
     hand = on_back(hip, lean, 78 if lowered else 65)
-    held = barbell(hand)
+    held = bare_bar(hand)
     return draw(
         pose(hip, lean, hand, leg(hip, (246, 386)), neck=42 if lowered else None, hollow=True),
         [*bench((106, 327), (186, 327), 122, 170), *held.behind],
@@ -533,15 +528,14 @@ def dumbbell_seated_one_leg_calf_raise(lowered):
 
 
 def rocking_standing_calf_raise(lowered):
-    """On the flat floor: from the whole foot up to the toes."""
-    ankle = at((229, 391), 170.4 if lowered else 136, FOOT)
+    """On the flat floor: back on the heels with the toes up, then onto the toes."""
+    toes = at((200, 388), 32, FOOT) if lowered else (229, 391)
+    ankle = (200, 388) if lowered else at(toes, 136, FOOT)
     hip = (ankle[0] - 2, ankle[1] - 182.9)
     hand = on_back(hip, 88)
-    toes = (229, 391)
-    held = barbell(hand)
-    return draw(pose(hip, 88, hand, leg(hip, ankle)._replace(toes=toes)), *held) + moving(
-        [(120, 392), (120, 342)], not lowered
-    )
+    body = pose(hip, 88, hand, leg(hip, ankle)._replace(toes=toes))
+    way = swing((200, 391), 74, -2, 38) if lowered else [(130, 392), (130, 342)]
+    return draw(body, *barbell(hand)) + moving(way, True)
 
 
 def smith_machine_reverse_calf_raises(lowered):
@@ -607,8 +601,8 @@ def clean(lowered):
 
 
 def power_clean(lowered):
-    """The same pull, but caught with the knees only a little bent."""
-    return from_floor() if lowered else caught((172, 236), 78)
+    """The same pull, caught with the knees less bent; one ends upright as well."""
+    return from_floor() if lowered else caught(STANDING, 88)
 
 
 def hang_clean(lowered):
@@ -626,10 +620,9 @@ def snatch(lowered):
 def kettlebell_dead_clean(lowered):
     """From between the feet to the shoulder; the elbow stays close."""
     hip, lean = ((139, 299), 42) if lowered else (STANDING, 88)
-    hand = hang(hip, lean, -100)
-    hand = (hand[0], hand[1] - 0) if lowered else at(at(hip, lean, TORSO), -18, 38)
-    held = kettlebell((hand[0] - 8, hand[1] - 4)) if lowered else kettlebell(hand)
-    body = pose(hip, lean, hand, leg(hip, (200, 386)), elbow=-1, hollow=True)
+    hand, elbow = (hang(hip, lean, -100), -1) if lowered else racked(hip, lean)
+    held = kettlebell((hand[0] - 8, hand[1] - 4)) if lowered else bells_at_shoulders()(hand)
+    body = pose(hip, lean, hand, leg(hip, (200, 386)), elbow=elbow, hollow=True)
     return draw(body, *held) + up_down(360, lowered, 230)
 
 

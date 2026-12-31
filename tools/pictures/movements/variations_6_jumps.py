@@ -120,7 +120,7 @@ def bench_jump(lowered):
         way = over((226, 250), 100, 134, 46)
     else:
         shapes = tucked((196, 190))
-        way = moving([(50, 130), (110, 130)], True)
+        way = moving([(338, 236), (366, 272), (382, 316), (388, 362)], True)
     return smaller(behind_all(shapes, seat), 0.78) + way
 
 

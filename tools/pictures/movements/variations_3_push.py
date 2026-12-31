@@ -4,6 +4,7 @@
 
 import math
 
+from ..extras import bare_bar, bell_at_shoulder, bending, free_arm, racked_arm
 from ..parts import (
     BENT_TORSO,
     CARD,
@@ -54,7 +55,7 @@ from ..parts import (
     up_down,
 )
 from .approved import bench_press
-from .batch_2 import triceps_pushdown
+from .batch_2 import across_a_bench, triceps_pushdown
 from .batch_3 import sideways
 from .variations_2_push import push_up, stool
 from .variations_push import decline_barbell_bench_press, one_above, rail_beyond, small_disc
@@ -92,7 +93,7 @@ def bench_press_powerlifting(lowered):
         (140, 262), (172, 242), (216, 226), (262, 240), (302, 262), (318, 281),
         (302, 297), (272, 284), (226, 266), (186, 284), (152, 297), (137, 281),
     ]
-    held = barbell(hand)
+    held = bare_bar(hand)
     legs = [(302, 279), (382, 268), (344, 384), (368, 390)]
     return [
         FLOOR,
@@ -135,22 +136,6 @@ def dumbbell_floor_press(lowered):
 def one_arm_kettlebell_floor_press(lowered):
     """The ball rests on the back of the forearm."""
     return on_the_floor(lowered, lambda hand: Load([], [], bell(hand, 0)))
-
-
-def across_a_bench(lowered, hand, load, ways):
-    """Only the shoulders lie on the bench, which is seen from its end; the hips
-    are lower."""
-    shoulder = (184, 262)
-    hip = at(shoulder, -20, TORSO)
-    return draw(
-        pose(hip, 160, hand(shoulder), leg(hip, (372, 386)), elbow=-1, neck=170),
-        [
-            line([(180, 300), (180, 398)], 10, SUPPORT),
-            line([(152, 399), (208, 399)], 10, SUPPORT),
-            line([(160, 300), (200, 300)], 24, SUPPORT),
-        ],
-        load(hand(shoulder)),
-    ) + ways
 
 
 def close_grip_dumbbell_press(lowered):
@@ -455,17 +440,25 @@ def at_the_waist(x, y, side):
 READY, HIGH = (84, -36), (34, -121.8)
 
 
+def one_arm(x, y, side, load, ready):
+    """The arm of one side with its weight, at the shoulder or above it. A kettlebell
+    waits in the crook of the arm, with the elbow at the ribs."""
+    if ready and load is bell:
+        arm = racked_arm(x, y, side)
+        return arm, bell_at_shoulder(arm[-1], side)
+    arm = front_arms(x, y, READY if ready else HIGH, -1)[(side + 1) // 2]
+    return arm, load(arm[-1], x)
+
+
 def pressing(lowered, load, hip=(200, 200), other=None, behind=lambda hands: (), **figure):
     """From the front: the right arm presses. The left one does the same, waits at
     the shoulder ("ready") or lies on the hip ("waist")."""
     x, y = hip[0], hip[1] - TORSO
-    left, right = front_arms(x, y, READY if lowered else HIGH, -1)
-    if other == "ready":
-        left = front_arms(x, y, READY, -1)[0]
-    elif other == "waist":
-        left = at_the_waist(x, y, -1)
-    holding = [right] if other == "waist" else [left, right]
-    over = [shape for arm in holding for shape in load(arm[-1], x)]
+    left, in_left = one_arm(x, y, -1, load, lowered or other == "ready")
+    right, in_right = one_arm(x, y, 1, load, lowered)
+    if other == "waist":
+        left, in_left = at_the_waist(x, y, -1), []
+    over = [*in_left, *in_right]
     return front(
         hip, [left, right], behind=behind([left[-1], right[-1]]), over=over, **figure
     )
@@ -503,13 +496,26 @@ def dumbbell_one_arm_shoulder_press(lowered):
 
 
 def see_saw_press_alternating_side_press(lowered):
-    """While one arm goes up, the other one comes down."""
-    x, y = 230, 98
-    low, high = front_arms(x, y, READY, -1), front_arms(x, y, HIGH, -1)
-    arms = [high[0], low[1]] if lowered else [low[0], high[1]]
-    over = [shape for arm in arms for shape in whole(arm[-1], x)]
+    """While one arm goes up, the other one comes down; the trunk bends away from the
+    arm that presses."""
+    x, up = 230, -1 if lowered else 1
+
+    def arm(side):
+        if side == up:
+            return lambda shoulder: (at(shoulder, 90, UPPER_ARM), at(shoulder, 90, UPPER_ARM + FOREARM))
+
+        def waiting(shoulder):
+            hand = (shoulder[0] + side * 44, shoulder[1] - 30)
+            return fold(shoulder, hand, -side), hand
+
+        return waiting
+
+    def held(*hands):
+        return [shape for hand in hands for shape in dumbbell(hand).near]
+
+    shapes = bending(x, 200, up * 26, [arm(-1), arm(1)], over=held)
     return (
-        smaller(front((x, 200), arms, over=over), 0.8)
+        smaller(shapes, 0.8)
         + up_down(390, lowered, 180)
         + up_down(70, not lowered, 180)
     )
@@ -524,7 +530,27 @@ def alternating_kettlebell_press(lowered):
 
 
 def one_arm_kettlebell_military_press_to_the_side(lowered):
-    return smaller(pressing(lowered, bell, other="waist"), 0.8) + up_down(380, lowered, 180)
+    """The body leans a little away from the weight, the eyes follow it."""
+    if lowered:
+        shapes = pressing(lowered, bell, other="waist")
+    else:
+        shapes = bending(
+            200,
+            200,
+            12,
+            [
+                lambda shoulder: (at(shoulder, -132, UPPER_ARM), at(at(shoulder, -132, UPPER_ARM), -44, FOREARM)),
+                lambda shoulder: (at(shoulder, 80, UPPER_ARM), at(shoulder, 80, UPPER_ARM + FOREARM)),
+            ],
+            over=lambda _, hand: bell(hand, 200),
+        )
+    return smaller(shapes, 0.8) + up_down(380, lowered, 180)
+
+
+def one_arm_kettlebell_para_press(lowered):
+    """Upright, and the elbow starts out at the side instead of at the ribs."""
+    shapes = pressing(lowered, lambda hand, x: bell(hand, x), other="waist")
+    return smaller(shapes, 0.8) + up_down(380, lowered, 180)
 
 
 def nothing(hand, x):
@@ -942,8 +968,9 @@ def cable_one_arm_tricep_extension(lowered):
     return [shapes[0], akimbo(at((180, 203.05), 84, TORSO)), *shapes[1:]]
 
 
-def seated_bent_over_two_arm_dumbbell_triceps_extension(lowered):
-    """The kickback, sitting at the end of a bench."""
+def seated_bent_over_two_arm_dumbbell_triceps_extension(lowered, one=False):
+    """The kickback, sitting at the end of a bench. With `one` arm the other hand lies on
+    the knee."""
     hip, lean = (150, 292), 24
     shoulder = at(hip, lean, TORSO)
     elbow = at(shoulder, 184, UPPER_ARM)
@@ -951,9 +978,14 @@ def seated_bent_over_two_arm_dumbbell_triceps_extension(lowered):
     hand = at(elbow, turn, FOREARM)
     body = pose(hip, lean, hand, leg(hip, (246, 386)), elbow=-1, neck=32, hollow=True)
     held = dumbbell(hand, turn + 90, 0.9).near
-    return draw(body, bench((88, 323), (186, 323), 104, 170), front=held) + moving(
+    other = free_arm(shoulder, (244, 296), -1) if one else []
+    return draw(body, bench((88, 323), (186, 323), 104, 170), other, held) + moving(
         swing(elbow, 96, 214, 172), not lowered
     )
+
+
+def seated_bent_over_one_arm_dumbbell_triceps_extension(lowered):
+    return seated_bent_over_two_arm_dumbbell_triceps_extension(lowered, one=True)
 
 
 MOVEMENTS = drawn(
@@ -989,6 +1021,7 @@ MOVEMENTS = drawn(
     two_arm_kettlebell_military_press,
     alternating_kettlebell_press,
     one_arm_kettlebell_military_press_to_the_side,
+    one_arm_kettlebell_para_press,
     cable_shoulder_press,
     alternating_cable_shoulder_press,
     front_plate_raise,
@@ -1019,4 +1052,5 @@ MOVEMENTS = drawn(
     standing_one_arm_dumbbell_triceps_extension,
     cable_one_arm_tricep_extension,
     seated_bent_over_two_arm_dumbbell_triceps_extension,
+    seated_bent_over_one_arm_dumbbell_triceps_extension,
 )

@@ -64,17 +64,9 @@ const sharedMovements = <String, String>{
       'one_arm_pronated_dumbbell_triceps_extension',
   'dumbbell_one_arm_triceps_extension':
       'standing_one_arm_dumbbell_triceps_extension',
-  'seated_bent_over_one_arm_dumbbell_triceps_extension':
-      'seated_bent_over_two_arm_dumbbell_triceps_extension',
-  'standing_bent_over_one_arm_dumbbell_triceps_extension':
-      'tricep_dumbbell_kickback',
   'standing_bent_over_two_arm_dumbbell_triceps_extension':
       'tricep_dumbbell_kickback',
 
-  'one_arm_kettlebell_row': 'two_arm_kettlebell_row',
-  'one_arm_long_bar_row': 't_bar_row_with_handle',
-  'bent_over_one_arm_long_bar_row': 't_bar_row_with_handle',
-  'seated_one_arm_cable_pulley_rows': 'seated_cable_rows',
   'cable_rope_rear_delt_rows': 'low_pulley_row_to_neck',
 
   'alternate_hammer_curl': 'hammer_curl',
@@ -97,22 +89,14 @@ const sharedMovements = <String, String>{
   'seated_leg_tucks': 'seated_flat_bench_leg_pull_in',
 
   'speed_box_squat': 'box_squat_with_bands',
-  'wide_stance_stiff_legs': 'stiff_legged_barbell_deadlift',
   'snatch_deadlift': 'clean_deadlift',
   'snatch_pull': 'clean_pull',
   'clean_shrug': 'shrug',
   'heaving_snatch_balance': 'snatch_balance',
-  'scissors_jump': 'split_jump',
-  'split_squats': 'split_jump',
+  'split_squats': 'scissors_jump',
   '3_4_sit_up': 'sit_up',
-  'v_bar_pullup': 'chin_up',
-  'kipping_muscle_up': 'muscle_up',
   'pushups_close_and_wide_hand_positions': 'pushups',
   'power_partials': 'side_raise',
-  'one_arm_kettlebell_para_press':
-      'one_arm_kettlebell_military_press_to_the_side',
-  'lying_close_grip_barbell_triceps_press_to_chin': 'lying_triceps_press',
-  'standing_low_pulley_one_arm_triceps_extension': 'overhead_triceps_extension',
 
   'double_kettlebell_alternating_hang_clean': 'alternating_hang_clean',
   'dumbbell_lying_supination': 'external_rotation',

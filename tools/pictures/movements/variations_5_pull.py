@@ -4,7 +4,7 @@
 
 import math
 
-from ..extras import ARM, STANDING, View, cord, limb
+from ..extras import ARM, STANDING, View, cord, limb, moved
 from ..parts import (
     CARD,
     FIGURE,
@@ -42,7 +42,7 @@ from ..parts import (
 from ..space import Trunk, add, disc_at, figure, flat, on_floor, pad
 from .variations_2_pull import on_slanted_bench, shoulders_up
 from .variations_3_push import at_the_waist
-from .variations_4_pull import hanging, reach_down
+from .variations_4_pull import hanging
 from .variations_5_legs import grey
 from .variations_push import small_disc
 
@@ -50,9 +50,10 @@ from .variations_push import small_disc
 
 
 def rocky_pull_ups_pulldowns(lowered):
-    """A wide grip: one time up until the bar is at the chest, the next time until it
-    is at the neck."""
-    return hanging(reach_down(100) if lowered else 14, 100) + up_down(400, lowered, 200)
+    """A wide grip: one time up until the bar is in front of the upper chest, the next
+    time until it is behind the neck."""
+    shapes = hanging(-24 if lowered else 10, 100, bar_y=-14, bar_behind=not lowered)
+    return shapes + up_down(400, False, 200)
 
 
 def under_the_bar(drop, left, right, near=(), x=205, bar_y=-36):
@@ -211,26 +212,27 @@ def middle_back_shrug(lowered):
 
 
 def leverage_shrug(lowered):
-    """Standing inside a machine whose arms turn around a point behind the body."""
+    """Standing inside a machine whose arms turn around a point behind the body: the
+    back is to the machine."""
     hip = STANDING
     lift = 0 if lowered else 22
     shoulder = at(hip, 88, TORSO)
     shoulder = (shoulder[0], shoulder[1] - lift)
     hand = at(shoulder, -84, ARM)
-    pivot = (420, 268)
+    pivot = (-24, 268)
     turn = -math.degrees(math.atan2(hand[1] - pivot[1], hand[0] - pivot[0]))
     plate = at(pivot, turn, 104)
-    held = machine(pivot, hand, (420, 398), pivot)
+    held = machine(pivot, hand, (-24, 398), pivot)
     head = at(at(hip, 88, TORSO), 88, NECK)
     body = pose(hip, 88, hand, leg(hip, (200, 386)), elbow=-1)
     body = body._replace(
         shoulder=shoulder, elbow=at(shoulder, -84, UPPER_ARM), hand=hand, head=head
     )
-    return draw(
+    shapes = draw(
         body,
         [
             *held.behind[:-2],
-            line([(250, 399), (440, 399)], 10, SUPPORT),
+            line([(-44, 399), (146, 399)], 10, SUPPORT),
             dot(plate, 32, WEIGHT),
             dot(plate, 7, CARD),
             *held.behind[-2:],
@@ -239,7 +241,8 @@ def leverage_shrug(lowered):
             line([(hand[0] - 14, hand[1]), (hand[0] + 14, hand[1])], w, ink)
             for w, ink in ((20, CARD), (11, WEIGHT))
         ],
-    ) + up_down(310, lowered, 120)
+    )
+    return moved(shapes, 90) + up_down(390, lowered, 160)
 
 
 def rails(x, half=104, top=30):

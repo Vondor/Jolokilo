@@ -8,7 +8,10 @@ from ..extras import (
     ARM,
     STANDING,
     bands_on,
+    bare_bar,
+    before_figure,
     behind_all,
+    bells_at_shoulders,
     chain,
     cord,
     grip,
@@ -16,6 +19,7 @@ from ..extras import (
     limb,
     moved,
     rack,
+    racked,
 )
 from ..parts import (
     CARD,
@@ -72,7 +76,18 @@ NOTHING = Load([], [], [])
 
 
 def with_bands(shapes):
-    return bands_on(shapes, 394, 58)
+    """The bands are held down by a heavy dumbbell on the floor at each side."""
+    x, _ = grip(shapes)
+    weights = [
+        shape
+        for side in (-1, 1)
+        for shape in (
+            dot((x + side * 62, 381), 24, CARD),
+            dot((x + side * 62, 381), 19, WEIGHT),
+            dot((x + side * 62, 381), 6, CARD),
+        )
+    ]
+    return before_figure(bands_on(shapes, 380, 62), weights)
 
 
 def with_chains(shapes):
@@ -511,13 +526,18 @@ def lunge_pass_through(lowered):
     hip = (186, 300) if lowered else (190, 203.05)
     if lowered:
         legs = leg(hip, (62, 364), -65), leg(hip, (283, 386))
-        lean, hand = 74, (244, 316)
+        lean, hand = 62, (228, 330)
     else:
         legs = (leg(hip, (192, 386)),)
         lean, hand = 88, hang(hip, 88, -90)
-    held = kettlebell((hand[0] - 8, hand[1] - 2))
+    shoulder, other = at(hip, lean, TORSO), []
+    if lowered:  # the other hand takes the handle from behind the thigh
+        takes = (hand[0] + 24, hand[1])
+        other = [line([shoulder, fold(shoulder, takes, 1), takes], 20, FIGURE)]
+    held = kettlebell((hand[0] + (4 if lowered else -8), hand[1] - 2))
     body = pose(hip, lean, hand, *legs, elbow=-1)
-    return draw(body, *held) + up_down(390, lowered, 200)
+    fists = [dot(takes, 11, FIGURE), dot(hand, 11, FIGURE)] if lowered else []
+    return draw(body, other, front=[*held.front, *fists]) + up_down(390, lowered, 200)
 
 
 # Calves
@@ -585,17 +605,20 @@ def low_bar(lowered, rest, load=barbell, near=lambda low, hand: []):
 
 
 def good_morning_off_pins(lowered):
-    """The bar starts on the pins of a rack, below them the back is already bent."""
+    """The bare bar starts on the pins of a rack: the back is already bent below it."""
 
     def rest(low, _):
-        y = low[1] + 10
         return [
-            line([(330, 60), (330, 398)], 10, SUPPORT),
-            line([(290, 399), (356, 399)], 10, SUPPORT),
-            line([(low[0] - 40, y), (330, y)], 10, SUPPORT),
+            line([(low[0], 40), (low[0], 398)], 10, SUPPORT),
+            line([(low[0] - 40, 399), (low[0] + 40, 399)], 10, SUPPORT),
         ]
 
-    return low_bar(lowered, rest)
+    def pin(low, _):
+        y = low[1] + 15
+        ends = [(low[0] - 20, y), (low[0] + 20, y)]
+        return [line(ends, 18, CARD), line(ends, 10, SUPPORT)]
+
+    return low_bar(lowered, rest, bare_bar, pin)
 
 
 def hanging_bar_good_morning(lowered):
@@ -608,13 +631,10 @@ def hanging_bar_good_morning(lowered):
             line([(290, 399), (356, 399)], 10, SUPPORT),
         ]
 
-    def bare(hand):
-        return Load([], [], [dot(hand, 13, CARD), dot(hand, 9, WEIGHT)])
-
     def chains(low, hand):
         return hanging_chain((low[0], 20), hand, low[1] - 20)
 
-    return low_bar(lowered, rest, bare, chains)
+    return low_bar(lowered, rest, bare_bar, chains)
 
 
 # Olympic lifts
@@ -648,7 +668,7 @@ def clean_from_blocks(lowered):
 
 
 def power_clean_from_blocks(lowered):
-    end = caught((172, 236), 78)[:-2]
+    end = caught(STANDING, 88)[:-2]
     return from_blocks(lowered, end) + up_down(ARROW_X, lowered, 230)
 
 
@@ -664,7 +684,7 @@ def held_high(hip, lean, over=206, *legs, load=barbell):
     return draw(pose(hip, lean, hand, *legs, elbow=-1, hollow=True), *load(hand))
 
 
-DEEP, HALF = ((164, 326), 70), ((178, 228), 80)
+DEEP = (164, 326), 70
 SPLIT = (190, 268)
 
 
@@ -687,8 +707,8 @@ IN_SPLIT = (SPLIT, 88, 200, split_legs(SPLIT))
 
 
 def power_snatch(lowered):
-    """From the floor over the head; the knees are only a little bent then."""
-    return snatching(lowered, FLOOR_START, HALF)
+    """From the floor over the head; at the end one stands upright."""
+    return snatching(lowered, FLOOR_START, UPRIGHT)
 
 
 def split_snatch(lowered):
@@ -710,7 +730,7 @@ def snatch_from_blocks(lowered):
 
 
 def power_snatch_from_blocks(lowered):
-    return snatching(lowered, ON_BLOCKS, HALF, box=True)
+    return snatching(lowered, ON_BLOCKS, UPRIGHT, box=True)
 
 
 def muscle_snatch(lowered):
@@ -763,8 +783,8 @@ def push_press_behind_the_neck(lowered):
 
 
 def power_jerk(lowered):
-    """Pushed up with the legs and caught with bent knees."""
-    return driven(lowered, held_high(*HALF))
+    """Pushed up with the legs; at the end one stands upright below the bar."""
+    return driven(lowered, held_high(*UPRIGHT))
 
 
 def split_jerk(lowered):
@@ -782,7 +802,8 @@ def jerk_dip_squat(lowered):
 
 def snatch_balance(lowered):
     """From the upper back: one drops under the bar into a deep squat with straight
-    arms. The deep squat is step 2, because that is how the lift goes."""
+    arms. The deep squat is step 2, because the drop is what this drill is about; the
+    arrow says that one stands up from there."""
     if lowered:
         hand = on_back(STANDING, 88)
         shapes = draw(
@@ -790,7 +811,7 @@ def snatch_balance(lowered):
         )
     else:
         shapes = held_high(*DEEP)
-    return smaller(shapes, 0.8) + moving([(330, 200), (330, 266)], True)
+    return smaller(shapes, 0.8) + moving([(330, 200), (330, 266)], lowered)
 
 
 def clean_and_press(lowered):
@@ -828,9 +849,9 @@ SWUNG, HUNG = ((134, 236), 26, -118), ((150, 248), 38, -100)
 
 def at_shoulder(bells):
     hip = STANDING
-    hand = at(at(hip, 88, TORSO), -18, 38)
-    held = two_bells(hand) if bells == 2 else kettlebell(hand)
-    return draw(pose(hip, 88, hand, leg(hip, (200, 386)), elbow=-1, hollow=True), *held)
+    hand, elbow = racked(hip, 88)
+    held = bells_at_shoulders(bells)(hand)
+    return draw(pose(hip, 88, hand, leg(hip, (200, 386)), elbow=elbow, hollow=True), *held)
 
 
 def bells_high(hip, lean, bells, *legs, over=206):
@@ -874,37 +895,41 @@ def one_arm_kettlebell_split_snatch(lowered):
     return smaller(kettlebell_from(lowered, 1, SWUNG, end), 0.8) + up_down(ARROW_X, lowered, 230)
 
 
-def one_bell(hand):
-    return kettlebell(hand)
+def driven_bells(lowered, bells, end):
+    """The knees give way a little with the weights at the shoulders."""
+    hip = (188, 226)
+    hand, elbow = racked(hip, 88)
+    body = pose(hip, 88, hand, leg(hip, (200, 386)), elbow=elbow, hollow=True)
+    shapes = draw(body, *bells_at_shoulders(bells)(hand)) if lowered else end
+    return smaller(shapes, 0.8) + up_down(ARROW_X, lowered, 220)
 
 
 def one_arm_kettlebell_push_press(lowered):
     """The knees give way a little, then the legs help to push the weight up."""
-    return driven(lowered, bells_high(STANDING, 88, 1), one_bell)
+    return driven_bells(lowered, 1, bells_high(STANDING, 88, 1))
 
 
 def double_kettlebell_push_press(lowered):
-    return driven(lowered, bells_high(STANDING, 88, 2), two_bells)
+    return driven_bells(lowered, 2, bells_high(STANDING, 88, 2))
 
 
 def one_arm_kettlebell_jerk(lowered):
-    """Caught over the head with bent knees."""
-    return driven(lowered, bells_high(*HALF, 1), one_bell)
+    """Under the weight the knees bend once more; at the end one stands upright."""
+    return driven_bells(lowered, 1, bells_high(*UPRIGHT, 1))
 
 
 def two_arm_kettlebell_jerk(lowered):
-    return driven(lowered, bells_high(*HALF, 2), two_bells)
+    return driven_bells(lowered, 2, bells_high(*UPRIGHT, 2))
 
 
 def one_arm_kettlebell_split_jerk(lowered):
     end = bells_high(SPLIT, 88, 1, *split_legs(SPLIT), over=200)
-    return driven(lowered, end, one_bell)
+    return driven_bells(lowered, 1, end)
 
 
 def double_kettlebell_jerk(lowered):
-    """Caught over the head with one foot in front and one behind."""
-    end = bells_high(SPLIT, 88, 2, *split_legs(SPLIT), over=200)
-    return driven(lowered, end, two_bells)
+    """On the way the feet go apart; at the end they are side by side again."""
+    return driven_bells(lowered, 2, bells_high(*UPRIGHT, 2))
 
 
 def kettlebell_sumo_high_pull(lowered):
@@ -988,14 +1013,15 @@ def standing_long_jump(lowered):
     )
 
 
-def lunge_jump(lowered):
-    """From a lunge up into the air."""
+def lunge_jump(lowered, flying=None):
+    """From a lunge up into the air; `flying` gives the legs there."""
     if lowered:
         hip = (186, 300)
         legs = leg(hip, (62, 364), -65), leg(hip, (283, 386))
     else:
-        hip = (186, 176)
+        hip = (186, 152)
         legs = limb(hip, -112, -128, 60), limb(hip, -62, -84, 50)
+        legs = flying(hip) if flying else legs
     shoulder = at(hip, 86, TORSO)
     elbow = at(shoulder, -108 if lowered else -70, UPPER_ARM)
     hand = at(elbow, 10 if lowered else 40, FOREARM)
@@ -1005,7 +1031,17 @@ def lunge_jump(lowered):
 
 
 def split_jump(lowered):
-    return lunge_jump(lowered)
+    """In the air the feet come together; they land as they stood before."""
+    return lunge_jump(lowered, lambda hip: (limb(hip, -86, -94, 34), limb(hip, -80, -92, 34)))
+
+
+def scissors_jump(lowered):
+    """In the air the legs change places: the arrows below the feet."""
+    shapes = lunge_jump(lowered)
+    if lowered:
+        return shapes
+    ways = moving([(126, 366), (202, 366)], True), moving([(232, 388), (156, 388)], True)
+    return [*shapes, *ways[0], *ways[1]]
 
 
 def star_jump(lowered):
@@ -1147,6 +1183,7 @@ MOVEMENTS = drawn(
     front_box_jump,
     standing_long_jump,
     split_jump,
+    scissors_jump,
     star_jump,
     sled_push,
     sled_drag_harness,

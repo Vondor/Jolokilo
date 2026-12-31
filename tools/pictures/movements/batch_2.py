@@ -141,18 +141,35 @@ def shrug(lowered):
     return front(hip, arms, lift, near=held) + up_down(400, lowered, 170)
 
 
-def pullover(lowered):
-    """On a flat bench: the almost straight arms bring the weight over the head."""
-    hip = (284, 288)
-    shoulder = at(hip, 180, TORSO)
-    hand = at(shoulder, 158, 121) if lowered else at(shoulder, 90, 121.9)
-    # Held by its upper end, so the arms are in front of it.
-    held = dumbbell((hand[0], hand[1] + 26), 90, 1.8)
+def across_a_bench(lowered, hand, load, ways):
+    """Only the shoulders lie on the bench, which is seen from its end; the hips
+    are lower."""
+    shoulder = (184, 262)
+    hip = at(shoulder, -20, TORSO)
     return draw(
-        pose(hip, 180, hand, leg(hip, (372, 386)), elbow=-1),
-        bench((150, 320), (300, 320), 170, 280),
-        held.near,
-    ) + moving(swing(shoulder, 164, 108, 142)[::-1], not lowered)
+        pose(hip, 160, hand(shoulder), leg(hip, (372, 386)), elbow=-1, neck=170),
+        [
+            line([(180, 300), (180, 398)], 10, SUPPORT),
+            line([(152, 399), (208, 399)], 10, SUPPORT),
+            line([(160, 300), (200, 300)], 24, SUPPORT),
+        ],
+        load(hand(shoulder)),
+    ) + ways
+
+
+def pullover(lowered):
+    """Across a flat bench: the almost straight arms bring the weight over the head."""
+
+    def hand(shoulder):
+        return at(shoulder, 158, 121) if lowered else at(shoulder, 90, 121.9)
+
+    def held(hand):
+        # Held by its upper end, so the arms are in front of it.
+        return dumbbell((hand[0], hand[1] + 26), 90, 1.8).near
+
+    return across_a_bench(
+        lowered, hand, held, moving(swing((184, 262), 164, 108, 142)[::-1], not lowered)
+    )
 
 
 def biceps_curl(lowered):

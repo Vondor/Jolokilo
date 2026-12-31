@@ -62,7 +62,7 @@ from ..space import (
     times,
     unit,
 )
-from .batch_3 import sideways
+from .batch_3 import on_the_chest, sideways
 from .variations_2_push import stool
 from .variations_3_push import bell
 from .variations_5_legs import grey
@@ -73,15 +73,15 @@ from .variations_push import decline_barbell_bench_press, rail_beyond, small_dis
 
 
 def incline_cable_chest_press(lowered):
-    """Sitting on a slanted seat with the back to two low pulleys: from the chest
-    straight forward."""
-    hip, lean = (202, 292), 114
+    """Sitting against a pad that leans back by 45 degrees, with the back to two low
+    pulleys: from the chest forward and up."""
+    hip, lean = (236, 292), 134
     shoulder = at(hip, lean, TORSO)
     if lowered:
-        elbow = at(shoulder, -128, UPPER_ARM)
-        hand = at(elbow, 24, FOREARM)
+        elbow = at(shoulder, -104, UPPER_ARM)
+        hand = at(elbow, 42, FOREARM)
     else:
-        hand = at(shoulder, 14, ARM)
+        hand = at(shoulder, 42, ARM)
     post_, pulley = 60, (92, 262)
     lifted = 0 if lowered else 60
     tower = [
@@ -94,15 +94,15 @@ def incline_cable_chest_press(lowered):
     ]
     low = at(hip, lean + 90, 33)
     return draw(
-        pose(hip, lean, hand, leg(hip, (296, 386)), elbow=-1),
+        pose(hip, lean, hand, leg(hip, (330, 386)), elbow=-1),
         [
             *tower,
-            *bench(at(low, lean, -4), at(low, lean, 116), 128),
-            *bench((184, 324), (254, 324), 226),
+            *bench(at(low, lean, -4), at(low, lean, 116), 160),
+            *bench((218, 324), (288, 324), 260),
         ],
         front=handle_at(hand),
     ) + moving(
-        [at((at(shoulder, 14, 40)[0], shoulder[1] - 70), 14, along) for along in (60, 124)],
+        [at((shoulder[0] + 40, shoulder[1] - 74), 42, along) for along in (10, 74)],
         not lowered,
     )
 
@@ -243,9 +243,8 @@ def post_at(view, place):
     ]
 
 
-def with_bands(lowered, open_first, post_place):
+def with_bands(lowered, open_first, post_place, view=HALF_FRONT):
     """Straight arms at shoulder height, from the sides to the front or back."""
-    view = HALF_FRONT
     body = Trunk((0, 0, 201), 90)
     wide = lowered == open_first
     points = []
@@ -267,8 +266,9 @@ def with_bands(lowered, open_first, post_place):
 
 def cross_over_with_bands(lowered):
     """With the back to a post: the straight arms come from the sides to the front."""
-    return with_bands(lowered, True, (-190, 0, 262)) + moving(
-        [(330, 60), (390, 84)], lowered
+    view = View(210, 386, 36, 12)
+    return with_bands(lowered, True, (-165, 0, 195), view) + moving(
+        [(330, 40), (384, 66)], not lowered
     )
 
 
@@ -512,25 +512,9 @@ def bent_over_dumbbell_rear_delt_raise_with_head_on_bench(lowered):
 def reverse_flyes_with_external_rotation(lowered):
     """The chest on a slanted bench: the arms open to the sides, the palms turn to the
     front on the way."""
-    x, low = 230, 202
-    y = low - 92
-    arms = front_arms(x, y, (44, 121) if lowered else (156, 14), -1)
-    held = [
-        shape
-        for *_, hand in arms
-        for shape in dumbbell(hand, 0 if lowered else 90, 0.86).near
-    ]
-    body = front((x, low), arms, feet=40, over=held)
-    pad_ = [
-        line([(x, 330), (x, 398)], 10, SUPPORT),
-        line([(x - 34, 399), (x + 34, 399)], 10, SUPPORT),
-        line([(x - 12, y + 24), (x + 12, y + 24), (x + 12, 322), (x - 12, 322), (x - 12, y + 24)],
-             38, CARD),
-        line([(x - 12, y + 24), (x + 12, y + 24), (x + 12, 322), (x - 12, 322), (x - 12, y + 24)],
-             28, SUPPORT),
-    ]
-    trunk = next(i for i, shape in enumerate(body) if shape[0] == "curve")
-    return [*body[: trunk + 1], *pad_, *body[trunk + 1 :]] + sideways(x, y, lowered)
+    return on_the_chest(
+        lowered, lambda hand: dumbbell(hand, 0 if lowered else 90, 0.86).near
+    )
 
 
 def cable_seated_lateral_raise(lowered):

@@ -56,9 +56,9 @@ from .variations_push import small_disc
 # Pull-ups
 
 
-def hanging(drop, grip, x=205, lean=0, lift=0, post=136):
-    """Under a wide bar, seen from the front; `lean` moves the body to one hand."""
-    bar_y = -36
+def hanging(drop, grip, x=205, lean=0, lift=0, post=136, bar_y=-36, bar_behind=False):
+    """Under a wide bar, seen from the front; `lean` moves the body to one hand. The bar
+    is in front of the body or `bar_behind` the neck."""
     arms = []
     for side in (-1, 1):
         shoulder = (x + lean + side * SHOULDERS, bar_y + drop)
@@ -70,7 +70,8 @@ def hanging(drop, grip, x=205, lean=0, lift=0, post=136):
         arms,
         lift=lift,
         feet=14,
-        near=[line(frame, 20, CARD), line(frame, 10, SUPPORT)],
+        behind=[line(frame, 10, SUPPORT)] if bar_behind else [],
+        near=[] if bar_behind else [line(frame, 20, CARD), line(frame, 10, SUPPORT)],
     )
     return smaller(shapes, 0.76)
 
@@ -129,12 +130,18 @@ def gironda_sternum_chins(lowered):
     ) + up_down(400, lowered, 200)
 
 
-def muscle_up(lowered):
-    """From hanging on the rings until straight arms carry the body above them."""
-    ring, hook = (226, 75), -116
+def muscle_up(lowered, kip=False):
+    """From hanging on the rings until straight arms carry the body above them. With a
+    `kip`, the legs swing forward and up first."""
+    ring, hook = (226, 27), -166
     shoulder = at(ring, 262, ARM) if lowered else at(ring, 92, ARM)
-    hip = at(shoulder, 270, TORSO)
-    legs = limb(hip, 308, 182, 24)
+    hip, lean, legs = at(shoulder, 270, TORSO), 90, limb(at(shoulder, 270, TORSO), 308, 182, 24)
+    if kip:
+        legs = limb(hip, 270, 264, 40)
+    if kip and lowered:
+        shoulder, lean = at(ring, 240, ARM), 128
+        hip = at(shoulder, lean + 180, TORSO)
+        legs = limb(hip, 8, 4, 60)
     x, y = ring
     straps = [
         line([(x, hook), (x, y - 14)], 6, SUPPORT),
@@ -147,8 +154,13 @@ def muscle_up(lowered):
         dot(ring, 10, FIGURE),
     ]
     return smaller(
-        draw(pose(hip, 90, ring, legs, elbow=-1, neck=84), straps, front=around), 0.76
-    ) + up_down(390, lowered, 200)
+        draw(pose(hip, lean, ring, legs, elbow=-1, neck=lean - 6), straps, front=around), 0.69
+    ) + (moving(swing((214, 142), 204, -58, -10), True) if kip and lowered else up_down(390, lowered, 200))
+
+
+def kipping_muscle_up(lowered):
+    """The swing of the straight body helps on the way up."""
+    return muscle_up(lowered, kip=True)
 
 
 # With a cable
@@ -617,6 +629,7 @@ MOVEMENTS = drawn(
     side_to_side_chins,
     gironda_sternum_chins,
     muscle_up,
+    kipping_muscle_up,
     kneeling_high_pulley_row,
     kneeling_single_arm_high_pulley_row,
     elevated_cable_rows,
