@@ -75,7 +75,7 @@ Separate agents build and test. The first milestone is planned in detail; each l
 | **M5.3** | Body data | 4.7, 4.8 | M5.2 | standard | - |
 | **M5.4** | "No change" and the 8-week test | 4.3, 4.4 | M5.2 | standard | - |
 | **M5.5** (done) | "Getting weaker", reasons, pain | 4.5, 4.6 | M5.4 | strong, health hints | - |
-| **M5.6** | "Maybe too much"; muscles of a plan over time | 3.6 | M4.3, M5.5 | standard | - |
+| **M5.6** (done) | "Maybe too much"; muscles of a plan over time | 3.6 | M4.3, M5.5 | standard | - |
 | **M6.1** | AI switches, questions, hidden while off | 5.1, 5.2 | M2 | standard | - |
 | **M6.2** | Build the file and hand it to the phone's share panel | 5.3 | M6.1 | strong, what leaves the phone | D, S |
 | **M6.3** | Read a pasted answer, yes or no per change | 5.4, 5.5 | M6.2 | strong, untrusted input | - |

@@ -235,7 +235,7 @@ A question the app asked, about an exercise or a muscle.
 | `id` | |
 | `exercise_id`, `muscle` | exactly one of the two |
 | `question` | |
-| `answer` | empty if the user did not want to answer or put it off; `fine` for "I'm fine with this". For the question `why_weaker`: `pain`, `ill_or_break`, `sleep_stress_food`, `on_purpose`, `unknown`, and `pain_over` once the user says that it no longer hurts |
+| `answer` | empty if the user did not want to answer or put it off; `fine` for "I'm fine with this". For the question `why_weaker`: `pain`, `ill_or_break`, `sleep_stress_food`, `on_purpose`, `unknown`, and `pain_over` once the user says that it no longer hurts. For the question `maybe_too_much`, about a muscle: `fine`, `lighter_week` (7 days from `asked_day` on), `lighter_week_ended` if it was ended early |
 | `asked_*` | moment |
 | `ask_again_day` | from then on the app may ask again; empty: never |
 

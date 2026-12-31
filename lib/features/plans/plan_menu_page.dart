@@ -13,6 +13,7 @@ import '../../widgets/app_button.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
+import '../muscles/plan_muscles_page.dart';
 import '../share/share_page.dart';
 import 'editor/rename_plan.dart';
 import 'list/plan_actions.dart';
@@ -124,6 +125,11 @@ class _PlanMenuPageState extends State<PlanMenuPage> {
           texts.shareRow,
           () => openPlanPage<void>(context, SharePage.plan(plan.id)),
           sub: texts.shareRowNote,
+        ),
+        row(
+          texts.plantimeRow,
+          () => openPlanPage<void>(context, PlanMusclesPage(plan.id)),
+          sub: texts.plantimeRowNote,
         ),
         row(texts.plansMove, () => _move(line)),
         row(

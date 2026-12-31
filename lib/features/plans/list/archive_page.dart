@@ -13,6 +13,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_button.dart';
 import '../../../widgets/app_page.dart';
 import '../../../widgets/app_row.dart';
+import '../../muscles/plan_muscles_page.dart';
 import 'plan_actions.dart';
 
 /// The old plans, the one done last first: N7 and N8, provisional.
@@ -56,6 +57,7 @@ class ArchivePage extends StatelessWidget {
       sub: texts.plansOldPlans(plans.length),
       gap: 0,
       children: [
+        Text(texts.plantimeArchive, style: context.text.sub),
         for (final (index, line) in plans.indexed)
           _OldPlan(
             line,
@@ -85,6 +87,8 @@ class _OldPlan extends StatelessWidget {
           ? texts.plansNeverDone(date)
           : texts.plansLastDone(date),
       height: 70,
+      onTap: () =>
+          openPlanPage<void>(context, PlanMusclesPage(line.plan.id)).ignore(),
       last: last,
       value: Semantics(
         label: texts.plansBringBackSpoken(line.plan.name),
