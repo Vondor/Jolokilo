@@ -13,6 +13,7 @@ class AppRow extends StatelessWidget {
   const AppRow({
     required this.title,
     this.sub,
+    this.subSpoken,
     this.icon,
     this.onTap,
     this.onLongPress,
@@ -27,6 +28,9 @@ class AppRow extends StatelessWidget {
 
   /// The small line below the title.
   final String? sub;
+
+  /// What a screen reader says instead of [sub].
+  final String? subSpoken;
   final AppIcons? icon;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -69,7 +73,12 @@ class AppRow extends StatelessWidget {
             children: [
               // A name the user typed can have a very long word.
               FitText(title, style: context.text.rowTitle),
-              if (sub != null) FitText(sub, style: context.text.sub),
+              if (sub != null)
+                Semantics(
+                  label: subSpoken,
+                  excludeSemantics: subSpoken != null,
+                  child: FitText(sub, style: context.text.sub),
+                ),
               if (value != null && largeText) value,
             ],
           ),

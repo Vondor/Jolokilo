@@ -6,6 +6,8 @@
 /// Nothing here is used as long as all sets have the same goal.
 library;
 
+import 'dart:math';
+
 import '../model/records.dart';
 import '../plans/set_goals.dart';
 import 'effort_rules.dart';
@@ -98,28 +100,37 @@ final class OwnGoals {
   /// What to offer after [today]'s sets, warm-ups left out, and whether that
   /// comes from a set of today.
   (Effort, {bool isLastTime, bool isToday}) next(List<Effort> today) {
-    final change = _changeOfWeight(today);
+    final (:change, :beyond) = _changeOfWeight(today);
     final (offered, :isLastTime) = at(today.length + 1);
     final whole = _filled(offered, today.lastOrNull);
     final weight = whole.weightGrams;
-    if (weight == null || change == 0 || weight + change <= 0) {
+    final changed = weight == null
+        ? null
+        : change <= 0
+        ? weight + change
+        // Never more than the goal, last time and today give reason for.
+        : min(weight + change, _mostAt(today.length + 1, weight) + beyond);
+    if (changed == null || changed == weight || changed <= 0) {
       return (whole, isLastTime: isLastTime, isToday: !offered.isSameAs(whole));
     }
     return (
-      Effort(
-        weightGrams: weight + change,
-        reps: whole.reps,
-        seconds: whole.seconds,
-      ),
+      Effort(weightGrams: changed, reps: whole.reps, seconds: whole.seconds),
       isLastTime: false,
       isToday: true,
     );
   }
 
+  /// The heavier one of the goal of this place and what is [offered] for it.
+  int _mostAt(int place, int offered) => place > goals.sets
+      ? offered
+      : max(offered, goals.of(place).weightGrams ?? offered);
+
   /// By how many grams the user trains heavier or lighter today than was
-  /// offered. The newest change counts.
-  int _changeOfWeight(List<Effort> today) {
+  /// offered, and by how many of them it is more than the goal and last time.
+  /// The newest change counts.
+  ({int change, int beyond}) _changeOfWeight(List<Effort> today) {
     var change = 0;
+    var beyond = 0;
     for (final (index, done) in today.indexed) {
       final weight = done.weightGrams;
       final offered = at(index + 1).$1.weightGrams;
@@ -127,29 +138,41 @@ final class OwnGoals {
       if (weight == offered + change) continue;
       if (_isAnotherSet(done, index + 1, change)) continue;
       change = weight - offered;
+      beyond = max(0, weight - _mostAt(index + 1, offered));
     }
-    return change;
+    return (change: change, beyond: beyond);
   }
 
   /// Whether [done] is rather another set of the plan than a changed one: the
   /// weight is closer to that one's, and the repetitions are not just those of
-  /// this place. Then the user only changed the order.
+  /// this place. Then the user only changed the order. A set has the weight
+  /// that was offered, with today's change or without it, and that of its goal.
   bool _isAnotherSet(Effort done, int place, int change) {
-    int distance(Effort offered) =>
-        (done.weightGrams! - (offered.weightGrams! + change)).abs();
+    Iterable<(int far, int? reps)> numbersOf(int place) sync* {
+      final (offered, isLastTime: _) = at(place);
+      final goal = goals.of(place);
+      if (offered.weightGrams case final weight?) {
+        yield ((done.weightGrams! - weight - change).abs(), offered.reps);
+        yield ((done.weightGrams! - weight).abs(), offered.reps);
+      }
+      if (goal.weightGrams case final weight? when place <= goals.sets) {
+        yield ((done.weightGrams! - weight).abs(), goal.reps);
+      }
+    }
+
     final own = at(place).$1;
-    final ownDistance = distance(own);
+    final ownDistance = numbersOf(place).map((it) => it.$1).reduce(min);
     var closest = ownDistance;
     var hasItsReps = false;
     for (var other = 1; other <= goals.sets; other++) {
-      final (offered, isLastTime: _) = at(other);
-      if (other == place || offered.weightGrams == null) continue;
-      final far = distance(offered);
-      if (far < closest) {
-        closest = far;
-        hasItsReps = false;
+      if (other == place) continue;
+      for (final (far, reps) in numbersOf(other)) {
+        if (far < closest) {
+          closest = far;
+          hasItsReps = false;
+        }
+        if (far == closest) hasItsReps |= done.reps == reps;
       }
-      if (far == closest) hasItsReps |= done.reps == offered.reps;
     }
     return closest < ownDistance && (hasItsReps || done.reps != own.reps);
   }
@@ -185,9 +208,21 @@ final class OwnGoals {
       // here a set has to be above that to say anything.
       final expected = first + 2;
       final halfway = expected * halfwayPercent / 100;
+      final isShort = [for (final it in done) _hasFewReps(it, first)];
       if (upTo == done.length &&
-          weights.every((it) => it < _heavy(first)) &&
-          !isLightDay(weights, expected, isFinished: isFinished)) {
+          (isFinished
+              ? weights.every((it) => it < _heavy(first))
+              : weights.indexed.every(
+                  (it) => it.$2 < _heavy(first) || isShort[it.$1],
+                )) &&
+          !isLightDay(
+            [
+              for (final (index, it) in weights.indexed)
+                if (isFinished || !isShort[index]) it,
+            ],
+            expected,
+            isFinished: isFinished,
+          )) {
         // Still warming up, or stopped while doing so.
         warmups = done.length;
       } else if (weights.every((it) => it < _heavy(first))) {
@@ -195,7 +230,7 @@ final class OwnGoals {
         final from = weights.indexWhere((it) => it >= halfway);
         warmups = from < 0 || from > upTo ? 0 : from;
       } else {
-        warmups = _bestFit(weights, upTo, first);
+        warmups = _bestFit(weights, upTo, first, isShort);
       }
       // As many as planned: better a warm-up that counts than a light workout
       // that doesn't.
@@ -213,16 +248,39 @@ final class OwnGoals {
 
   static double _heavy(int first) => first * heavyFromPercent / 100;
 
+  /// Whether [done] is lighter than the [first] planned set and has so few
+  /// repetitions that it only prepares for it. Whatever does as much as any set
+  /// of the plan or of last time is none of these.
+  bool _hasFewReps(Effort done, int first) {
+    final expected = [goals.of(1), if (!isPlanFirst) ?lastTimeAt(1)];
+    final reps = expected.map((it) => it.reps).nonNulls;
+    if (done.weightGrams! >= first || done.reps == null || reps.isEmpty) {
+      return false;
+    }
+    bool reaches(Effort it) =>
+        it.weightGrams != null &&
+        done.weightGrams! >= it.weightGrams! &&
+        done.reps! >= (it.reps ?? 0);
+    return done.reps! * 100 <= reps.reduce(min) * fewRepsPercent &&
+        ![
+          for (var place = 1; place <= goals.sets; place++) goals.of(place),
+          if (!isPlanFirst) ..._lastTime,
+        ].any(reaches);
+  }
+
   /// How many sets before the first planned one leave the others closest to
   /// their goals; the fewest of those that are equally good. A set that is
-  /// almost as heavy as the first planned one costs something to leave out.
-  int _bestFit(List<int> weights, int upTo, int first) {
+  /// almost as heavy as the first planned one costs something to leave out,
+  /// unless it [isShort].
+  int _bestFit(List<int> weights, int upTo, int first, List<bool> isShort) {
     var best = 0;
     double? least;
     var leftOut = 0.0;
     for (var warmups = 0; warmups <= upTo; warmups++) {
       if (warmups == weights.length) break;
-      if (warmups > 0 && weights[warmups - 1] >= _heavy(first)) {
+      if (warmups > 0 &&
+          weights[warmups - 1] >= _heavy(first) &&
+          !isShort[warmups - 1]) {
         leftOut += first - _heavy(first);
       }
       var apart = leftOut;

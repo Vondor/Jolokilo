@@ -3,6 +3,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/domain/model/records.dart';
+import 'package:jolokilo/domain/plans/set_goals.dart';
 import 'package:jolokilo/domain/progress/comparable.dart';
 import 'package:jolokilo/domain/progress/plan_change.dart';
 import 'package:jolokilo/domain/progress/questions.dart';
@@ -18,6 +19,7 @@ PlaceInPlan _place(
   String id = 'a',
   int sets = 3,
   int? changedOn,
+  SetGoals? goals,
   List<WorkoutValue> done = const [],
 }) => PlaceInPlan(
   PlanExercise(
@@ -30,6 +32,7 @@ PlaceInPlan _place(
     restSeconds: 60,
     numbersChanged: changedOn == null ? null : onDay(changedOn).utc,
   ),
+  goals: goals ?? SetGoals.same(sets, target),
   planName: plan,
   done: done,
 );
@@ -53,6 +56,32 @@ List<(int, double?, int?, int?)> _after(
 ];
 
 void main() {
+  test('nothing if the sets differ at a place that would change', () {
+    final own = SetGoals.each([kilos(60, 12), kilos(80, 8), kilos(80, 8)]);
+    final light = SetGoals.each([kilos(40, 15), kilos(30, 15)]);
+    final flat = _place(kilos(80, 8));
+    for (final change in ProgressChange.values) {
+      final values = [
+        _done(1, [kilos(80, 8)]),
+      ];
+      final pyramid = _place(kilos(80, 8), goals: own);
+      expect(_after(change, [pyramid], values: values), isEmpty);
+      // Every plan would change, so not in the others alone either.
+      expect(
+        _after(change, [flat, _place(kilos(80, 8), plan: 'Pull', goals: own)]),
+        isEmpty,
+      );
+      // A lighter one beside it would stay as it is.
+      expect(
+        _after(change, [
+          flat,
+          _place(light.target, id: 'b', sets: 2, goals: light),
+        ]),
+        hasLength(1),
+      );
+    }
+  });
+
   test('sets change by one, and never below one', () {
     expect(_after(.moreSets, [_place(kilos(80, 8))]), [(4, 80, 8, null)]);
     expect(_after(.fewerSets, [_place(kilos(80, 8))]), [(2, 80, 8, null)]);

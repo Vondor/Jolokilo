@@ -19,6 +19,7 @@ Start here instead of reading the big files in full. Each file below has one lin
 | [`MUSCLE_RULES.md`](MUSCLE_RULES.md) | How sets count for each muscle, planned and really trained, the levels, and what of it comes from studies. |
 | [`PROGRESS_RULES.md`](PROGRESS_RULES.md) | When the app says stronger, no change or weaker, what it asks, and how often it is wrong. |
 | [`EXPORT_FORMAT.md`](EXPORT_FORMAT.md) | The file of "Save as a file", for people who want to read it with another program. |
+| [`SHARE_FORMAT.md`](SHARE_FORMAT.md) | The file with a shared plan or folder: what is in it, what never is, and what is refused. |
 | [`EXERCISES.md`](EXERCISES.md) | Where the exercise list comes from, how its muscles were converted, and what is not checked yet. |
 | [`TEST_BUILD.md`](TEST_BUILD.md) | How a test build gets onto a phone, how to update it, what to try first, and the test key. |
 | [`GOOGLE_PLAY.md`](GOOGLE_PLAY.md) | How a build gets to the testers on Google Play, what is where, and what to do if a key is lost or stolen. |

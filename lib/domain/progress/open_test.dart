@@ -9,6 +9,7 @@ import '../model/choices.dart';
 import '../model/day.dart';
 import '../model/moment.dart';
 import '../model/records.dart';
+import '../plans/set_goals.dart';
 import '../workout/effort_rules.dart';
 import 'comparable.dart';
 import 'questions.dart';
@@ -72,16 +73,21 @@ extension TestChange on ProgressTest {
 
   /// Whether the plan still has what the test put there. If the user changed
   /// it since, that is newer and stays.
-  bool isStillIn(PlanExercise row) =>
-      (!_changesSets || row.sets == setsAfter) &&
-      (!_changesEffort || row.target.isSameAs(after));
+  ///
+  /// A test begins only where all sets are the same, and it knows one number
+  /// for all of them. So sets that differ now were made by the user, whatever
+  /// the heaviest one is, and one number could not put them back.
+  bool isStillIn(SetGoals now) =>
+      !now.differ &&
+      (!_changesSets || now.sets == setsAfter) &&
+      (!_changesEffort || now.target.isSameAs(after));
 
-  /// Whether [row] will be exactly as before the test once it is put back. If
-  /// not, the user changed something else in it.
-  bool isAllOf(PlanExercise row) =>
-      isStillIn(row) &&
-      (_changesSets || row.sets == setsBefore) &&
-      (_changesEffort || row.target.isSameAs(before));
+  /// Whether the exercise will be exactly as before the test once it is put
+  /// back. If not, the user changed something else in it.
+  bool isAllOf(SetGoals now) =>
+      isStillIn(now) &&
+      (_changesSets || now.sets == setsBefore) &&
+      (_changesEffort || now.target.isSameAs(before));
 
   /// The sets to put back, or null if they were not changed.
   int? get setsBack => _changesSets ? setsBefore : null;

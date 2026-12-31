@@ -8,6 +8,7 @@ library;
 import 'dart:math';
 
 import '../model/records.dart';
+import '../plans/set_goals.dart';
 import '../workout/effort_rules.dart';
 import 'comparable.dart';
 import 'questions.dart';
@@ -17,9 +18,15 @@ typedef Numbers = ({int sets, Effort effort});
 
 /// The exercise at one place in a plan, and what was last done with that plan.
 final class PlaceInPlan {
-  const PlaceInPlan(this.row, {required this.planName, this.done = const []});
+  const PlaceInPlan(
+    this.row, {
+    required this.goals,
+    required this.planName,
+    this.done = const [],
+  });
 
   final PlanExercise row;
+  final SetGoals goals;
   final String planName;
 
   /// The workouts with this plan, the newest first.
@@ -70,11 +77,15 @@ const _habit = 3;
 /// [changes] with their numbers, without those that are not possible, such as
 /// one set less than one. [places] are those in the plans that are in use.
 /// If there are none, the numbers come from the last of [values].
+///
+/// None at all if [haveDifferentSets]: every plan would change, and that one
+/// could not.
 List<SuggestedChange> suggestedChanges(
   List<ProgressChange> changes, {
   required List<PlaceInPlan> places,
   required List<WorkoutValue> values,
 }) {
+  if (haveDifferentSets(places)) return const [];
   final now = <PlaceChange>[
     for (final (place, isOnly) in _onePerPlan(places))
       if ((sets: place.row.sets, effort: place.row.target) case final plan)
@@ -103,6 +114,12 @@ List<SuggestedChange> suggestedChanges(
         SuggestedChange(change, its),
   ];
 }
+
+/// Whether the sets differ at a place that a test would change. A test keeps
+/// one number for all sets, so it could not put such a place back exactly as it
+/// was.
+bool haveDifferentSets(List<PlaceInPlan> places) =>
+    _onePerPlan(places).any((it) => it.$1.goals.differ);
 
 /// If a plan has the exercise twice, only the heavier place changes: the
 /// lighter one is meant to be light. Also says whether it is the only one.

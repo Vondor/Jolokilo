@@ -9,6 +9,7 @@ import '../../domain/workout/workout_view.dart';
 import '../columns.dart';
 import '../database.dart';
 import '../history/history_queries.dart';
+import '../plans/plan_goals.dart';
 import '../plans/plan_store.dart';
 import '../tables.dart';
 import '../workouts/workout_queries.dart';
@@ -115,11 +116,14 @@ Future<List<PlanTrained>> _trained(Reader reader) async => [
 ];
 
 Future<int?> _minutes(Reader reader, Plan plan) async => aboutMinutes(
-  await reader.all(
-    PlanExercises.table,
-    where: [PlanExercises.planId(plan.id)],
-    orderBy: 'position, rowid',
-  ),
+  [
+    for (final row in await reader.all(
+      PlanExercises.table,
+      where: [PlanExercises.planId(plan.id)],
+      orderBy: 'position, rowid',
+    ))
+      await reader.withGoals(row),
+  ],
   past: [
     for (final row in await reader.sql(
       'SELECT w.ended_utc_ms - w.started_utc_ms AS length_ms, '
