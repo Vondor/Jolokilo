@@ -24,6 +24,9 @@ typedef TimeTrend = ({TimeDot start, TimeDot end, bool isWarning});
 /// thicker and has another colour; the page has to call it a trend. So is
 /// [evened], a line that bends.
 ///
+/// With [areAverages] every dot was computed, too, from several measurements.
+/// It is a ring then, never a dot, and the page has to say what it stands for.
+///
 /// With [isJoined] and no such line, those from dot to dot are green and
 /// thicker, as in picture 4.7.
 class TimeChart extends StatelessWidget {
@@ -39,6 +42,9 @@ class TimeChart extends StatelessWidget {
     this.mark,
     this.evened = const [],
     this.isJoined = false,
+    this.areAverages = false,
+    this.gaps,
+    this.fromZero = false,
     this.height = 250,
     super.key,
   }) : assert(dots.length > 0, 'nothing to draw');
@@ -72,6 +78,15 @@ class TimeChart extends StatelessWidget {
   /// Averages that were computed from the dots, the oldest first.
   final List<TimeDot> evened;
   final bool isJoined;
+  final bool areAverages;
+
+  /// The numbers of the dots after which the line is dashed. Null: wherever
+  /// [isGap] is true.
+  final Set<int>? gaps;
+
+  /// Whether the lower edge is 0, so that a small number doesn't look like
+  /// none.
+  final bool fromZero;
 
   /// Without the days below it.
   final double height;
@@ -135,6 +150,7 @@ class _ChartPainter extends CustomPainter {
            ?chart.before?.start.value,
            ?chart.before?.end.value,
            for (final it in chart.evened) it.value,
+           if (chart.fromZero) 0,
          ],
          unit: chart.unit,
          leastRange: chart.leastRange,
@@ -257,6 +273,7 @@ class _ChartPainter extends CustomPainter {
       Paint()
         ..color = isStrong ? colors.accent : colors.muted
         ..strokeWidth = isStrong ? _strongLine : _thinLine,
+      gaps: chart.gaps,
     );
     _join(
       canvas,
@@ -296,6 +313,7 @@ class _ChartPainter extends CustomPainter {
       canvas
         ..drawCircle(at(it), _radius + 1, edge)
         ..drawCircle(at(it), _radius, dot);
+      if (chart.areAverages) canvas.drawCircle(at(it), _radius - 1.5, edge);
     }
   }
 
@@ -306,10 +324,11 @@ class _ChartPainter extends CustomPainter {
     Offset Function(TimeDot dot) at,
     Paint paint, {
     bool acrossGaps = true,
+    Set<int>? gaps,
   }) {
     for (var i = 1; i < dots.length; i++) {
       final before = dots[i - 1], after = dots[i];
-      if (!TimeChart.isGap(before, after)) {
+      if (!(gaps?.contains(i - 1) ?? TimeChart.isGap(before, after))) {
         canvas.drawLine(at(before), at(after), paint);
       } else if (acrossGaps) {
         _dashed(canvas, at(before), at(after), paint);

@@ -108,6 +108,8 @@ The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
 - M5.5 "Getting weaker", reasons, pain. Status: done; some states have no approved picture and wait for the maintainer's judgement. PR: #136
 
+- M5.6 "Maybe too much", muscles of a plan over time. Status: done; the lighter week and the muscles over time have no approved picture and wait for the maintainer's judgement. PR: #138
+
 ## M6: any AI
 
 - M6.1 AI switches, questions, hidden while off. Status: done. PR: #85

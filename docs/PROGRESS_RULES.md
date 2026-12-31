@@ -92,11 +92,11 @@ After a workout, at most one:
 3. The first exercise without change: one suggestion.
 
 - A test that was started while the phone's clock was ahead does not count as running until that day has come. So it does not block suggestions (ours), and it is ended when a new one starts.
-- During a test no other change of that exercise is suggested, and for 42 days after it none is asked about, so that the next one stands on mostly new workouts (ours). Falling performance is still asked about.
+- During a test no other change of that exercise is suggested, and for 42 days after it none is asked about, so that the next one stands on mostly new workouts (ours). Falling performance is still asked about. The hint "maybe too much" is silent, too, for every muscle that counts sets of an exercise under test ([`MUSCLE_RULES.md`](MUSCLE_RULES.md#maybe-too-much)); it can come back on the last day of the test, when its result is there.
 - After an answer the same question about the same exercise rests: 42 days for "why weaker", 91 for a suggestion (ours); "I'm fine with this" is such an answer. An answer can also end it for good. "Not now" puts any question off for 7 days (ours). What rests is only the question: the page of the exercise still offers the suggestion.
 - **What is suggested:** one more set, then a little more weight, then fewer sets. More sets bring more growth, but less and less per set (study [2]); the order is ours. For sets of 21 or more repetitions, and exercises without kilos, longer sets take the place of more weight. If the main muscle already gets "a lot" of sets, fewer sets come first and more sets not at all. What was tried before comes last.
 - **Where something hurts** nothing is suggested and nothing is asked, see [below](#getting-weaker-and-pain). A result never leans to "keep" then if the test was about more.
-- **A lighter week** only for falling performance, and only if the reason is bad sleep, stress or little food, or unknown. As a routine it brought nothing in a study [17]; for falling performance recovery is the usual advice [6]. **Not built yet:** no page offers it.
+- **A lighter week** only for falling performance, and only if the reason is bad sleep, stress or little food, or unknown. As a routine it brought nothing in a study [17]; for falling performance recovery is the usual advice [6]. It is offered with ["Maybe too much"](MUSCLE_RULES.md#maybe-too-much), so only if the muscle also gets a lot of sets.
 - The rules only say what may be asked. Nothing changes until the user says yes.
 
 ## Getting weaker, and pain

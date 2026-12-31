@@ -5,7 +5,7 @@ import '../model/choices.dart';
 import 'set_count.dart';
 
 /// How much a muscle is trained. "Maybe too much" is not one of them: it needs
-/// falling performance, too, and is decided elsewhere (M5.6).
+/// falling performance, too, and is decided in `too_much.dart`.
 enum MuscleLevel { nothing, little, enough, lot }
 
 /// From how many sets a week it is "enough", and up to how many. Both numbers

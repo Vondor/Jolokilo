@@ -15,6 +15,8 @@ Plain-language term map: the word users see, the internal term, and a one-line e
 | Bin | `deleted_utc_ms` | Deleted things, which can be brought back for 4 weeks |
 | Really trained | trained balance | The sets you did in the last 7 or 14 days, from any plan, counted for each muscle |
 | My limits | `muscle_limits` | From how many sets a week a muscle has enough, and above how many it is a lot |
+| Maybe too much | `TooMuch` | A hint: a muscle gets a lot of sets and an exercise for it gets weaker. No diagnosis |
+| Lighter week | `lighter_week` | 7 days with about half the sets for one muscle, with the same weight; no plan changes |
 | Set | set | One round of an exercise: a weight and how often you lifted it |
 | Rest | running rest | The time between two sets; the app counts it down and gives a signal at the end |
 | Warm-up | warm-up | A lighter set before the first heavy one; not counted |

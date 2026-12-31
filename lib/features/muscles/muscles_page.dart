@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:ui' show clampDouble;
+
 import 'package:intl/intl.dart' show toBeginningOfSentenceCase;
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +13,7 @@ import '../../app/theme.dart';
 import '../../data/muscles/current_split.dart';
 import '../../data/muscles/limits_store.dart';
 import '../../data/muscles/trained_workouts.dart';
+import '../../data/progress/too_much_store.dart';
 import '../../domain/model/choices.dart' hide Stored;
 import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
@@ -19,6 +22,7 @@ import '../../domain/muscles/planned_sets.dart';
 import '../../domain/muscles/set_limits.dart';
 import '../../domain/muscles/trained_sets.dart';
 import '../../domain/plans/plan_content.dart';
+import '../../domain/progress/too_much.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../pictures/body_key.dart';
 import '../../pictures/body_picture.dart';
@@ -39,8 +43,9 @@ import 'muscle_page.dart';
 import 'muscle_texts.dart';
 import 'often_page.dart';
 import 'today.dart';
+import 'too_much_box.dart';
 
-/// Pictures 3.1 (dark: 8.3) and 3.3: what the plans of the current folder train
+/// Pictures 3.1 (dark: 8.3), 3.3 and 3.6: what the plans of the current folder train
 /// in a week, and what was really trained lately.
 class MusclesPage extends StatefulWidget {
   const MusclesPage({super.key});
@@ -55,6 +60,7 @@ typedef _Read = ({
   List<TrainedWorkout> workouts,
   bool hasTrained,
   MuscleLimits limits,
+  TooMuchFacts tooMuch,
 });
 
 class _MusclesPageState extends State<MusclesPage> {
@@ -64,15 +70,22 @@ class _MusclesPageState extends State<MusclesPage> {
   static Future<_Read> _read(AppServices services) async {
     final database = services.database;
     final list = await services.exerciseList;
+    final workouts = await database.trainedWorkouts(
+      list,
+      now: services.now(),
+      weeks: weeksForTooMuch,
+    );
+    final limits = await database.muscleLimits();
     return (
       split: await database.currentSplit(list),
-      workouts: await database.trainedWorkouts(
-        list,
-        now: services.now(),
-        weeks: TrainedPeriod.fourteenDays.weeks,
-      ),
+      workouts: workouts,
       hasTrained: await database.hasTrained(),
-      limits: await database.muscleLimits(),
+      limits: limits,
+      tooMuch: await services.tooMuch.read(
+        list,
+        workouts: workouts,
+        limits: limits,
+      ),
     );
   }
 
@@ -128,33 +141,52 @@ class _MusclesPageState extends State<MusclesPage> {
 
   List<Widget> _trained(BuildContext context, _Read stored, Moment now) {
     final balance = trainedBalance(stored.workouts, period: _period, now: now);
+    final hint = stored.tooMuch.hint(now);
+    final lighterWeek = stored.tooMuch.lighterWeek(now);
     final texts = AppLocalizations.of(context);
-    return [
-      Center(
-        child: AppChips(
-          children: [
-            for (final it in TrainedPeriod.values)
-              AppChip(
-                texts.musclesLastDays(it.days),
-                chosen: it == _period,
-                onTap: () => setState(() => _period = it),
-              ),
-          ],
-        ),
+    final periods = Center(
+      child: AppChips(
+        children: [
+          for (final it in TrainedPeriod.values)
+            AppChip(
+              texts.musclesLastDays(it.days),
+              chosen: it == _period,
+              onTap: () => setState(() => _period = it),
+            ),
+        ],
       ),
+    );
+    return [
+      // As in picture 3.6, a hint has the place directly below the body.
+      if (hint == null) periods,
       ..._picture(
         context,
         balance,
         stored.limits,
-        width: 322,
+        width: hint == null ? 322 : _widthBesideHint(context),
+        maybeTooMuch: hint?.muscle,
         onTap: (it) => openPlanPage<void>(
           context,
           MusclePage(trainedMuscleOf(it), _period),
         ).ignore(),
       ),
-      _trainedNote(context, stored, balance, now),
+      if (lighterWeek != null) LighterWeekBox(lighterWeek),
+      if (hint != null) ...[
+        TooMuchBox(hint),
+        periods,
+      ] else
+        _trainedNote(context, stored, balance, now),
       ..._notChecked(context, balance),
     ];
+  }
+
+  /// So that both buttons of the hint are in sight without scrolling, also in
+  /// German and Polish on a phone as high as the pictures. The bars of the
+  /// phone take some of the height; the muscles must stay easy to tell apart.
+  static double _widthBesideHint(BuildContext context) {
+    final it = MediaQuery.of(context);
+    final missing = 844 - (it.size.height - it.padding.vertical);
+    return clampDouble(240 - missing * 0.86, 200, 272);
   }
 
   Widget _trainedNote(
@@ -218,19 +250,26 @@ class _MusclesPageState extends State<MusclesPage> {
     MuscleBalance balance,
     MuscleLimits limits, {
     required double width,
+    TrainedMuscle? maybeTooMuch,
     ValueChanged<Muscle>? onTap,
   }) => [
     Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: width),
         child: BodyPicture(
-          marks: balanceMarks(balance, limits),
+          marks: {
+            ...balanceMarks(balance, limits),
+            if (maybeTooMuch != null)
+              Muscle.values.byName(maybeTooMuch.name): MuscleMark.maybeTooMuch,
+          },
           onMuscleTap: onTap,
         ),
       ),
     ),
     BodyKey(
-      marks: MuscleMark.trainedKey,
+      marks: maybeTooMuch == null
+          ? MuscleMark.trainedKey
+          : const [MuscleMark.maybeTooMuch],
       style: context.text.tab.copyWith(color: context.colors.ink),
     ),
   ];
