@@ -183,6 +183,7 @@ class Movements(unittest.TestCase):
         "isometric_neck_exercise_sides": 20,
         "incline_inner_biceps_curl": 40,
         "external_rotation": 30,
+        "dumbbell_lying_supination": 30,
         "push_up_to_side_plank": 45,
         "around_the_worlds": 40,
         "cross_over_with_bands": 30,
@@ -482,11 +483,15 @@ class Movements(unittest.TestCase):
             self.assertEqual(elbow, same, name)
             self.assertGreater(abs(above[0] - below[0]), 100, name)
 
-    def test_the_hands_of_the_pallof_press_go_away_from_the_body(self):
+    def test_the_hands_of_the_pallof_press_go_another_way_than_the_cable(self):
         _, _, near = self.arm_of("pallof_press", True)
         _, _, far = self.arm_of("pallof_press", False)
-        self.assertGreater(far[0], near[0] + 40)
-        self.assertLess(abs(far[1] - near[1]), 20)  # level
+        self.assertGreater(math.dist(near, far), 45)
+        way = math.atan2(far[1] - near[1], far[0] - near[0])
+        pulley = next(shape[2][0] for shape in movements.MOVEMENTS["pallof_press"](False)
+                      if shape[:2] == ("line", m.WEIGHT) and shape[3] == 5)
+        cable = math.atan2(pulley[1] - far[1], pulley[0] - far[0])
+        self.assertGreater(math.degrees(abs(way - cable)), 45)
 
     def test_a_knee_bends_to_the_side_of_the_toes(self):
         # Seen from the side; measured from the line between hip and ankle.

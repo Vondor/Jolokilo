@@ -78,16 +78,17 @@ NOTHING = Load([], [], [])
 def with_bands(shapes):
     """The bands are held down by a heavy dumbbell on the floor at each side."""
     x, _ = grip(shapes)
-    weights = [
-        shape
-        for side in (-1, 1)
-        for shape in (
-            dot((x + side * 62, 381), 24, CARD),
-            dot((x + side * 62, 381), 19, WEIGHT),
-            dot((x + side * 62, 381), 6, CARD),
-        )
-    ]
-    return before_figure(bands_on(shapes, 380, 62), weights)
+    spread = 78
+    weights = [shape for side in (-1, 1) for shape in lying_dumbbell(x + side * spread)]
+    return before_figure(bands_on(shapes, 386, spread), weights)
+
+
+def lying_dumbbell(x):
+    """On the floor, seen from its side: two heads and the handle between them."""
+    y = 386
+    heads = [bar(x + side * 23 - 9, y - 18, 18, 36, 5, WEIGHT) for side in (-1, 1)]
+    rims = [bar(x + side * 23 - 14, y - 23, 28, 41, 8, CARD) for side in (-1, 1)]
+    return [*rims, line([(x - 20, y), (x + 20, y)], 9, WEIGHT), *heads]
 
 
 def with_chains(shapes):
@@ -625,14 +626,16 @@ def hanging_bar_good_morning(lowered):
     """The bare bar hangs in chains from the top of the rack: they carry it when the
     back is bent, and they are slack when one stands."""
 
-    def rest(low, _):
-        return [
+    def rest(low, hand):
+        frame = [
             line([(330, 398), (330, 14), (low[0] - 40, 14)], 10, SUPPORT),
             line([(290, 399), (356, 399)], 10, SUPPORT),
         ]
+        # The slack chain is on the far side, so that it doesn't lie across the chest.
+        return frame if lowered else [*frame, *hanging_chain((low[0], 20), hand, low[1] - 20)]
 
     def chains(low, hand):
-        return hanging_chain((low[0], 20), hand, low[1] - 20)
+        return hanging_chain((low[0], 20), hand, low[1] - 20) if lowered else []
 
     return low_bar(lowered, rest, bare_bar, chains)
 
