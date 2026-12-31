@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
+import 'package:jolokilo/domain/plans/set_goals.dart';
 import 'package:jolokilo/domain/workout/effort_rules.dart';
 import 'package:jolokilo/domain/workout/times.dart';
 import 'package:jolokilo/domain/workout/warmups.dart';
@@ -98,6 +99,7 @@ ExerciseView _view(
             numbersChanged: planChanged,
           ),
   );
+  final goals = plan == null ? null : SetGoals.same(sets, plan);
   List<LoggedSet> stored(
     List<String> texts,
     DateTime start,
@@ -110,6 +112,7 @@ ExerciseView _view(
       it,
       exercise: exercise,
       lastTime: before,
+      goals: goals,
       isFinished: isFinished,
     ),
   );
@@ -126,6 +129,7 @@ ExerciseView _view(
     muscles: const [],
     allSets: stored(today, _today, before, isFinished: isFinished),
     lastTime: before,
+    goals: goals,
   );
 }
 
