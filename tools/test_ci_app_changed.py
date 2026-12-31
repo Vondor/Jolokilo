@@ -103,6 +103,30 @@ class FolderTest(unittest.TestCase):
         others = ("lib/main.dart", "docs/GOOGLE_PLAY.md", "tools/pictures/movements.py")
         self.assertFalse(self.folder(*others, part="bundle"))
 
+    def test_the_update_is_tried_only_if_the_layout_or_its_check_changes(self):
+        for file in [
+            "lib/data/layout.dart",
+            "lib/data/layout_v3.dart",
+            "lib/data/database_opener.dart",
+            "pubspec.lock",
+            "tools/check_update.py",
+            "tools/ci-app-changed.sh",
+            ".github/workflows/ci.yml",
+        ]:
+            with self.subTest(file):
+                self.assertTrue(self.folder(file, part="update"))
+                self.assertTrue(self.folder(file, part="app"))
+        others = (
+            "lib/main.dart",
+            "lib/data/tables.dart",
+            "lib/data/plans/plan_editor.dart",
+            "test/data/layout_test.dart",
+            "docs/DATA_FORMAT.md",
+            "tools/emulator_save.py",
+            ".github/workflows/play.yml",
+        )
+        self.assertFalse(self.folder(*others, part="update"))
+
 
 if __name__ == "__main__":
     unittest.main()

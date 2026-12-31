@@ -123,6 +123,8 @@ gh secret set JOLOKILO_TEST_KEYSTORE_PASSWORD -R Vondor/Jolokilo
 4. `tools/check_update.py` installs the earlier build on an emulator, fills it with a made-up plan and workouts, installs the new one over it and compares every row.
 5. Only if all of that passed is there a build for phones, `jolokilo-test-build`. What the other artifacts hold (`not-for-phones-…`) is unchecked and gone after a day.
 
+A pull request that changes the layout of the database tries step 4 before the merge, on Android 7 and 16: [`ci.yml`](../.github/workflows/ci.yml) builds the app from `main`, signs both with a key made for that one run, and installs the new one over the old one.
+
 The way from the test build into the store version is tried out in [`ci.yml`](../.github/workflows/ci.yml), for pull requests that change the backup, the ids or how the data is stored: `tools/check_move_to_store.py` puts eight weeks of made-up training into a test build, moves it as described above into a store version with another key, compares every row, and removes the test build. It runs on Android 16. With `--all` it also compares what the pages say and lets both apps use the same folder; that passed on Android 7 and 16 on 2026-12-30.
 
 Without the key, the same steps run with a key made for that one run, and the last job says "No test key yet". From the first build somebody trains with, **every** change of the database is a migration with a copy and a test ([`DATA_FORMAT.md`](DATA_FORMAT.md)).
