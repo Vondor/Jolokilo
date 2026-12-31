@@ -47,7 +47,7 @@ from ..parts import (
     two_towers,
     up_down,
 )
-from ..space import Trunk, figure, leg_of
+from ..space import Trunk, figure, leg_of, on_floor
 from .variations_2_legs import bell as hanging_bell
 from .variations_3_push import bell
 from .variations_4_legs import (
@@ -343,7 +343,8 @@ def monster_walk(lowered):
                 line([(end[0] - 12, end[1]), (end[0] + 12, end[1])], w, ink)
                 for w, ink in ((17, CARD), (9, WEIGHT))
             ]
-    return [*shapes, *bands] + moving([(330, 330), (386, 362)], True)
+    shapes = on_floor([*shapes, *bands], view, (-90, 130), (-110, 110))
+    return shapes + moving([(330, 330), (386, 362)], True)
 
 
 def balance_board(_):

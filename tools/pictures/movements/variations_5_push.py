@@ -45,7 +45,6 @@ from ..parts import (
     pose,
     sitting_legs,
     smaller,
-    smith,
     swing,
     two_towers,
     up_down,
@@ -57,6 +56,7 @@ from ..space import (
     figure,
     flat,
     handle_at,
+    on_floor,
     straight,
     straight_leg,
     times,
@@ -67,7 +67,7 @@ from .variations_2_push import stool
 from .variations_3_push import bell
 from .variations_5_legs import grey
 from .variations_5_pull import shoulder_blades
-from .variations_push import decline_barbell_bench_press, small_disc
+from .variations_push import decline_barbell_bench_press, rail_beyond, small_disc
 
 # Chest
 
@@ -154,18 +154,17 @@ def push_up_to_side_plank(lowered):
         hands[(1 - high) // 2] = (low[0] + 4, low[1], 10)
         feet = [add(hip, (-174, 0, -56 + (10 if s == high else -14))) for s in (-1, 1)]
         toes = ((0, -1, 0), (0, -1, 0))
-    return smaller(
-        figure(
-            view,
-            body,
-            hands,
-            feet,
-            ((-1, -0.4, 0.4), (-1, 0.4, 0.4)),
-            ((0, 0, -1), (0, 0, -1)),
-            toes,
-        ),
-        0.92,
-    ) + moving(swing((250, 250), 150, 20, 60), not lowered)
+    shapes = figure(
+        view,
+        body,
+        hands,
+        feet,
+        ((-1, -0.4, 0.4), (-1, 0.4, 0.4)),
+        ((0, 0, -1), (0, 0, -1)),
+        toes,
+    )
+    shapes = on_floor(smaller(shapes, 0.92), view, (-215, 165), (-95, 95), 0.92)
+    return shapes + moving(swing((250, 250), 150, 20, 60), not lowered)
 
 
 def around_the_worlds(lowered):
@@ -194,6 +193,7 @@ def around_the_worlds(lowered):
         swing(shoulders[0], 134, -60, -122),
         swing(shoulders[1], 134, 60, 122),
     ]
+    shapes = on_floor(shapes, view, (-190, 215), (-150, 150), up=-94)
     return shapes + [s for way in ways for s in moving(way, not lowered)]
 
 
@@ -229,15 +229,16 @@ def standing(view, hands, held, things=()):
     )
 
 
-HALF_FRONT = View(204, 386, 50, 12)
+HALF_FRONT = View(204, 380, 50, 12)
 
 
 def post_at(view, place):
     """A post with a hook for the bands."""
     x, y = view(place)
+    low = view((*place[:2], 0))[1]
     return [
-        line([(x, 64), (x, 396)], 10, SUPPORT),
-        line([(x - 28, 399), (x + 28, 399)], 10, SUPPORT),
+        line([(x, 58), (x, low)], 10, SUPPORT),
+        line([(x - 24, low), (x + 24, low)], 10, SUPPORT),
         dot((x, y), 9, WEIGHT),
     ]
 
@@ -259,7 +260,9 @@ def with_bands(lowered, open_first, post_place):
         ((-900, 0, 0), post_at(view, post_place)),
         *(((-400, 0, 0) if post_place[0] < 0 else (900, 0, 0), [band]) for band in bands),
     ]
-    return standing(view, hands, lambda s, hand: handle_at(hand), things=things)
+    shapes = standing(view, hands, lambda s, hand: handle_at(hand), things=things)
+    ahead = (-210, 90) if post_place[0] < 0 else (-70, 230)
+    return on_floor(shapes, view, ahead, (-50, 80))
 
 
 def cross_over_with_bands(lowered):
@@ -271,7 +274,7 @@ def cross_over_with_bands(lowered):
 
 def back_flyes_with_bands(lowered):
     """Facing the post: the straight arms go from the front out to the sides."""
-    return with_bands(lowered, False, (260, 0, 262)) + moving(
+    return with_bands(lowered, False, (200, 0, 262)) + moving(
         [(120, 330), (66, 300)], not lowered
     )
 
@@ -309,6 +312,7 @@ def sled_reverse_flye(lowered):
         held=lambda s, hand: handle_at(hand),
         things=things,
     )
+    shapes = on_floor(shapes, view, (-70, 314), (-70, 70))
     return shapes + moving([(330, 200), (330, 140)], not lowered)
 
 
@@ -318,7 +322,8 @@ def raised(way_right, way_left, upright=False):
     def held(side, hand):
         return dumbbell(hand, 90, 0.8).near if upright else disc_at(hand, 19)
 
-    return standing(view, [straight(*way_right), straight(*way_left)], held)
+    shapes = standing(view, [straight(*way_right), straight(*way_left)], held)
+    return on_floor(shapes, view, (-70, 90), (-90, 90))
 
 
 FORWARD = [(1, s * 0.04, -0.02) for s in (-1, 1)]
@@ -607,7 +612,7 @@ def dumbbell_incline_shoulder_raise(lowered):
 
 def smith_incline_shoulder_raise(lowered):
     """The bar runs on its rail."""
-    return incline_shoulder_raise(lowered, lambda at: smith(at, 44))
+    return incline_shoulder_raise(lowered, lambda at: rail_beyond(at, 44))
 
 
 def sled(x, hand):

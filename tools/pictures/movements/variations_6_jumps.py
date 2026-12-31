@@ -272,20 +272,20 @@ def single_leg_push_off(lowered):
 
 
 def box_skip(lowered):
-    """The back leg drives up to the first box; from there the other knee goes high
-    and one leaps down between the boxes."""
-    boxes = [*box(150, 92, 100), *box(380, 92, 100)]
+    """Off the first box with one knee high, down to the ground between the boxes, and
+    from there up to the next box."""
+    boxes = [*box(-70, 92, 112), *box(388, 92, 112)]
     if lowered:
-        hip = (74, 206)
-        legs = leg(hip, (30, 374), -40), limb(hip, 4, -88, 84)
-        way = moving([(196, 180), (214, 162), (238, 156), (262, 166)], True)
-        arms = (-126, -40), (-40, 40)
+        hip = (60, 112)
+        legs = leg(hip, (16, 284), -46), limb(hip, 8, -92, 84)
+        way = moving([(186, 166), (206, 186), (218, 216), (222, 250)], True)
+        arms = (-126, -40), (-34, 46)
     else:
-        hip = (232, 116)
-        legs = limb(hip, 10, -92, 84), limb(hip, -104, -116, 56)
-        way = moving([(306, 206), (326, 222), (336, 246), (338, 276)], True)
-        arms = (-30, 50), (-130, -40)
-    shapes = body(hip, 80, legs, *arms)
+        hip = (182, 244)
+        legs = leg(hip, (166, 384)), leg(hip, (222, 386))
+        way = moving([(306, 270), (322, 234), (346, 220), (370, 236), (382, 276)], True)
+        arms = (-40, 40), (-128, -40)
+    shapes = body(hip, 80 if lowered else 66, legs, *arms)
     return smaller(behind_all(shapes, boxes), 0.7) + way
 
 

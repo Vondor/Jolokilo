@@ -173,7 +173,7 @@ def smith_single_leg_split_squat(lowered):
     hip = (190, 300) if lowered else (190, 222)
     hand = on_back(hip, 88)
     legs = leg(hip, (84, 312), 200), leg(hip, (256, 386))
-    held = smith(hand)
+    held = smith(hand, post=-54)
     return draw(
         pose(hip, 88, hand, *legs),
         [*held.behind[:-1], *bench((36, 340), (100, 340), 48, 88), held.behind[-1]],
@@ -550,7 +550,7 @@ def smith_machine_reverse_calf_raises(lowered):
     hip = (194, 350 - 182.9)
     hand = on_back(hip, 88)
     toes = at(ankle, -38 if lowered else 24, FOOT)
-    held = smith(hand, top=-45)
+    held = smith(hand, top=-40)
     shapes = draw(
         pose(hip, 88, hand, leg(hip, ankle)._replace(toes=toes)),
         [*held.behind, bar(150, 366, 58, 38, 4, SUPPORT)],
@@ -601,8 +601,9 @@ def caught(hip, lean):
 
 
 def clean(lowered):
-    """From the floor in one pull; the bar is caught in a deep front squat."""
-    return from_floor() if lowered else caught((158, 326), 68)
+    """From the floor in one pull; at the end one stands upright
+    with the bar on the front of the shoulders."""
+    return from_floor() if lowered else caught(STANDING, 88)
 
 
 def power_clean(lowered):
@@ -611,15 +612,15 @@ def power_clean(lowered):
 
 
 def hang_clean(lowered):
-    """The bar starts at the thighs instead of on the floor."""
-    return from_floor((160, 219), 48, -94) if lowered else caught((172, 236), 78)
+    """The bar starts at the thighs instead of on the floor and ends as in the clean."""
+    return from_floor((160, 219), 48, -94) if lowered else caught(STANDING, 88)
 
 
 def snatch(lowered):
-    """From the floor in one pull to straight arms over a deep squat."""
+    """From the floor in one pull over the head; at the end one stands upright."""
     if lowered:
         return smaller(from_floor()[:-2], 0.8) + up_down(360, lowered, 230)
-    return overhead_squat(True)[:-2] + up_down(360, lowered, 230)
+    return overhead_squat(False)[:-2] + up_down(360, lowered, 230)
 
 
 def kettlebell_dead_clean(lowered):

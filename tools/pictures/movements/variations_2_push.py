@@ -43,13 +43,12 @@ from ..parts import (
     pose,
     seat,
     smaller,
-    smith,
     swing,
     two_towers,
     up_down,
 )
 from .batch_3 import sideways
-from .variations_push import decline_barbell_bench_press, one_above, small_disc
+from .variations_push import decline_barbell_bench_press, one_above, rail_beyond, small_disc
 
 ARM = UPPER_ARM + FOREARM - 0.1
 
@@ -70,7 +69,7 @@ def decline_dumbbell_bench_press(lowered):
 
 
 def smith_machine_decline_press(lowered):
-    return decline_barbell_bench_press(lowered, smith, rail=True)
+    return decline_barbell_bench_press(lowered, rail_beyond, rail=True)
 
 
 def smith_machine_incline_bench_press(lowered):
@@ -78,7 +77,7 @@ def smith_machine_incline_bench_press(lowered):
     hip, lean, reach = (206, 306), 135, 36
     x, y = at(hip, lean, TORSO)
     hand = (x + reach, y - (18 if lowered else math.sqrt(ARM**2 - reach**2)))
-    held = smith(hand)
+    held = rail_beyond(hand)
     low = at(hip, 225, 33)
     return draw(
         pose(hip, lean, hand, leg(hip, (306, 386)), elbow=-1),

@@ -251,7 +251,7 @@ def smith_machine_calf_raise(lowered):
     hip, feet, block = on_toes(lowered)
     lean = 90 + math.degrees((hip[0] - 192) / TORSO)
     hand = on_back(hip, lean)
-    held = smith(hand, top=-45)
+    held = smith(hand, top=-40, post=66)
     shapes = draw(pose(hip, lean, hand, feet), [*held.behind, *block], [], held.front)
     return smaller(shapes, 0.88) + heels(lowered)
 
