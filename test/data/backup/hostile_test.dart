@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/data/backup/backup_file.dart';
 import 'package:jolokilo/data/backup/backups.dart';
 import 'package:jolokilo/data/database.dart';
+import 'package:jolokilo/data/layout.dart';
 import 'package:jolokilo/platform/backup/backup_place.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -231,12 +232,12 @@ void main() {
     final locked = await wrapped(inside, protection: 'password-1');
     expect(await stateOf(locked), BackupState.newer);
     await expectRefused(locked, RestoreProblemKind.newer);
-    final later = await wrapped(inside, layout: 2);
+    final later = await wrapped(inside, layout: jolokiloLayout.version + 1);
     expect(await stateOf(later), BackupState.newer);
     await expectRefused(later, RestoreProblemKind.newer);
-    // The header says 1, the database 2.
+    // The header says the version of now, the database the next one.
     await expectRefused(
-      await changed(['PRAGMA user_version = 2']),
+      await changed(['PRAGMA user_version = ${jolokiloLayout.version + 1}']),
       RestoreProblemKind.newer,
     );
   });

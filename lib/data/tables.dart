@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /// Every table: its fields, and how a record becomes a row and back. The
-/// layout itself is in `layout_v1.dart`, its description in
+/// layout itself is in `layout_v1.dart` and those after it, its description in
 /// `docs/DATA_FORMAT.md`.
 library;
 
@@ -47,9 +47,11 @@ final recordTables = <RecordTable<Object?>>[
   Folders.table,
   Plans.table,
   PlanExercises.table,
+  SetGoalRows.ofPlans,
   Workouts.table,
   WorkoutExercises.table,
   MuscleUses.ofWorkouts,
+  SetGoalRows.ofWorkouts,
   LoggedSets.table,
   RunningRests.table,
   CardioEntries.table,
@@ -220,6 +222,26 @@ abstract final class PlanExercises {
       restSeconds(it.restSeconds),
       weightInAllPlans(it.weightInAllPlans),
       numbersChanged(it.numbersChanged),
+    ],
+  );
+}
+
+abstract final class SetGoalRows {
+  static const position = Field<int>('position');
+  static const goal = EffortField('weight_g', 'reps', 'duration_s');
+
+  static final ofPlans = _table('plan_set_goal', 'plan_exercise_id');
+  static final ofWorkouts = _table('workout_set_goal', 'workout_exercise_id');
+
+  static RecordTable<SetGoal> _table(String name, String owner) => RecordTable(
+    name,
+    key: owner,
+    read: (row) =>
+        SetGoal(row.value(Field(owner)), row.value(position), row.effort(goal)),
+    write: (it) => [
+      Field<String>(owner)(it.ownerId),
+      position(it.position),
+      goal(it.goal),
     ],
   );
 }

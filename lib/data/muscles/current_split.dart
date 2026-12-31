@@ -3,6 +3,7 @@
 
 import '../../domain/model/records.dart';
 import '../../domain/plans/plan_content.dart';
+import '../../domain/plans/set_goals.dart';
 import '../database.dart';
 import '../exercises/exercise_library.dart';
 import '../exercises/exercise_list.dart';
@@ -53,6 +54,14 @@ extension CurrentSplitStore on JolokiloDatabase {
       ))
         PlanExercises.table.recordOf(row),
     ];
+    final goals = [
+      for (final row in await reader.sql(
+        'SELECT * FROM plan_set_goal WHERE plan_exercise_id IN '
+        '(SELECT id FROM plan_exercise WHERE $inFolder)',
+        [folder.id],
+      ))
+        SetGoalRows.ofPlans.recordOf(row),
+    ];
     final known = knownFrom(
       [
         // Also from the bin: a plan that has it would still train it.
@@ -76,7 +85,15 @@ extension CurrentSplitStore on JolokiloDatabase {
         PlanContent(plan, [
           for (final row in rows)
             if (row.planId == plan.id)
-              PlannedExercise(row, known[row.exerciseId]!),
+              PlannedExercise(
+                row,
+                known[row.exerciseId]!,
+                goals: SetGoals.stored(
+                  row.sets,
+                  row.target,
+                  goals.where((it) => it.ownerId == row.id),
+                ),
+              ),
         ]),
     ], hasPlans: true);
   });

@@ -70,6 +70,10 @@ def plans_and_folders(database, now_ms):
     (legs,) = database.execute("SELECT id FROM plan ORDER BY position DESC LIMIT 1").fetchone()
     add(database, "plan_exercise", id="pe-own", plan_id=legs, exercise_id=OWN, position=99,
         sets=3, weight_g=62_500, reps=12, rest_s=90, weight_in_all_plans=1)
+    # Its sets differ, and the plan has the numbers of the heaviest one.
+    for place, (weight, reps) in enumerate([(45_000, 15), (55_000, 12), (62_500, 12)], start=1):
+        add(database, "plan_set_goal", plan_exercise_id="pe-own", position=place,
+            weight_g=weight, reps=reps)
 
     made, gone = ago(now_ms, 100), ago(now_ms, 3)
     add(database, "folder", id="f-old", name="Last summer", position=8, is_current=0)
@@ -120,6 +124,11 @@ def workouts(database, now_ms):
                 "INSERT INTO workout_exercise_muscle SELECT ?, muscle, role "
                 "FROM exercise_muscle WHERE exercise_id = ?",
                 (exercise, it["exercise_id"]),
+            )
+            database.execute(
+                "INSERT INTO workout_set_goal SELECT ?, position, weight_g, reps, duration_s "
+                "FROM plan_set_goal WHERE plan_exercise_id = ?",
+                (exercise, it["id"]),
             )
             sets(database, exercise, it, started + place * 8 * 60_000, week=n // 3,
                  removed=place == n % 5)

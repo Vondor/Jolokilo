@@ -10,6 +10,7 @@ import '../database.dart';
 import '../new_id.dart';
 import '../tables.dart';
 import 'plan_editor.dart';
+import 'plan_goals.dart';
 
 /// Takes one step back. It only touches what that step changed.
 typedef Undo = Future<void> Function();
@@ -295,10 +296,11 @@ final class PlanStore {
         PlanExercises.table,
         where: [PlanExercises.planId(id)],
       )) {
+        final itsCopy = newId();
         await writer.add(
           PlanExercises.table,
           PlanExercise(
-            id: newId(),
+            id: itsCopy,
             planId: copyId,
             exerciseId: it.exerciseId,
             position: it.position,
@@ -309,6 +311,14 @@ final class PlanStore {
             numbersChanged: it.numbersChanged,
           ),
         );
+        for (final SetGoal(:position, :goal) in await writer.goalRowsOf(
+          it.id,
+        )) {
+          await writer.add(
+            SetGoalRows.ofPlans,
+            SetGoal(itsCopy, position, goal),
+          );
+        }
       }
       return name;
     });

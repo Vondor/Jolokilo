@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 EXERCISE_LIST = Path(__file__).resolve().parent.parent / "assets/exercises/exercises.json"
-LAYOUT_VERSION = 1
+LAYOUT_VERSION = 2
 APPLICATION_ID = 0x4A4F4C4F
 
 # Leaves a file in the state it has when the phone goes off inside a write.
@@ -130,7 +130,7 @@ class DatabaseCheck:
         tables = value("SELECT count(*) FROM sqlite_master WHERE type = 'table'")
         print(f"{what}: {found}, {tables} tables, {exercises} exercises, files {self.files()}")
         database.close()
-        if found != ("ok", LAYOUT_VERSION, APPLICATION_ID, 1) or tables < 18:
+        if found != ("ok", LAYOUT_VERSION, APPLICATION_ID, 1) or tables < 20:
             sys.exit(f"FAILED  {what}: the database is not as expected")
         listed = json.loads(EXERCISE_LIST.read_text(encoding="utf-8"))["exercises"]
         if exercises != len(listed):

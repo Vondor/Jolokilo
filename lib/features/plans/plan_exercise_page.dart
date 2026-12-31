@@ -9,6 +9,7 @@ import '../../app/routes.dart';
 import '../../app/services.dart';
 import '../../app/stored.dart';
 import '../../data/plans/plan_editor.dart';
+import '../../data/plans/plan_goals.dart';
 import '../../domain/exercises/known_exercise.dart';
 import '../../domain/model/choices.dart';
 import '../../domain/model/records.dart';
@@ -56,7 +57,7 @@ class _PlanExercisePageState extends State<PlanExercisePage> {
   late _Numbers _storedNumbers;
 
   /// Every row this page has changed so far, as it was before.
-  List<PlanExercise> _before = const [];
+  List<PlanRow> _before = const [];
 
   /// One after the other, so that the last numbers win.
   Future<bool> _storing = Future.value(true);

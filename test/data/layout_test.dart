@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/data/columns.dart';
 import 'package:jolokilo/data/database.dart';
+import 'package:jolokilo/data/layout.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/records.dart';
@@ -102,22 +103,35 @@ void main() {
     }
   });
 
-  test('version 1 is the one that was given out', () async {
-    // From the first build a person uses, this file and the layout may never
-    // change again. Until then: delete the file, run this test, look at it.
-    final file = File('test/data/version_1.sql');
-    final now =
-        '${(await names('SELECT sql FROM sqlite_master WHERE sql IS NOT NULL '
-        'ORDER BY rowid')).join(';\n\n')};\n';
-    if (!file.existsSync()) file.writeAsStringSync(now);
-    expect(now, file.readAsStringSync());
-  });
+  for (var version = 1; version <= jolokiloLayout.version; version++) {
+    test('version $version is the one that was given out', () async {
+      // From the first build a person uses, this file and the layout may never
+      // change again. Until then: delete the file, run this test, look at it.
+      final file = File('test/data/version_$version.sql');
+      final then = Directory.systemTemp.createTempSync('jolokilo');
+      addTearDown(() => then.deleteSync(recursive: true));
+      final old = await openerFor(
+        then,
+        layout: Layout([...jolokiloLayout.migrations.take(version)]),
+      ).open();
+      final statements = [
+        for (final row in await old.read.sql(
+          'SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY rowid',
+        ))
+          row.columns['sql'],
+      ];
+      await old.close();
+      final now = '${statements.join(';\n\n')};\n';
+      if (!file.existsSync()) file.writeAsStringSync(now);
+      expect(now, file.readAsStringSync());
+    });
+  }
 
   test('foreign keys are on and the file says whose it is', () async {
     Future<Object?> pragma(String name) async =>
         (await database.read.sql('PRAGMA $name')).single.columns.values.single;
     expect(await pragma('foreign_keys'), 1);
-    expect(await pragma('user_version'), 1);
+    expect(await pragma('user_version'), jolokiloLayout.version);
     expect(await pragma('application_id'), 0x4A4F4C4F);
     expect(await pragma('synchronous'), 2);
     await expectLater(
@@ -205,6 +219,25 @@ void main() {
       await database.write((it) => it.add(LoggedSets.table, second('s4', 2)));
     });
 
+    test('two goals for the same set, and one with no owner', () async {
+      const goal = SetGoal('pe1', 1, Effort(reps: 5));
+      const nowhere = SetGoal('nowhere', 1, Effort(reps: 5));
+      for (final table in [SetGoalRows.ofPlans, SetGoalRows.ofWorkouts]) {
+        for (final it in [goal, nowhere]) {
+          final owner = it == goal && table == SetGoalRows.ofWorkouts
+              ? const SetGoal('we1', 1, Effort(reps: 5))
+              : it;
+          await expectLater(
+            database.write((writer) => writer.add(table, owner)),
+            throwsA(isA<DatabaseException>()),
+          );
+        }
+        final owner = table == SetGoalRows.ofPlans ? 'pe1' : 'we1';
+        await refuses(table, owner, {'position': 0});
+        await refuses(table, owner, {'duration_s': 5, 'reps': 5});
+      }
+    });
+
     test('erasing an exercise that a plan still uses', () async {
       await expectLater(
         database.write((it) => it.erase(Exercises.table, 'e1')),
@@ -221,6 +254,7 @@ void main() {
         Workouts.table,
         WorkoutExercises.table,
         MuscleUses.ofWorkouts,
+        SetGoalRows.ofWorkouts,
         LoggedSets.table,
       ]) {
         final records = await database.read.all(
@@ -239,6 +273,8 @@ void main() {
       await writer.erase(Folders.table, 'f1');
       await writer.erase(Exercises.table, 'bench_press');
     });
+    // The goals of the plan's sets went with it.
+    expect(await database.read.all(SetGoalRows.ofPlans), isEmpty);
     const links = ['plan_id', 'folder_id', 'exercise_id'];
     expect(await workout(), [
       for (final columns in before)
@@ -247,5 +283,18 @@ void main() {
             key: links.contains(key) ? null : value,
         },
     ]);
+  });
+
+  test('erasing a workout takes the goals of its sets along', () async {
+    await fill(database);
+    await database.write((it) => it.erase(Workouts.table, 'w1'));
+    expect(
+      {
+        for (final it in await database.read.all(SetGoalRows.ofWorkouts))
+          it.ownerId,
+      },
+      {'we2'},
+    );
+    expect(await database.read.all(SetGoalRows.ofPlans), hasLength(7));
   });
 }

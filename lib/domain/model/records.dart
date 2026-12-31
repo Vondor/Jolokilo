@@ -126,12 +126,28 @@ final class PlanExercise {
   final String exerciseId;
   final int position;
   final int sets;
+
+  /// The goal of every set, or that of the heaviest one if they differ: then
+  /// there is a [SetGoal] for each. `SetGoals` puts both together.
   final Effort target;
   final int restSeconds;
   final bool weightInAllPlans;
 
-  /// When the user last changed weight, repetitions or seconds in the plan.
+  /// When the user last changed weight, repetitions or seconds of any set in
+  /// the plan.
   final DateTime? numbersChanged;
+}
+
+/// The goal of one set, in a plan or in the copy a workout has of it;
+/// [ownerId] is the id of the plan exercise or of the workout exercise. There
+/// are only some if the sets differ, see `SetGoals`.
+final class SetGoal {
+  const SetGoal(this.ownerId, this.position, this.goal);
+  final String ownerId;
+
+  /// 1 for the first set. Warm-ups have none and don't count.
+  final int position;
+  final Effort goal;
 }
 
 final class Workout {
@@ -173,6 +189,8 @@ final class PlannedCopy {
     this.numbersChanged,
   });
   final int sets;
+
+  /// As [PlanExercise.target].
   final Effort target;
   final int restSeconds;
   final DateTime? numbersChanged;

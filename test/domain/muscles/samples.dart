@@ -10,6 +10,7 @@ import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/domain/muscles/trained_sets.dart';
 import 'package:jolokilo/domain/plans/plan_content.dart';
+import 'package:jolokilo/domain/plans/set_goals.dart';
 
 const asMain = MuscleRole.main;
 const asHelping = MuscleRole.helping;
@@ -83,6 +84,7 @@ PlanContent plan(
           restSeconds: 60,
         ),
         exercise,
+        goals: SetGoals.same(sets, const Effort(reps: 10)),
       ),
   ],
 );
