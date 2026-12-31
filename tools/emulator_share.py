@@ -252,7 +252,9 @@ class ShareCheck:
         self.expect_counts((there + 1, 1), "after adding in an ended app")
         print("opened with the app ended, added once; its own exercise is used again")
 
-        self.shell(f"echo hello > {INBOX}/other; head -c 3000000 /dev/zero > {INBOX}/huge")
+        self.shell(f"echo hello > {INBOX}/other")
+        # Android 7 has no `head -c`.
+        self.shell(f"dd if=/dev/zero of={INBOX}/huge bs=1000000 count=3")
         # A file of its own user, or the messenger could not read it.
         self.shell(f"chmod 644 {INBOX}/other {INBOX}/huge; restorecon {INBOX}/other {INBOX}/huge")
         for what, words, options in [
