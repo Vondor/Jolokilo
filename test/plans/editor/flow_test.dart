@@ -107,6 +107,14 @@ void main() {
     });
   }
 
+  testWidgets('the empty plan stands above the starter plans', (tester) async {
+    await open(tester, AppRoute.newPlan, filled: false);
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    for (final starter in ['Full body', 'Push, pull, legs']) {
+      expect(top('Empty plan'), lessThan(top(starter)));
+    }
+  });
+
   testWidgets('an empty plan: each choice is stored at once', (tester) async {
     await open(tester, AppRoute.newPlan, filled: false);
     await tapText(tester, 'Empty plan');

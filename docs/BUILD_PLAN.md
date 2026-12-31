@@ -325,7 +325,7 @@ The next piece of work (D-059). Each set of an exercise in a plan can have its o
 
 **b. Plan page.** The same in every set stays one quick entry; a goal for each set is one step away.
 
-- [ ] First of all the 8-week test learns to write goals: `ProgressTestStore` writes sets and weight on its own. Until it uses `Writer.setGoals`, no page may make sets that differ.
+- [ ] First of all the 8-week test learns to write goals: `TestStore` (`test_store.dart`) writes sets and weight on its own. Until it uses `Writer.setGoals`, no page may make sets that differ.
 - [ ] The page of a plan and the time a workout takes ("about 50 minutes") know all goals.
 
 **c. Workout and rules.** Every set shows its goal, what was done today and last time.

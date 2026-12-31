@@ -111,11 +111,16 @@ final class ProgressQuestion {
 ///
 /// A test that is over comes first, then the exercise that fell most, then the
 /// first that stands still. The others wait for another workout.
+///
+/// Without [asksWhyWeaker] a fall is passed over, as long as the app has no
+/// page for it (M5.5).
 ProgressQuestion? questionAfterWorkout(
   List<AskedExercise> exercises, {
   required Moment now,
+  bool asksWhyWeaker = true,
 }) {
   for (final it in exercises) {
+    if (!_mayAsk(QuestionKind.testResult, it, now)) continue;
     for (final test in it.tests) {
       if (test.ended == null && daysSince(test.endsDay, today: now.day) >= 0) {
         return ProgressQuestion._(QuestionKind.testResult, it, test: test);
@@ -123,10 +128,11 @@ ProgressQuestion? questionAfterWorkout(
     }
   }
   final falling = [
-    for (final it in exercises)
-      if (it.trend.state == TrendState.falling &&
-          _mayAsk(QuestionKind.whyWeaker, it, now))
-        it,
+    if (asksWhyWeaker)
+      for (final it in exercises)
+        if (it.trend.state == TrendState.falling &&
+            _mayAsk(QuestionKind.whyWeaker, it, now))
+          it,
   ];
   if (falling.isNotEmpty) {
     return ProgressQuestion._(
@@ -136,7 +142,7 @@ ProgressQuestion? questionAfterWorkout(
   }
   for (final it in exercises) {
     if (it.trend.state != TrendState.flat ||
-        it.tests.any((test) => _isRunning(test, now)) ||
+        it.tests.any((test) => isOpen(test, now) || _justEnded(test, now)) ||
         !_mayAsk(QuestionKind.tryChange, it, now)) {
       continue;
     }
@@ -154,9 +160,10 @@ ProgressQuestion? questionAfterWorkout(
 List<ProgressChange> changesToTry(AskedExercise exercise) {
   if (exercise.isCareful) return const [];
   final newest = exercise.trend.from.lastOrNull?.best;
-  // Within what the user does: long sets stay long sets (D-010).
+  // Within what the user does: long sets stay long sets (D-010), and 0 kg is
+  // the own body.
   final heavier =
-      newest?.weightGrams == null || SetWord.of(newest!.reps) == .endurance
+      (newest?.weightGrams ?? 0) == 0 || SetWord.of(newest!.reps) == .endurance
       ? ProgressChange.longerSets
       : ProgressChange.moreWeight;
   final changes = exercise.hasManySets
@@ -181,10 +188,43 @@ bool _mayAsk(QuestionKind kind, AskedExercise it, Moment now) {
   return again != null && daysSince(again, today: now.day) >= 0;
 }
 
-/// A test from the future was started while the phone's clock was ahead. It
-/// would forbid every suggestion until that day.
-bool _isRunning(ProgressTest test, Moment now) =>
+/// Whether a test runs or waits for the user's decision. One from the future
+/// was started while the phone's clock was ahead. It would forbid every
+/// suggestion until that day.
+bool isOpen(ProgressTest test, Moment now) =>
     test.ended == null && !test.started.utc.isAfter(now.utc);
+
+/// After a test the next suggestion waits, so that it stands on mostly new
+/// workouts.
+bool _justEnded(ProgressTest test, Moment now) => switch (test.ended) {
+  final ended? when !ended.utc.isAfter(now.utc) =>
+    daysSince(ended.day, today: now.day) < recentDays,
+  _ => false,
+};
+
+/// Whether nothing may be suggested, because something hurts: the user said so
+/// when asked about this exercise, or is careful with any part of the body.
+/// Which exercises load which part is not known yet (M5.5), so until then a
+/// part that hurts stops the suggestions for all of them.
+bool isCarefulWith(
+  Iterable<ProgressAnswer> answers,
+  Iterable<CarefulWith> careful, {
+  required Moment now,
+}) =>
+    _newest(answers.where((it) => it.question == QuestionKind.whyWeaker.stored))
+            ?.answer ==
+        WeakerReason.pain.stored ||
+    careful.any(
+      (it) =>
+          it.untilDay == null || daysSince(it.untilDay!, today: now.day) <= 0,
+    );
+
+/// What the user can answer to [QuestionKind.tryChange] besides trying it.
+const answerFine = 'fine';
+
+/// How long a question that was put off with "Not now" rests: until the next
+/// week of training.
+const putOffDays = 7;
 
 /// An answer from the future was given while the phone's clock was ahead. Its
 /// days are wrong and could silence an exercise for years.

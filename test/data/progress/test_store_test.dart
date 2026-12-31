@@ -1,0 +1,413 @@
+// SPDX-FileCopyrightText: 2026 Jolokilo contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jolokilo/app/services.dart';
+import 'package:jolokilo/data/database.dart';
+import 'package:jolokilo/data/plans/plan_editor.dart';
+import 'package:jolokilo/data/plans/plan_store.dart';
+import 'package:jolokilo/data/progress/test_store.dart';
+import 'package:jolokilo/data/tables.dart';
+import 'package:jolokilo/domain/model/choices.dart';
+import 'package:jolokilo/domain/model/moment.dart';
+import 'package:jolokilo/domain/model/records.dart';
+import 'package:jolokilo/domain/progress/questions.dart';
+import 'package:jolokilo/domain/progress/test_result.dart';
+
+import '../../features/progress/samples.dart';
+import '../../features/progress/try_samples.dart';
+import '../../support/services.dart';
+
+const _bench = 'bench_press';
+
+void main() {
+  late Directory folder;
+  late AppServices services;
+  late JolokiloDatabase database;
+  var now = today;
+  late TestStore store;
+
+  setUp(() async {
+    now = today;
+    folder = Directory.systemTemp.createTempSync('jolokilo');
+    services = await servicesIn(folder, now: () => now);
+    database = services.database;
+    store = TestStore(database, now: () => now);
+    await database.write(
+      (it) => it.add(
+        Folders.table,
+        const Folder(id: 'split', name: 'Split', position: 0),
+      ),
+    );
+  });
+  tearDown(() async {
+    await database.close();
+    folder.deleteSync(recursive: true);
+  });
+
+  void goTo(int daysLater) => now = daysBefore(-daysLater);
+
+  Future<ExerciseToTry> read([String id = _bench]) async =>
+      (await store.read(id, await services.exerciseList))!;
+  Future<PlanExercise> row(String id) async =>
+      (await database.read.one(PlanExercises.table, id))!;
+  Future<List<ProgressTest>> tests() => database.read.all(ProgressTests.table);
+  Future<Undo> start([int index = 0, String id = _bench]) async =>
+      (await store.start(id, (await read(id)).suggestions[index]))!;
+  Future<WorkoutQuestion?> question(String workout) async =>
+      store.questionAfter(workout, await services.exerciseList);
+
+  Future<void> fillFlat({bool plans = true}) => database.write((it) async {
+    await train(it, _bench, flat);
+    if (!plans) return;
+    await addPlan(it, 'Push');
+    await addPlan(it, 'Chest', sets: 3);
+  });
+
+  test('a test changes every plan, and "Undo" takes all back', () async {
+    await fillFlat();
+    final suggested = await read();
+    expect(suggested.suggestions.map((it) => it.change), [
+      ProgressChange.moreSets,
+      ProgressChange.moreWeight,
+      ProgressChange.fewerSets,
+    ]);
+    // Nothing changes by looking.
+    expect((await row('Push $_bench')).sets, 4);
+    final undo = await start();
+    expect((await row('Push $_bench')).sets, 5);
+    expect((await row('Chest $_bench')).sets, 4);
+    final test = (await read()).test!;
+    expect(test.records, hasLength(2));
+    expect(test.endsDay, '2027-02-23');
+    expect((await read()).suggestions, isEmpty);
+    await undo();
+    expect((await row('Push $_bench')).sets, 4);
+    expect((await row('Chest $_bench')).sets, 3);
+    expect(await tests(), isEmpty);
+    expect((await read()).suggestions, hasLength(3));
+  });
+
+  test(
+    'more weight counts from the next workout on, and so does going back',
+    () async {
+      await fillFlat();
+      await start(1);
+      var push = await row('Push $_bench');
+      expect(push.target.weightGrams, 82500);
+      expect(push.numbersChanged, now.utc);
+      goTo(56);
+      final it = await read();
+      expect(it.back.changes, hasLength(2));
+      final undo = await store.end(
+        it.test!,
+        goBack: true,
+        outcome: TestOutcome.cannotTell,
+      );
+      push = await row('Push $_bench');
+      expect(push.target.weightGrams, 80000);
+      expect(push.numbersChanged, now.utc);
+      expect((await tests()).map((it) => (it.result, it.decision)).toSet(), {
+        ('cannot_tell', 'back'),
+      });
+      await undo();
+      expect((await row('Push $_bench')).target.weightGrams, 82500);
+      expect((await read()).test, isNotNull);
+    },
+  );
+
+  test('going back gives the numbers of the plan, not what was done', () async {
+    // The plan says 80 kg × 8, the last workout with it had 80 kg × 7.
+    final sevenLast = [...flat.take(flat.length - 1), (1, 80.0, 7)];
+    await database.write((it) async {
+      await addPlan(it, 'Push');
+      await train(it, _bench, sevenLast, plan: 'Push');
+    });
+    await start(1);
+    var push = await row('Push $_bench');
+    expect((push.target.weightGrams, push.target.reps), (82500, 8));
+    final it = await read();
+    expect(it.back.isExact, isTrue);
+    await store.end(it.test!, goBack: true);
+    push = await row('Push $_bench');
+    expect((push.target.weightGrams, push.target.reps), (80000, 8));
+  });
+
+  test('more sets than planned: 3 in the plan, 4 done, 5, back to 3', () async {
+    await database.write((it) async {
+      await addPlan(it, 'Push', sets: 3);
+      await train(it, _bench, flat, plan: 'Push');
+    });
+    await start();
+    expect((await row('Push $_bench')).sets, 5);
+    await store.end((await read()).test!, goBack: true);
+    expect((await row('Push $_bench')).sets, 3);
+  });
+
+  test('another number changed by the user stays, and is not hidden', () async {
+    await fillFlat();
+    await start();
+    await database.write(
+      (it) => it.change(PlanExercises.table, 'Push $_bench', [
+        PlanExercises.target(const Effort(weightGrams: 85000, reps: 8)),
+      ]),
+    );
+    final it = await read();
+    expect(it.back.changes, hasLength(2));
+    expect(it.back.isExact, isFalse);
+    await store.end(it.test!, goBack: true);
+    final push = await row('Push $_bench');
+    expect((push.sets, push.target.weightGrams), (4, 85000));
+  });
+
+  test('plans that went out of sight go back, too, and it is said', () async {
+    await fillFlat();
+    await start();
+    final plans = PlanStore(database, now: () => now);
+    await plans.archivePlan('Push');
+    await plans.binPlan('Chest');
+    final it = await read();
+    expect(
+      {
+        for (final it in it.back.changes)
+          it.planName: (it.isArchived, it.isInBin),
+      },
+      {'Push': (true, false), 'Chest': (false, true)},
+    );
+    expect(it.back.isExact, isTrue);
+    await store.end(it.test!, goBack: true);
+    expect((await row('Push $_bench')).sets, 4);
+    expect((await row('Chest $_bench')).sets, 3);
+  });
+
+  test('a plan put away while the page was open is not changed', () async {
+    await fillFlat();
+    final seen = (await read()).suggestions.first;
+    await PlanStore(database, now: () => now).archivePlan('Chest');
+    expect(await store.start(_bench, seen), isNull);
+    expect((await row('Push $_bench')).sets, 4);
+  });
+
+  test('keeping changes no plan', () async {
+    await fillFlat();
+    await start();
+    goTo(56);
+    await store.end((await read()).test!, goBack: false, outcome: .better);
+    expect((await row('Push $_bench')).sets, 5);
+    expect((await read()).test, isNull);
+    expect((await tests()).map((it) => it.decision).toSet(), {'keep'});
+  });
+
+  test('without a plan nothing is changed, but the test runs', () async {
+    await fillFlat(plans: false);
+    final places = (await read()).suggestions.first.places;
+    expect(places.single.place, isNull);
+    final undo = await start();
+    expect((await read()).test!.records.single.planExerciseId, isNull);
+    expect((await read()).back.changes, isEmpty);
+    await undo();
+    expect(await tests(), isEmpty);
+  });
+
+  test('plans in the archive or in the bin are left alone', () async {
+    await fillFlat();
+    final plans = PlanStore(database, now: () => now);
+    await plans.archivePlan('Push');
+    await plans.binPlan('Chest');
+    expect((await read()).suggestions.first.places.single.place, isNull);
+  });
+
+  test('a plan changed or deleted during the test', () async {
+    await fillFlat();
+    await start();
+    final editor = PlanEditor(database, now: () => now);
+    // The user has their own idea for one plan, the other loses the exercise.
+    final push = await row('Push $_bench');
+    await editor.changeExercise(
+      PlanExercise(
+        id: push.id,
+        planId: push.planId,
+        exerciseId: push.exerciseId,
+        position: 0,
+        sets: 2,
+        target: push.target,
+        restSeconds: push.restSeconds,
+      ),
+    );
+    final undo = await editor.removeExercise('Chest $_bench');
+    goTo(56);
+    var back = (await read()).back;
+    expect(back.changes, isEmpty);
+    expect(back.changedByUser, ['Push']);
+    // Back in the plan, it can be put back again.
+    await undo();
+    var it = await read();
+    back = it.back;
+    expect(back.changes.map((it) => it.planName), ['Chest']);
+    expect(back.isExact, isFalse);
+    await store.end(it.test!, goBack: true);
+    expect((await row('Push $_bench')).sets, 2);
+    expect((await row('Chest $_bench')).sets, 3);
+    // A plan erased for good takes nothing with it.
+    it = await read();
+    expect(it.test, isNull);
+  });
+
+  test('the plan was changed while the page was open', () async {
+    await fillFlat();
+    final seen = (await read()).suggestions.first;
+    await database.write(
+      (it) => it.change(PlanExercises.table, 'Chest $_bench', [
+        PlanExercises.sets(6),
+      ]),
+    );
+    expect(await store.start(_bench, seen), isNull);
+    expect((await row('Push $_bench')).sets, 4);
+    expect(await tests(), isEmpty);
+  });
+
+  test('a second test of the same exercise can not begin', () async {
+    await fillFlat();
+    final seen = (await read()).suggestions.first;
+    expect(await store.start(_bench, seen), isNotNull);
+    expect(await store.start(_bench, seen), isNull);
+    expect((await row('Push $_bench')).sets, 5);
+  });
+
+  test('another exercise can, and hears of the first', () async {
+    await fillFlat();
+    await database.write((it) => train(it, 'squat', flat));
+    await start();
+    final squat = await read('squat');
+    expect(squat.suggestions, isNotEmpty);
+    expect(squat.alsoTested.single.id, _bench);
+  });
+
+  test('a test from a clock that was ahead is cleared away', () async {
+    await fillFlat();
+    now = daysBefore(-300);
+    await database.write((it) => addTest(it, daysAgo: -300));
+    now = today;
+    expect((await read()).test, isNull);
+    await start();
+    goTo(310);
+    expect((await read()).test!.records, hasLength(2));
+    expect(
+      (await tests()).where((it) => it.decision == 'wrong_clock'),
+      hasLength(1),
+    );
+  });
+
+  test('where something hurts nothing is suggested', () async {
+    await fillFlat();
+    await database.write(
+      (it) => it.add(
+        CarefulWiths.table,
+        const CarefulWith(
+          id: 'c',
+          region: 'shoulder',
+          sinceDay: '2026-12-01',
+          untilDay: '2026-12-31',
+        ),
+      ),
+    );
+    expect((await read()).suggestions, isEmpty);
+    expect(await question('$_bench.15'), isNull);
+    goTo(3);
+    expect((await read()).suggestions, isNotEmpty);
+    // Pain as the reason for a fall stops it for this exercise.
+    await database.write(
+      (it) => it.add(
+        ProgressAnswers.table,
+        ProgressAnswer(
+          id: 'a',
+          exerciseId: _bench,
+          question: QuestionKind.whyWeaker.stored,
+          answer: WeakerReason.pain.stored,
+          asked: daysBefore(20),
+        ),
+      ),
+    );
+    expect((await read()).suggestions, isEmpty);
+  });
+
+  test('a muscle with a lot of sets gets fewer first', () async {
+    await database.write((it) async {
+      await train(it, _bench, flat, sets: 21);
+      // The last two weeks have two workouts, so 21 sets a week.
+      for (final index in [14, 15]) {
+        await it.add(
+          MuscleUses.ofWorkouts,
+          MuscleUse('$_bench.$index', TrainedMuscle.chest, MuscleRole.main),
+        );
+      }
+    });
+    final it = await read();
+    expect(it.isTooMuch, isTrue);
+    expect(it.suggestions.first.change, ProgressChange.fewerSets);
+  });
+
+  group('the question after a workout', () {
+    test('comes for an exercise of it, and rests after an answer', () async {
+      await fillFlat();
+      final asked = (await question('$_bench.15'))!;
+      expect(asked.kind, QuestionKind.tryChange);
+      expect(asked.exercise.exercise.id, _bench);
+      await store.putOff(QuestionKind.tryChange, _bench);
+      expect(await question('$_bench.15'), isNull);
+      goTo(7);
+      expect(await question('$_bench.15'), isNotNull);
+      await store.isFine(_bench);
+      goTo(16);
+      expect(await question('$_bench.15'), isNull);
+      // Whoever looks for it still finds it.
+      expect((await read()).suggestions, isNotEmpty);
+    });
+
+    test('not for an exercise that was not done', () async {
+      await fillFlat();
+      await database.write((it) => train(it, 'squat', const [(0, 80, 8)]));
+      expect(await question('squat.0'), isNull);
+    });
+
+    test('a falling exercise is passed over until there is a page', () async {
+      await database.write((it) => train(it, 'romanian_deadlift', falling));
+      expect(await question('romanian_deadlift.13'), isNull);
+    });
+
+    test('a test that is over comes after any workout, and can wait', () async {
+      await database.write((it) async {
+        await addPlan(it, 'Push', sets: 5);
+        await trainAroundTest(it);
+        await addTest(it, daysAgo: 56);
+        await train(it, 'squat', const [(0, 80, 8)]);
+      });
+      expect((await question('squat.0'))!.kind, QuestionKind.testResult);
+      await store.putOff(QuestionKind.testResult, _bench);
+      expect(await question('squat.0'), isNull);
+      goTo(7);
+      expect((await question('squat.0'))!.kind, QuestionKind.testResult);
+      await store.end((await read()).test!, goBack: false);
+      expect(await question('squat.0'), isNull);
+    });
+
+    test('after a test the next suggestion waits six weeks', () async {
+      await fillFlat();
+      final undo = await start();
+      await store.end((await read()).test!, goBack: true);
+      expect(await question('$_bench.15'), isNull);
+      await undo();
+      expect((await read()).suggestions, isNotEmpty);
+    });
+  });
+
+  test('nobody is asked twice when the clock of the phone goes back', () async {
+    await fillFlat();
+    now = Moment(today.utc.add(const Duration(days: 400)), offsetMinutes: 60);
+    await store.isFine(_bench);
+    now = today;
+    expect(await question('$_bench.15'), isNotNull);
+  });
+}
