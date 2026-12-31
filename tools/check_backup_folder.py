@@ -145,7 +145,8 @@ class FolderCheck:
             time.sleep(0.5)
         shell(f"printf %s {shlex.quote(text)} > {temporary}")
         self.hand_over(temporary)
-        shell(f"mv {temporary} {self.cache}/question.json")
+        # adb can break off after the file was moved, and is then asked again.
+        shell(f"[ ! -e {temporary} ] || mv {temporary} {self.cache}/question.json")
         return number
 
     def hand_over(self, path):
