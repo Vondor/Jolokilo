@@ -229,6 +229,77 @@ void main() {
       expect(next(_view(_up, '57.5x8')), '50x10 plan');
     });
 
+    test('who does exactly the goals after more last time', () {
+      const goals = '40x12 60x10 80x8 100x6';
+      const before = '50x12 70x10 90x8 110x6';
+      String after(String today) => next(_view(goals, today, lastTime: before));
+      // With the first set left out: never more than was done last time.
+      expect(after('60x10'), '70x10 lastTime');
+      expect(after('60x10 80x8'), '90x8 lastTime');
+      expect(after('60x10 80x8 100x6'), '110x6 lastTime');
+      expect(after('110x6'), '70x10 lastTime');
+      // From the first set on it is a lighter day.
+      expect(after('40x12'), '60x10 today');
+      expect(after('40x12 60x10 80x8'), '100x6 today');
+      // More than both goes along, by what is more than both.
+      expect(after('55x12'), '75x10 today');
+      expect(
+        next(_view('40x12 60x10', '40x12', lastTime: '30x12 60x10')),
+        '60x10 lastTime',
+      );
+      expect(
+        next(_view('40x12 60x10', '45x12', lastTime: '30x12 60x10')),
+        '65x10 today',
+      );
+    });
+
+    test('goals and sets of last time never lead to more than those', () {
+      final random = Random(120);
+      for (var round = 0; round < 20000; round++) {
+        final count = 2 + random.nextInt(4);
+        List<Effort> rising() {
+          var weight = 20 + 2.5 * random.nextInt(20);
+          return [
+            for (var i = 0; i < count; i++)
+              _effort(
+                '${weight += 2.5 * (1 + random.nextInt(8))}'
+                'x${1 + random.nextInt(15)}',
+              ),
+          ];
+        }
+
+        final goals = rising();
+        final before = rising();
+        final isPlanFirst = random.nextInt(4) == 0;
+        final own = OwnGoals(
+          SetGoals.each(goals),
+          lastTime: before,
+          isPlanFirst: isPlanFirst,
+        );
+        final today = <Effort>[];
+        for (var place = 0; place < count; place++) {
+          if (random.nextInt(3) == 0) continue;
+          today.add(
+            isPlanFirst || random.nextBool() ? goals[place] : before[place],
+          );
+          if (today.length == count) break;
+          final offered = own.next(today).$1.weightGrams!;
+          expect(
+            offered,
+            lessThanOrEqualTo(
+              max(
+                goals[today.length].weightGrams!,
+                isPlanFirst ? 0 : before[today.length].weightGrams!,
+              ),
+            ),
+            reason:
+                'goals ${goals.map(_show)}, last ${before.map(_show)}, '
+                'today ${today.map(_show)}',
+          );
+        }
+      }
+    });
+
     test('more sets than planned', () {
       expect(next(_view(_up, _up)), '60x8 plan');
       expect(next(_view(_up, _up, lastTime: _up)), '60x8 lastTime');
@@ -338,10 +409,72 @@ void main() {
         '| w w 1 2',
       ]);
       // Almost as heavy as the first one: the next set makes it clear.
-      expect(shown(_up, '35x5 40x12 50x10'), ['1', 'w 1', 'w 1 2', '| w 1 2']);
+      expect(shown(_up, '35x8 40x12 50x10'), ['1', 'w 1', 'w 1 2', '| w 1 2']);
       expect(shown(_up, '20x10 20x10 40x12'), ['w', 'w w', 'w w 1', '| w w 1']);
       // Also when everything is a bit heavier today.
       expect(shown(_up, '20x10 42.5x12 52.5x10').last, '| w 1 2');
+    });
+
+    test('few repetitions almost as heavy as the first one, too', () {
+      for (final lastTime in ['', _up]) {
+        final view = _view(_up, '35x3', lastTime: lastTime);
+        expect(view.sets.single.number, isNull);
+        expect(_show(view.next.numbers), '40x12');
+        expect(view.next.number, 1);
+      }
+      expect(shown(_up, '20x10 30x5 35x3 40x12 50x10'), [
+        'w',
+        'w w',
+        'w w w',
+        'w w w 1',
+        'w w w 1 2',
+        '| w w w 1 2',
+      ]);
+      expect(shown(_up, '35x3 35x3 40x12'), ['w', 'w w', 'w w 1', '| w w 1']);
+      // Also if the first planned set is done with more than planned.
+      expect(shown(_up, '35x3 45x12'), ['w', 'w 1', '| w 1']);
+      // Half of the repetitions is few, more isn't.
+      expect(shown(_up, '37.5x6').first, 'w');
+      expect(shown(_up, '37.5x7').first, '1');
+      // As heavy as planned is a set, however few there were.
+      expect(shown(_up, '40x3').first, '1');
+      // Somebody who left out the first set is offered the third one.
+      expect(shown(_up, '37.5x5 47.5x10'), ['w', '1 2', '| 1 2']);
+      // The user's word, and a workout with nothing else.
+      expect(shown(_up, '35x3n 40x12'), ['1', '1 2', '| 1 2']);
+      expect(shown(_up, '35x3'), ['w', '| 1']);
+      expect(shown(_up, '35x3 35x3 35x3').last, '| 1 2 3');
+    });
+
+    test('a planned set is none, also if it is light and comes first', () {
+      expect(shown('60x20 50x5', '50x5').first, '1');
+      expect(shown('60x20 50x5', '50x6').first, '1');
+      expect(shown('60x20 50x5', '50x4').first, 'w');
+      // Nor one that was done last time.
+      expect(shown('60x20 70x15', '55x8', lastTime: '60x20 55x8').first, '1');
+
+      final random = Random(80);
+      var light = 0;
+      for (var round = 0; round < 5000; round++) {
+        final goals = [
+          for (var i = 1 + random.nextInt(4); i >= 0; i--)
+            '${20 + 2.5 * random.nextInt(33)}x${1 + random.nextInt(20)}',
+        ];
+        final plan = goals.join(' ');
+        if (!_goals(plan).differ) continue;
+        final today = goals[random.nextInt(goals.length)];
+        final weight = _effort(today).weightGrams!;
+        final first = _effort(goals.first).weightGrams!;
+        if (weight < first * 0.8) continue;
+        if (weight < first) light++;
+        final view = _view(
+          plan,
+          today,
+          lastTime: random.nextBool() ? plan : '',
+        );
+        expect(view.sets.single.number, 1, reason: '$today of $plan');
+      }
+      expect(light, greaterThan(100));
     });
 
     test('a bit lighter today is no warm-up', () {

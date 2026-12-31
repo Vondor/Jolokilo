@@ -108,23 +108,38 @@ void main() {
     await service.next(0, kilos(20, 10));
     expect(sets(await bench()), ['20x10 w']);
     expect(await next(), '40x12 plan');
-    await service.next(0, kilos(35, 5));
-    expect(sets(await bench()), ['20x10 w', '35x5']);
+    await service.next(0, kilos(35, 8));
+    expect(sets(await bench()), ['20x10 w', '35x8']);
     final set = await service.next(0, kilos(40, 12));
-    expect(sets(await bench()), ['20x10 w', '35x5 w', '40x12']);
+    expect(sets(await bench()), ['20x10 w', '35x8 w', '40x12']);
     expect(await next(), '50x10 plan');
 
     // Removed and back again.
     await service.removeSet(set.id);
-    expect(sets(await bench()), ['20x10 w', '35x5']);
+    expect(sets(await bench()), ['20x10 w', '35x8']);
     await service.restoreSet(set.id);
-    expect(sets(await bench()), ['20x10 w', '35x5 w', '40x12']);
+    expect(sets(await bench()), ['20x10 w', '35x8 w', '40x12']);
 
     // And the user's word wins, also after everything was computed again.
     final first = (await bench()).sets[1].set;
     await service.change(first.id, SetEntry(first.done, warmupByUser: false));
     await service.next(0, kilos(50, 10));
-    expect(sets(await bench()), ['20x10 w', '35x5', '40x12', '50x10']);
+    expect(sets(await bench()), ['20x10 w', '35x8', '40x12', '50x10']);
+  });
+
+  test('one with few repetitions leaves the first set to come', () async {
+    await service.begin('push');
+    final set = await service.next(0, kilos(35, 3));
+    expect(sets(await bench()), ['35x3 w']);
+    expect(await next(), '40x12 plan');
+    expect((await bench()).next.number, 1);
+
+    // One tap says that it was a set, another one takes that back.
+    await service.change(set.id, SetEntry(set.done, warmupByUser: false));
+    expect(sets(await bench()), ['35x3']);
+    expect(await next(), '45x10 today');
+    await service.change(set.id, SetEntry(set.done, warmupByUser: true));
+    expect(await next(), '40x12 plan');
   });
 
   test('a set removed today is offered again', () async {
