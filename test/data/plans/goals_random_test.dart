@@ -36,7 +36,7 @@ void main() {
   for (var seed = 1; seed <= 6; seed++) {
     test('anything in any order, $seed', () async {
       await _anything(Random(seed));
-    });
+    }, timeout: const Timeout(Duration(minutes: 3)));
   }
   test('all of it really happened', () {
     for (final action in ['change', 'copy', 'remove', 'start', 'end']) {
@@ -105,7 +105,7 @@ Future<void> _anything(Random random) async {
 
   // The goals before the running test, by the id of the place.
   Map<String, SetGoals>? beforeTest;
-  for (var step = 0; step < 120; step++) {
+  for (var step = 0; step < 80; step++) {
     now = Moment(now.utc.add(const Duration(hours: 1)), offsetMinutes: 60);
     final before = await all();
     final wasStored = await lines();

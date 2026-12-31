@@ -173,6 +173,8 @@ void main() {
       expect(seen.keys.toSet(), ProgressChange.values.toSet());
       expect(seen.values.reduce(min), greaterThan(30), reason: '$seen');
     },
+    // 250 turns need 20 seconds on a computer with nothing else to do.
+    timeout: const Timeout(Duration(minutes: 2)),
   );
 
   test('stronger or weaker always shows two different numbers', () {
