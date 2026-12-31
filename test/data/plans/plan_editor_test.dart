@@ -295,18 +295,18 @@ void main() {
 
     test('a weight of somebody else is not given on, until the user takes it '
         'as his own', () async {
-      // As a plan from a file is stored: nobody has changed the numbers here.
+      // As a plan from a file is stored.
       await database.write(
         (it) => it.change(PlanExercises.table, 'full_bench_press', [
           PlanExercises.target(const Effort(weightGrams: 150000, reps: 5)),
+          PlanExercises.numbersChanged(PlanExercise.byFriend),
         ]),
       );
       await change('push_bench_press', grams: 60000, inAll: true);
-      final since = (await row('push_bench_press')).numbersChanged;
       expect(await grams('full_bench_press'), 150000);
       await editor.addExercise('kinds', 'bench_press', id: 'new');
       expect(await grams('new'), 60000);
-      expect((await row('new')).numbersChanged, since);
+      expect((await row('new')).numbersChanged, isNull);
       // Without the first place the new one still knows it.
       await editor.removeExercise('push_bench_press');
       await editor.addExercise('empty', 'bench_press', id: 'newer');

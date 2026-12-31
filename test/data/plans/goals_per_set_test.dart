@@ -183,8 +183,6 @@ void main() {
 
   group('"Use this weight in all my plans"', () {
     test('a pyramid gives nothing', () async {
-      await change(_full, target: _kilos(72.5, 10));
-      await change(_full, target: _kilos(70, 10));
       await change(_push, goals: _pyramid, inAll: true);
       expect(await goals(_full), startsWith('70.0x10 '));
       await editor.addExercise('kinds', 'bench_press', id: 'new');

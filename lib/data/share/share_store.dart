@@ -153,7 +153,7 @@ final class ShareStore {
             ListedShared(:final key) => key,
             final OwnShared own => there[own]!,
           };
-          final (:isOn, :grams, :since) = weights[exerciseId]!;
+          final (:isOn, :grams) = weights[exerciseId]!;
           final goals = it.goals;
           // Weights of the sender, or sets that differ, say what they mean.
           final isMine =
@@ -170,9 +170,11 @@ final class ShareStore {
               target: goals.target,
               restSeconds: it.restSeconds,
               weightInAllPlans: isOn,
-              // Never for a weight of the sender: by this the app knows that it
-              // is not the user's, see [weightForNew].
-              numbersChanged: isMine ? since : null,
+              // By this the app knows that a weight is not the user's, see
+              // [weightForNew].
+              numbersChanged: goals.each.any((it) => it.weightGrams != null)
+                  ? PlanExercise.byFriend
+                  : null,
             ),
             isMine
                 ? SetGoals.same(

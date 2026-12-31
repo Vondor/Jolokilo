@@ -290,7 +290,6 @@ void main() {
     final shared = (await storeOf(sender).folder('split'))!;
     final receiver = await phone(fillEditorPlans);
     final editor = PlanEditor(receiver.database, now: now);
-    await useInAllPlans(receiver, 'push_bench_press', grams: 82500);
     final row = (await receiver.database.read.one(
       PlanExercises.table,
       'full_bench_press',
@@ -326,7 +325,7 @@ void main() {
     );
     expect(
       [for (final it in await benches('My split')) it.target.weightGrams],
-      [82500, 60000],
+      [80000, 60000],
     );
     // The switch belongs to the exercise, so the new places have it, too.
     expect(
@@ -341,7 +340,7 @@ void main() {
         .add(await sent(shared, receiver, withWeights: false));
     expect(
       [for (final it in await benches('My split 2')) it.target.weightGrams],
-      [82500, 82500],
+      [80000, 80000],
     );
   });
 
@@ -395,7 +394,7 @@ void main() {
       where: [PlanExercises.planId(more.id)],
     )).single;
     expect(stored.target.weightGrams, 82500);
-    expect(stored.numbersChanged, isNotNull);
+    expect(stored.numbersChanged, isNull);
   });
 
   test('the largest file with the same exercise everywhere is stored '

@@ -35,6 +35,8 @@ void main() {
       // Joiners between them do not make a pile of accents possible.
       ('e${'\u0301$zwj' * 40}', 'e${'\u0301$zwj' * 3}\u0301'),
       ('e${'\u0301\u034F' * 40}', 'e${'\u0301' * 4}'),
+      // Text hidden behind a flag, and one that is no flag.
+      ('\u{1F3F4}\u{E0067}\u{E0062}\u{E0061}\u{E007F}A', '\u{1F3F4}A'),
     ]) {
       expect(shareableName(name), clean);
     }
@@ -49,6 +51,9 @@ void main() {
       '❤️‍🔥',
       '1️⃣ Day',
       '🇵🇱', //
+      '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F} Push',
+      '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}',
+      '\u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}',
       'می$zwnjخواهم', '۱۴۰۳ ه$zwj', 'क्$zwjष', 'ശ്രീ', 'හන්$zwjද', 'དབྱངས',
       'กล้ามเนื้อ', 'Ćwiczenie ą́', 'e\u0301\u0302', '가슴 운동', '胸の日', 'ស្មា',
       // Old Korean writes a missing first or middle letter with a filler.

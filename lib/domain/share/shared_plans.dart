@@ -136,9 +136,12 @@ const _joiner = r'\u200C\u200D';
 /// What is taken out of a name and what stands there instead, one after the
 /// other. Nothing here is put in, only taken away or made to a space.
 final _cleaning = [
-  // Turn the writing direction, hide text or carry nothing.
+  // Turn the writing direction, hide text or carry nothing. The flags of
+  // England, Scotland and Wales are written with such signs and stay.
   (
     RegExp(
+      r'(\u{1F3F4}\u{E0067}\u{E0062}(?:\u{E0065}\u{E006E}\u{E0067}'
+      r'|\u{E0073}\u{E0063}\u{E0074}|\u{E0077}\u{E006C}\u{E0073})\u{E007F})|'
       '(?![$_joiner])\\p{Cf}|\\p{Cs}|\\p{Co}'
       // Accents and letters that nobody sees, and signs Unicode keeps free for
       // more of them.
@@ -146,7 +149,7 @@ final _cleaning = [
       r'|[\u{E0000}-\u{E00FF}\u{E01F0}-\u{E0FFF}]',
       unicode: true,
     ),
-    '',
+    r'$1',
   ),
   (
     RegExp(
@@ -174,7 +177,7 @@ String shareableName(String name) {
     for (final (what, instead) in _cleaning) {
       clean = clean.replaceAllMapped(
         what,
-        (it) => instead == r'$1' ? it[1]! : instead,
+        (it) => instead == r'$1' ? it[1] ?? '' : instead,
       );
     }
     clean = String.fromCharCodes(

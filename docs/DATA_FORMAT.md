@@ -85,7 +85,7 @@ Exercises of the app, filled from its exercise list, and the user's own. **Bin**
 | `reps`, `duration_s` | at most one of the two; they belong to `weight_g` |
 | `rest_s` | rest after each set |
 | `weight_in_all_plans` | "Use this weight in all my plans"; a row whose sets differ neither gives its weight nor gets one. The switch belongs to the exercise, so the app keeps it the same in every row of an exercise, also twice in a plan, in the archive and in the bin |
-| `weight_changed_utc_ms` | when the user last changed the weight, the repetitions or the seconds here, of the exercise or of one of its sets. Only another number of sets is no such change (the name is older than the rule). A new place that gets its weight from "Use this weight in all my plans" has the time of that weight. Empty beside a weight: the user never set it, it came with a shared plan, so it is not given on to new places |
+| `weight_changed_utc_ms` | when the user last changed the weight, the repetitions or the seconds here, of the exercise or of one of its sets. Only another number of sets is no such change (the name is older than the rule). Empty: never, also for a weight that came by itself from "Use this weight in all my plans". The one fixed value `-2208988800000` (1 January 1900) is no time but a mark: a weight here came with a shared plan and the user hasn't changed these numbers, so it is not given on to new places. No page and no "Save as a file" shows it, a workout doesn't copy it, a backup keeps it |
 
 ### `plan_set_goal`
 

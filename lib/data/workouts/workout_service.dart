@@ -199,7 +199,8 @@ final class WorkoutService {
             sets: it.sets,
             target: it.target,
             restSeconds: it.restSeconds,
-            numbersChanged: it.numbersChanged,
+            // Past workouts don't need to know whose weight it was.
+            numbersChanged: it.hasFriendsWeight ? null : it.numbersChanged,
           ),
         );
         for (final SetGoal(position: place, :goal) in await writer.goalRowsOf(

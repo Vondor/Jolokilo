@@ -195,10 +195,7 @@ final class PlanEditor {
         // One set more or less alone changes no goal. Whoever wants the weight
         // of somebody else's plan in all plans makes it his own.
         if (!newGoals.isSameAs(oldGoals.withSets(newGoals.sets)) ||
-            takesPart &&
-                !tookPart &&
-                weight != null &&
-                old.numbersChanged == null)
+            takesPart && !tookPart && old.hasFriendsWeight)
           PlanExercises.numbersChanged(now),
       ]);
 
@@ -320,16 +317,16 @@ Future<List<_Other>> _elsewhere(
 ];
 
 /// What "Use this weight in all my plans" means for a new place of an exercise:
-/// whether it is on, the weight the place gets, and since when that one is.
-typedef WeightForNew = ({bool isOn, int? grams, DateTime? since});
+/// whether it is on, and the weight the place gets.
+typedef WeightForNew = ({bool isOn, int? grams});
 
 /// The heaviest weight so far, outside the plan [notIn]. As in
 /// [PlanEditor.changeExercise], only the heaviest place in each plan counts,
 /// and where its sets differ there is no such weight: a lighter place beside a
 /// pyramid is meant to be light.
 ///
-/// A weight that the user never set or changed came with a plan of somebody
-/// else. It counts as the heaviest place of its plan, but is not given on.
+/// A weight that came with a file from somebody else counts for nothing here,
+/// see [PlanExercise.byFriend].
 Future<WeightForNew> weightForNew(
   Reader reader,
   String exerciseId, {
@@ -339,22 +336,22 @@ Future<WeightForNew> weightForNew(
     reader,
     exerciseId,
   )).any((it) => it.weightInAllPlans);
-  if (!isOn) return (isOn: false, grams: null, since: null);
-  final others = await _elsewhere(reader, exerciseId, notIn: notIn);
+  if (!isOn) return (isOn: false, grams: null);
+  final others = [
+    for (final it in await _elsewhere(reader, exerciseId, notIn: notIn))
+      if (!it.row.hasFriendsWeight) it,
+  ];
   final heaviest = _heaviest(others);
   int? grams;
-  DateTime? since;
   for (final (:planId, planName: _, :row) in others) {
     final its = row.target.weightGrams;
     if (its == null || its <= (grams ?? -1) || its != heaviest[planId]) {
       continue;
     }
-    if (row.numbersChanged == null) continue;
     if ((await reader.withGoals(row)).goals.differ) continue;
     grams = its;
-    since = row.numbersChanged;
   }
-  return (isOn: true, grams: grams, since: since);
+  return (isOn: true, grams: grams);
 }
 
 /// Adds one row to a plan. If the user has "Use this weight in all my plans" on
@@ -369,11 +366,7 @@ Future<void> addPlanExercise(
   required Effort target,
   required int restSeconds,
 }) async {
-  final (:isOn, :grams, :since) = await weightForNew(
-    writer,
-    exerciseId,
-    notIn: planId,
-  );
+  final (:isOn, :grams) = await weightForNew(writer, exerciseId, notIn: planId);
   await writer.add(
     PlanExercises.table,
     PlanExercise(
@@ -389,7 +382,6 @@ Future<void> addPlanExercise(
       ),
       restSeconds: restSeconds,
       weightInAllPlans: isOn,
-      numbersChanged: since,
     ),
   );
 }
