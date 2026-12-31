@@ -285,15 +285,28 @@ class ShareCheck:
             self.save.tap(r"^Downloads$")
         self.save.wait_for(name)
         self.picture("pick")
-        # A tap does nothing while the window is still moving.
-        for _ in range(5):
+        # A tap does nothing while the window is still moving, and Android 7 does
+        # not take one without any length for a file.
+        for way in ["tap", "press", "press", "keys", "press"]:
             files = [it for words, it, _ in self.save.nodes() if re.search(name, words, re.M)]
             if files:
-                self.shell(f"input tap {files[0][0]} {files[0][1]}")
-            time.sleep(5)
+                x, y = files[0]
+                if way == "tap":
+                    self.shell(f"input tap {x} {y}")
+                elif way == "press":
+                    self.shell(f"input swipe {x} {y} {x} {y} 120")
+                else:
+                    self.shell("input keyevent DPAD_DOWN DPAD_DOWN ENTER")
+                print(f"picked by {way}")
+            time.sleep(6)
             nodes = self.save.nodes()
             if nodes and not any(re.search(name, words, re.M) for words, _, _ in nodes):
                 break
+        else:
+            import base64
+            print("\n".join(l for l in self.shell("logcat -d -v threadtime").splitlines()[-150:]))
+            print(self.shell("dumpsys activity activities | head -80"))
+            print("PICTURE", base64.b64encode(self.save.adb("exec-out", "screencap -p", text=False)).decode())
         self.save.wait_for("all of somebody’s training")
         print("picked in Android's window: a saved export is refused with its own words")
 
