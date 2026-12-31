@@ -146,6 +146,25 @@ class SaveCheck:
         self.wait_for(SAVE)
         return seconds
 
+    def close_window(self, seconds=60):
+        """Back until the app says "Not saved". The first Back may only close the
+        keyboard. A screen that says nothing yet is no reason for another one:
+        with Android's window gone, it would leave the app. So Back is pressed
+        again only if that window is still there 3 seconds after the last one."""
+        end = time.monotonic() + seconds
+        pressed = None
+        is_open = True
+        while time.monotonic() < end:
+            if is_open and (pressed is None or time.monotonic() - pressed > 3):
+                self.shell("input keyevent KEYCODE_BACK")
+                pressed = time.monotonic()
+            nodes = self.nodes()
+            if any("Not saved" in words for words, _, _ in nodes):
+                return
+            is_open = any(re.search(SAVE, words) for words, _, _ in nodes)
+            time.sleep(0.5)
+        self.wait_for("Not saved", 1)
+
     def can_save(self):
         return any(is_on and re.search(SAVE, words) for words, _, is_on in self.nodes())
 
@@ -246,13 +265,7 @@ class SaveCheck:
         self.expect_whole(*first, database)
 
         self.open_window()
-        # The first one may only close the keyboard.
-        for _ in range(4):
-            self.shell("input keyevent KEYCODE_BACK")
-            time.sleep(2)
-            if any("Not saved" in words for words, _, _ in self.nodes()):
-                break
-        self.wait_for("Not saved", 20)
+        self.close_window()
         self.picture("cancelled")
         self.expect_no_new(first, "closing the window")
         print("window closed: the app says so, and there is no new file")

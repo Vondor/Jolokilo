@@ -58,6 +58,7 @@ jobs:
       rest: ${{ steps.changed.outputs.rest }}
       folder: ${{ steps.changed.outputs.folder }}
       bundle: ${{ steps.changed.outputs.bundle }}
+      update: ${{ steps.changed.outputs.update }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -76,7 +77,7 @@ jobs:
     # because a job that is left out has no result under the names of its
     # matrix. A new job belongs into this list.
     name: All checks
-    needs: [dco, reuse, build-version, shellcheck, changes, app, apk, emulator, emulator-long-rest, emulator-backup-folder, emulator-backup-pages, emulator-move-to-store]
+    needs: [dco, reuse, build-version, shellcheck, changes, app, apk, emulator, emulator-long-rest, emulator-backup-folder, emulator-backup-pages, emulator-move-to-store, apk-before, emulator-update]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -115,7 +116,12 @@ jobs:
           fetch-depth: 0
       - run: sh tools/ci-install-flutter.sh
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build apk --release --build-name "$(sh tools/build-version.sh)"
+      # With a version code, so that it can go over the app before it.
+      - name: Build the APK
+        run: |
+          version=$(sh tools/build-version.sh)
+          code=$(sh tools/version-code.sh "$version")
+          flutter build apk --release --build-name "$version" --build-number "$code"
       - name: No internet, no Android backup, right Android versions
         run: python3 tools/check_apk.py build/app/outputs/flutter-apk/app-release.apk
       - name: Licences of the Android libraries in the APK
@@ -350,3 +356,68 @@ jobs:
           name: move-to-store-screens
           path: ${{ runner.temp }}/screens
           retention-days: 7
+  apk-before:
+    # The app as it is on main without this pull request. Beside the job `apk`, so
+    # nobody waits longer. No secret here; the key is this runner's own.
+    name: App before this change (for the update)
+    needs: changes
+    # Not again after the merge: test-build.yml tries the update on main then.
+    if: github.event_name == 'pull_request' && needs.changes.outputs.update == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # GitHub checks out the pull request merged with main; the first parent is main.
+      - run: git checkout -q --detach HEAD^1
+      - run: sh tools/ci-install-flutter.sh
+      - run: flutter pub get --enforce-lockfile
+      - name: Build the APK
+        run: |
+          git log -1 --oneline
+          version=$(sh tools/build-version.sh)
+          code=$(sh tools/version-code.sh "$version")
+          flutter build apk --release --build-name "$version" --build-number "$code"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk-of-the-app-before-only
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 1
+  emulator-update:
+    # What a phone does with the next version: the new app goes over the old one,
+    # with a filled database. Left out if neither the layout of the database nor
+    # this check changes (tools/ci-app-changed.sh).
+    name: Update of the app before (Android API ${{ matrix.api }})
+    needs: [changes, apk, apk-before]
+    if: github.event_name == 'pull_request' && needs.changes.outputs.update == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # The lowest version the app supports and the one it targets.
+        include:
+          - api: 24
+            image: system-images;android-24;default;x86_64
+            memory: 2048
+          - api: 36
+            image: system-images;android-36;google_apis;x86_64
+            memory: 4096
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-of-the-app-before-only
+          path: before
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-for-the-emulator-only
+          path: new
+      # Each was signed on another runner. Android wants the same key for both.
+      - name: One throwaway key for both
+        run: sh tools/ci-sign-test-build.sh before/app-release.apk new/app-release.apk
+      - run: sh tools/ci-start-emulator.sh "${{ matrix.image }}" ${{ matrix.memory }}
+      - name: The new app goes over the one before, and every row stays
+        run: python3 tools/check_update.py before/app-release.apk new/app-release.apk
