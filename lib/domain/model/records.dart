@@ -134,8 +134,20 @@ final class PlanExercise {
   final bool weightInAllPlans;
 
   /// When the user last changed weight, repetitions or seconds of any set in
-  /// the plan.
+  /// the plan. Null if never, also for a weight that came by itself from "Use
+  /// this weight in all my plans"; or [byFriend].
   final DateTime? numbersChanged;
+
+  /// Stands in [numbersChanged] of a place with weights that came with a file
+  /// from somebody else, until the user changes them. Never a time to show, and
+  /// before every real one, so whatever compares it finds "not changed since".
+  /// Fixed for ever: it is in databases and backups.
+  static final byFriend = DateTime.utc(1900);
+
+  bool get hasFriendsWeight => isByFriend(numbersChanged);
+
+  static bool isByFriend(DateTime? changed) =>
+      changed != null && changed.isAtSameMomentAs(byFriend);
 }
 
 /// The goal of one set, in a plan or in the copy a workout has of it;
