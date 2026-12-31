@@ -73,8 +73,16 @@ class SetsTable extends StatelessWidget {
                   spacing: 8,
                   children: [
                     const SizedBox(width: _Line.nameWidth),
-                    Expanded(child: Text(texts.workoutToday, style: style)),
-                    if (whenBefore != null) Text(whenBefore, style: style),
+                    Text(texts.workoutToday, style: style),
+                    // The longer one takes a second line if there is no room.
+                    if (whenBefore != null)
+                      Expanded(
+                        child: Text(
+                          whenBefore,
+                          style: style,
+                          textAlign: TextAlign.end,
+                        ),
+                      ),
                   ],
                 ),
         ),

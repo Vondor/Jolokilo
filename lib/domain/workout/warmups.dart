@@ -13,6 +13,10 @@ const heavyFromPercent = 80;
 /// percent: it is the empty bar or the first step up. Our own choice, too.
 const halfwayPercent = 50;
 
+/// Up to this share of the planned repetitions a set lighter than planned is a
+/// warm-up, in percent. Our own choice, too, and only for sets that differ.
+const fewRepsPercent = 50;
+
 extension WarmupOfSet on LoggedSet {
   /// What the user said wins over what the app computed.
   bool get countsAsWarmup => warmupByUser ?? isWarmup;
