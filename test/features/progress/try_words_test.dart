@@ -12,6 +12,7 @@ import 'package:jolokilo/data/progress/test_store.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/domain/progress/comparable.dart';
+import 'package:jolokilo/domain/plans/set_goals.dart';
 import 'package:jolokilo/domain/progress/plan_change.dart';
 import 'package:jolokilo/domain/progress/questions.dart';
 import 'package:jolokilo/domain/progress/test_result.dart';
@@ -109,7 +110,14 @@ void main() {
         ], now: onDay(900)).reversed.toList();
         final all = suggestedChanges(
           ProgressChange.values,
-          places: [PlaceInPlan(before, planName: 'Push', done: done)],
+          places: [
+            PlaceInPlan(
+              before,
+              goals: SetGoals.same(before.sets, before.target),
+              planName: 'Push',
+              done: done,
+            ),
+          ],
           values: done.reversed.toList(),
         );
         for (final wanted in all) {

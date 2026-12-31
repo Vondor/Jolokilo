@@ -4,28 +4,61 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/domain/model/day.dart';
 import 'package:jolokilo/domain/model/records.dart';
+import 'package:jolokilo/domain/plans/set_goals.dart';
 import 'package:jolokilo/domain/workout/duration.dart';
 
 /// "About how long" in `docs/WORKOUT_RULES.md`.
 void main() {
-  PlanExercise exercise({
+  PlannedGoals exercise({
     int sets = 4,
     Effort target = const Effort(weightGrams: 80000, reps: 8),
     int rest = 120,
-  }) => PlanExercise(
-    id: 'pe',
-    planId: 'p',
-    exerciseId: 'e',
-    position: 0,
-    sets: sets,
-    target: target,
-    restSeconds: rest,
-  );
+    SetGoals? goals,
+  }) {
+    final all = goals ?? SetGoals.same(sets, target);
+    return (
+      row: PlanExercise(
+        id: 'pe',
+        planId: 'p',
+        exerciseId: 'e',
+        position: 0,
+        sets: all.sets,
+        target: all.target,
+        restSeconds: rest,
+      ),
+      goals: all,
+    );
+  }
+
   PastLength past(num minutes, {int sets = 4, int planned = 4}) => PastLength(
     length: Duration(seconds: (minutes * 60).round()),
     sets: sets,
     planned: planned,
   );
+
+  test('sets that differ count with their own seconds and repetitions', () {
+    // 2 min + 4 min + 5 min + 9 min; the longest one everywhere: 29 min.
+    final holds = exercise(
+      rest: 0,
+      goals: SetGoals.each(const [
+        Effort(seconds: 540),
+        Effort(seconds: 300),
+        Effort(seconds: 240),
+      ]),
+    );
+    expect(holds.row.target.seconds, 540);
+    expect(aboutMinutes([holds]), 20);
+    // 2 min + 30 × 4 s + 60 × 4 s + 90 × 4 s
+    final reps = exercise(
+      rest: 0,
+      goals: SetGoals.each(const [
+        Effort(reps: 30),
+        Effort(reps: 60),
+        Effort(reps: 90),
+      ]),
+    );
+    expect(aboutMinutes([reps]), 15);
+  });
 
   test('never trained: sets, rests and some time at every exercise', () {
     // 2 min + 4 × 32 s + 3 × 2 min = 10 min 8 s

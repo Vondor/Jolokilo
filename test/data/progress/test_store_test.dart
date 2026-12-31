@@ -7,14 +7,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/database.dart';
 import 'package:jolokilo/data/plans/plan_editor.dart';
+import 'package:jolokilo/data/plans/plan_goals.dart';
 import 'package:jolokilo/data/plans/plan_store.dart';
 import 'package:jolokilo/data/progress/test_store.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
+import 'package:jolokilo/domain/plans/set_goals.dart';
 import 'package:jolokilo/domain/progress/questions.dart';
 import 'package:jolokilo/domain/progress/test_result.dart';
+import 'package:jolokilo/domain/workout/effort_rules.dart';
 
 import '../../features/progress/samples.dart';
 import '../../features/progress/try_samples.dart';
@@ -266,6 +269,121 @@ void main() {
     expect(await store.start(_bench, seen), isNull);
     expect((await row('Push $_bench')).sets, 4);
     expect(await tests(), isEmpty);
+  });
+
+  group('sets that differ', () {
+    // As many sets and the same heaviest one as in the plan "Push".
+    final own = SetGoals.each(const [
+      Effort(weightGrams: 60000, reps: 12),
+      Effort(weightGrams: 70000, reps: 10),
+      Effort(weightGrams: 80000, reps: 8),
+      Effort(weightGrams: 80000, reps: 8),
+    ]);
+    Future<void> make(SetGoals goals, {String plan = 'Push'}) async {
+      final push = await row('$plan $_bench');
+      await PlanEditor(database, now: () => now).changeExercise(
+        PlanExercise(
+          id: push.id,
+          planId: push.planId,
+          exerciseId: push.exerciseId,
+          position: push.position,
+          sets: goals.sets,
+          target: goals.target,
+          restSeconds: push.restSeconds,
+        ),
+        goals: goals,
+      );
+    }
+
+    Future<List<Effort>> goals([String plan = 'Push']) async =>
+        (await database.read.withGoals(await row('$plan $_bench'))).goals.each;
+    Matcher are(List<Effort> all) => pairwiseCompare<Effort, Effort>(
+      all,
+      (a, b) => a.isSameAs(b),
+      'the same goals as',
+    );
+
+    test(
+      'there is nothing to try, and another exercise is asked about',
+      () async {
+        await fillFlat();
+        await make(own);
+        final it = await read();
+        expect(it.suggestions, isEmpty);
+        expect(it.setsDiffer, isTrue);
+        expect(await question('$_bench.15'), isNull);
+        // Both in one workout; the bench press would come first.
+        await database.write((it) async {
+          await train(it, 'squat', flat);
+          await it.change(WorkoutExercises.table, 'squat.15', [
+            WorkoutExercises.workoutId('$_bench.15'),
+            WorkoutExercises.position(1),
+          ]);
+        });
+        expect((await question('$_bench.15'))?.exercise.exercise.id, 'squat');
+        await make(SetGoals.same(4, own.target));
+        expect((await read()).suggestions, isNotEmpty);
+        expect((await question('$_bench.15'))?.exercise.exercise.id, _bench);
+      },
+    );
+
+    test('nothing begins if they are made while the page is open', () async {
+      await fillFlat();
+      final seen = (await read()).suggestions.first;
+      await make(own);
+      expect(await store.start(_bench, seen), isNull);
+      expect(await tests(), isEmpty);
+      expect((await row('Chest $_bench')).sets, 3);
+    });
+
+    for (final (index, change) in [
+      (0, ProgressChange.moreSets),
+      (1, ProgressChange.moreWeight),
+    ]) {
+      test('made during a test of ${change.name}, they stay', () async {
+        await fillFlat();
+        final undoStart = await start(index);
+        expect((await read()).back.isExact, isTrue);
+        // The heaviest set and the number of sets are those of the test.
+        final after = await row('Push $_bench');
+        final mine = SetGoals.each([
+          const Effort(weightGrams: 60000, reps: 12),
+          for (var place = 2; place <= after.sets; place++) after.target,
+        ]);
+        expect(mine.target.isSameAs(after.target), isTrue);
+        await make(mine);
+        final it = await read();
+        expect(it.back.changedByUser, ['Push']);
+        expect(it.back.changes.map((it) => it.planName), ['Chest']);
+        expect(it.back.isExact, isFalse);
+
+        final undoEnd = await store.end(it.test!, goBack: true);
+        expect(await goals(), are(mine.each));
+        expect((await row('Chest $_bench')).sets, 3);
+        // Going back is undone, but not over what was made since.
+        await make(own, plan: 'Chest');
+        await undoEnd();
+        expect(await goals(), are(mine.each));
+        expect(await goals('Chest'), are(own.each));
+        expect((await read()).back.changes, isEmpty);
+        await undoStart();
+        expect(await goals(), are(mine.each));
+        expect(await goals('Chest'), are(own.each));
+        expect(await tests(), isEmpty);
+      });
+    }
+
+    test('the same again, as the test left them: going back works', () async {
+      await fillFlat();
+      await start(1);
+      final after = await row('Push $_bench');
+      await make(own);
+      await make(SetGoals.same(after.sets, after.target));
+      final it = await read();
+      expect(it.back.isExact, isTrue);
+      await store.end(it.test!, goBack: true);
+      expect(await goals(), are([for (var i = 0; i < 4; i++) own.target]));
+    });
   });
 
   test('a second test of the same exercise can not begin', () async {

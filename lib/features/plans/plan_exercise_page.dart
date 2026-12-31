@@ -8,11 +8,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/routes.dart';
 import '../../app/services.dart';
 import '../../app/stored.dart';
+import '../../app/theme.dart';
 import '../../data/plans/plan_editor.dart';
 import '../../data/plans/plan_goals.dart';
 import '../../domain/exercises/known_exercise.dart';
 import '../../domain/model/choices.dart';
 import '../../domain/model/records.dart';
+import '../../domain/plans/plan_content.dart';
+import '../../domain/plans/set_goals.dart';
+import '../../domain/workout/effort_rules.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_box.dart';
 import '../../widgets/app_button.dart';
@@ -20,22 +24,35 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/app_messages.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
+import '../../widgets/fit_text.dart';
 import '../../widgets/number_kind.dart';
 import '../../widgets/number_stepper.dart';
+import '../../widgets/tap_guard.dart';
+import '../exercises/exercise_texts.dart';
 import 'editor/add_exercises.dart';
+import 'editor/set_goals_list.dart';
 import 'list/plan_actions.dart';
 
 /// The numbers on the page, in the units of the database.
 typedef _Numbers = ({
   int sets,
-  int? grams,
-  int? reps,
-  int? seconds,
+
+  /// What each set asks for, from the first one on. There can be more than
+  /// [sets]: whoever takes a set away and adds it again gets its numbers back.
+  List<Effort> each,
   int rest,
   bool inAll,
 });
 
-/// Picture 1.8. "Save" stores the numbers. So does going back, which then
+extension on _Numbers {
+  SetGoals get goals => SetGoals.each([...each.take(sets)]);
+
+  bool isSameAs(_Numbers other) =>
+      goals.isSameAs(other.goals) && rest == other.rest && inAll == other.inAll;
+}
+
+/// Picture 1.8. One entry is for all sets; "Different for each set" makes a
+/// list of them instead. "Save" stores the numbers. So does going back, which then
 /// offers "Undo", and leaving the app, for example for a call.
 class PlanExercisePage extends StatefulWidget {
   const PlanExercisePage({super.key});
@@ -51,10 +68,18 @@ class _PlanExercisePageState extends State<PlanExercisePage> {
   var _failed = false;
 
   PlanExercise? _opened;
+  late _Numbers _opening;
   late KnownExercise _exercise;
   late List<String> _otherPlans;
   late _Numbers _numbers;
   late _Numbers _storedNumbers;
+
+  /// Whether the page has a goal for each set. Without it all of them are the
+  /// same.
+  late bool _isEach;
+
+  /// The goals before they were made the same, and what they became.
+  ({List<Effort> each, Effort became})? _wereDifferent;
 
   /// Every row this page has changed so far, as it was before.
   List<PlanRow> _before = const [];
@@ -93,7 +118,8 @@ class _PlanExercisePageState extends State<PlanExercisePage> {
         _opened = found.it.planned;
         _exercise = found.it.exercise;
         _otherPlans = found.otherPlans;
-        _numbers = _storedNumbers = _numbersOf(found.it.planned);
+        _numbers = _storedNumbers = _opening = _numbersOf(found.it);
+        _isEach = found.it.goals.differ;
       });
     } catch (error, trace) {
       reportToConsole(error, trace);
@@ -101,13 +127,11 @@ class _PlanExercisePageState extends State<PlanExercisePage> {
     }
   }
 
-  static _Numbers _numbersOf(PlanExercise it) => (
-    sets: it.sets,
-    grams: it.target.weightGrams,
-    reps: it.target.reps,
-    seconds: it.target.seconds,
-    rest: it.restSeconds,
-    inAll: it.weightInAllPlans,
+  static _Numbers _numbersOf(PlannedExercise it) => (
+    sets: it.goals.sets,
+    each: it.goals.each,
+    rest: it.planned.restSeconds,
+    inAll: it.planned.weightInAllPlans,
   );
 
   Future<bool> _store({bool offerUndo = false}) =>
@@ -118,24 +142,22 @@ class _PlanExercisePageState extends State<PlanExercisePage> {
     if (opened == null || !mounted) return true;
     final numbers = _numbers;
     Future<void> change() async {
-      if (numbers == _storedNumbers) return;
+      if (numbers.isSameAs(_storedNumbers)) return;
       // An older "Undo" would take these numbers away as well.
       removeNotice(context);
+      final goals = numbers.goals;
       _before = await _editor.changeExercise(
         PlanExercise(
           id: opened.id,
           planId: opened.planId,
           exerciseId: opened.exerciseId,
           position: opened.position,
-          sets: numbers.sets,
-          target: Effort(
-            weightGrams: numbers.grams,
-            reps: numbers.reps,
-            seconds: numbers.seconds,
-          ),
+          sets: goals.sets,
+          target: goals.target,
           restSeconds: numbers.rest,
           weightInAllPlans: numbers.inAll,
         ),
+        goals: goals,
         // What was stored on the way does not count, such as a higher weight
         // that was corrected after the call.
         startFrom: _before,
@@ -183,23 +205,56 @@ class _PlanExercisePageState extends State<PlanExercisePage> {
 
   String get _name => _exercise.nameIn(AppLocalizations.of(context).localeName);
 
-  void _set({
-    int? sets,
-    int? Function()? grams,
-    int? reps,
-    int? seconds,
-    int? rest,
-    bool? inAll,
-  }) => setState(
-    () => _numbers = (
-      sets: sets ?? _numbers.sets,
-      grams: grams == null ? _numbers.grams : grams(),
-      reps: reps ?? _numbers.reps,
-      seconds: seconds ?? _numbers.seconds,
-      rest: rest ?? _numbers.rest,
-      inAll: inAll ?? _numbers.inAll,
-    ),
+  void _set({int? sets, List<Effort>? each, int? rest, bool? inAll}) {
+    final goals = each ?? _numbers.each;
+    final count = sets ?? _numbers.sets;
+    setState(
+      () => _numbers = (
+        sets: count,
+        each: [
+          ...goals,
+          // A new set goes on like the last one.
+          for (var i = goals.length; i < count; i++) goals.last,
+        ],
+        rest: rest ?? _numbers.rest,
+        inAll: inAll ?? _numbers.inAll,
+      ),
+    );
+  }
+
+  void _setAll(Effort goal) =>
+      _set(each: [for (final _ in _numbers.each) goal]);
+
+  void _setOne(int index, Effort goal) => _set(
+    each: [for (final (i, it) in _numbers.each.indexed) i == index ? goal : it],
   );
+
+  /// The goals that "Undo" brings back, as long as nobody typed something new.
+  List<Effort>? get _bringsBack => switch (_wereDifferent) {
+    (:final each, :final became)
+        when !_isEach && _numbers.each.first.isSameAs(became) =>
+      each,
+    _ => null,
+  };
+
+  /// On: every set starts with the numbers of today. Off: all sets become like
+  /// the heaviest one, which the page says; "Undo" or the switch itself brings
+  /// the others back.
+  void _setIsEach(bool isEach) {
+    // What is below the switch now is something else.
+    TapGuard.of(context)?.changed(alsoLater: false);
+    final were = _bringsBack;
+    _isEach = isEach;
+    if (isEach) {
+      _wereDifferent = null;
+      return _set(each: were);
+    }
+    final goals = _numbers.goals;
+    _wereDifferent = goals.differ
+        ? (each: _numbers.each, became: goals.target)
+        : null;
+    _setAll(goals.target);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -207,10 +262,9 @@ class _PlanExercisePageState extends State<PlanExercisePage> {
     final opened = _opened;
     if (opened == null) return const AppPage(title: '', children: []);
     final texts = AppLocalizations.of(context);
-    final old = _numbersOf(opened);
-    final isChanged = _numbers != old;
+    final isChanged = !_numbers.isSameAs(_opening);
     return PopScope<Object?>(
-      canPop: !isChanged && _storedNumbers == old,
+      canPop: !isChanged && _storedNumbers.isSameAs(_opening),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _leave(offerUndo: isChanged).ignore();
       },
@@ -229,12 +283,12 @@ class _PlanExercisePageState extends State<PlanExercisePage> {
             onPressed: () => _leave(offerUndo: false),
           ),
         ],
-        children: [..._steppers(texts), ?_allPlans(texts)],
+        children: _content(texts),
       ),
     );
   }
 
-  List<Widget> _steppers(AppLocalizations texts) => [
+  List<Widget> _content(AppLocalizations texts) => [
     NumberStepper(
       label: texts.plansSets,
       value: _numbers.sets,
@@ -242,33 +296,51 @@ class _PlanExercisePageState extends State<PlanExercisePage> {
       max: 99,
       onChanged: (it) => _set(sets: it),
     ),
-    if (_exercise.kind == ExerciseKind.weightAndReps)
-      NumberStepper(
-        label: texts.plansWeight,
-        value: _numbers.grams,
-        kind: const NumberKind.decimal(3),
-        step: 2500,
-        max: 999000,
-        unit: texts.plansKilos,
-        onChanged: (it) => _set(grams: () => it),
-        onCleared: () => _set(grams: () => null),
-      ),
-    if (_exercise.kind == ExerciseKind.seconds)
-      NumberStepper(
-        label: texts.plansSeconds,
-        value: _numbers.seconds,
-        step: 5,
-        min: 1,
-        max: 9999,
-        onChanged: (it) => _set(seconds: it),
+    // Here nothing above it changes, so it stays below the finger.
+    AppBox(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      children: [
+        AppSwitchRow(
+          title: texts.plansEach,
+          sub: _exercise.kind == ExerciseKind.weightAndReps
+              ? texts.plansEachNote
+              : texts.plansEachNoteAmount,
+          on: _isEach,
+          last: true,
+          onChanged: _setIsEach,
+        ),
+        if (_bringsBack != null)
+          Semantics(
+            liveRegion: true,
+            child: FitText(
+              texts.plansAllSame(
+                _numbers.sets,
+                texts.effort(_numbers.each.first),
+              ),
+              style: context.text.body,
+            ),
+          ),
+        if (_bringsBack != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: AppButton.secondary(
+              texts.commonUndo,
+              onPressed: () => _setIsEach(true),
+            ),
+          ),
+      ],
+    ),
+    if (_isEach)
+      SetGoalsList(
+        kind: _exercise.kind,
+        goals: [..._numbers.each.take(_numbers.sets)],
+        onChanged: _setOne,
       )
     else
-      NumberStepper(
-        label: texts.plansReps,
-        value: _numbers.reps,
-        min: 1,
-        max: 999,
-        onChanged: (it) => _set(reps: it),
+      GoalSteppers(
+        kind: _exercise.kind,
+        goal: _numbers.each.first,
+        onChanged: _setAll,
       ),
     NumberStepper(
       label: texts.plansRest,
@@ -279,12 +351,17 @@ class _PlanExercisePageState extends State<PlanExercisePage> {
       unit: texts.plansMinutes,
       onChanged: (it) => _set(rest: it),
     ),
+    ?_allPlans(texts),
   ];
 
-  /// Only if there is a weight and another plan it could go into.
+  /// Only if there is a weight and another plan it could go into. Weights that
+  /// differ from set to set stay in their plan (D-059).
   Widget? _allPlans(AppLocalizations texts) {
     if (_exercise.kind != ExerciseKind.weightAndReps || _otherPlans.isEmpty) {
       return null;
+    }
+    if (_numbers.goals.differ) {
+      return Text(texts.plansOnlyHere, style: context.text.bodyMuted);
     }
     final plans = _otherPlans.map(texts.plansQuoted).join(', ');
     return AppBox(

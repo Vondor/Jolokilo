@@ -74,7 +74,10 @@ class _NoChangePageState extends State<NoChangePage> {
             header: true,
             child: FitText(texts.tryNothing, style: context.text.headline),
           ),
-          Text(texts.tryNothingText, style: context.text.lead),
+          Text(
+            it.setsDiffer ? texts.tryDifferentSets : texts.tryNothingText,
+            style: context.text.lead,
+          ),
         ],
       );
     }

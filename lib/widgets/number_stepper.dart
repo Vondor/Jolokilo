@@ -29,12 +29,16 @@ class NumberStepper extends StatefulWidget {
     this.min = 0,
     this.max = 999999,
     this.unit,
+    this.spokenLabel,
     this.onCleared,
     this.focusNode,
     super.key,
   }) : assert(min >= 0 && min <= max && step > 0);
 
   final String label;
+
+  /// For a screen reader, where the page shows the same [label] several times.
+  final String? spokenLabel;
 
   /// In the smallest unit, see [NumberKind]. Null shows an empty place, which
   /// needs [onCleared].
@@ -178,6 +182,7 @@ class _NumberStepperState extends State<NumberStepper> {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
+    final spoken = widget.spokenLabel ?? widget.label;
     return Column(
       mainAxisSize: MainAxisSize.min,
       spacing: 4,
@@ -193,9 +198,9 @@ class _NumberStepperState extends State<NumberStepper> {
         Row(
           spacing: 8,
           children: [
-            _button(AppIcons.minus, -1, texts.commonLess(widget.label)),
+            _button(AppIcons.minus, -1, texts.commonLess(spoken)),
             Expanded(child: LayoutBuilder(builder: _number)),
-            _button(AppIcons.plus, 1, texts.commonMore(widget.label)),
+            _button(AppIcons.plus, 1, texts.commonMore(spoken)),
           ],
         ),
       ],
@@ -274,7 +279,10 @@ class _NumberStepperState extends State<NumberStepper> {
                 constraints: const BoxConstraints(minWidth: AppSizes.touch),
                 child: MergeSemantics(
                   child: Semantics(
-                    label: [widget.label, ?unit].join(', '),
+                    label: [
+                      widget.spokenLabel ?? widget.label,
+                      ?unit,
+                    ].join(', '),
                     child: TextField(
                       controller: _controller,
                       focusNode: _focus,

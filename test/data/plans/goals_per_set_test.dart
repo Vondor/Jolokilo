@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/bin/bin_store.dart';
 import 'package:jolokilo/data/database.dart';
+import 'package:jolokilo/data/home/home_queries.dart';
 import 'package:jolokilo/data/muscles/current_split.dart';
 import 'package:jolokilo/data/plans/plan_editor.dart';
 import 'package:jolokilo/data/plans/plan_goals.dart';
@@ -195,6 +196,24 @@ void main() {
       expect(await goals(_push), pyramid);
     });
 
+    test(
+      'a lighter place beside a pyramid is not the weight of a new plan',
+      () async {
+        await change(_push, goals: _pyramid, inAll: true);
+        await editor.addExercise('push', 'bench_press', id: 'light');
+        await change('light', target: _kilos(40, 15));
+        await change(_full, goals: _pyramid);
+        await editor.addExercise('kinds', 'bench_press', id: 'new');
+        expect((await read('new')).row.target.weightGrams, isNull);
+        expect((await read('new')).row.weightInAllPlans, isTrue);
+        // One plan with a single weight is enough.
+        await change(_full, goals: SetGoals.same(3, _kilos(70, 10)));
+        await editor.addExercise('empty', 'bench_press', id: 'newer');
+        expect((await read('newer')).row.target.weightGrams, 70000);
+        expect(await goals('light'), startsWith('40.0x15 '));
+      },
+    );
+
     test('a pyramid gets nothing, also not a lighter one beside it', () async {
       await change(_full, goals: _pyramid);
       await editor.addExercise('full', 'bench_press', id: 'light');
@@ -237,6 +256,31 @@ void main() {
     final bin = BinStore(database, now: () => Moment(now, offsetMinutes: 60));
     await bin.empty(await bin.read());
     expect(await rows(), 0);
+  });
+
+  test('the time on the first page counts every set as it is', () async {
+    for (final id in ['incline_press', 'overhead_press', 'side_raise']) {
+      await editor.removeExercise('push_$id');
+    }
+    await editor.removeExercise('push_triceps_pushdown');
+    // The heaviest set is once a short one and once the longest.
+    await change(
+      _push,
+      goals: SetGoals.each([
+        _kilos(20, 150),
+        for (var i = 0; i < 3; i++) _kilos(80, 1),
+      ]),
+    );
+    // 2 min + 612 s + 6 min
+    expect((await readHome(database)).minutes, 20);
+    await change(
+      _push,
+      goals: SetGoals.each([
+        _kilos(80, 150),
+        for (var i = 0; i < 3; i++) _kilos(20, 1),
+      ]),
+    );
+    expect((await readHome(database)).minutes, 20);
   });
 
   test('the current folder knows them, too', () async {
