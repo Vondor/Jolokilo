@@ -4,6 +4,8 @@
 import '../../domain/model/choices.dart';
 import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
+import '../../domain/plans/set_goals.dart';
+import '../../domain/plans/starter_plans.dart';
 import '../../domain/share/shared_plans.dart';
 import '../columns.dart';
 import '../database.dart';
@@ -242,10 +244,22 @@ SELECT
     Reader reader,
     List<Plan> plans,
   ) async {
-    final exercises = <String, ExerciseShared>{};
-    Future<ExerciseShared> exerciseOf(String id) async {
+    final exercises = <String, (ExerciseShared, ExerciseKind)>{};
+    Future<(ExerciseShared, ExerciseKind)> exerciseOf(String id) async {
       final it = (await reader.one(Exercises.table, id))!;
-      return it.isOwn ? await _own(reader, it) : ListedShared(it.id);
+      return (it.isOwn ? await _own(reader, it) : ListedShared(it.id), it.kind);
+    }
+
+    Future<SharedExercise> shared(PlanExercise row) async {
+      final (exercise, kind) = exercises[row.exerciseId] ??= await exerciseOf(
+        row.exerciseId,
+      );
+      final (row: _, :goals) = await reader.withGoals(row);
+      return SharedExercise(
+        exercise,
+        goals: SetGoals.each([for (final it in goals.each) _fit(it, kind)]),
+        restSeconds: row.restSeconds,
+      );
     }
 
     return [
@@ -256,13 +270,23 @@ SELECT
             where: [PlanExercises.planId(plan.id)],
             orderBy: 'position, rowid',
           ))
-            SharedExercise(
-              exercises[row.exerciseId] ??= await exerciseOf(row.exerciseId),
-              goals: (await reader.withGoals(row)).goals,
-              restSeconds: row.restSeconds,
-            ),
+            await shared(row),
         ]),
     ];
+  }
+
+  /// The database takes any numbers for any exercise, and a new list of the app
+  /// can change how one is counted. A file only takes those that fit.
+  static Effort _fit(Effort goal, ExerciseKind kind) {
+    final first = firstNumbers(kind).target;
+    return switch (kind) {
+      ExerciseKind.weightAndReps => Effort(
+        weightGrams: goal.weightGrams,
+        reps: goal.reps ?? first.reps,
+      ),
+      ExerciseKind.reps => Effort(reps: goal.reps ?? first.reps),
+      ExerciseKind.seconds => Effort(seconds: goal.seconds ?? first.seconds),
+    };
   }
 
   /// With the name as a file has it, so that one that went out and came back

@@ -149,6 +149,34 @@ void main() {
     expect(await own(receiver), hasLength(1));
   });
 
+  test('numbers that do not fit the exercise are left out, so that the file '
+      'can be read', () async {
+    final sender = await phone((writer) async {
+      await fillPyramids(writer);
+      for (final (position, id) in ['pull_up', 'plank', 'squat'].indexed) {
+        await writer.add(
+          PlanExercises.table,
+          PlanExercise(
+            id: 'odd$position',
+            planId: 'empty',
+            exerciseId: id,
+            position: position,
+            sets: 2,
+            target: const Effort(weightGrams: 5000, reps: 7),
+            restSeconds: 60,
+          ),
+        );
+      }
+    });
+    final plans = (await storeOf(sender).plan('empty'))!;
+    expect(textOf(await sent(plans, sender)), [
+      'plan Nothing in it',
+      '  pull_up, rest 60: null 7 null | null 7 null',
+      '  plank, rest 60: null null 30 | null null 30',
+      '  squat, rest 60: 5000 7 null | 5000 7 null',
+    ]);
+  });
+
   test('without weights nothing in the file says one', () async {
     final sender = await phone(fillPyramids);
     final receiver = await phone();
