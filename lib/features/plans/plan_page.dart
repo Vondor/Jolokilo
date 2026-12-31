@@ -22,6 +22,7 @@ import '../../widgets/app_row.dart';
 import '../exercises/exercise_texts.dart';
 import '../workout/start_workout.dart';
 import 'editor/add_exercises.dart';
+import 'goal_texts.dart';
 import 'list/plan_actions.dart';
 
 /// Picture 1.5.
@@ -106,10 +107,8 @@ class PlanPage extends StatelessWidget {
           for (final (index, it) in content.exercises.indexed)
             AppRow(
               title: it.exercise.nameIn(texts.localeName),
-              sub: texts.plansContent(
-                texts.commonSets(it.planned.sets),
-                texts.effort(it.planned.target),
-              ),
+              sub: texts.goals(it.goals),
+              subSpoken: texts.goalsSpoken(it.goals),
               value: AppTag(
                 texts.plansRestTag(formats.clock(it.planned.restSeconds)),
               ),

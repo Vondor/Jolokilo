@@ -12,6 +12,7 @@ import 'package:jolokilo/data/progress/test_store.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/domain/progress/comparable.dart';
+import 'package:jolokilo/domain/plans/set_goals.dart';
 import 'package:jolokilo/domain/progress/plan_change.dart';
 import 'package:jolokilo/domain/progress/questions.dart';
 import 'package:jolokilo/domain/progress/test_result.dart';
@@ -109,7 +110,14 @@ void main() {
         ], now: onDay(900)).reversed.toList();
         final all = suggestedChanges(
           ProgressChange.values,
-          places: [PlaceInPlan(before, planName: 'Push', done: done)],
+          places: [
+            PlaceInPlan(
+              before,
+              goals: SetGoals.same(before.sets, before.target),
+              planName: 'Push',
+              done: done,
+            ),
+          ],
           values: done.reversed.toList(),
         );
         for (final wanted in all) {
@@ -165,6 +173,8 @@ void main() {
       expect(seen.keys.toSet(), ProgressChange.values.toSet());
       expect(seen.values.reduce(min), greaterThan(30), reason: '$seen');
     },
+    // 250 turns need 20 seconds on a computer with nothing else to do.
+    timeout: const Timeout(Duration(minutes: 2)),
   );
 
   test('stronger or weaker always shows two different numbers', () {

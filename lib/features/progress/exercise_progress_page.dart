@@ -189,7 +189,9 @@ class _ExerciseProgressPageState extends State<ExerciseProgressPage> {
               argument: progress.exercise.id,
             ),
           ),
-        ),
+        )
+      else if (all.setsDiffer)
+        Text(texts.tryDifferentSets, style: context.text.bodyMuted),
       if (test != null && !isOver)
         _box([
           Text(texts.tryTest, style: context.text.sectionTitle),

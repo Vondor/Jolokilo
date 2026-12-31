@@ -4,7 +4,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/database.dart';
+import 'package:jolokilo/data/plans/plan_goals.dart';
 import 'package:jolokilo/domain/model/records.dart';
+import 'package:jolokilo/domain/plans/set_goals.dart';
 import 'package:jolokilo/domain/progress/questions.dart';
 import 'package:jolokilo/features/progress/exercise_progress_page.dart';
 import 'package:jolokilo/features/progress/no_change_page.dart';
@@ -40,6 +42,36 @@ Future<void> _somethingElse(WidgetTester tester) async {
 }
 
 void main() {
+  testLooks(
+    'try_sets_differ',
+    page: ExerciseProgressPage.new,
+    argument: _bench,
+    services: _with((writer) async {
+      await train(writer, _bench, flat);
+      await addPlan(writer, 'Push');
+      await writer.setGoals(
+        'Push $_bench',
+        SetGoals.each(const [
+          Effort(weightGrams: 60000, reps: 12),
+          Effort(weightGrams: 80000, reps: 8),
+        ]),
+      );
+    }),
+    prepare: (tester) async {
+      final line = find.textContaining(
+        RegExp('sets are different|Sätze hier verschieden|ćwiczenia są różne'),
+      );
+      await tester.scrollUntilVisible(
+        line,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(
+        find.textContaining(RegExp('What can I try|Was kann ich|Czego mogę')),
+        findsNothing,
+      );
+    },
+  );
   testLooks(
     'try_no_change',
     page: NoChangePage.new,

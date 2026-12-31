@@ -3,10 +3,12 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/domain/model/records.dart';
+import 'package:jolokilo/domain/plans/set_goals.dart';
 import 'package:jolokilo/domain/progress/comparable.dart';
 import 'package:jolokilo/domain/progress/open_test.dart';
 import 'package:jolokilo/domain/progress/questions.dart';
 import 'package:jolokilo/domain/progress/test_result.dart';
+import 'package:jolokilo/domain/workout/effort_rules.dart';
 
 import 'made_up_people.dart';
 
@@ -28,16 +30,6 @@ ProgressTest _test(
   started: onDay(start),
   endsDay: endOfTest(onDay(start).day),
   ended: isEnded ? onDay(start + 60) : null,
-);
-
-PlanExercise _row(int sets, Effort target) => PlanExercise(
-  id: 'p',
-  planId: 'p',
-  exerciseId: 'x',
-  position: 0,
-  sets: sets,
-  target: target,
-  restSeconds: 60,
 );
 
 /// Twice a week for 16 weeks; the test starts on day 56.
@@ -81,15 +73,26 @@ void main() {
 
   test('what the user changed since is not put back', () {
     final sets = _test(0);
-    expect(sets.isStillIn(_row(4, kilos(80, 8))), isTrue);
+    expect(sets.isStillIn(SetGoals.same(4, kilos(80, 8))), isTrue);
     // Another weight has nothing to do with the sets.
-    expect(sets.isStillIn(_row(4, kilos(85, 8))), isTrue);
-    expect(sets.isStillIn(_row(5, kilos(80, 8))), isFalse);
+    expect(sets.isStillIn(SetGoals.same(4, kilos(85, 8))), isTrue);
+    expect(sets.isStillIn(SetGoals.same(5, kilos(80, 8))), isFalse);
     expect((sets.setsBack, sets.effortBack), (3, null));
     final weight = _test(0, setsAfter: 3, after: kilos(82.5, 8));
-    expect(weight.isStillIn(_row(6, kilos(82.5, 8))), isTrue);
-    expect(weight.isStillIn(_row(3, kilos(85, 8))), isFalse);
+    expect(weight.isStillIn(SetGoals.same(6, kilos(82.5, 8))), isTrue);
+    expect(weight.isStillIn(SetGoals.same(3, kilos(85, 8))), isFalse);
     expect(weight.setsBack, isNull);
+    // The same number of sets and the same heaviest one, but not the same.
+    final own = SetGoals.each([
+      kilos(60, 12),
+      kilos(80, 8),
+      kilos(82.5, 8),
+      kilos(82.5, 8),
+    ]);
+    expect(own.target.isSameAs(kilos(82.5, 8)), isTrue);
+    expect((weight.isStillIn(own), sets.isStillIn(own)), (false, false));
+    expect((weight.isAllOf(own), sets.isAllOf(own)), (false, false));
+    expect(sets.isAllOf(SetGoals.same(4, kilos(80, 8))), isTrue);
     expect(weight.effortBack!.weightGrams, 80000);
   });
 

@@ -8,6 +8,7 @@ library;
 import 'dart:math';
 
 import '../model/records.dart';
+import '../plans/set_goals.dart';
 
 /// Longer than any workout. Whoever forgets to finish one and does it the next
 /// day has not trained all night. Our own choice.
@@ -53,13 +54,16 @@ const _secondsPerRep = 4;
 const _secondsPerExercise = 120;
 const _usualReps = 10;
 
+/// An exercise of a plan with the goals of its sets.
+typedef PlannedGoals = ({PlanExercise row, SetGoals goals});
+
 /// "about 60 min", in steps of five. Null for a plan without exercises.
 int? aboutMinutes(
-  List<PlanExercise> exercises, {
+  List<PlannedGoals> exercises, {
   List<PastLength> past = const [],
 }) {
   if (exercises.isEmpty) return null;
-  final sets = exercises.fold(0, (sum, it) => sum + it.sets);
+  final sets = exercises.fold(0, (sum, it) => sum + it.goals.sets);
   final secondsPerSet = [
     for (final it in past)
       if (it._isTypical) it.length.inSeconds / it.sets,
@@ -79,12 +83,15 @@ double _median(List<double> sorted) {
 
 /// Lifting, the planned rest after every set but the last, and some time at
 /// every exercise for getting it ready and warming up.
-double _planned(List<PlanExercise> exercises) {
+double _planned(List<PlannedGoals> exercises) {
   var seconds = 0.0;
-  for (final it in exercises) {
-    final lifting =
-        it.target.seconds ?? (it.target.reps ?? _usualReps) * _secondsPerRep;
-    seconds += _secondsPerExercise + it.sets * (lifting + it.restSeconds);
+  for (final (:row, :goals) in exercises) {
+    seconds += _secondsPerExercise;
+    for (final goal in goals.each) {
+      final lifting =
+          goal.seconds ?? (goal.reps ?? _usualReps) * _secondsPerRep;
+      seconds += lifting + row.restSeconds;
+    }
   }
-  return seconds - exercises.last.restSeconds;
+  return seconds - exercises.last.row.restSeconds;
 }
