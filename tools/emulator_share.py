@@ -156,7 +156,11 @@ class ShareCheck:
         self.save.tap(r"^Share with a friend\b")
         self.save.wait_for(r"^Include my weights\b")
         self.picture("page")
-        self.save.tap(r"^Share$")
+        # The title says the same; the button is the last of them.
+        found = []
+        while not found:
+            found = [it for words, it, _ in self.save.nodes() if words == "Share"]
+        self.shell(f"input tap {found[-1][0]} {found[-1][1]}")
         end = time.monotonic() + 90
         has_picture = False
         while "report" not in self.shell(f"ls {INBOX} 2>/dev/null; true").split():
