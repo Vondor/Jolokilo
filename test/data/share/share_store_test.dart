@@ -20,6 +20,7 @@ import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/domain/plans/set_goals.dart';
+import 'package:jolokilo/domain/plans/plan_library.dart';
 import 'package:jolokilo/domain/share/shared_plans.dart';
 import 'package:jolokilo/domain/workout/workout_view.dart';
 
@@ -85,12 +86,33 @@ void main() {
 
     final receiver = await phone();
     final read = await sent(plans, receiver);
-    final (:undo, :name) = await storeOf(receiver).add(read);
+    final (:undo, :name, :current) = await storeOf(receiver).add(read);
     expect(name, 'My split');
     final folder = (await receiver.database.read.all(Folders.table)).single;
-    expect((folder.name, folder.isCurrent), ('My split', false));
+    // It is the only one, so it is what the user trains now.
+    expect((folder.name, folder.isCurrent, current), ('My split', true, true));
     expect(textOf((await storeOf(receiver).folder(folder.id))!), textOf(plans));
     expect(textOf(plans), contains(contains('60000 12 null | 70000 10 null')));
+  });
+
+  test('"Training now" stays where it is, also after Undo', () async {
+    final sender = await phone(fillPyramids);
+    final receiver = await phone(
+      (it) async => it.add(
+        Folders.table,
+        const Folder(id: 'f', name: 'Mine', position: 0, isCurrent: true),
+      ),
+    );
+    final plans = (await storeOf(sender).folder('split'))!;
+    final (:undo, name: _, :current) = await storeOf(receiver)
+        .add(await sent(plans, receiver));
+    expect(current, isFalse);
+    Future<PlanLibrary> library() => PlanStore(receiver.database).read();
+    expect((await library()).current!.id, 'f');
+    expect((await library()).others.single.name, 'My split');
+    await undo();
+    expect((await library()).current!.id, 'f');
+    expect((await library()).others, isEmpty);
   });
 
   test('a single plan goes to those without a folder, with its own '
@@ -289,7 +311,7 @@ void main() {
       );
       final read = await sent(plans, receiver);
       final looked = await store.look(read);
-      final (:undo, :name) = await store.add(read);
+      final (:undo, :name, current: _) = await store.add(read);
       expect(name, looked.name);
       final after = (await contents(receiver.database)).split('\n').toSet();
       expect(before.where((it) => !after.contains(it)), isEmpty);
@@ -393,14 +415,16 @@ void main() {
     });
 
     test('an exercise another plan uses stays', () async {
-      final mine = await PlanStore(receiver.database).addPlan('Mine');
+      final other = await PlanStore(receiver.database).addFolder('Other');
+      final mine = await PlanStore(receiver.database)
+          .addPlan('Mine', folderId: other);
       await PlanEditor(receiver.database)
           .addExercise(mine, (await own(receiver)).single.id, id: 'x');
       await undo();
       expect(await own(receiver), hasLength(1));
       final library = await PlanStore(receiver.database).read();
-      expect(library.withoutFolder.single.plan.id, mine);
-      expect(library.folders, isEmpty);
+      expect(library.plansIn(other).single.plan.id, mine);
+      expect(library.folders.single.id, other);
     });
 
     test('a folder with something else in it stays', () async {

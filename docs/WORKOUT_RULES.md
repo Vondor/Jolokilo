@@ -79,16 +79,17 @@ A plan can ask for something else in each set of an exercise, for example 40 × 
 1. **The plan, if its goals were changed since last time,** or if there is no last time in this plan. What a goal leaves open, such as the weight, comes from the same set last time, then from the set before today.
 2. **The same set last time.** If it wasn't done then, because the workout ended early or the set was left out, its goal. A set beyond the plan is like the last one of last time, or if that ended early, like the last goal.
 
-**If the user changes the weight today,** the change goes along to the sets after it: 42.5 instead of 40 makes 52.5 out of 50 and 62.5 out of 60. The newest change counts; going back to what was offered ends it. The step from 40 to 50 is no change, because it was offered. Other repetitions alone change nothing.
+**If the user changes the weight today,** the change goes along to the sets after it: 42.5 instead of 40 makes 52.5 out of 50 and 62.5 out of 60. The newest change counts; going back to what was offered ends it. More weight never leads to more than there is a reason for: that is the goal or last time, whichever is heavier, plus what today's set was above both of its own. So whoever does the goal of 40 after 30 last time isn't offered 70 where goal and last time say 60. The step from 40 to 50 is no change, because it was offered. Other repetitions alone change nothing.
 
-If the numbers are rather those of **another set of the plan**, the user only changed the order, and nothing goes along: the weight is closer to that of the other set, and the repetitions are not just those of the set that was offered. So 50 × 10 or 60 × 5 as the first set leaves 50 × 10 as the second, but 42.5 × 12 in a plan with 40 × 12, 42.5 × 10 and 45 × 8 is a change of 2.5 kg.
+If the numbers are rather those of **another set of the plan**, the user only changed the order, and nothing goes along: the weight is closer to that of the other set, its goal or what was done in it last time, and the repetitions are not just those of the set that was offered. So 50 × 10 or 60 × 5 as the first set leaves 50 × 10 as the second, but 42.5 × 12 in a plan with 40 × 12, 42.5 × 10 and 45 × 8 is a change of 2.5 kg. And whoever did 50, 70, 90, 110 last time, leaves out the first set and does the goals 60, 80, 100 is offered 70, 90 and then 110, but not 120.
 
 "Same again" still stands only on numbers that were done last time in this plan, or today. Goals and changed numbers read "Save set", and on the notification "Done".
 
 **Warm-ups.** A planned set counts from the first workout on, however light it is. The app puts the sets beside their goals in their order. Lighter sets before them are warm-ups if the others then fit their goals better:
 
 - What a set is compared with is its goal or, unless the goals were changed since, what was done in it last time, whichever is closer.
-- Only sets lighter than the first planned one can be warm-ups. From 80 % of it on, a set counts at first; it becomes a warm-up when the next one shows it: 35, then 40 × 12.
+- Only sets lighter than the first planned one can be warm-ups. From 80 % of it on, a set counts at first; it becomes a warm-up when the next one shows it: 35 × 8, then 40 × 12.
+- **Few repetitions:** a set lighter than the first planned one, with at most half of its repetitions (`fewRepsPercent`), is a warm-up at once, however close its weight is: 35 × 3 before 40 × 12. So the first goal is still offered. If the first set was done with fewer repetitions last time, half of those count. A set that does as much as any planned one, or as one of last time, in weight and repetitions, is never taken for one this way. Several of them are no light day until the workout is finished.
 - As long as all sets are below 80 % of the first planned one, the user is warming up, unless it is a light day (as above; but exactly half the weight, often the empty bar, says nothing yet).
 - If a finished workout has exactly as many sets as planned, all of them count, as long as the first is above half of the first goal. Except if the others are plainly the first sets of the plan by their numbers: 25, 40 × 12, 50 × 10 was a warm-up and two sets.
 - If nobody knows a weight for the first set, neither plan nor last time, nothing is a warm-up by itself.
@@ -103,6 +104,7 @@ If the numbers are rather those of **another set of the plan**, the user only ch
 - Somebody who does other weights than planned and leaves a set out in front gets the numbers of the wrong set next time. The goal stands beside them.
 - If a set in the middle is removed, the sets after it move up by one.
 - With the same repetitions in every set and small steps (40, 42.5, 45, all × 10), 42.5 in the first set looks like the second set, so the change doesn't go along.
+- A first set far below its goal, lighter and with half of the repetitions, shows as a warm-up until a heavier set fits the goals better without it, or the workout is finished with all planned sets.
 - A pyramid on another day than planned, all sets lighter by one whole step (30, 40, 50), shows 30 as a warm-up until the workout is finished.
 
 ## Next set, next exercise

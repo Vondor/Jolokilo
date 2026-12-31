@@ -77,7 +77,7 @@ The most a page lets a user enter is also the most in a file: 99 sets of one exe
 ## What storing it does
 
 - Everything is stored in one step or not at all, always as something new. Nothing that is there changes. Adding the same file twice makes two; the second one gets a number.
-- A folder comes after the others and is not marked "Training now". A single plan goes to the plans without a folder.
+- A folder comes after the others and is marked "Training now" only if no other folder is, as on a new phone. A single plan goes to the plans without a folder.
 - An own exercise that the receiver already has, with the same name, kind and muscles, is used and not made again.
 - If the receiver has "Use this weight in all my plans" on for an exercise: a file without weights leaves the place for that weight, as every new exercise in a plan does. The weights of a file stay in its own plans.
 - "Undo" erases exactly what came. If the user has changed or trained a plan by then, the plans go to the bin instead, and an exercise that something uses stays.

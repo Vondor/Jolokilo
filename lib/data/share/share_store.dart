@@ -69,14 +69,17 @@ final class ShareStore {
   });
 
   /// Stores [plans] beside what is there: all of it or nothing. A folder comes
-  /// at the end of the folders and is not marked "Training now", a single plan
-  /// goes to those without a folder. Nothing that was there changes; a name
-  /// that is taken gets a number.
+  /// at the end of the folders and is marked "Training now" only if no other
+  /// one is, which `current` says. A single plan goes to those without a
+  /// folder. Nothing that was there changes; a name that is taken gets a
+  /// number.
   ///
   /// `undo` takes exactly this back, see [_takeBack].
-  Future<({Undo undo, String name})> add(SharedPlans plans) async {
+  Future<({Undo undo, String name, bool current})> add(
+    SharedPlans plans,
+  ) async {
     final now = _now().utc;
-    final (added, name) = await _database.write((writer) async {
+    final (added, name, current) = await _database.write((writer) async {
       final name = await _nameFor(writer, plans);
       final there = await _ownExercises(writer);
       final newExercises = <String>[];
@@ -94,12 +97,19 @@ final class ShareStore {
       }
 
       final folderId = plans.folder == null ? null : newId();
+      final isCurrent =
+          folderId != null &&
+          (await writer.all(
+            Folders.table,
+            where: [Folders.isCurrent(true)],
+          )).isEmpty;
       if (folderId != null) {
         await writer.add(
           Folders.table,
           Folder(
             id: folderId,
             name: name,
+            isCurrent: isCurrent,
             position: await PlanStore.endOf(writer, 'folder'),
           ),
         );
@@ -144,11 +154,12 @@ final class ShareStore {
       }
       final added = _Added(folderId, planIds, newExercises);
       await added.remember(writer);
-      return (added, name);
+      return (added, name, isCurrent);
     });
     return (
       undo: () => _database.write((writer) => _takeBack(writer, added)),
       name: name,
+      current: current,
     );
   }
 
