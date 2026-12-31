@@ -37,7 +37,7 @@ class Pictures(unittest.TestCase):
 
     def test_only_a_held_exercise_has_a_single_step(self):
         held = [key for key, draw in movements.MOVEMENTS.items() if len(c.steps(draw)) == 1]
-        self.assertEqual(held, ["plank", "side_bridge"])
+        self.assertEqual(held, ["plank", "side_bridge", "plate_pinch"])
 
     def test_a_closed_curve_passes_through_every_point_and_ends_at_the_start(self):
         points = [(0, 0), (10, 0), (10, 10), (0, 10)]
@@ -130,6 +130,32 @@ class Movements(unittest.TestCase):
         "clean": 25,
         "power_clean": 25,
         "hang_clean": 25,
+        # The fourth round; the first ones as the squat and the bench press above.
+        "side_jackknife": 55,
+        "pallof_press": 45,
+        "pallof_press_with_rotation": 55,
+        "russian_twist": 55,
+        "standing_cable_wood_chop": 25,
+        "standing_cable_lift": 25,
+        "landmine_180s": 10,
+        "squat_with_bands": 5,
+        "squat_with_chains": 5,
+        "reverse_band_power_squat": 5,
+        "clean_from_blocks": 25,
+        "power_clean_from_blocks": 25,
+        "hang_clean_below_the_knees": 25,
+        "split_clean": 25,
+        "kettlebell_sumo_high_pull": 30,
+        "incline_cable_flye": 35,
+        "suspended_push_up": 20,
+        "bench_press_with_chains": 30,
+        "bench_press_with_bands": 30,
+        "reverse_band_bench_press": 30,
+        "chain_press": 30,
+        "kettlebell_arnold_press": 10,
+        "standing_bradford_press": 25,
+        "bradford_rocky_presses": 25,
+        "car_drivers": 40,
     }
 
     def steps(self):
@@ -180,6 +206,27 @@ class Movements(unittest.TestCase):
                 "seated_bent_over_two_arm_dumbbell_triceps_extension", "seated_good_mornings",
                 "smith_machine_stiff_legged_deadlift", "snatch", "stiff_leg_barbell_good_morning",
                 "two_arm_kettlebell_row", "zercher_squats",
+                # The fourth round.
+                "alternating_kettlebell_row", "band_good_morning", "battling_ropes",
+                "box_squat_with_bands", "box_squat_with_chains", "clean_and_press",
+                "clean_from_blocks", "clean_pull", "deadlift_with_bands", "deadlift_with_chains",
+                "double_kettlebell_jerk", "double_kettlebell_push_press",
+                "double_kettlebell_snatch", "dumbbell_clean",
+                "elevated_cable_rows", "frankenstein_squat", "front_box_jump",
+                "good_morning_off_pins", "hang_clean_below_the_knees", "hang_snatch",
+                "hang_snatch_below_knees", "hanging_bar_good_morning", "kettlebell_hang_clean",
+                "knee_tuck_jump", "muscle_snatch", "olympic_squat", "one_arm_kettlebell_jerk",
+                "one_arm_kettlebell_push_press", "one_arm_kettlebell_snatch",
+                "one_arm_kettlebell_split_jerk", "one_arm_kettlebell_split_snatch",
+                "one_arm_overhead_kettlebell_squats", "one_arm_side_deadlift", "overhead_slam",
+                "power_clean_from_blocks", "power_jerk", "power_snatch",
+                "power_snatch_from_blocks", "push_press_behind_the_neck", "rack_pull_with_bands",
+                "reverse_band_box_squat", "reverse_band_deadlift", "reverse_band_power_squat",
+                "rocket_jump", "shotgun_row", "sled_drag_harness", "sled_push", "sled_row",
+                "smith_machine_pistol_squat", "snatch_balance", "snatch_from_blocks",
+                "split_clean", "split_jerk", "split_jump", "split_snatch", "squat_with_bands",
+                "squat_with_chains", "squats_with_bands", "standing_concentration_curl",
+                "standing_long_jump", "two_arm_kettlebell_clean", "two_arm_kettlebell_jerk",
             },
         )
 
@@ -273,15 +320,45 @@ class Movements(unittest.TestCase):
         for name, *steps in self.steps():
             if "curl" not in name or "leg_curl" in name:
                 continue
-            if name == "high_cable_curls":  # the upper arms are level
+            if name in ("high_cable_curls", "lying_cable_curl"):  # level, on the floor
                 continue
+            # Lying on the back, the upper arms point up, away from the head.
+            up = name == "lying_close_grip_bar_curl_on_high_pulley"
             found += 1
             for step in steps:
                 for kind, ink, points, width in step:
                     if (kind, ink, width) == ("line", m.FIGURE, 20) and len(points) == 3:
                         shoulder, elbow, _ = points
-                        self.assertGreater(elbow[1], shoulder[1] + 40, name)
+                        if up:
+                            self.assertLess(elbow[1], shoulder[1] - 40, name)
+                            self.assertLess(abs(elbow[0] - shoulder[0]), 10, name)
+                        else:
+                            self.assertGreater(elbow[1], shoulder[1] + 40, name)
         self.assertGreater(found, 20)
+
+    def test_no_limb_that_points_at_the_viewer_looks_longer_than_it_is(self):
+        # In the views from the front and half from the front a limb may look shorter.
+        for batch in ("variations_4_core", "variations_4_pull", "variations_4_push"):
+            for name, movement in movements.BATCHES[batch].items():
+                for lowered in (True, False):
+                    for (width, part), lengths in limbs(movement(lowered)).items():
+                        if width == 20 and part < 2:
+                            longest = (m.UPPER_ARM, m.FOREARM)[part]
+                            self.assertLess(max(lengths), longest + 3, f"{name}, {part}")
+
+    def test_only_the_forearm_moves_when_the_upper_arm_turns(self):
+        for name in ("external_rotation_with_band", "external_rotation_with_cable",
+                     "internal_rotation_with_band", "cable_internal_rotation"):
+            _, elbow, below = self.arm_of(name, True)
+            _, same, above = self.arm_of(name, False)
+            self.assertEqual(elbow, same, name)
+            self.assertGreater(abs(above[0] - below[0]), 100, name)
+
+    def test_the_hands_of_the_pallof_press_go_away_from_the_body(self):
+        _, _, near = self.arm_of("pallof_press", True)
+        _, _, far = self.arm_of("pallof_press", False)
+        self.assertGreater(far[0], near[0] + 40)
+        self.assertLess(abs(far[1] - near[1]), 20)  # level
 
     def test_a_knee_bends_to_the_side_of_the_toes(self):
         # Seen from the side; measured from the line between hip and ankle.
@@ -311,6 +388,12 @@ class Movements(unittest.TestCase):
                 # Sitting with the heels up, so the toes point down.
                 "barbell_seated_calf_raise", "dumbbell_seated_one_leg_calf_raise",
                 "seated_calf_raise",
+                # The fourth round: kneeling; a foot on a bench or in a strap.
+                "barbell_rollout_from_bench", "kneeling_high_pulley_row",
+                "kneeling_single_arm_high_pulley_row", "natural_glute_ham_raise",
+                "one_leg_barbell_squat", "suspended_split_squat",
+                # Hanging free, the toes point away.
+                "muscle_up",
             },
         )
 
@@ -330,7 +413,7 @@ class Movements(unittest.TestCase):
             self.assertAlmostEqual(plates[0][0], plates[1][0], delta=1.5, msg=name)
             for plate, rail in zip(plates, rails):
                 self.assertAlmostEqual(plate[0], rail[0][0], msg=name)
-        self.assertEqual(found, 12)
+        self.assertEqual(found, 14)
 
     def test_in_the_romanian_deadlift_the_hips_go_back_and_the_bar_stays_close(self):
         def places(step):
