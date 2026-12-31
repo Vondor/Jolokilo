@@ -113,35 +113,86 @@ void main() {
     }
   });
 
-  test('moved two places back, 5 % less: hardly anybody is asked', () {
-    var asked = 0;
-    for (var seed = 0; seed < 30; seed++) {
-      final person = Person(seed, strength: (day) => day < 90 ? 100 : 95);
-      final values = [
-        for (final it in valuesOf(person.train(200), now: onDay(200)))
-          WorkoutValue(
-            workoutId: it.workoutId,
-            started: it.started,
-            done: it.done,
-            best: it.best,
-            estimatedMax: it.estimatedMax,
-            planId: 'A',
-            place: it.started.utc.isBefore(onDay(90, hour: 0).utc) ? 0 : 2,
-          ),
-      ];
-      final isAsked = [
-        for (final (i, it) in values.indexed)
-          if (!it.started.utc.isBefore(onDay(90, hour: 0).utc))
-            trendOf(
-                  values.sublist(0, i + 1),
-                  now: it.started,
-                  moreIsStronger: true,
-                ).state ==
-                TrendState.falling,
-      ].contains(true);
-      if (isAsked) asked++;
+  group('results that scatter, less at once and then level:', () {
+    /// How many of 60 are asked in the 110 days after the change. [plan] and
+    /// [place] get the number of the workout and whether the change has come.
+    int asked({
+      required double strength,
+      String Function(int i, bool isAfter)? plan,
+      int Function(bool isAfter)? place,
+    }) {
+      var asked = 0;
+      for (var seed = 0; seed < 60; seed++) {
+        final person = Person(
+          seed,
+          strength: (day) => day < 90 ? 100 : strength,
+        );
+        final change = onDay(90, hour: 0).utc;
+        final values = [
+          for (final (i, it) in valuesOf(
+            person.train(200),
+            now: onDay(200),
+          ).indexed)
+            WorkoutValue(
+              workoutId: it.workoutId,
+              started: it.started,
+              done: it.done,
+              best: it.best,
+              estimatedMax: it.estimatedMax,
+              planId: plan?.call(i, !it.started.utc.isBefore(change)) ?? 'A',
+              place: place?.call(!it.started.utc.isBefore(change)) ?? 0,
+            ),
+        ];
+        final isAsked = [
+          for (final (i, it) in values.indexed)
+            if (!it.started.utc.isBefore(change))
+              trendOf(
+                    values.sublist(0, i + 1),
+                    now: it.started,
+                    moreIsStronger: true,
+                  ).state ==
+                  TrendState.falling,
+        ].contains(true);
+        if (isAsked) asked++;
+      }
+      return asked;
     }
-    expect(asked, lessThanOrEqualTo(2));
+
+    test('moved two places back: hardly anybody is asked', () {
+      expect(
+        asked(strength: 95, place: (isAfter) => isAfter ? 2 : 0),
+        lessThanOrEqualTo(5),
+      );
+    });
+
+    test('a new, lighter plan: hardly anybody is asked', () {
+      for (final strength in [95.0, 92.0]) {
+        expect(
+          asked(
+            strength: strength,
+            plan: (_, isAfter) => isAfter ? 'new' : 'old',
+          ),
+          lessThanOrEqualTo(6),
+          reason: '$strength % left',
+        );
+      }
+    });
+
+    test('the same in one plan, or in two that both go on: most are asked', () {
+      for (final plan in [
+        (int i, bool isAfter) => 'A',
+        (int i, bool isAfter) => i.isEven ? 'A' : 'B',
+      ]) {
+        expect(asked(strength: 92, plan: plan), greaterThan(30));
+      }
+    });
+
+    test('another plan now and then hides no fall', () {
+      expect(
+        asked(strength: 95, plan: (i, _) => i % 9 == 4 ? 'once $i' : 'A'),
+        closeTo(asked(strength: 95), 2),
+      );
+    });
   });
 
   test('a real fall is seen although the place changes', () {

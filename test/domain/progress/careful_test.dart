@@ -49,7 +49,8 @@ trap_bar_deadlift split_squats power_clean_from_blocks hip_thrust
 one_arm_kettlebell_clean_and_jerk monster_walk thigh_abductor thigh_adductor
 cable_hip_adduction rocket_jump box_skip sled_row sled_overhead_backward_walk
 barbell_ab_rollout_on_knees kneeling_high_pulley_row spider_crawl
-backward_medicine_ball_throw farmers_walk seated_calf_raise''',
+backward_medicine_ball_throw farmers_walk seated_calf_raise
+single_arm_linear_jammer kettlebell_pirate_ships''',
     usesNot: '''
 overhead_press row side_raise crunch triceps_pushdown shrug chin_up
 hanging_leg_raise wrist_curl fly''',
@@ -62,7 +63,8 @@ overhead_cable_curl incline_dumbbell_curl plank side_bridge hanging_leg_raise
 knee_hip_raise_on_parallel_bars power_clean_from_blocks trap_bar_deadlift
 romanian_deadlift one_arm_overhead_kettlebell_squats overhead_squat
 yoke_walk atlas_stone_trainer shrug face_pull external_rotation pullover
-body_up exercise_ball_pull_in''',
+body_up exercise_ball_pull_in front_barbell_squat front_squat_clean_grip
+front_squats_with_two_kettlebells''',
     usesNot: '''
 leg_press leg_extension calf_raise hip_thrust triceps_pushdown
 tricep_dumbbell_kickback hammer_curl preacher_curl wrist_curl crunch''',
@@ -75,7 +77,7 @@ kettlebell_sumo_high_pull one_arm_kettlebell_swings upright_row fly
 cable_crossover butterfly hanging_leg_raise plank side_bridge mountain_climbers
 zercher_squats clean_from_blocks double_kettlebell_snatch farmers_walk
 overhead_slam backward_medicine_ball_throw ab_roller cuban_press
-advanced_kettlebell_windmill''',
+advanced_kettlebell_windmill kettlebell_figure_8''',
     usesNot: '''
 leg_press leg_extension leg_curl hip_thrust calf_raise crunch leg_raise
 front_dumbbell_raise straight_arm_pulldown lunge''',
@@ -87,7 +89,7 @@ deadlift trap_bar_deadlift one_arm_kettlebell_clean_and_jerk
 power_clean_from_blocks leg_curl leg_press leg_extension thigh_abductor
 thigh_adductor monster_walk side_bridge russian_twist crunch leg_raise
 rocket_jump sled_row overhead_slam backward_medicine_ball_throw
-hip_flexion_with_band farmers_walk''',
+hip_flexion_with_band farmers_walk single_arm_linear_jammer''',
     usesNot: '''
 overhead_press triceps_pushdown lat_pulldown side_raise shrug calf_raise
 seated_calf_raise fly lying_t_bar_row wrist_curl''',

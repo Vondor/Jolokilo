@@ -196,6 +196,12 @@ Trend trendOf(
 /// what the line fell. In an even fall it is about a half.
 const _bestMustFall = 1 / 4;
 
+/// Where some workouts can't be compared, the line of the others must fall
+/// clearly by itself, or by at least this part of what the line of all fell. The
+/// second is enough because they are fewer: without it the real fall of somebody
+/// who does another plan now and then would often stay hidden.
+const _alikeMustFall = 4 / 5;
+
 /// Why the line of [look] goes down although nobody has to have got weaker, or
 /// null. The older half of the workouts is compared with the newer one, and
 /// only what is alike in both: a light plan that came in beside a heavy one, or
@@ -223,12 +229,10 @@ Missing? _notAFall(_Look look) {
       medianOf(placesAfter) - medianOf(placesBefore) >= 1) {
     return Missing.changedTraining;
   }
-  // Some may still be from before the exercise moved back, or after it. Without
-  // them the numbers must fall just as clearly.
+  // Some may still be from before the exercise moved back, or after it.
   bool isAlike(WorkoutValue old, WorkoutValue now) =>
       old.planId == now.planId &&
       (old.place == null || now.place == null || old.place! >= now.place!);
-  final all = before.length + after.length;
   (before, after) = (
     [
       for (final it in before)
@@ -239,10 +243,21 @@ Missing? _notAFall(_Look look) {
         if (before.any((old) => isAlike(old, it))) it,
     ],
   );
+  // Those of a plan that is in one half only were left out above. They count
+  // here, too: the line of all goes through them, so it can fall just because
+  // a lighter plan took the place of the old one.
   final alike = [...before, ...after];
-  if (alike.length < all &&
-      _Look(alike, look.firstDay).direction != Direction.down) {
-    return Missing.changedTraining;
+  if (alike.length < values.length) {
+    final same = _Look(alike, look.firstDay);
+    final fallsAsMuch = switch (same.shown) {
+      (measure: final its, line: final itsLine, onePercent: _) =>
+        its == measure &&
+            itsLine.change.amount <= line.change.amount * _alikeMustFall,
+      null => false,
+    };
+    if (same.direction != Direction.down && !fallsAsMuch) {
+      return Missing.changedTraining;
+    }
   }
   // The second best, so that a single workout doesn't decide here either.
   double best(List<WorkoutValue> some) {

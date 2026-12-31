@@ -83,6 +83,8 @@ enum BodyRegion implements Stored {
       'spider_crawl',
       'rope_climb',
       'rack_delivery',
+      'linear_jammer',
+      'pirate_ships',
     },
   ),
   shoulder(
@@ -117,6 +119,9 @@ enum BodyRegion implements Stored {
       'sled',
       'yoke',
       'atlas',
+      // The bar lies on the front of the shoulders.
+      'front_squat',
+      'front_barbell_squat',
     },
   ),
   elbow(
@@ -143,6 +148,7 @@ enum BodyRegion implements Stored {
       'cuban_press',
       'overhead',
       'power_stairs',
+      'figure_8',
     },
     except: {'crunch_hands_overhead', 'stride_jump_crossover'},
   ),
@@ -167,6 +173,7 @@ enum BodyRegion implements Stored {
       'return_push',
       'rope_climb',
       'rack_delivery',
+      'linear_jammer',
     },
     except: {..._restingRows, 'calf_press_on_the_leg_press_machine'},
   ),
