@@ -13,6 +13,7 @@ import '../../../widgets/app_button.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/app_page.dart';
 import '../../../widgets/app_row.dart';
+import '../../share/share_page.dart';
 import 'name_page.dart';
 import 'plan_actions.dart';
 
@@ -98,8 +99,14 @@ class _FolderMenuPageState extends State<FolderMenuPage> {
         AppRow(
           title: texts.plansRename,
           trailing: const SizedBox.shrink(),
-          last: folder.isCurrent || others.length < 2,
           onTap: () => _rename(folder),
+        ),
+        AppRow(
+          title: texts.shareRow,
+          sub: texts.shareRowNote,
+          trailing: const SizedBox.shrink(),
+          last: folder.isCurrent || others.length < 2,
+          onTap: () => openPlanPage<void>(context, SharePage.folder(folder.id)),
         ),
         // The current folder always stands on top.
         if (!folder.isCurrent && others.length > 1)

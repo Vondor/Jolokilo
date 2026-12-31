@@ -6,6 +6,7 @@
 package io.github.vondor.jolokilo
 
 import android.content.Intent
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
@@ -13,6 +14,17 @@ class MainActivity : FlutterActivity() {
     private val saveWindow by lazy { SaveWindow(this) }
     private val backupFolder by lazy { BackupFolder(this) }
     private val restQuestions by lazy { RestQuestions(this) }
+    private val sharedFiles by lazy { SharedFiles(this) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        sharedFiles.onStart(intent, savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        sharedFiles.onIntent(intent)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -20,12 +32,14 @@ class MainActivity : FlutterActivity() {
         saveWindow.listenTo(messenger)
         backupFolder.listenTo(messenger)
         restQuestions.listenTo(messenger)
+        sharedFiles.listenTo(messenger)
         AppVersion(this).listenTo(messenger)
         RestButtons.app = RestSignal(this).listenTo(messenger)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         RestButtons.app = null
+        sharedFiles.forget()
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -53,7 +67,8 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (!saveWindow.onAnswer(requestCode, resultCode, data) &&
             !backupFolder.onAnswer(requestCode, resultCode, data) &&
-            !restQuestions.onAnswer(requestCode)
+            !restQuestions.onAnswer(requestCode) &&
+            !sharedFiles.onAnswer(requestCode, resultCode, data)
         ) {
             super.onActivityResult(requestCode, resultCode, data)
         }

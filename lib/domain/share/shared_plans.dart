@@ -157,3 +157,19 @@ String shareableName(String name) {
   if (!_seen.hasMatch(clean)) return '';
   return String.fromCharCodes(clean.runes.take(ShareLimits.nameLetters)).trim();
 }
+
+/// The name of the file for [plans]: that of the folder or plan, without signs
+/// that some phone or computer does not take in a file name. Only for people:
+/// the app never looks at it.
+String shareFileName(SharedPlans plans) {
+  final name = shareableName(
+    (plans.folder ?? plans.plans.single.name).replaceAll(_notInFiles, ' '),
+  );
+  final short = String.fromCharCodes(name.runes.take(60)).trim();
+  return '${short.isEmpty ? 'Jolokilo' : short}$shareFileEnding';
+}
+
+const shareFileEnding = '.jolokiloplan';
+
+/// A dot too: Android before 12 counts them to see what the file is.
+final _notInFiles = RegExp(r'[\\/:*?"<>|.%#]');

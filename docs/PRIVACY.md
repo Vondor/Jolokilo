@@ -1,6 +1,6 @@
 # Privacy policy of Jolokilo
 
-For the Android app **Jolokilo** by SerpentSoftware. As of 30 December 2026. [Deutsch weiter unten](#datenschutzerklärung-von-jolokilo).
+For the Android app **Jolokilo** by SerpentSoftware. As of 31 December 2026. [Deutsch weiter unten](#datenschutzerklärung-von-jolokilo).
 
 **In short: we get none of your data.** The app has no account, no ads and no tracking, and it can't use the internet. What you enter stays on your phone.
 
@@ -20,6 +20,7 @@ The app sends nothing by itself. Your data gets out of it only in these ways:
 
 - **You save it as a file.** You choose the place in Android's own window. The file holds everything you entered, and it has no password: anyone who gets it can read it. If you choose a place that belongs to an online storage app, that app sends the file to its provider, and its privacy policy applies.
 - **You turn on the backup.** It is off until you turn it on. The app then puts copies into a folder on your phone that you pick. These files have no password either.
+- **You share a plan or a folder.** The app makes a file for the app you pick in Android's share window, for example a chat. In it are the names of the plans and the folder, the exercises, sets, repetitions and rests, and your own exercises with their muscles. Your weights are only in it if you switch that on. Your workouts, notes, body data and settings never are. The file has no password, and the other app's privacy policy applies. The app deletes its own copy later.
 - **The signal at the end of a rest** is an Android notification with your next exercise. If a watch is connected to your phone, Android may show it there too.
 
 ## What the app may do on your phone
@@ -58,7 +59,7 @@ If the app starts to handle data differently, for example with a backup to an on
 
 # Datenschutzerklärung von Jolokilo
 
-Für die Android-App **Jolokilo** von SerpentSoftware. Stand: 30. Dezember 2026.
+Für die Android-App **Jolokilo** von SerpentSoftware. Stand: 31. Dezember 2026.
 
 **Kurz gesagt: Wir bekommen keine Daten von dir.** Die App hat kein Konto, keine Werbung und kein Tracking, und sie kann nicht ins Internet. Was du einträgst, bleibt auf deinem Handy.
 
@@ -78,6 +79,7 @@ Von sich aus verschickt die App nichts. Nur so kommen deine Daten aus ihr heraus
 
 - **Du speicherst sie als Datei.** Den Ort wählst du im Fenster von Android. In der Datei steht alles, was du eingetragen hast, und sie hat kein Passwort: Wer sie bekommt, kann sie lesen. Wählst du einen Ort, der zu einer App für Online-Speicher gehört, schickt diese App die Datei an ihren Anbieter, und es gilt dessen Datenschutzerklärung.
 - **Du schaltest das Backup ein.** Es ist aus, bis du es einschaltest. Dann legt die App Kopien in einen Ordner auf deinem Handy, den du aussuchst. Auch diese Dateien haben kein Passwort.
+- **Du teilst einen Plan oder Ordner.** Die App macht eine Datei für die App, die du im Teilen-Fenster von Android aussuchst, zum Beispiel einen Chat. Darin stehen die Namen der Pläne und des Ordners, die Übungen, Sätze, Wiederholungen und Pausen und deine eigenen Übungen mit ihren Muskeln. Deine Gewichte stehen nur darin, wenn du das einschaltest. Deine Trainings, Notizen, Körperdaten und Einstellungen nie. Die Datei hat kein Passwort, und es gilt die Datenschutzerklärung der anderen App. Ihre eigene Kopie löscht die App später.
 - **Das Signal am Ende einer Pause** ist eine Benachrichtigung von Android mit deiner nächsten Übung. Ist eine Uhr mit deinem Handy verbunden, zeigt Android sie vielleicht auch dort.
 
 ## Was die App auf deinem Handy darf

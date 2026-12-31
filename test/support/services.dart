@@ -13,6 +13,7 @@ import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/platform/backup/backup_folder.dart';
 import 'package:jolokilo/platform/files/save_window.dart';
 import 'package:jolokilo/platform/rest/rest_signal.dart';
+import 'package:jolokilo/platform/share/shared_files.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../data/backup/support.dart' show backupsOf;
@@ -32,6 +33,7 @@ Future<AppServices> servicesIn(
   RestSignal? restSignal,
   Moment Function() now = Moment.now,
   BackupFolder? backupFolder,
+  SharedFiles sharedFiles = const NoSharedFiles(),
 }) async {
   Future<String> loadList() async =>
       File(ExerciseList.asset).readAsStringSync();
@@ -49,8 +51,29 @@ Future<AppServices> servicesIn(
     loadExerciseList: loadList,
     saveWindow: saveWindow,
     restSignal: restSignal,
+    sharedFiles: sharedFiles,
     now: now,
   );
+}
+
+/// No other app that gives or takes a file.
+class NoSharedFiles implements SharedFiles {
+  const NoSharedFiles();
+
+  @override
+  Future<bool> share(
+    Uint8List content, {
+    required String name,
+    required String title,
+  }) async => false;
+  @override
+  void listen(void Function()? onFile) {}
+  @override
+  Future<String?> waiting() async => null;
+  @override
+  Future<Uint8List?> read(String address, {required int most}) async => null;
+  @override
+  Future<bool> pick() async => false;
 }
 
 /// For pages with stored data: a new database for this test, filled by [fill].
@@ -75,6 +98,7 @@ Future<AppServices> openServices(
   Moment Function() now = Moment.now,
   DatabaseFactory? factory,
   BackupFolder? backupFolder,
+  SharedFiles sharedFiles = const NoSharedFiles(),
   Uint8List? from,
 }) async {
   final folder = Directory.systemTemp.createTempSync('jolokilo');
@@ -89,6 +113,7 @@ Future<AppServices> openServices(
       restSignal: restSignal,
       now: now,
       backupFolder: backupFolder,
+      sharedFiles: sharedFiles,
     );
     if (fill != null) await services.database.write(fill);
     return services;
@@ -175,6 +200,7 @@ AppServices noServices() => AppServices(
   ),
   loadExerciseList: () => throw StateError(_noServices),
   restSignal: null,
+  sharedFiles: const NoSharedFiles(),
 );
 
 const _noServices = 'This test has no services: use openServices';

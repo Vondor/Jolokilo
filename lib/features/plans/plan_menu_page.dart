@@ -13,6 +13,7 @@ import '../../widgets/app_button.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_row.dart';
+import '../share/share_page.dart';
 import 'editor/rename_plan.dart';
 import 'list/plan_actions.dart';
 
@@ -118,6 +119,11 @@ class _PlanMenuPageState extends State<PlanMenuPage> {
             );
             return (texts.plansCopied(name), undo);
           }),
+        ),
+        row(
+          texts.shareRow,
+          () => openPlanPage<void>(context, SharePage.plan(plan.id)),
+          sub: texts.shareRowNote,
         ),
         row(texts.plansMove, () => _move(line)),
         row(
