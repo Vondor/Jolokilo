@@ -64,6 +64,7 @@ Uint8List writeShared(SharedPlans plans) {
     throw const ShareException(ShareProblem.tooBig);
   }
   final own = plans.ownExercises;
+  final places = {for (final (place, it) in own.indexed) it: place};
   final bytes = utf8.encode(
     jsonEncode({
       // First, so that also a file that was cut off can be told from others.
@@ -79,7 +80,7 @@ Uint8List writeShared(SharedPlans plans) {
                 {
                   ...switch (it.exercise) {
                     ListedShared(:final key) => {'exercise': key},
-                    final OwnShared it => {'own_exercise': own.indexOf(it)},
+                    final OwnShared it => {'own_exercise': places[it]},
                   },
                   'sets': [for (final goal in _setsOf(it)) _written(goal)],
                   'rest_s': it.restSeconds.clamp(0, ShareLimits.restSeconds),
@@ -145,13 +146,17 @@ SharedPlans readShared(
   if (head.contains('"jolokilo-export"')) {
     throw const ShareException(ShareProblem.isExport);
   }
-  if (bytes.length > ShareLimits.bytes) {
-    throw const ShareException(ShareProblem.tooBig);
-  }
+  // Our files say what they are at once. A film is not "too much" of a plan.
   final looksRight = head.contains('"$_format"');
+  if (bytes.length > ShareLimits.bytes) {
+    throw ShareException(
+      looksRight ? ShareProblem.tooBig : ShareProblem.notPlans,
+    );
+  }
   final Object? json;
+  final String text;
   try {
-    final text = utf8.decode(bytes);
+    text = utf8.decode(bytes);
     if (_isDeeperThan(ShareLimits.depth, text)) {
       throw const FormatException('Too deep');
     }
@@ -170,6 +175,7 @@ SharedPlans readShared(
   if (version > shareFormatVersion) {
     throw const ShareException(ShareProblem.newer, 'version');
   }
+  if (_hasFieldTwice(text)) throw _broken('a field twice');
   return _Reading(kinds).plansOf(json);
 }
 
@@ -192,6 +198,40 @@ bool _isDeeperThan(int most, String text) {
         if (++depth > most) return true;
       case 0x5D || 0x7D when !inText:
         depth--;
+    }
+  }
+  return false;
+}
+
+/// Whether an object names a field twice. Dart would take the last one, other
+/// programs the first, so such a file does not say clearly what is in it.
+/// [json] is known to be valid; so a text before a colon is the name of a field.
+bool _hasFieldTwice(String json) {
+  final open = <Set<String>>[];
+  for (var i = 0; i < json.length; i++) {
+    switch (json.codeUnitAt(i)) {
+      case 0x7B:
+        open.add({});
+      case 0x7D:
+        open.removeLast();
+      case 0x22:
+        final start = i++;
+        var isPlain = true;
+        for (; json.codeUnitAt(i) != 0x22; i++) {
+          if (json.codeUnitAt(i) == 0x5C) {
+            isPlain = false;
+            i++;
+          }
+        }
+        var next = i + 1;
+        while (next < json.length && json.codeUnitAt(next) <= 0x20) {
+          next++;
+        }
+        if (next == json.length || json.codeUnitAt(next) != 0x3A) continue;
+        final name = isPlain
+            ? json.substring(start + 1, i)
+            : jsonDecode(json.substring(start, i + 1)) as String;
+        if (!open.last.add(name)) return true;
     }
   }
   return false;
@@ -294,7 +334,11 @@ final class _Reading {
   );
 
   static String _name(Object? json) {
-    if (json is! String || json.isEmpty || shareableName(json) != json) {
+    // The length first: a very long one is not worth a closer look.
+    if (json is! String ||
+        json.isEmpty ||
+        json.length > 2 * ShareLimits.nameLetters ||
+        shareableName(json) != json) {
       throw _broken('name');
     }
     return json;

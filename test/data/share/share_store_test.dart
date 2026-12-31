@@ -10,6 +10,7 @@ import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/bin/bin_store.dart';
 import 'package:jolokilo/data/database.dart';
 import 'package:jolokilo/data/exercises/exercise_library.dart';
+import 'package:jolokilo/data/new_id.dart';
 import 'package:jolokilo/data/plans/plan_editor.dart';
 import 'package:jolokilo/data/plans/plan_store.dart';
 import 'package:jolokilo/data/share/share_file.dart';
@@ -77,6 +78,27 @@ void main() {
     ))
       if (exercise.isOwn) exercise,
   ];
+
+  /// The user sets this weight and turns "Use this weight in all my plans" on.
+  Future<void> useInAllPlans(
+    AppServices it,
+    String id, {
+    required int grams,
+  }) async {
+    final row = (await it.database.read.one(PlanExercises.table, id))!;
+    await PlanEditor(it.database, now: now).changeExercise(
+      PlanExercise(
+        id: id,
+        planId: row.planId,
+        exerciseId: row.exerciseId,
+        position: row.position,
+        sets: row.sets,
+        target: Effort(weightGrams: grams, reps: row.target.reps),
+        restSeconds: row.restSeconds,
+        weightInAllPlans: true,
+      ),
+    );
+  }
 
   test('a folder gets to another phone as it was', () async {
     final sender = await phone(fillPyramids);
@@ -322,6 +344,133 @@ void main() {
     );
   });
 
+  test('the weights of a friend do not come up in my next plans', () async {
+    final receiver = await phone(fillEditorPlans);
+    final editor = PlanEditor(receiver.database, now: now);
+    Future<PlanExercise> row(String id) async =>
+        (await receiver.database.read.one(PlanExercises.table, id))!;
+
+    Future<int?> next(String exercise) async {
+      final id = newId();
+      await editor.addExercise('empty', exercise, id: id);
+      final grams = (await row(id)).target.weightGrams;
+      await editor.removeExercise(id);
+      return grams;
+    }
+
+    Future<Plan> added(SharedPlans plans) async => planNamed(
+      receiver,
+      (await storeOf(receiver).add(await sent(plans, receiver))).name,
+    );
+    SharedPlans friends(String exercise) => SharedPlans(
+      plans: [
+        SharedPlan('Strong', [
+          SharedExercise(
+            ListedShared(exercise),
+            goals: const SetGoals.same(3, Effort(weightGrams: 200000, reps: 3)),
+            restSeconds: 60,
+          ),
+        ]),
+      ],
+    );
+    // The switch is on before the file comes, and after it.
+    await useInAllPlans(receiver, 'push_bench_press', grams: 82500);
+    final his = await added(friends('bench_press'));
+    expect(await next('bench_press'), 82500);
+    await added(friends('squat'));
+    await useInAllPlans(receiver, 'full_squat', grams: 102500);
+    expect(await next('squat'), 102500);
+
+    // In a copy of his plan they are still his.
+    await PlanStore(
+      receiver.database,
+      now: now,
+    ).copyPlan(his.id, nameOf: (name, number) => '$name $number copied');
+    expect(await next('bench_press'), 82500);
+    // Nor do they come into a plan from the next file.
+    final more = await added(friends('bench_press').withoutWeights());
+    final stored = (await receiver.database.read.all(
+      PlanExercises.table,
+      where: [PlanExercises.planId(more.id)],
+    )).single;
+    expect(stored.target.weightGrams, 82500);
+    expect(stored.numbersChanged, isNull);
+  });
+
+  test('the largest file with the same exercise everywhere is stored '
+      'quickly', () async {
+    final receiver = await phone(fillEditorPlans);
+    await useInAllPlans(receiver, 'push_bench_press', grams: 82500);
+    for (final hasWeights in [true, false]) {
+      final exercise = SharedExercise(
+        const ListedShared('bench_press'),
+        goals: SetGoals.each([
+          for (var i = 0; i < 5; i++)
+            Effort(weightGrams: hasWeights ? 100000 + i * 1000 : null, reps: 8),
+        ]),
+        restSeconds: 60,
+      );
+      final read = await sent(
+        SharedPlans(
+          folder: 'All',
+          plans: [
+            for (var i = 0; i < ShareLimits.plans; i++)
+              SharedPlan('$i', List.filled(10, exercise)),
+          ],
+        ),
+        receiver,
+      );
+      final watch = Stopwatch()..start();
+      final (:undo, name: _, current: _) = await storeOf(receiver).add(read);
+      final time = watch.elapsed;
+      if (Platform.environment.containsKey('SHOW_TIMES')) {
+        // ignore: avoid_print
+        print('with weights: $hasWeights, stored in $time');
+      }
+      // Far below a second. Once it was two minutes.
+      expect(time, lessThan(const Duration(seconds: 15)));
+      if (hasWeights) await undo();
+    }
+    // As many exercises of the sender as fit, each with every muscle.
+    final own = await sent(
+      SharedPlans(
+        plans: [
+          SharedPlan('P', [
+            for (var i = 0; i < ShareLimits.exercises; i++)
+              SharedExercise(
+                OwnShared(
+                  name: '$i',
+                  kind: ExerciseKind.reps,
+                  muscles: {
+                    for (final it in TrainedMuscle.values) it: MuscleRole.main,
+                  },
+                ),
+                goals: SetGoals.each([
+                  for (var i = 1; i <= 5; i++) Effort(reps: i),
+                ]),
+                restSeconds: 60,
+              ),
+          ]),
+        ],
+      ),
+      receiver,
+    );
+    final ownWatch = Stopwatch()..start();
+    await storeOf(receiver).add(own);
+    if (Platform.environment.containsKey('SHOW_TIMES')) {
+      // ignore: avoid_print
+      print('own exercises, stored in ${ownWatch.elapsed}');
+    }
+    expect(ownWatch.elapsed, lessThan(const Duration(seconds: 15)));
+    // Adding one more by hand is not slow either.
+    final watch = Stopwatch()..start();
+    await PlanEditor(
+      receiver.database,
+      now: now,
+    ).addExercise('empty', 'bench_press', id: 'x');
+    expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+  });
+
   test('whatever comes, nothing that was there changes, and "Undo" takes '
       'exactly it back', () async {
     final random = Random(118);
@@ -462,6 +611,34 @@ void main() {
       final library = await PlanStore(receiver.database).read();
       expect(library.plansIn(plan.folderId!).single.plan.id, mine);
     });
+
+    test(
+      'a workout keeps its folder, also when its plan has left it',
+      () async {
+        final plans = PlanStore(receiver.database, now: now);
+        final other = await plans.addFolder('Other');
+        final mine = await plans.addPlan('Mine', folderId: plan.folderId);
+        await PlanEditor(receiver.database)
+            .addExercise(mine, 'bench_press', id: 'x');
+        final workouts = WorkoutService(receiver.database, now: now);
+        await workouts.start(mine, nameOf: (it) => it.id);
+        final running = (await workouts.running())!;
+        await workouts.log(
+          running.open!.exercise.id,
+          place: 1,
+          entry: const SetEntry(Effort(weightGrams: 50000, reps: 8)),
+        );
+        expect(await workouts.finish(running.workout.id), FinishOutcome.saved);
+        await plans.movePlan(mine, folderId: other);
+        await undo();
+        final workout = (await receiver.database.read.all(Workouts.table))
+            .single;
+        expect(workout.folderId, plan.folderId);
+        expect((await plans.read()).folders.single.id, other);
+        final things = await BinStore(receiver.database, now: now).read();
+        expect(things.things.any((it) => it.key.startsWith('folder')), isTrue);
+      },
+    );
 
     test('what is in the bin already stays there', () async {
       await PlanStore(receiver.database, now: now).binFolder(plan.folderId!);

@@ -12,6 +12,7 @@ import '../domain/model/records.dart';
 import '../platform/backup/backup_folder.dart';
 import '../platform/files/save_window.dart';
 import '../platform/rest/rest_signal.dart';
+import '../platform/share/shared_files.dart';
 import 'backup_job.dart';
 import 'export_job.dart';
 
@@ -29,6 +30,7 @@ class AppServices {
     required this._loadExerciseList,
     this._saveWindow = const SaveWindow(),
     this.restSignal = const RestSignal(),
+    this.sharedFiles = const SharedFiles(),
     this.now = Moment.now,
     this._backups,
     this._backupFolder = const BackupFolder(),
@@ -42,6 +44,9 @@ class AppServices {
 
   /// Null in tests without Android: then there is no signal and no question.
   final RestSignal? restSignal;
+
+  /// Plans to and from other apps.
+  final SharedFiles sharedFiles;
 
   /// The app's own exercises with their names. Read when first asked for, so
   /// that it does not slow down the start, and then kept.

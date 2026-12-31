@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/backup/backup_keeper.dart';
 import '../features/home/start_page.dart';
+import '../features/share/open_keeper.dart';
 import '../features/workout/rest/rest_keeper.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../widgets/app_messages.dart';
@@ -56,7 +57,9 @@ class _JolokiloAppState extends State<JolokiloApp> {
           locale: context.settings.language.locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const RestKeeper(child: BackupKeeper(child: StartPage())),
+          home: const RestKeeper(
+            child: BackupKeeper(child: OpenKeeper(child: StartPage())),
+          ),
           onGenerateRoute: AppRoute.generate,
           navigatorObservers: [_taps, _undo],
           builder: (_, pages) => TapGuardArea(guard: _taps, child: pages),

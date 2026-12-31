@@ -276,6 +276,28 @@ final class Writer extends Reader {
     await _executor.insert(table.name, table.columnsOf(record));
   }
 
+  /// The same as [add] for each of [records], but in one statement: for many
+  /// small ones that belong together. Each statement is a trip to Android.
+  Future<void> addAll<T>(RecordTable<T> table, Iterable<T> records) async {
+    final rows = [for (final it in records) table.columnsOf(it)];
+    if (rows.isEmpty) return;
+    final names = [...rows.first.keys];
+    // Older versions of SQLite take 999 values.
+    final most = 999 ~/ names.length;
+    final places = '(${List.filled(names.length, '?').join(', ')})';
+    for (var from = 0; from < rows.length; from += most) {
+      final some = rows.skip(from).take(most);
+      await _executor.rawInsert(
+        'INSERT INTO ${table.name} (${names.join(', ')}) '
+        'VALUES ${List.filled(some.length, places).join(', ')}',
+        [
+          for (final row in some)
+            for (final name in names) row[name],
+        ],
+      );
+    }
+  }
+
   /// Changes only the fields named in [changes], so that two parts of the app
   /// that change different fields don't undo each other's work.
   Future<void> change<T>(

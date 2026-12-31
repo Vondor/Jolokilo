@@ -72,7 +72,7 @@ What the values mean in detail is in [`DATA_FORMAT.md`](DATA_FORMAT.md); the nam
 
 ### `plan_exercises`
 
-What a plan asks for: `id`, `plan_id`, `exercise_id`, `position`, `sets`, `weight_g`, `reps` or `duration_s`, `rest_s`, `weight_in_all_plans`, `weight_changed_at` (the last change of weight, repetitions or seconds).
+What a plan asks for: `id`, `plan_id`, `exercise_id`, `position`, `sets`, `weight_g`, `reps` or `duration_s`, `rest_s`, `weight_in_all_plans`, `weight_changed_at` (when the user last changed weight, repetitions or seconds; `null`: never, also if they came with a shared plan).
 
 The numbers are the goal of every set. If the exercise has entries in `plan_set_goals`, its sets differ, and here stand the numbers of the heaviest one.
 
