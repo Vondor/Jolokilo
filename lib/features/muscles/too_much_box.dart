@@ -80,13 +80,14 @@ class _TooMuchBoxState extends State<TooMuchBox> {
           ),
           style: context.text.body,
         ),
-        FitText(texts.toomuchHint, style: context.text.bodyMuted),
         AppButton.primary(
           texts.toomuchTry,
           onPressed: () =>
               openPlanPage<void>(context, LighterWeekPage(muscle)).ignore(),
         ),
         AppButton.secondary(texts.tryFine, onPressed: _isFine),
+        // Below the buttons, so that they are in sight without scrolling.
+        FitText(texts.toomuchHint, style: context.text.bodyMuted),
       ],
     );
   }

@@ -29,3 +29,17 @@ Future<void> fillPlanHistory(Writer writer) async {
     await logWorkout(writer, daysBefore(days), exercises, plan: 'push');
   }
 }
+
+/// "Push" for five years, twice a week with changing sets, and once five months
+/// without it.
+Future<void> fillYearsOfPlan(Writer writer) async {
+  await fillSplit(writer, plans: trainedPlans);
+  for (var (i, days) = (0, 1800); days > 0; days -= i++ % 2 == 0 ? 3 : 4) {
+    if (days > 600 && days < 750) continue;
+    await logWorkout(writer, daysBefore(days), {
+      'bench_press': 2 + (1800 - days) ~/ 500 + i * 7 % 5 ~/ 2,
+      if (i % 5 != 0) 'overhead_press': 1 + i * 5 % 4,
+      if (days < 900) 'incline_press': 1 + i % 3,
+    }, plan: 'push');
+  }
+}

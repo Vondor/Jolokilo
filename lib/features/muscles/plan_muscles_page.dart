@@ -102,10 +102,17 @@ class _PlanMusclesPageState extends State<PlanMusclesPage> {
     }
     // A muscle that got nothing in this time is not offered.
     final muscle = muscles.contains(_muscle) ? _muscle! : muscles.first;
-    final dots = [
-      for (final it in shown)
-        (day: it.started.day, value: it.setsOf(muscle).hundredths / 100),
-    ];
+    final months = areShownByMonth(shown) ? PlanMonth.of(shown) : null;
+    final dots = months == null
+        ? [
+            for (final it in shown)
+              (day: it.started.day, value: it.setsOf(muscle).hundredths / 100),
+          ]
+        : [for (final it in months) (day: it.day, value: it.averageOf(muscle))];
+    final emptyMonths = {
+      for (var i = 1; i < (months?.length ?? 0); i++)
+        if (months![i - 1].isApartFrom(months[i])) i - 1,
+    };
     return [
       if (spans.length > 1) spanChips,
       if (muscles.length > 1)
@@ -122,7 +129,9 @@ class _PlanMusclesPageState extends State<PlanMusclesPage> {
       Semantics(
         header: true,
         child: FitText(
-          texts.plantimeSets(texts.trainedMuscle(muscle)),
+          months == null
+              ? texts.plantimeSets(texts.trainedMuscle(muscle))
+              : texts.plantimeAverage(texts.trainedMuscle(muscle)),
           style: context.text.sectionTitle,
         ),
       ),
@@ -133,11 +142,19 @@ class _PlanMusclesPageState extends State<PlanMusclesPage> {
         writeValue: (value) => '${value.round()}',
         unit: 1,
         leastRange: 4,
+        fromZero: true,
+        areAverages: months != null,
+        gaps: months == null ? null : emptyMonths,
       ),
       muted(
         [
-          texts.plantimeText,
-          if (TimeChart.hasGap(dots)) texts.plantimeDashed,
+          if (months == null) ...[
+            texts.plantimeText,
+            if (TimeChart.hasGap(dots)) texts.plantimeDashed,
+          ] else ...[
+            texts.plantimeMonths,
+            if (emptyMonths.isNotEmpty) texts.plantimeMonthsDashed,
+          ],
         ].join(' '),
       ),
       Semantics(

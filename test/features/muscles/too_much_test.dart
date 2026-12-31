@@ -10,11 +10,15 @@ import 'package:jolokilo/domain/model/day.dart';
 import 'package:jolokilo/domain/muscles/set_limits.dart';
 import 'package:jolokilo/domain/progress/careful.dart';
 import 'package:jolokilo/features/muscles/lighter_week_page.dart';
+import 'package:jolokilo/features/muscles/too_much_box.dart';
 import 'package:jolokilo/pictures/body_picture.dart';
 import 'package:jolokilo/pictures/muscle.dart';
+import 'package:jolokilo/widgets/app_button.dart';
+import 'package:jolokilo/widgets/app_tab_bar.dart';
 
 import '../../support/looks.dart';
 import '../progress/samples.dart';
+import '../progress/try_samples.dart';
 import 'too_much_samples.dart';
 
 const _title = 'Your chest may need a break';
@@ -103,6 +107,53 @@ void main() {
     await lookAt(tester);
     expect(find.text(_title), findsNothing);
     expect(_chest(tester), MuscleMark.enough);
+  });
+
+  for (final language in languages) {
+    testWidgets('both buttons are in sight without scrolling, $language', (
+      tester,
+    ) async {
+      setPhone(tester, language: language);
+      await startApp(tester, services: await withTooMuch(tester));
+      await openTrained(tester);
+      final buttons = find.descendant(
+        of: find.byType(TooMuchBox),
+        matching: find.byType(AppButton),
+      );
+      expect(buttons, findsNWidgets(2));
+      final bar = tester.getRect(find.byType(AppTabBar)).top;
+      expect(tester.getRect(buttons.last).bottom, lessThanOrEqualTo(bar));
+    });
+  }
+
+  testWidgets('silent during a test, and back once it is over', (tester) async {
+    setPhone(tester);
+    for (final (daysAgo, count) in [(55, 0), (56, 1)]) {
+      final services = await openProgress(
+        tester,
+        fill: (writer) async {
+          await fillTooMuch(writer);
+          // It is about the other exercise for the chest.
+          await addTest(
+            writer,
+            daysAgo: daysAgo,
+            exercise: 'incline_press',
+            place: 'Push incline_press again',
+          );
+        },
+      );
+      await startApp(tester, services: services);
+      await openTrained(tester);
+      expect(
+        find.text(_title),
+        findsNWidgets(count),
+        reason: 'test began $daysAgo days ago',
+      );
+      expect(
+        _chest(tester),
+        count == 0 ? MuscleMark.lot : MuscleMark.maybeTooMuch,
+      );
+    }
   });
 
   testWidgets('silent where something hurts', (tester) async {

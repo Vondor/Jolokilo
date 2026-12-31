@@ -79,6 +79,7 @@ TooMuch? _hint(
   Map<String, Trend>? trends,
   MuscleLimits limits = const MuscleLimits(),
   bool Function(KnownExercise)? isCareful,
+  List<KnownExercise> tested = const [],
   List<ProgressAnswer> answers = const [],
   Moment? now,
 }) => maybeTooMuch(
@@ -86,6 +87,7 @@ TooMuch? _hint(
   limits,
   trends: trends ?? {'bench': _falling},
   isCareful: isCareful ?? (_) => false,
+  tested: tested,
   answers: answers,
   now: now ?? _now,
 );
@@ -174,6 +176,32 @@ void main() {
   test('silent where something hurts', () {
     expect(_hint(often, isCareful: (it) => it.id == 'bench'), isNull);
     expect(_hint(often, isCareful: (it) => it.id == 'squat'), isNotNull);
+  });
+
+  test('silent while a test runs on an exercise that trains the muscle', () {
+    expect(_hint(often, tested: [bench]), isNull);
+    // Another one for the chest, also if it only helps there.
+    expect(_hint(often, tested: [incline]), isNull);
+    expect(
+      _hint(
+        often,
+        tested: [
+          known('dips', {TrainedMuscle.chest: MuscleRole.helping}),
+        ],
+      ),
+      isNull,
+    );
+    // Light work counts for no muscle.
+    expect(
+      _hint(
+        often,
+        tested: [
+          squat,
+          known('plank', {TrainedMuscle.chest: MuscleRole.light}),
+        ],
+      ),
+      isNotNull,
+    );
   });
 
   test('the bin and the future do not count', () {

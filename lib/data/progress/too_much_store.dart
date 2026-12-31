@@ -9,9 +9,11 @@ import '../../domain/model/records.dart';
 import '../../domain/muscles/set_limits.dart';
 import '../../domain/muscles/trained_sets.dart';
 import '../../domain/progress/careful.dart';
+import '../../domain/progress/questions.dart';
 import '../../domain/progress/too_much.dart';
 import '../../domain/progress/trend.dart';
 import '../database.dart';
+import '../exercises/exercise_library.dart';
 import '../exercises/exercise_list.dart';
 import '../new_id.dart';
 import '../plans/plan_store.dart' show Undo;
@@ -27,6 +29,7 @@ final class TooMuchFacts {
     this._trends,
     this._answers,
     this._careful,
+    this._tests,
   );
 
   final List<TrainedWorkout> _workouts;
@@ -34,6 +37,9 @@ final class TooMuchFacts {
   final Map<String, Trend> _trends;
   final List<ProgressAnswer> _answers;
   final List<CarefulWith> _careful;
+
+  /// With what they are about.
+  final List<(ProgressTest, KnownExercise)> _tests;
 
   TooMuch? hint(Moment now) {
     final regions = carefulRegions(_careful, now: now);
@@ -46,6 +52,10 @@ final class TooMuchFacts {
         answers: _answers.where((answer) => answer.exerciseId == it.id),
         regions: regions,
       ),
+      tested: [
+        for (final (test, exercise) in _tests)
+          if (isRunning(test, now)) exercise,
+      ],
       answers: _answers,
       now: now,
     );
@@ -69,17 +79,19 @@ final class TooMuchStore {
     required MuscleLimits limits,
   }) async {
     final now = _now();
-    final (answers, careful) = await _database.readTogether(
+    final (answers, careful, tests) = await _database.readTogether(
       (reader) async => (
         await reader.all(ProgressAnswers.table),
         await reader.all(CarefulWiths.table),
+        await reader.all(ProgressTests.table),
       ),
     );
+    // Most people never get so far, and then nothing more is read.
+    final isNever = musclesOverLimit(workouts, limits, now: now).isEmpty;
     return TooMuchFacts._(
       workouts,
       limits,
-      // Most people never get so far, and then nothing more is read.
-      musclesOverLimit(workouts, limits, now: now).isEmpty
+      isNever
           ? const {}
           : {
               for (final it in await _database.progressOfAll(list, now: now))
@@ -87,6 +99,14 @@ final class TooMuchStore {
             },
       answers,
       careful,
+      [
+        if (!isNever)
+          for (final it in tests)
+            if (isRunning(it, now))
+              if (await _database.knownExercise(it.exerciseId, list)
+                  case final exercise?)
+                (it, exercise),
+      ],
     );
   }
 

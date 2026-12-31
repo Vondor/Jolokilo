@@ -191,6 +191,11 @@ bool _mayAsk(QuestionKind kind, AskedExercise it, Moment now) {
 bool isOpen(ProgressTest test, Moment now) =>
     test.ended == null && !test.started.utc.isAfter(now.utc);
 
+/// Whether a test still goes on. From its last day on it only waits for the
+/// user's decision.
+bool isRunning(ProgressTest test, Moment now) =>
+    isOpen(test, now) && daysSince(test.endsDay, today: now.day) < 0;
+
 /// After a test the next suggestion waits, so that it stands on mostly new
 /// workouts.
 bool _justEnded(ProgressTest test, Moment now) => switch (test.ended) {

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:ui' show clampDouble;
+
 import 'package:intl/intl.dart' show toBeginningOfSentenceCase;
 import 'package:material_ui/material_ui.dart';
 
@@ -142,24 +144,26 @@ class _MusclesPageState extends State<MusclesPage> {
     final hint = stored.tooMuch.hint(now);
     final lighterWeek = stored.tooMuch.lighterWeek(now);
     final texts = AppLocalizations.of(context);
-    return [
-      Center(
-        child: AppChips(
-          children: [
-            for (final it in TrainedPeriod.values)
-              AppChip(
-                texts.musclesLastDays(it.days),
-                chosen: it == _period,
-                onTap: () => setState(() => _period = it),
-              ),
-          ],
-        ),
+    final periods = Center(
+      child: AppChips(
+        children: [
+          for (final it in TrainedPeriod.values)
+            AppChip(
+              texts.musclesLastDays(it.days),
+              chosen: it == _period,
+              onTap: () => setState(() => _period = it),
+            ),
+        ],
       ),
+    );
+    return [
+      // As in picture 3.6, a hint has the place directly below the body.
+      if (hint == null) periods,
       ..._picture(
         context,
         balance,
         stored.limits,
-        width: hint == null ? 322 : 272,
+        width: hint == null ? 322 : _widthBesideHint(context),
         maybeTooMuch: hint?.muscle,
         onTap: (it) => openPlanPage<void>(
           context,
@@ -167,12 +171,22 @@ class _MusclesPageState extends State<MusclesPage> {
         ).ignore(),
       ),
       if (lighterWeek != null) LighterWeekBox(lighterWeek),
-      if (hint != null)
-        TooMuchBox(hint)
-      else
+      if (hint != null) ...[
+        TooMuchBox(hint),
+        periods,
+      ] else
         _trainedNote(context, stored, balance, now),
       ..._notChecked(context, balance),
     ];
+  }
+
+  /// So that both buttons of the hint are in sight without scrolling, also in
+  /// German and Polish on a phone as high as the pictures. The bars of the
+  /// phone take some of the height; the muscles must stay easy to tell apart.
+  static double _widthBesideHint(BuildContext context) {
+    final it = MediaQuery.of(context);
+    final missing = 844 - (it.size.height - it.padding.vertical);
+    return clampDouble(240 - missing * 0.86, 200, 272);
   }
 
   Widget _trainedNote(

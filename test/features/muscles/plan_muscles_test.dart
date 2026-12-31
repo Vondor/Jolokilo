@@ -62,6 +62,35 @@ void main() {
     expect(_chart(tester).inWords, contains('Triceps'));
   });
 
+  testWidgets('years of workouts: a ring for each month', (tester) async {
+    setPhone(tester);
+    await startApp(
+      tester,
+      services: await openServices(
+        tester,
+        fill: fillYearsOfPlan,
+        now: () => tuesday,
+      ),
+    );
+    await openPage(tester, const PlanMusclesPage('push'));
+    await _tapChip(tester, 'Chest');
+    expect(find.text('Chest: sets per workout'), findsOneWidget);
+    expect(_chart(tester).areAverages, isFalse);
+    expect(_chart(tester).fromZero, isTrue);
+    expect(find.textContaining('Each dot is a workout'), findsOneWidget);
+
+    await _tapChip(tester, 'All');
+    expect(find.text('Chest: average sets per workout'), findsOneWidget);
+    expect(find.textContaining('each ring stands for a month'), findsOneWidget);
+    expect(find.textContaining('Each dot is a workout'), findsNothing);
+    expect(find.textContaining('one whole month without'), findsOneWidget);
+    final chart = _chart(tester);
+    expect(chart.areAverages, isTrue);
+    expect(chart.fromZero, isTrue);
+    expect(chart.dots.length, inInclusiveRange(50, 61));
+    expect(chart.gaps, hasLength(1));
+  });
+
   testWidgets('from the archive', (tester) async {
     setPhone(tester);
     await startApp(

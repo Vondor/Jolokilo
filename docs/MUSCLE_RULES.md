@@ -91,6 +91,7 @@ A hint under "Really trained", never a finding (D-062). Code: [`too_much.dart`](
 - An exercise with it as main muscle **gets weaker** by the rules of [`PROGRESS_RULES.md`](PROGRESS_RULES.md), compared only with the user's own past. That a lasting fall is the sign, and the number of sets alone is none, follows a study [5].
 - No other exercise with it as main muscle gets stronger.
 - The user is not careful with any of these exercises because something hurts. Then the page about pain is the right one.
+- No 8-week test runs on an exercise whose sets count for this muscle, as main or helping one. During a test nothing else is suggested, least of all fewer sets after one more was tried. From the last day of the test on, or once it is ended, the hint can come back.
 
 **How often, at most:**
 
@@ -104,9 +105,11 @@ The answers are in `progress_answer`, so in the backup and in the file with all 
 
 ## The muscles of a plan over time
 
-For one plan, from its menu or by a tap in the archive. Every finished workout with it is one dot: the sets it gave the chosen muscle, counted as above, at its real day.
+For one plan, from its menu or by a tap in the archive. Up to 60 workouts, each finished one is one dot: the sets it gave the chosen muscle, counted as above, at its real day.
 
 - It shows what was **done**, not what the plan asked for. The muscles are the copies in the workouts, so changing the plan or an exercise changes nothing in the past.
 - A workout in which the muscle got nothing is a dot at 0. Where there was no workout there is no dot; after more than 14 days the line between two dots is dashed.
+- **More than 60 workouts over more than 120 days** would be a solid block. Then there is one ring for each calendar month with a workout: the average of what its workouts gave the muscle, in the middle between its first and its last one. The heading and the text say so, and a ring never looks like a dot, because nobody did exactly that number. A month without a workout has no ring, and the line across it is dashed. Both numbers are ours. The list below still names the first and the last workout.
+- The numbers begin at 0, so that a few sets don't look like none.
 - No "a little" or "too much" here: that says something about a week, not about one plan.
 - The running workout, workouts in the bin and those from the future are left out. A plan in the bin still has its history, one that was erased has none any more. A copy of a plan is a new plan and starts empty.

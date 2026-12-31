@@ -82,13 +82,15 @@ List<TrainedMuscle> musclesOverLimit(
 }
 
 /// The one hint the app may show, or null. [trends] are those of the exercises
-/// done lately; [isCareful] says where something hurts; [answers] are all that
-/// were given, about whatever.
+/// done lately; [isCareful] says where something hurts; [tested] are the
+/// exercises with a test that runs; [answers] are all that were given, about
+/// whatever.
 TooMuch? maybeTooMuch(
   Iterable<TrainedWorkout> workouts,
   MuscleLimits limits, {
   required Map<String, Trend> trends,
   required bool Function(KnownExercise exercise) isCareful,
+  required Iterable<KnownExercise> tested,
   required Iterable<ProgressAnswer> answers,
   required Moment now,
 }) {
@@ -97,6 +99,9 @@ TooMuch? maybeTooMuch(
   var most = 0.0;
   for (final muscle in musclesOverLimit(workouts, limits, now: now)) {
     if (!_mayHint(muscle, given, now)) continue;
+    // The app does not suggest fewer sets while it finds out what a change does,
+    // least of all if that change was one more set.
+    if (tested.any((it) => _trains(it, muscle))) continue;
     final exercises = _mainExercises(muscle, workouts, now);
     // Pain has its own page, and that is more careful than a lighter week.
     if (exercises.any(isCareful)) continue;
@@ -191,6 +196,13 @@ bool _mayHint(TrainedMuscle muscle, List<ProgressAnswer> given, Moment now) {
   final again = about.askAgainDay;
   return again != null && daysSince(again, today: now.day) >= 0;
 }
+
+/// Whether the sets of [exercise] count for [muscle], if only as halves.
+bool _trains(KnownExercise exercise, TrainedMuscle muscle) =>
+    switch (exercise.muscles[muscle]) {
+      null => false,
+      final role => halfSetsFor(role) > 0,
+    };
 
 /// Those with sets that count and with [muscle] as main muscle, in these weeks.
 Set<KnownExercise> _mainExercises(
