@@ -204,6 +204,8 @@
   "shareHow": "Kto dostanie plik, otworzy go w Jolokilo.",
   "shareInIt": "To jest w pliku",
   "shareInItText": "Ćwiczenia, serie, powtórzenia i przerwy.",
+  "shareInItNoWeights": "Bez ciężarów.",
+  "shareInItWeights": "Twoje ciężary też.",
   "shareOwn": "{count, plural, =1{Jest tam też twoje własne ćwiczenie: {names}} other{Są tam też twoje własne ćwiczenia: {names}}}",
   "shareWeights": "Dołącz moje ciężary",
   "shareWeightsOff": "Wyłączone: nikt nie zobaczy, ile podnosisz",

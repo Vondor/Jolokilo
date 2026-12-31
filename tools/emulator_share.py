@@ -255,11 +255,17 @@ class ShareCheck:
         self.shell(f"echo hello > {INBOX}/other")
         # Android 7 has no `head -c`.
         self.shell(f"dd if=/dev/zero of={INBOX}/huge bs=1000000 count=3")
+        # The same, but it begins as a file with plans.
+        self.shell(
+            "{ echo '{\"format\": \"jolokilo-plans\",'; "
+            f"cat {INBOX}/huge; }} > {INBOX}/toomuch"
+        )
         # A file of its own user, or the messenger could not read it.
-        self.shell(f"chmod 644 {INBOX}/other {INBOX}/huge; restorecon {INBOX}/other {INBOX}/huge")
+        self.shell(f"cd {INBOX}; chmod 644 other huge toomuch; restorecon other huge toomuch")
         for what, words, options in [
             ("other", "no plans from Jolokilo", {}),
-            ("huge", "too much in this file", {}),
+            ("huge", "no plans from Jolokilo", {}),
+            ("toomuch", "too much in this file", {}),
             ("received", "can’t be read", {"secret": True}),
         ]:
             self.open("a.jolokiloplan", "application/octet-stream", file=what, **options)

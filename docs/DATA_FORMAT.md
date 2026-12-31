@@ -85,7 +85,7 @@ Exercises of the app, filled from its exercise list, and the user's own. **Bin**
 | `reps`, `duration_s` | at most one of the two; they belong to `weight_g` |
 | `rest_s` | rest after each set |
 | `weight_in_all_plans` | "Use this weight in all my plans"; a row whose sets differ neither gives its weight nor gets one. The switch belongs to the exercise, so the app keeps it the same in every row of an exercise, also twice in a plan, in the archive and in the bin |
-| `weight_changed_utc_ms` | when the user last changed the weight, the repetitions or the seconds here, of the exercise or of one of its sets. Only another number of sets is no such change (the name is older than the rule) |
+| `weight_changed_utc_ms` | when the user last changed the weight, the repetitions or the seconds here, of the exercise or of one of its sets. Only another number of sets is no such change (the name is older than the rule). A new place that gets its weight from "Use this weight in all my plans" has the time of that weight. Empty beside a weight: the user never set it, it came with a shared plan, so it is not given on to new places |
 
 ### `plan_set_goal`
 
@@ -98,7 +98,7 @@ A goal for each set, **only if the sets of an exercise differ** (D-059), as in a
 | `weight_g` | as in `plan_exercise` |
 | `reps`, `duration_s` | as in `plan_exercise` |
 
-If the sets differ, the app writes a row for each of them and puts the numbers of the **heaviest set** into `plan_exercise`: most weight, then most repetitions or seconds, then the earlier one. So whatever needs a single number has one that one of the sets really has. Only `Writer.setGoals` ([`plan_goals.dart`](../lib/data/plans/plan_goals.dart)) writes these numbers, so that both always fit.
+If the sets differ, the app writes a row for each of them and puts the numbers of the **heaviest set** into `plan_exercise`: most weight, then most repetitions or seconds, then the earlier one. So whatever needs a single number has one that one of the sets really has. Only `Writer.setGoals` and, for a new place, `Writer.addWithGoals` ([`plan_goals.dart`](../lib/data/plans/plan_goals.dart)) write these numbers, so that both always fit.
 
 Reading never fails because of these rows: a set without one has the numbers of `plan_exercise`, and one for a set beyond `sets` counts for nothing.
 

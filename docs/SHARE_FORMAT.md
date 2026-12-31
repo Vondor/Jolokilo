@@ -66,21 +66,21 @@ All numbers are whole numbers.
 
 The file is somebody else's text. It is right from the first to the last sign, or it is refused with a sentence that says why, and nothing is stored:
 
-- **Something else:** any other file. A backup and the file of "Save as a file" are named as what they are.
-- **Damaged:** cut off, no valid JSON, a field is missing or has something else in it than it should, or a number has a point.
-- **Too big:** more than 1 MB, or more than 100 plans, 1000 exercises or 5000 sets in all.
+- **Something else:** any other file, however big it is. A backup and the file of "Save as a file" are named as what they are.
+- **Damaged:** cut off, no valid JSON, a field is missing, is there twice or has something else in it than it should, or a number has a point.
+- **Too big:** a file that begins like one of ours (`format` is within its first 200 bytes) and has more than 1 MB, or more than 100 plans, 1000 exercises or 5000 sets in all.
 - **For a newer app:** a higher `format_version`, or an exercise that this app doesn't have.
 - **Empty:** no exercise in it.
 
-The most a page lets a user enter is also the most in a file: 99 sets of one exercise, 999000 grams, 9999 repetitions or seconds and 3600 seconds of rest. A name has at most 200 letters, is a single line and hides nothing: no control characters, no signs that turn the writing direction, no letters nobody sees, no more than four accents on one letter. "Share" makes names and numbers fit before it writes them, so its own files are never refused for that.
+The most a page lets a user enter is also the most in a file: 99 sets of one exercise, 999000 grams, 9999 repetitions or seconds and 3600 seconds of rest. A name has at most 200 letters, is a single line and hides nothing: no control characters, no signs that turn the writing direction, no letters nobody sees, also none that only make a gap, no more than four accents on one letter, and a joiner only once and only after a letter or an emoji. "Share" makes names and numbers fit before it writes them, so its own files are never refused for that.
 
 ## What storing it does
 
 - Everything is stored in one step or not at all, always as something new. Nothing that is there changes. Adding the same file twice makes two; the second one gets a number.
 - A folder comes after the others and is marked "Training now" only if no other folder is, as on a new phone. A single plan goes to the plans without a folder.
 - An own exercise that the receiver already has, with the same name, kind and muscles, is used and not made again.
-- If the receiver has "Use this weight in all my plans" on for an exercise: a file without weights leaves the place for that weight, as every new exercise in a plan does. The weights of a file stay in its own plans.
-- "Undo" erases exactly what came. If the user has changed or trained a plan by then, the plans go to the bin instead, and an exercise that something uses stays.
+- If the receiver has "Use this weight in all my plans" on for an exercise: a file without weights leaves the place for that weight, as every new exercise in a plan does. The weights of a file stay in its own plans: they are not offered for a new place of the exercise, whether the switch was on before or not. The app knows them by the empty `weight_changed_utc_ms` ([`DATA_FORMAT.md`](DATA_FORMAT.md#plan_exercise)). They become the user's own when he changes a number of that exercise in that plan, also only the repetitions, or turns the switch on there.
+- "Undo" erases exactly what came. If the user has changed or trained a plan by then, the plans go to the bin instead, and an exercise that something uses stays. The folder goes to the bin, too, if a workout was done in it, so that the workout still leads back to it.
 
 ## Changing the format
 

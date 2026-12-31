@@ -130,6 +130,12 @@ class _SharePageState extends State<SharePage> {
               child: Text(texts.shareInIt, style: context.text.sectionTitle),
             ),
             Text(texts.shareInItText, style: context.text.body),
+            Text(
+              _withWeights && plans.hasWeights
+                  ? texts.shareInItWeights
+                  : texts.shareInItNoWeights,
+              style: context.text.body,
+            ),
             if (own.isNotEmpty)
               FitText(
                 texts.shareOwn(

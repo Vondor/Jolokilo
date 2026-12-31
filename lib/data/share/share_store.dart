@@ -93,10 +93,27 @@ final class ShareStore {
           Exercises.table,
           Exercise(id: id, ownName: it.name, kind: it.kind),
         );
-        for (final MapEntry(:key, :value) in it.muscles.entries) {
-          await writer.add(MuscleUses.ofExercises, MuscleUse(id, key, value));
-        }
+        await writer.addAll(MuscleUses.ofExercises, [
+          for (final MapEntry(:key, :value) in it.muscles.entries)
+            MuscleUse(id, key, value),
+        ]);
       }
+
+      // As for every new exercise in a plan: if the user has "Use this weight in
+      // all my plans" on, it comes with that weight. Asked once for each
+      // exercise and before anything is added: a file can have the same one a
+      // thousand times.
+      final weights = {
+        for (final id in {
+          for (final plan in plans.plans)
+            for (final it in plan.exercises)
+              switch (it.exercise) {
+                ListedShared(:final key) => key,
+                final OwnShared own => there[own]!,
+              },
+        })
+          id: await weightForNew(writer, id),
+      };
 
       final folderId = plans.folder == null ? null : newId();
       final isCurrent =
@@ -132,26 +149,42 @@ final class ShareStore {
           ),
         );
         for (final (position, it) in plan.exercises.indexed) {
-          final id = newId();
-          // As for every new exercise in a plan: if the user has "Use this
-          // weight in all my plans" on, it comes with that weight.
-          await addPlanExercise(
-            writer,
-            id: id,
-            planId: planId,
-            exerciseId: switch (it.exercise) {
-              ListedShared(:final key) => key,
-              final OwnShared own => there[own]!,
-            },
-            position: position,
-            sets: it.goals.sets,
-            target: it.goals.target,
-            restSeconds: it.restSeconds,
-          );
+          final exerciseId = switch (it.exercise) {
+            ListedShared(:final key) => key,
+            final OwnShared own => there[own]!,
+          };
+          final (:isOn, :grams, :since) = weights[exerciseId]!;
+          final goals = it.goals;
           // Weights of the sender, or sets that differ, say what they mean.
-          if (it.goals.differ || it.goals.target.weightGrams != null) {
-            await writer.setGoals(id, it.goals);
-          }
+          final isMine =
+              grams != null &&
+              !goals.differ &&
+              goals.target.weightGrams == null;
+          await writer.addWithGoals(
+            PlanExercise(
+              id: newId(),
+              planId: planId,
+              exerciseId: exerciseId,
+              position: position,
+              sets: goals.sets,
+              target: goals.target,
+              restSeconds: it.restSeconds,
+              weightInAllPlans: isOn,
+              // Never for a weight of the sender: by this the app knows that it
+              // is not the user's, see [weightForNew].
+              numbersChanged: isMine ? since : null,
+            ),
+            isMine
+                ? SetGoals.same(
+                    goals.sets,
+                    Effort(
+                      weightGrams: grams,
+                      reps: goals.target.reps,
+                      seconds: goals.target.seconds,
+                    ),
+                  )
+                : goals,
+          );
         }
       }
       final added = _Added(folderId, planIds, newExercises);
@@ -360,6 +393,9 @@ final class _Added {
 
   static Future<String> _folderOf(Reader reader, String id) => _lines(reader, [
     'SELECT name, is_current, deleted_utc_ms FROM folder WHERE id = ?',
+    // Also those with a plan that is no longer in it: erasing the folder would
+    // take the way back to it from them.
+    'SELECT count(*) FROM workout WHERE folder_id = ?',
   ], id);
 
   /// Everything of a plan but its place in the list, which moves along with

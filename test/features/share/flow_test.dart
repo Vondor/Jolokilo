@@ -83,8 +83,11 @@ void main() {
         find.text('Your own exercise is in it too: “Cable press, one arm”'),
         findsOneWidget,
       );
+      expect(find.text('No weights.'), findsOneWidget);
       await tap(tester, 'Share');
       await tap(tester, 'Include my weights');
+      expect(find.text('Your weights too.'), findsOneWidget);
+      expect(find.text('No weights.'), findsNothing);
       await tap(tester, 'Share');
       final kinds = await ShareStore(services.database).kinds();
       expect(
@@ -102,6 +105,7 @@ void main() {
       await tester.pageBack();
       await lookAt(tester);
       await tap(tester, 'Share with a friend');
+      expect(find.text('No weights.'), findsOneWidget);
       await tap(tester, 'Share');
       expect(
         readShared(files.shared.last.content, kinds: kinds).hasWeights,
@@ -324,6 +328,29 @@ void main() {
       expect(find.text('Undo'), findsOneWidget);
       // "Training now" stays where it is.
       expect((await library()).current!.id, 'ppl');
+    });
+
+    testWidgets('a big file that is something else is not called too much', (
+      tester,
+    ) async {
+      await start(tester);
+      for (final (begin, words) in [
+        ('', 'There are no plans from Jolokilo'),
+        ('{"format": "jolokilo-plans", ', 'too much in this file'),
+      ]) {
+        files.files['x'] = Uint8List(ShareLimits.bytes + 1)
+          ..setAll(0, begin.codeUnits);
+        await open(tester, 'x');
+        expect(find.textContaining(words), findsOneWidget);
+        await tap(tester, 'Done');
+      }
+    });
+
+    testWidgets('the button in German says what it does', (tester) async {
+      await start(tester);
+      setPhone(tester, language: 'de');
+      await open(tester, 'a');
+      expect(find.text('Zu meinen Plänen hinzufügen'), findsOneWidget);
     });
 
     testWidgets('each reason has its own words', (tester) async {
