@@ -301,12 +301,17 @@ def standing_cable_chest_press(lowered):
 
 
 def incline_dumbbell_flyes(lowered):
+    return flyes_on_a_bench(lowered)
+
+
+def flyes_on_a_bench(lowered, cables=None):
     """Half from the front and a little from above: from the side both arms would
     lie on one spot, and from the front it would look like a press overhead. The
     arms, slightly bent, open to the sides and close over the chest.
 
     The points are in space: `ahead` from the hip to the feet, `aside` to the
-    right of the picture, and `up`.
+    right of the picture, and `up`. `cables` replaces the dumbbells: what each hand
+    pulls, a function of the step, the side, the hand and `seen`.
     """
     turn, tilt, slope = 42, 16, 34
 
@@ -345,7 +350,15 @@ def incline_dumbbell_flyes(lowered):
 
     def held(side):
         points = arm(side)
-        return [*limb(points, 20), *small_disc(seen(points[-1])).front]
+        hand = seen(points[-1])
+        if cables:
+            return [
+                *cables(lowered, side, hand, seen),
+                *limb(points, 20),
+                dot(hand, 14, CARD),
+                dot(hand, 10, WEIGHT),
+            ]
+        return [*limb(points, 20), *small_disc(hand).front]
 
     def one_leg(side):
         ahead, aside, up = zip((0, 16, 0), (88, 30, 4), (90, 32, -84), (116, 36, -86))

@@ -19,6 +19,7 @@ from ..parts import (
     UPPER_ARM,
     WEIGHT,
     Leg,
+    Load,
     at,
     bench,
     cable_tower,
@@ -262,20 +263,29 @@ def dumbbell_side_bend(lowered):
     ] + moving(swing((x, low), 186, 38, 70), not lowered)
 
 
+def wheel(hand):
+    """A small wheel on the floor, no bigger than a dumbbell seen from its end,
+    with a short handle on each side. The near one points out of the picture to
+    the viewer; the hand holds it, and it shows on both sides of the fist."""
+    middle, end = at(hand, 10.5, 33), at(hand, 190.5, 26)
+    handle = line([middle, end], 9, WEIGHT)
+    return Load(
+        [line([middle, at(middle, 10.5, 31)], 9, WEIGHT), dot(middle, 20, WEIGHT)],
+        [line([middle, end], 16, CARD)],
+        [handle, dot(hand, 11, FIGURE)],
+    )
+
+
 def ab_roller(lowered):
     """Kneeling: far out with a held back, then the hips pull the wheel back until
-    it is below the shoulders."""
-    knee, high = (136, 386), 376
+    the hands are below the shoulders."""
+    knee, high = (136, 386), 390
     hip = at(knee, 40 if lowered else 90, THIGH)
     lean = 4 if lowered else math.degrees(math.asin((hip[1] - high + 121.5) / TORSO))
     shoulder = at(hip, lean, TORSO)
-    along = math.sqrt(121.9**2 - (high - shoulder[1]) ** 2)
-    wheel = (shoulder[0] + along, high)
-    return draw(
-        pose(hip, lean, wheel, kneeling(hip, knee), elbow=-1, neck=lean + 6),
-        [dot(wheel, 26, WEIGHT)],
-        front=[dot(wheel, 7, CARD)],
-    ) + moving([(320, 230), (386, 230)], lowered)
+    hand = (shoulder[0] + math.sqrt(121.9**2 - (high - shoulder[1]) ** 2), high)
+    body = pose(hip, lean, hand, kneeling(hip, knee), elbow=-1, neck=lean + 6)
+    return smaller(draw(body, *wheel(hand)), 0.9) + moving([(320, 230), (386, 230)], lowered)
 
 
 def side_bridge(_):
