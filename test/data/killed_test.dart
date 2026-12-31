@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/data/tables.dart';
 
 import 'killable.dart';
-import 'made_up_version_2.dart';
+import 'made_up_version_3.dart';
 import 'support.dart';
 
 void main() {
@@ -100,7 +100,7 @@ void main() {
     expect(await contents(old), before);
     await old.close();
 
-    final database = await openerFor(folder, layout: version2).open();
+    final database = await openerFor(folder, layout: version3).open();
     expect(await contents(database), before);
     await database.close();
     // Killed updates use up one copy, not one each.
@@ -126,7 +126,7 @@ void main() {
       );
       await child.kill();
 
-      final after = await openerFor(folder, layout: version2).open();
+      final after = await openerFor(folder, layout: version3).open();
       expect(await contents(after), before);
       await after.close();
       openerFor(folder).files.copies.deleteSync(recursive: true);

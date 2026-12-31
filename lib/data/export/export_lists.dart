@@ -46,6 +46,13 @@ const exportLists = [
     hidden:
         '(t.plan_id IN (SELECT id FROM plan WHERE deleted_utc_ms IS NOT NULL))',
   ),
+  ExportList(
+    'plan_set_goals',
+    'plan_set_goal',
+    hidden:
+        '(t.plan_exercise_id IN (SELECT id FROM plan_exercise WHERE plan_id IN '
+        '(SELECT id FROM plan WHERE deleted_utc_ms IS NOT NULL)))',
+  ),
   ExportList('workouts', 'workout', hidden: _itself),
   ExportList(
     'workout_exercises',
@@ -55,6 +62,14 @@ const exportLists = [
         ", (SELECT group_concat(muscle || ':' || role) "
         'FROM workout_exercise_muscle WHERE workout_exercise_id = t.id) '
         'AS muscles',
+  ),
+  ExportList(
+    'workout_set_goals',
+    'workout_set_goal',
+    hidden:
+        '(t.workout_exercise_id IN '
+        '(SELECT id FROM workout_exercise WHERE workout_id IN '
+        '($_workoutInBin)))',
   ),
   ExportList(
     'sets',

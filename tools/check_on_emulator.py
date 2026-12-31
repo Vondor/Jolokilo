@@ -94,6 +94,42 @@ def wait_for(what, condition, seconds=60):
     raise SystemExit(f"FAILED  {what} (waited {seconds} s)")
 
 
+def in_colour(shown, colour):
+    """Whether a page in this background colour fills the screen. `shown` is
+    what `screen` gives."""
+    main, share = shown
+    return main == colour and share > 0.5
+
+
+def wait_until_gone(colour, look=screen, seconds=30, pause=0.5):
+    """Until no page in this colour is on the screen any more.
+
+    The window of the app loses the focus, and even its process ends, before
+    Android has finished fading the page out: on a slow emulator that was once
+    seen after the next start and taken for a flash (2026-12-30). Several looks in
+    a row, because a picture of the fading can come before one of the page.
+    """
+    end = time.monotonic() + seconds
+    without = 0
+    while without < 3:
+        if time.monotonic() > end:
+            raise SystemExit(f"FAILED  the page before is still on the screen after {seconds} s")
+        without = 0 if in_colour(look(), colour) else without + 1
+        time.sleep(pause)
+
+
+def watch_opening(mode, other, look=screen):
+    """From the first moment after the start on: no picture in the colour of
+    the other mode. One is enough to fail."""
+    seen = []
+    for _ in range(12):
+        shown = look()
+        seen.append(f"#{bytes(shown[0]).hex()} {shown[1]:.0%}")
+        if mode == "dark" and in_colour(shown, other):
+            sys.exit(f"FAILED  a light flash while opening in dark: {seen}")
+    return seen
+
+
 def app_lines(log, app_id):
     """What the app's processes wrote, also those that are gone, and what
     Android says about the app. `log` is that of `logcat -v threadtime`."""
@@ -184,17 +220,12 @@ def check(app_id, api, pictures, long_rest):
             shell(f"cmd uimode night {'yes' if mode == 'dark' else 'no'}")
             time.sleep(3)
         shell(f"am force-stop {app_id}")
-        shell(f"monkey -p {app_id} -c android.intent.category.LAUNCHER 1")
-
-        # From the first moment on: no picture in the other mode's colour.
         other = colours["dark" if mode == "light" else "light"]
-        seen = []
-        for _ in range(12):
-            colour, share = screen()
-            seen.append(f"#{bytes(colour).hex()} {share:.0%}")
-            if mode == "dark" and colour == other and share > 0.5:
-                sys.exit(f"FAILED  a light flash while opening in dark: {seen}")
-        print(f"{mode}: while opening {seen}")
+        if mode == "dark":
+            # Before the start, so that nothing the app shows from then on is missed.
+            wait_until_gone(other)
+        shell(f"monkey -p {app_id} -c android.intent.category.LAUNCHER 1")
+        print(f"{mode}: while opening {watch_opening(mode, other)}")
 
         def ready():
             # Not all of it: Android's empty launch screen has the same colour,

@@ -33,13 +33,18 @@ DatabaseOpener openerFor(
 /// And every transaction locks all other connections out, readers too: Android
 /// makes `BEGIN EXCLUSIVE` out of any `BEGIN` (`SQLiteSession.executeSpecial`).
 final class AndroidLikeFactory implements DatabaseFactory {
+  AndroidLikeFactory([DatabaseFactory? factory])
+    : _factory = factory ?? databaseFactoryFfi;
+
+  final DatabaseFactory _factory;
+
   /// What was deleted because of damage.
   final deleted = <String>[];
 
   Future<void> _delete(String path) async {
     if (path == inMemoryDatabasePath) return;
     if (File(path).existsSync()) deleted.add(path);
-    await databaseFactoryFfi.deleteDatabase(path);
+    await _factory.deleteDatabase(path);
   }
 
   @override
@@ -47,10 +52,7 @@ final class AndroidLikeFactory implements DatabaseFactory {
     String path, {
     OpenDatabaseOptions? options,
   }) async {
-    final database = await databaseFactoryFfi.openDatabase(
-      path,
-      options: options,
-    );
+    final database = await _factory.openDatabase(path, options: options);
     if (options?.readOnly ?? false) return database;
     try {
       await database.rawQuery('SELECT count(*) FROM sqlite_master');
@@ -60,7 +62,7 @@ final class AndroidLikeFactory implements DatabaseFactory {
       await database.close();
       await _delete(path);
       return _AndroidDatabase(
-        await databaseFactoryFfi.openDatabase(path, options: options),
+        await _factory.openDatabase(path, options: options),
         this,
       );
     }
@@ -297,6 +299,15 @@ Map<RecordTable<Object?>, List<Object?>> sampleRecords() => {
       restSeconds: 60,
     ),
   ],
+  SetGoalRows.ofPlans: [
+    const SetGoal('pe1', 1, Effort(weightGrams: 60000, reps: 12)),
+    const SetGoal('pe1', 2, Effort(weightGrams: 75000, reps: 10)),
+    const SetGoal('pe1', 3, Effort(weightGrams: 82500, reps: 8)),
+    const SetGoal('pe1', 4, Effort(reps: 15)),
+    const SetGoal('pe2', 1, Effort(seconds: 40)),
+    const SetGoal('pe2', 2, Effort(seconds: 30)),
+    const SetGoal('pe2', 3, Effort(seconds: 20)),
+  ],
   Workouts.table: [
     Workout(
       id: 'w1',
@@ -359,6 +370,15 @@ Map<RecordTable<Object?>, List<Object?>> sampleRecords() => {
   MuscleUses.ofWorkouts: [
     const MuscleUse('we1', TrainedMuscle.chest, MuscleRole.main),
     const MuscleUse('we2', TrainedMuscle.abs, MuscleRole.main),
+  ],
+  SetGoalRows.ofWorkouts: [
+    const SetGoal('we1', 1, Effort(weightGrams: 80000, reps: 8)),
+    const SetGoal('we1', 2, Effort(weightGrams: 70000, reps: 10)),
+    const SetGoal('we1', 3, Effort(weightGrams: 60000, reps: 12)),
+    const SetGoal('we1', 4, Effort(weightGrams: 60000, reps: 12)),
+    const SetGoal('we2', 1, Effort(seconds: 20)),
+    const SetGoal('we2', 2, Effort(seconds: 30)),
+    const SetGoal('we2', 3, Effort(seconds: 40)),
   ],
   LoggedSets.table: [
     LoggedSet(
@@ -503,8 +523,18 @@ Map<RecordTable<Object?>, List<Object?>> sampleRecords() => {
   ],
 };
 
-Future<void> fill(JolokiloDatabase database) => database.write((writer) async {
-  for (final table in recordTables) {
+/// Those that came with version 2 of the layout.
+final tablesOfVersion2 = [SetGoalRows.ofPlans, SetGoalRows.ofWorkouts];
+final tablesOfVersion1 = [
+  for (final it in recordTables)
+    if (!tablesOfVersion2.contains(it)) it,
+];
+
+Future<void> fill(
+  JolokiloDatabase database, {
+  List<RecordTable<Object?>>? tables,
+}) => database.write((writer) async {
+  for (final table in tables ?? recordTables) {
     for (final record in sampleRecords()[table]!) {
       await writer.add(table, record);
     }
@@ -513,9 +543,12 @@ Future<void> fill(JolokiloDatabase database) => database.write((writer) async {
 });
 
 /// Everything in the database as text, to compare before and after.
-Future<String> contents(JolokiloDatabase database) async {
+Future<String> contents(
+  JolokiloDatabase database, {
+  List<RecordTable<Object?>>? tables,
+}) async {
   final text = StringBuffer();
-  for (final table in recordTables) {
+  for (final table in tables ?? recordTables) {
     text.writeln(table.name);
     for (final record in await database.read.all(
       table,

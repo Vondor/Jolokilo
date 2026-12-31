@@ -10,11 +10,12 @@ import 'dart:io';
 import 'package:jolokilo/data/database.dart';
 import 'package:jolokilo/data/layout.dart';
 import 'package:jolokilo/data/layout_v1.dart';
+import 'package:jolokilo/data/layout_v2.dart';
 import 'package:jolokilo/data/new_id.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/domain/model/records.dart';
 
-import 'made_up_version_2.dart';
+import 'made_up_version_3.dart';
 import 'support.dart';
 
 Future<void> main(List<String> arguments) async {
@@ -63,8 +64,9 @@ Future<void> main(List<String> arguments) async {
         folder,
         layout: Layout([
           createVersion1,
+          updateToVersion2,
           (transaction) async {
-            await makeUpVersion2(transaction);
+            await makeUpVersion3(transaction);
             await transaction.execute(
               'UPDATE logged_set SET note = hex(zeroblob(2000))',
             );
@@ -76,7 +78,7 @@ Future<void> main(List<String> arguments) async {
       ).open();
     case 'update':
       _say('ready');
-      await (await openerFor(folder, layout: version2).open()).close();
+      await (await openerFor(folder, layout: version3).open()).close();
       _say('done');
   }
   exit(0);

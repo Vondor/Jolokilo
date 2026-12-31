@@ -4,7 +4,7 @@
 |---|---|---|---|
 | M0 | Project setup: rules, docs, CI, repository settings | Alpha | in progress |
 | M1 | Product description approved, open questions answered, two sample pictures | Alpha | in progress |
-| M2 | Train: plan, train, log and rest with the app in the gym; save everything as a file | Alpha | all steps done; some screens wait for the maintainer's judgement |
+| M2 | Train: plan, train, log and rest with the app in the gym; save everything as a file | Alpha | first 14 steps done, goals per set (M2.15) in progress; some screens wait for the maintainer's judgement |
 | M3 | Safe: automatic backup, restore, bin | Alpha | in progress |
 | M4 | Muscles: how well plans and training cover them; pictures of the basic movements | Alpha | in progress |
 | M5 | Progress: charts, trends, body data | Alpha | in progress |
@@ -60,6 +60,12 @@ The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
 - M2.14 Test build for a phone, tester round 1 ([`TEST_BUILD.md`](TEST_BUILD.md)). Status: done; tester round 1 is done, its findings are fixed in #44. PR: #43
 
+- M2.15a Goals per set (D-059): storage and model. The next piece of work, in three steps, see [`BUILD_PLAN.md`](BUILD_PLAN.md#m215-goals-per-set). Status: built, waits for the maintainer's consent to the new data layout. PR: #116
+
+- M2.15b Goals per set on the plan page. Status: open
+
+- M2.15c Goals per set in the workout, and its rules. Status: open
+
 ## M3: safe
 
 - M3.1 The bin. Status: done; "Removed sets", the question before emptying and "Move to the bin" of an own exercise have no approved picture and wait for the maintainer's judgement. PR: #47
@@ -69,6 +75,8 @@ The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 - M3.2b A folder on the phone as a place for backups. Status: done. PR: #53
 
 - M3.2c Pages for backup and restore. Status: done; most states have no approved picture and wait for the maintainer's judgement. PR: #76
+
+- M3.6 "No backup for a week" on the first page and under "More". Status: done. PR: #100
 
 ## M4: muscles
 
@@ -86,13 +94,17 @@ The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
 - M4.7 Movement pictures, third batch. Status: done. PR: #78
 
+- Movement pictures for variations of the basic movements (D-043), first batch: 80 more exercises. Status: done. PR: #95, #103
+
+- M4.8 A drawing for each of the 741 exercises, the common ones in a gym first, after M2.15 (the maintainer's decision, 2026-12-30). Exercises with the same movement may share a drawing if it is wrong for neither. Status: open
+
 ## M5: progress
 
 - M5.1 Trend rules and test result. Status: done. PR: #69
 
 - M5.2 True-timeline chart, exercise overview and detail. Status: done; some states have no approved picture and wait for the maintainer's judgement. PR: #82
 
-- M5.3 Body data. Status: entering the body weight is done, the rest is open. PR: #67
+- M5.3 Body data. Status: done. PR: #67, #101
 
 ## M6: any AI
 

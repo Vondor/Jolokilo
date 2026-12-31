@@ -35,7 +35,7 @@ One [JSON](https://www.rfc-editor.org/rfc/rfc8259) object in UTF-8, named `Jolok
 
 - An empty value is `null`. Yes or no is `true` or `false`.
 - The order of the entries has no meaning. Sort by `position` or by the time.
-- In `bin`, entries also have `deleted_at` and `deleted_with` (the id of the thing they were deleted together with). `deleted_at` is `null` if only the thing they belong to was deleted. `plan_exercises` and `workout_exercises` have neither field: such an entry is in `bin` only because its plan or workout is, and that one has the time.
+- In `bin`, entries also have `deleted_at` and `deleted_with` (the id of the thing they were deleted together with). `deleted_at` is `null` if only the thing they belong to was deleted. `plan_exercises`, `workout_exercises` and their set goals have neither field: such an entry is in `bin` only because its plan or workout is, and that one has the time.
 - Nothing is computed. Totals, maxima and trends have to be worked out from the sets.
 
 ## Opening it in a spreadsheet program
@@ -74,6 +74,12 @@ What the values mean in detail is in [`DATA_FORMAT.md`](DATA_FORMAT.md); the nam
 
 What a plan asks for: `id`, `plan_id`, `exercise_id`, `position`, `sets`, `weight_g`, `reps` or `duration_s`, `rest_s`, `weight_in_all_plans`, `weight_changed_at` (the last change of weight, repetitions or seconds).
 
+The numbers are the goal of every set. If the exercise has entries in `plan_set_goals`, its sets differ, and here stand the numbers of the heaviest one.
+
+### `plan_set_goals`
+
+The goal of each set, only for exercises whose sets differ: `plan_exercise_id`, `position` (from 1), `weight_g`, `reps` or `duration_s`.
+
 ### `workouts`
 
 `id`, `plan_id` and `folder_id` (may be `null`), `plan_name` and `folder_name` (as they were then), `state` (`running` or `finished`), `note`, `started_at`, `ended_at` (`null` while it runs).
@@ -83,6 +89,10 @@ What a plan asks for: `id`, `plan_id`, `exercise_id`, `position`, `sets`, `weigh
 The exercises of a workout, as they were then: `id`, `workout_id`, `exercise_id` (may be `null`), `exercise_name`, `kind` (`weight_reps`, `reps` or `seconds`), `position`, `note`, `planned_sets`, `planned_weight_g`, `planned_reps`, `planned_duration_s`, `planned_rest_s`, `planned_weight_changed_at`, `muscles`.
 
 `muscles` is an object with the areas of the body and `main`, `helping` or `light`: `{"chest": "main", "triceps": "helping"}`.
+
+### `workout_set_goals`
+
+What the plan asked for in each set, only where the sets differed: `workout_exercise_id`, `position` (from 1), `weight_g`, `reps` or `duration_s`. Then the `planned_` numbers above are those of the heaviest set.
 
 ### `sets`
 

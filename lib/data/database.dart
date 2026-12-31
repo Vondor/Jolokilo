@@ -26,12 +26,13 @@ import 'tables.dart';
 /// Queries for one part of the app go into a file of that part under
 /// `lib/data/`, rules into `lib/domain/`, never into a screen.
 final class JolokiloDatabase {
-  /// With [beside], this is a second connection that only reads, and it asks
-  /// only [between] what the other one does.
-  JolokiloDatabase(this._database, {JolokiloDatabase? beside})
-    : read = Reader._patient(_database, beside);
+  /// The second argument opens another connection to the same file, one that
+  /// can't write.
+  JolokiloDatabase(this._database, {required this._openToRead})
+    : read = Reader._patient(_database, null);
 
   final Database _database;
+  final Future<Database> Function() _openToRead;
 
   /// Single questions to the database.
   final Reader read;
@@ -43,6 +44,9 @@ final class JolokiloDatabase {
   /// ends with the last one.
   var _transactions = 0;
   Completer<void>? _quiet;
+
+  /// Ends with [readTogetherBeside], if one is under way.
+  Future<void>? _reading;
 
   /// Sends an event after every write that was stored through this object.
   /// Screens read again then. For writes by another part of the app see
@@ -58,7 +62,70 @@ final class JolokiloDatabase {
         ),
       );
 
+  // On Android a statement that meets a damaged page deletes the whole
+  // database, on every connection that can write (sqflite opens those with
+  // Android's DefaultDatabaseErrorHandler, only read-only ones with a handler
+  // that does nothing). So what reads everything, and by that finds every
+  // damage there is, does it on a connection of its own that can't write.
+
+  /// For reading much: a damaged database gives an error and stays as it is.
+  /// Each question stands for itself, and others can write in between.
+  Future<R> readBeside<R>(Future<R> Function(Reader reader) look) async {
+    final database = await patiently(() => between(_openToRead));
+    try {
+      final reader = Reader._patient(database, this);
+      await reader.sql(_noWaiting);
+      return await look(reader);
+    } finally {
+      await database.close();
+    }
+  }
+
+  /// As [readBeside], but everything [look] reads is from one moment. Until it
+  /// is done, whoever writes waits. [look] can run more than once, each time
+  /// from the start, and asks nothing but its reader.
+  Future<R> readTogetherBeside<R>(Future<R> Function(Reader reader) look) =>
+      _alone(
+        () => patiently(() async {
+          final database = await _openToRead();
+          try {
+            await database.rawQuery(_noWaiting);
+            // sqflite begins no transaction on a read-only connection, not in
+            // `readTransaction` either: each question would see another moment.
+            // And Android makes `BEGIN EXCLUSIVE` out of a `BEGIN`, which an
+            // older SQLite may refuse there. Closing ends this one.
+            await database.execute('SAVEPOINT one_moment');
+            return await look(Reader._(database));
+          } finally {
+            await database.close();
+          }
+        }),
+      );
+
+  static final _noWaiting =
+      'PRAGMA busy_timeout = ${waitInSqlite.inMilliseconds}';
+
+  /// Runs [action] when no transaction of this object is under way, and lets
+  /// none begin before it is done. They would only fail at the lock, again and
+  /// again, and give up if it takes long.
+  Future<R> _alone<R>(Future<R> Function() action) async {
+    while (_reading != null || _transactions > 0) {
+      await (_reading ?? (_quiet ??= Completer()).future);
+    }
+    final done = Completer<void>();
+    _reading = done.future;
+    try {
+      return await action();
+    } finally {
+      _reading = null;
+      done.complete();
+    }
+  }
+
   Future<R> _transaction<R>(Future<R> Function() action) async {
+    while (_reading != null) {
+      await _reading;
+    }
     _transactions++;
     try {
       return await patiently(action);

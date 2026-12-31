@@ -75,7 +75,7 @@ void main() {
 
     for (final it in exportLists) {
       final stored = await database.read.sql(
-        'SELECT * FROM ${it.table} ORDER BY 1',
+        'SELECT * FROM ${it.table} ORDER BY 1, 2',
       );
       expect(stored, isNotEmpty);
       final units = {
@@ -85,7 +85,7 @@ void main() {
       final written = [
         for (final entry in everywhere(export, it.name))
           _asStored(entry, stored.first.columns.keys, units),
-      ]..sort((a, b) => '${a.values.first}'.compareTo('${b.values.first}'));
+      ]..sort((a, b) => _start(a).compareTo(_start(b)));
       expect(written, [
         for (final Row(:columns) in stored) columns,
       ], reason: it.name);
@@ -113,7 +113,7 @@ void main() {
   test('the counts are those of the file, and the bin is apart', () async {
     await fill(database);
     final counts = await write();
-    final before = await countForExport(database);
+    final before = await countForExport(database.read);
     final export = read();
     expect(counts.plans, 1);
     expect(counts.plans, list(export, 'plans').length);
@@ -144,6 +144,17 @@ void main() {
     expect(ids(export, 'sets'), ['s2']);
     expect(list(export, 'sets').single.keys, isNot(contains('deleted_at')));
     expect(list(bin, 'plans').single['deleted_with'], 'f2');
+    // So did what was planned for each of its sets.
+    Set<Object?> owners(Json from, String name, String key) => {
+      for (final it in list(from, name)) it[key],
+    };
+    const ofWorkouts = ('workout_set_goals', 'workout_exercise_id');
+    expect(owners(bin, ofWorkouts.$1, ofWorkouts.$2), {'we1'});
+    expect(owners(export, ofWorkouts.$1, ofWorkouts.$2), {'we2'});
+    expect(owners(export, 'plan_set_goals', 'plan_exercise_id'), {
+      'pe1',
+      'pe2',
+    });
   });
 
   test('values are written as docs/EXPORT_FORMAT.md says', () async {
@@ -437,6 +448,9 @@ void main() {
     await fill(database);
   }, skip: Platform.isLinux ? false : 'needs /dev/full');
 }
+
+/// Id and place; what has no id of its own is not known by its first value.
+String _start(Columns row) => '${row.values.take(2).toList()}';
 
 /// The way back from an entry to the row it was made from, as a reading
 /// program would go it by docs/EXPORT_FORMAT.md.

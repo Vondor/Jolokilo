@@ -53,6 +53,7 @@ Future<void> train(
   int sets = 4,
   int position = 0,
   String prefix = '',
+  String? plan,
 }) async {
   for (final (index, (daysAgo, weight, reps)) in sessions.indexed) {
     final started = Moment(
@@ -64,7 +65,7 @@ Future<void> train(
       Workouts.table,
       Workout(
         id: id,
-        planId: null,
+        planId: plan,
         folderId: null,
         planName: null,
         folderName: null,

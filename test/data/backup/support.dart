@@ -189,6 +189,13 @@ Future<void> fillRandomly(JolokiloDatabase database, Random random) =>
             )
           : Effort(seconds: random.nextInt(9000));
 
+      Future<void> addGoals(RecordTable<SetGoal> table, String owner) async {
+        if (random.nextBool()) return;
+        for (var set = 1 + random.nextInt(9); set > 0; set--) {
+          await writer.add(table, SetGoal(owner, set, effort()));
+        }
+      }
+
       final exercises = <String>[];
       final folders = <String>[];
       final plans = <String>[];
@@ -235,10 +242,11 @@ Future<void> fillRandomly(JolokiloDatabase database, Random random) =>
             deletion: deletion(),
           ),
         );
+        final planExercise = id('pe');
         await writer.add(
           PlanExercises.table,
           PlanExercise(
-            id: id('pe'),
+            id: planExercise,
             planId: plans.last,
             exerciseId: one(exercises),
             position: 0,
@@ -247,6 +255,7 @@ Future<void> fillRandomly(JolokiloDatabase database, Random random) =>
             restSeconds: random.nextInt(600),
           ),
         );
+        await addGoals(SetGoalRows.ofPlans, planExercise);
       }
       for (var i = random.nextInt(25); i > 0; i--) {
         final workout = id('w');
@@ -276,6 +285,7 @@ Future<void> fillRandomly(JolokiloDatabase database, Random random) =>
             position: 0,
           ),
         );
+        await addGoals(SetGoalRows.ofWorkouts, exercise);
         for (var set = random.nextInt(6); set > 0; set--) {
           await writer.add(
             LoggedSets.table,

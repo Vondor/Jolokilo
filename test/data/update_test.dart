@@ -9,10 +9,11 @@ import 'package:jolokilo/data/database.dart';
 import 'package:jolokilo/data/database_problem.dart';
 import 'package:jolokilo/data/layout.dart';
 import 'package:jolokilo/data/layout_v1.dart';
+import 'package:jolokilo/data/layout_v2.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'made_up_version_2.dart';
+import 'made_up_version_3.dart';
 import 'support.dart';
 
 void main() {
@@ -21,7 +22,7 @@ void main() {
   late Directory copies;
   late String before;
 
-  /// A filled database of version 1, closed.
+  /// A filled database of version 2, closed.
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('jolokilo');
     final database = await openerFor(folder).open();
@@ -35,14 +36,14 @@ void main() {
 
   Future<void> expectProblem(
     DatabaseProblemKind kind, {
-    Layout layout = version2,
+    Layout layout = version3,
     DatabaseFactory? factory,
   }) => expectLater(
     openerFor(folder, layout: layout, factory: factory).open(),
     throwsA(isA<DatabaseProblem>().having((it) => it.kind, 'kind', kind)),
   );
 
-  /// Everything is there and works, with the app of version 1.
+  /// Everything is there and works, with the app of version 2.
   Future<void> expectAsBefore() async {
     final database = await openerFor(folder).open();
     expect(await contents(database), before);
@@ -58,15 +59,16 @@ void main() {
   Layout failing(Future<void> Function(Transaction transaction) failure) =>
       Layout([
         createVersion1,
+        updateToVersion2,
         (transaction) async {
-          await makeUpVersion2(transaction);
+          await makeUpVersion3(transaction);
           await failure(transaction);
         },
       ]);
 
   test('an update keeps everything and leaves a copy of before', () async {
     final bytes = file.readAsBytesSync();
-    final database = await openerFor(folder, layout: version2).open();
+    final database = await openerFor(folder, layout: version3).open();
     expect(await contents(database), before);
     final plans = await database.read.sql(
       'SELECT exercises, colour, folder.name FROM plan '
@@ -88,12 +90,12 @@ void main() {
     );
     await database.close();
 
-    expect(filesIn(copies), ['000001-version-1.db']);
-    expect(File('${copies.path}/000001-version-1.db').readAsBytesSync(), bytes);
+    expect(filesIn(copies), ['000001-version-2.db']);
+    expect(File('${copies.path}/000001-version-2.db').readAsBytesSync(), bytes);
     expect(filesIn(folder), ['jolokilo.db']);
 
     // The next start changes nothing.
-    await (await openerFor(folder, layout: version2).open()).close();
+    await (await openerFor(folder, layout: version3).open()).close();
     expect(filesIn(copies), hasLength(1));
   });
 
@@ -101,7 +103,7 @@ void main() {
     final fresh = Directory.systemTemp.createTempSync('jolokilo');
     addTearDown(() => fresh.deleteSync(recursive: true));
     Future<List<Object?>> layoutOf(Directory folder) async {
-      final database = await openerFor(folder, layout: version2).open();
+      final database = await openerFor(folder, layout: version3).open();
       final rows = await database.read.sql(
         'SELECT name, sql FROM sqlite_master ORDER BY name',
       );
@@ -132,7 +134,7 @@ void main() {
         expect(filesIn(folder), ['jolokilo.db']);
         await expectAsBefore();
         // And the repaired update works.
-        final database = await openerFor(folder, layout: version2).open();
+        final database = await openerFor(folder, layout: version3).open();
         expect(await contents(database), before);
         await database.close();
       });
@@ -197,8 +199,8 @@ void main() {
   });
 
   test('the last three copies are kept, whatever the clock says', () async {
-    final migrations = [...version2.migrations];
-    for (var version = 3; version <= 6; version++) {
+    final migrations = [...version3.migrations];
+    for (var version = 4; version <= 7; version++) {
       migrations.add(
         (it) => it.execute('CREATE TABLE made_up_$version (id TEXT)'),
       );
@@ -206,19 +208,19 @@ void main() {
       await (await openerFor(folder, layout: layout).open()).close();
     }
     expect(filesIn(copies)..sort(), [
-      '000002-version-3.db',
-      '000003-version-4.db',
-      '000004-version-5.db',
+      '000002-version-4.db',
+      '000003-version-5.db',
+      '000004-version-6.db',
     ]);
     final copy = await databaseFactoryFfi.openDatabase(
-      '${copies.path}/000002-version-3.db',
+      '${copies.path}/000002-version-4.db',
     );
     expect(await copy.query('logged_set'), hasLength(3));
     await copy.close();
   });
 
   test('a newer file is refused and not touched', () async {
-    await (await openerFor(folder, layout: version2).open()).close();
+    await (await openerFor(folder, layout: version3).open()).close();
     final bytes = file.readAsBytesSync();
     final time = file.lastModifiedSync();
     await expectProblem(DatabaseProblemKind.newer, layout: jolokiloLayout);
@@ -231,7 +233,7 @@ void main() {
     Future<void> check() async {
       final bytes = file.readAsBytesSync();
       for (final factory in [databaseFactoryFfi, AndroidLikeFactory()]) {
-        for (final layout in [jolokiloLayout, version2]) {
+        for (final layout in [jolokiloLayout, version3]) {
           await expectProblem(
             DatabaseProblemKind.damaged,
             layout: layout,
@@ -274,7 +276,7 @@ void main() {
     late String later;
 
     setUp(() async {
-      final database = await openerFor(folder, layout: version2).open();
+      final database = await openerFor(folder, layout: version3).open();
       later = await contents(database);
       await database.close();
     });
@@ -286,7 +288,7 @@ void main() {
     }
 
     Future<void> check({DatabaseFactory? factory}) async {
-      final opener = openerFor(folder, layout: version2, factory: factory);
+      final opener = openerFor(folder, layout: version3, factory: factory);
       final copy = opener.files.finishedCopies().single;
       final bytes = copy.readAsBytesSync();
       final there = filesIn(folder);
@@ -332,9 +334,9 @@ void main() {
     });
 
     test('a newest copy that is damaged is passed over', () async {
-      File('${copies.path}/000002-version-1.db').writeAsStringSync('x' * 9000);
+      File('${copies.path}/000002-version-2.db').writeAsStringSync('x' * 9000);
       file.deleteSync();
-      final opener = openerFor(folder, layout: version2);
+      final opener = openerFor(folder, layout: version3);
       final good = opener.files.finishedCopies().first
         ..setLastModifiedSync(DateTime(2026, 3, 4));
       await expectLater(
@@ -355,7 +357,7 @@ void main() {
     });
 
     test('no copy can be read', () async {
-      File('${copies.path}/000001-version-1.db').writeAsStringSync('x' * 9000);
+      File('${copies.path}/000001-version-2.db').writeAsStringSync('x' * 9000);
       file.deleteSync();
       await expectLater(
         openerFor(folder).takeNewestCopy(),
@@ -377,7 +379,7 @@ void main() {
       options: OpenDatabaseOptions(singleInstance: false),
     );
     await other.execute('BEGIN EXCLUSIVE');
-    for (final layout in [jolokiloLayout, version2]) {
+    for (final layout in [jolokiloLayout, version3]) {
       await expectProblem(DatabaseProblemKind.busy, layout: layout);
     }
     await other.execute('ROLLBACK');
@@ -399,7 +401,7 @@ void main() {
 
     test('never makes or updates a database', () async {
       final bytes = file.readAsBytesSync();
-      await expectOpenAppFirst(version2);
+      await expectOpenAppFirst(version3);
       expect(file.readAsBytesSync(), bytes);
       file.deleteSync();
       await expectOpenAppFirst(jolokiloLayout);

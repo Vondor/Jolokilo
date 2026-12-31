@@ -10,6 +10,7 @@ import '../../domain/workout/workout_view.dart';
 import '../database.dart';
 import '../database_opener.dart';
 import '../new_id.dart';
+import '../plans/plan_goals.dart';
 import '../tables.dart';
 import 'workout_queries.dart';
 
@@ -201,6 +202,11 @@ final class WorkoutService {
             numbersChanged: it.numbersChanged,
           ),
         );
+        for (final SetGoal(position: place, :goal) in await writer.goalRowsOf(
+          it.id,
+        )) {
+          await writer.add(SetGoalRows.ofWorkouts, SetGoal(id, place, goal));
+        }
         if (position == 0) await writer.setSetting(openExerciseSetting, id);
       }
       return WorkoutStarted(workoutId);

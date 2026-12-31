@@ -3,11 +3,12 @@
 
 import 'package:jolokilo/data/layout.dart';
 import 'package:jolokilo/data/layout_v1.dart';
+import 'package:jolokilo/data/layout_v2.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// A version 2 that never existed. It rebuilds a table other tables point to
+/// A version 3 that never existed. It rebuilds a table other tables point to
 /// and fills a new column, the two hardest things a migration does.
-Future<void> makeUpVersion2(Transaction transaction) async {
+Future<void> makeUpVersion3(Transaction transaction) async {
   await transaction.execute('''
 CREATE TABLE new_folder (
   id TEXT NOT NULL PRIMARY KEY,
@@ -35,4 +36,7 @@ CREATE TABLE new_folder (
   );
 }
 
-const version2 = Layout([createVersion1, makeUpVersion2]);
+/// What an app of version 1 knew.
+const version1 = Layout([createVersion1]);
+
+const version3 = Layout([createVersion1, updateToVersion2, makeUpVersion3]);

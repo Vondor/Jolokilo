@@ -11,6 +11,7 @@ import 'dart:math';
 import '../model/choices.dart';
 import '../model/moment.dart';
 import '../model/records.dart';
+import '../plans/set_goals.dart';
 import 'duration.dart';
 import 'effort_rules.dart';
 import 'pairs.dart';
@@ -109,6 +110,7 @@ final class ExerciseView {
   const ExerciseView._({
     required this.exercise,
     required this.muscles,
+    required this.goals,
     required this.sets,
     required this.lastTime,
     required this.isFirstInPlan,
@@ -116,12 +118,13 @@ final class ExerciseView {
   });
 
   /// [allSets] in their order, with those in the bin. [lastTime] may be from
-  /// another plan.
+  /// another plan. [ownGoals] are there only if the planned sets differ.
   factory ExerciseView(
     WorkoutExercise exercise, {
     required List<MuscleUse> muscles,
     required List<LoggedSet> allSets,
     required LastTime? lastTime,
+    List<SetGoal> ownGoals = const [],
   }) {
     final sets = [...allSets.where((it) => it.deletion == null)];
     final isElsewhere = lastTime?.isElsewhere ?? false;
@@ -143,6 +146,14 @@ final class ExerciseView {
     return ExerciseView._(
       exercise: exercise,
       muscles: muscles,
+      goals: switch (exercise.planned) {
+        null => null,
+        PlannedCopy(:final sets, :final target) => SetGoals.stored(
+          sets,
+          target,
+          ownGoals,
+        ),
+      },
       sets: views,
       lastTime: shown,
       isFirstInPlan: isElsewhere,
@@ -160,6 +171,11 @@ final class ExerciseView {
 
   final WorkoutExercise exercise;
   final List<MuscleUse> muscles;
+
+  /// What the plan asked for in each set when the workout started, by the
+  /// number of the set without warm-ups. Null for an exercise added during the
+  /// workout. [next] does not know them yet.
+  final SetGoals? goals;
 
   /// Today's sets in their order, warm-ups included.
   final List<SetView> sets;

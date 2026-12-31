@@ -71,6 +71,12 @@ extension WorkoutQueries on Reader {
             ],
             orderBy: 'rowid',
           ),
+          ownGoals: await all(
+            SetGoalRows.ofWorkouts,
+            where: [
+              {SetGoalRows.ofWorkouts.key: exercise.id},
+            ],
+          ),
           allSets: await setsOf(exercise.id),
           lastTime: await lastTimeOf(exercise, workout),
         ),

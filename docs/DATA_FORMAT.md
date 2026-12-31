@@ -1,8 +1,8 @@
 # Data format
 
-How the app stores its data. One SQLite file, `jolokilo.db`, in the app's own folder. `PRAGMA user_version` is the version of the layout, now **1**; `PRAGMA application_id` is `0x4A4F4C4F` ("JOLO").
+How the app stores its data. One SQLite file, `jolokilo.db`, in the app's own folder. `PRAGMA user_version` is the version of the layout, now **2**; `PRAGMA application_id` is `0x4A4F4C4F` ("JOLO").
 
-The code: [`lib/data/layout_v1.dart`](../lib/data/layout_v1.dart) creates the tables, [`lib/data/tables.dart`](../lib/data/tables.dart) names every column, [`lib/domain/model/records.dart`](../lib/domain/model/records.dart) holds the records the app works with. A test compares this page with the file.
+The code: [`lib/data/layout_v1.dart`](../lib/data/layout_v1.dart) creates the tables, [`lib/data/layout_v2.dart`](../lib/data/layout_v2.dart) adds the goals of single sets, [`lib/data/tables.dart`](../lib/data/tables.dart) names every column, [`lib/domain/model/records.dart`](../lib/domain/model/records.dart) holds the records the app works with. A test compares this page with the file.
 
 ## Rules for all tables
 
@@ -81,11 +81,26 @@ Exercises of the app, filled from its exercise list, and the user's own. **Bin**
 | `exercise_id` | an exercise can't be erased while a plan uses it |
 | `position` | |
 | `sets` | at least 1 |
-| `weight_g` | empty if the kind of exercise has none |
-| `reps`, `duration_s` | at most one of the two |
+| `weight_g` | empty if the kind of exercise has none. The goal of every set; if the sets differ, that of the heaviest one, see `plan_set_goal` |
+| `reps`, `duration_s` | at most one of the two; they belong to `weight_g` |
 | `rest_s` | rest after each set |
-| `weight_in_all_plans` | "Use this weight in all my plans"; it belongs to the exercise, so the app keeps it the same in every row of an exercise, also twice in a plan, in the archive and in the bin |
-| `weight_changed_utc_ms` | when the user last changed the weight, the repetitions or the seconds here (the name is older than the rule) |
+| `weight_in_all_plans` | "Use this weight in all my plans"; a row whose sets differ neither gives its weight nor gets one. The switch belongs to the exercise, so the app keeps it the same in every row of an exercise, also twice in a plan, in the archive and in the bin |
+| `weight_changed_utc_ms` | when the user last changed the weight, the repetitions or the seconds here, of the exercise or of one of its sets. Only another number of sets is no such change (the name is older than the rule) |
+
+### `plan_set_goal`
+
+A goal for each set, **only if the sets of an exercise differ** (D-059), as in a pyramid. Without rows here the numbers in `plan_exercise` hold for all its sets, as they always did.
+
+| Column | Meaning |
+|---|---|
+| `plan_exercise_id` | erased with it |
+| `position` | which set, from 1; each place once |
+| `weight_g` | as in `plan_exercise` |
+| `reps`, `duration_s` | as in `plan_exercise` |
+
+If the sets differ, the app writes a row for each of them and puts the numbers of the **heaviest set** into `plan_exercise`: most weight, then most repetitions or seconds, then the earlier one. So whatever needs a single number has one that one of the sets really has. Only `Writer.setGoals` ([`plan_goals.dart`](../lib/data/plans/plan_goals.dart)) writes these numbers, so that both always fit.
+
+Reading never fails because of these rows: a set without one has the numbers of `plan_exercise`, and one for a set beyond `sets` counts for nothing.
 
 ### `workout`
 
@@ -111,7 +126,16 @@ Everything in a workout is a copy. It stays as it was when plan, folder or exerc
 | `exercise_name`, `kind` | copies; the name in the language the app had then |
 | `position` | |
 | `note` | |
-| `planned_sets`, `planned_weight_g`, `planned_reps`, `planned_duration_s`, `planned_rest_s`, `planned_weight_changed_utc_ms` | copies from the plan; all empty for an exercise added during the workout |
+| `planned_sets`, `planned_weight_g`, `planned_reps`, `planned_duration_s`, `planned_rest_s`, `planned_weight_changed_utc_ms` | copies from the plan; all empty for an exercise added during the workout. If the sets differ, the numbers are those of the heaviest one |
+
+### `workout_set_goal`
+
+Copy of `plan_set_goal` at the start of the workout, with the same rules.
+
+| Column | Meaning |
+|---|---|
+| `workout_exercise_id` | erased with it |
+| `position`, `weight_g`, `reps`, `duration_s` | as in `plan_set_goal` |
 
 ### `workout_exercise_muscle`
 
@@ -186,21 +210,21 @@ What can be measured. **Bin**: yes.
 
 ### `progress_test`
 
-One change tried for some weeks. Belongs to its exercise: if an own exercise is erased for good, its progress tests and the answers about it (`progress_answer`) are erased with it.
+One change tried for some weeks, at one place in a plan. A test that changes several plans has one row for each, with the same `started_*`; they are ended together. Belongs to its exercise: if an own exercise is erased for good, its progress tests and the answers about it (`progress_answer`) are erased with it.
 
 | Column | Meaning |
 |---|---|
 | `id` | |
 | `exercise_id` | |
-| `plan_exercise_id` | the place in a plan that was changed; may become empty |
-| `change` | what was tried |
-| `sets_before`, `weight_before_g`, `reps_before`, `duration_before_s` | the plan before, to go back to |
+| `plan_exercise_id` | the place in a plan that was changed; may become empty. Empty from the start if no plan had the exercise |
+| `change` | what was tried: `more_sets`, `more_weight`, `fewer_sets` or `longer_sets` |
+| `sets_before`, `weight_before_g`, `reps_before`, `duration_before_s` | the plan before, to go back to. Without a plan what was last done |
 | `sets_after`, `weight_after_g`, `reps_after`, `duration_after_s` | the plan during the test |
 | `started_*` | moment |
 | `ends_day` | planned last day |
 | `ended_*` | moment; empty while it runs |
-| `result` | what came out |
-| `decision` | what the user did with it |
+| `result` | what came out: `better`, `worse` or `cannot_tell`; empty if it was stopped early |
+| `decision` | what the user did with it: `keep`, `back`, or `wrong_clock` if the app ended it because it was started with a clock that was ahead |
 
 ### `progress_answer`
 
@@ -211,7 +235,7 @@ A question the app asked, about an exercise or a muscle.
 | `id` | |
 | `exercise_id`, `muscle` | exactly one of the two |
 | `question` | |
-| `answer` | empty if the user did not want to answer |
+| `answer` | empty if the user did not want to answer or put it off; `fine` for "I'm fine with this" |
 | `asked_*` | moment |
 | `ask_again_day` | from then on the app may ask again; empty: never |
 
@@ -244,7 +268,7 @@ A question the app asked, about an exercise or a muscle.
 
 `bin_time` is the time things have been in the bin, see "[The bin](#the-bin)". It is there only while something is in the bin.
 
-`backup` says whether this phone backs up by itself, see [`backup_job.dart`](../lib/app/backup_job.dart): `on`; `covers`, what was in the last good backup: the ids of the newest finished workout and cardio entry, and a checksum (FNV-1a, 64 bits) over every row and column of the training, plans and body data in their order ([`content.dart`](../lib/data/backup/content.dart)); `waiting_since_utc_ms`, since when something newer waits; `choosing`, only while Android's window for the folder is open; `ask`, after an older state took the place of a lost database, until the user has said whether the backup goes on. No row means off.
+`backup` says whether this phone backs up by itself, see [`backup_job.dart`](../lib/app/backup_job.dart): `on`; `covers`, what was in the last good backup: the ids of the newest finished workout and cardio entry, and a checksum (FNV-1a, 64 bits) over every row and column of the training, plans and body data in their order ([`content.dart`](../lib/data/backup/content.dart)). An update that adds a table changes it, so one more backup is made after it; `waiting_since_utc_ms`, since when something newer waits; `choosing`, only while Android's window for the folder is open; `ask`, after an older state took the place of a lost database, until the user has said whether the backup goes on. No row means off.
 
 `backup_reminder_put_off` is the day on which the user last put off "No backup for a week", such as `"2026-12-29"`. The reminder stays away for seven days from then (D-056).
 
@@ -325,6 +349,13 @@ These stay as they are on the phone: `backup_run`, and the settings `asked_for_r
 **Without a database.** If the database can't be opened, a backup or the newest good copy can still take its place. The old file is not deleted: the empty file `jolokilo.db.keep-old` says so during the exchange, and the old one goes to `damaged/` with what SQLite kept beside it. The last three stay there, and nothing in the app reads them. What takes the place loses `backup_series`, and its `backup` becomes `ask`. If the app is killed on the way, the next start finishes the exchange.
 
 A file in the folder whose name ends in `.part` is not finished yet and is never offered.
+
+## Versions of the layout
+
+| Version | What it brought |
+|---|---|
+| 1 | everything else |
+| 2 | `plan_set_goal` and `workout_set_goal`, both empty at first. Nothing that was there is changed |
 
 ## Changing the layout
 
