@@ -648,6 +648,7 @@ final class WorkoutService {
       sets,
       exercise: exercise,
       lastTime: await writer.lastTimeOf(exercise, workout),
+      goals: await writer.goalsOf(exercise),
       isFinished: workout.ended != null,
     );
     for (final (index, isWarmup) in warmups.indexed) {

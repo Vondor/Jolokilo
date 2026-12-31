@@ -326,7 +326,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
         showsNext &&
         (!open.next.isReady ||
             _entryIsKept ||
-            lastTime == null && open.sets.isEmpty);
+            lastTime == null && open.sets.isEmpty && !open.goalsDiffer);
     final notes = [
       for (final set in lastTime?.allSets ?? const <LoggedSet>[])
         if (set.note case final note?)
@@ -405,7 +405,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
               texts.efforts(lastTime!.warmups.map((it) => it.done)),
             ),
           ]),
-        if (open.sets.isEmpty)
+        if (_goalOfAll(texts, open) case final goal?)
+          FitText(goal, style: context.text.bodyMuted),
+        if (open.sets.isEmpty && !open.goalsDiffer)
           _firstSet(context, open)
         else ...[
           SetsTable(
@@ -414,11 +416,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
             now: _services.now(),
             onTap: (set) => _do(() => correctSet(context, open, set)),
           ),
-          FitText(
-            texts.workoutTapToCorrect,
-            textAlign: TextAlign.center,
-            style: context.text.sub,
-          ),
+          if (open.sets.isNotEmpty)
+            FitText(
+              texts.workoutTapToCorrect,
+              textAlign: TextAlign.center,
+              style: context.text.sub,
+            ),
         ],
         if (notes.isNotEmpty)
           _Box(texts.workoutNotesLastTime, [
@@ -426,6 +429,19 @@ class _WorkoutPageState extends State<WorkoutPage> {
           ]),
       ],
     );
+  }
+
+  /// One line for all sets as long as the plan asks for the same in each. If
+  /// not, the table shows the goal of every set.
+  static String? _goalOfAll(AppLocalizations texts, ExerciseView open) {
+    final goals = open.goals;
+    if (goals == null || goals.differ) return null;
+    final Effort(:weightGrams, :reps, :seconds) = goals.target;
+    if ((weightGrams ?? reps ?? seconds) == null) return null;
+    final goal = texts.effortUnbroken(goals.target);
+    return goals.sets == 1
+        ? texts.workoutGoal(goal)
+        : texts.workoutGoalInEverySet(goal);
   }
 
   /// The line of 2.5 before anything was done today.

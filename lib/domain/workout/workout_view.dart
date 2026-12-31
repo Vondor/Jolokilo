@@ -14,6 +14,7 @@ import '../model/records.dart';
 import '../plans/set_goals.dart';
 import 'duration.dart';
 import 'effort_rules.dart';
+import 'own_goals.dart';
 import 'pairs.dart';
 import 'times.dart';
 import 'warmups.dart';
@@ -25,12 +26,16 @@ final class LastTime {
     this.workout,
     this.exercise,
     this.allSets, {
+    this.goals,
     this.isElsewhere = false,
   }) : sets = [...allSets.where((it) => !it.countsAsWarmup)],
        warmups = [...allSets.where((it) => it.countsAsWarmup)];
 
   final Workout workout;
   final WorkoutExercise exercise;
+
+  /// What the plan asked for then. Null if it wasn't in the plan.
+  final SetGoals? goals;
 
   /// Done with another plan, so it is not "last time" for this one.
   final bool isElsewhere;
@@ -115,21 +120,29 @@ final class ExerciseView {
     required this.lastTime,
     required this.isFirstInPlan,
     required this.next,
+    required this._ownGoals,
   });
 
   /// [allSets] in their order, with those in the bin. [lastTime] may be from
-  /// another plan. [ownGoals] are there only if the planned sets differ.
+  /// another plan. [goals] is null for an exercise that isn't in the plan.
   factory ExerciseView(
     WorkoutExercise exercise, {
     required List<MuscleUse> muscles,
     required List<LoggedSet> allSets,
     required LastTime? lastTime,
-    List<SetGoal> ownGoals = const [],
+    required SetGoals? goals,
   }) {
     final sets = [...allSets.where((it) => it.deletion == null)];
     final isElsewhere = lastTime?.isElsewhere ?? false;
     final shown = isElsewhere ? null : lastTime;
-    final pairs = pairWithLastTime(sets, shown?.allSets ?? const []);
+    final proposal = _Proposal(exercise, lastTime, goals);
+    final pairs = pairWithLastTime(
+      sets,
+      shown?.allSets ?? const [],
+      belong: goals == null || !goals.differ || shown == null
+          ? null
+          : _belong(sets, goals, shown),
+    );
     var number = 0;
     final views = [
       for (final (index, set) in sets.indexed)
@@ -139,21 +152,14 @@ final class ExerciseView {
           lastTime: pairs[index],
         ),
     ];
-    final (numbers, from) = _Proposal(exercise, lastTime).next([
+    final (numbers, from) = proposal.next([
       for (final view in views)
         if (!view.isWarmup) view.set.done,
     ]);
     return ExerciseView._(
       exercise: exercise,
       muscles: muscles,
-      goals: switch (exercise.planned) {
-        null => null,
-        PlannedCopy(:final sets, :final target) => SetGoals.stored(
-          sets,
-          target,
-          ownGoals,
-        ),
-      },
+      goals: goals,
       sets: views,
       lastTime: shown,
       isFirstInPlan: isElsewhere,
@@ -166,7 +172,37 @@ final class ExerciseView {
         from: from,
         isReady: numbers.isWholeSetOf(exercise.kind),
       ),
+      ownGoals: proposal.ownGoals,
     );
+  }
+
+  /// Whether a set of today and one of last time are the same set of the plan,
+  /// and the plan asked for the same in it.
+  static bool Function(int index, int before) _belong(
+    List<LoggedSet> today,
+    SetGoals goals,
+    LastTime lastTime,
+  ) {
+    Map<int, int> placesIn(List<LoggedSet> sets, SetGoals goals) {
+      final counting = [
+        for (final (index, it) in sets.indexed)
+          if (!it.countsAsWarmup) index,
+      ];
+      final places = surePlacesOf([
+        for (final index in counting) sets[index].done,
+      ], goals);
+      return places == null ? const {} : Map.fromIterables(counting, places);
+    }
+
+    final then = lastTime.goals;
+    if (then == null) return (_, _) => false;
+    final now = placesIn(today, goals);
+    final before = placesIn(lastTime.allSets, then);
+    return (index, other) => switch (now[index]) {
+      final place? =>
+        before[other] == place && goals.of(place).isSameAs(then.of(place)),
+      null => false,
+    };
   }
 
   final WorkoutExercise exercise;
@@ -174,8 +210,30 @@ final class ExerciseView {
 
   /// What the plan asked for in each set when the workout started, by the
   /// number of the set without warm-ups. Null for an exercise added during the
-  /// workout. [next] does not know them yet.
+  /// workout.
   final SetGoals? goals;
+
+  /// Null as long as all sets have the same goal.
+  final OwnGoals? _ownGoals;
+
+  /// Whether the plan asks for something else from set to set.
+  bool get goalsDiffer => _ownGoals != null;
+
+  /// The goal of the set with this [number], counted without warm-ups, if the
+  /// goals differ. Null for a warm-up and for a set beyond the plan.
+  Effort? ownGoalOf(int? number) =>
+      !goalsDiffer || number == null || number > goals!.sets
+      ? null
+      : goals!.of(number);
+
+  /// What was done last time in the set with this [number], counted without
+  /// warm-ups.
+  Effort? lastTimeAt(int number) => switch (_ownGoals) {
+    _ when lastTime == null => null,
+    // Only what was really done, no "goes on like the last one".
+    final own? => own.doneLastTimeAt(number),
+    null => lastTime!.sets.elementAtOrNull(number - 1)?.done,
+  };
 
   /// Today's sets in their order, warm-ups included.
   final List<SetView> sets;
@@ -313,27 +371,67 @@ List<bool> warmupsOf(
   List<LoggedSet> sets, {
   required WorkoutExercise exercise,
   required LastTime? lastTime,
+  required SetGoals? goals,
   required bool isFinished,
-}) => computeWarmups(
-  sets,
-  setsLastTime: lastTime?.sets ?? const [],
-  expectedGrams: _Proposal(exercise, lastTime).expectedGrams,
-  setsPlanned: exercise.planned?.sets,
-  isFinished: isFinished,
-);
+}) {
+  final proposal = _Proposal(exercise, lastTime, goals);
+  return switch (proposal.ownGoals) {
+    final own? => own.warmupsAmong(sets, isFinished: isFinished),
+    null => computeWarmups(
+      sets,
+      // The light sets of a pyramid don't tell what is heavy if all sets are
+      // the same.
+      setsLastTime: lastTime == null || (lastTime.goals?.differ ?? false)
+          ? const []
+          : lastTime.sets,
+      expectedGrams: proposal.expectedGrams,
+      setsPlanned: exercise.planned?.sets,
+      isFinished: isFinished,
+    ),
+  };
+}
 
 /// The order behind "Same again".
 final class _Proposal {
-  _Proposal(WorkoutExercise exercise, this.lastTime)
+  _Proposal(WorkoutExercise exercise, this.lastTime, this.goals)
     : kind = exercise.kind,
       planned = exercise.planned;
 
   final ExerciseKind kind;
   final PlannedCopy? planned;
   final LastTime? lastTime;
+  final SetGoals? goals;
+
+  /// The rules for sets that differ; null if they don't.
+  late final OwnGoals? ownGoals = switch (goals) {
+    final goals? when goals.differ => OwnGoals(
+      SetGoals.each([
+        for (var place = 1; place <= goals.sets; place++)
+          goals.of(place).onlyFor(kind),
+      ]),
+      lastTime: [
+        for (final it in lastTime?.sets ?? const <LoggedSet>[]) it.done,
+      ],
+      isPlanFirst: planFirst != null,
+    ),
+    _ => null,
+  };
 
   /// For the set after [today]'s sets, warm-ups left out.
   (Effort, NumbersFrom) next(List<Effort> today) {
+    if (ownGoals case final own?) {
+      final (numbers, :isLastTime, :isToday) = own.next(today);
+      return (
+        numbers,
+        isToday
+            ? NumbersFrom.today
+            : isLastTime
+            ? NumbersFrom.lastTime
+            : own.isPlanFirst && !lastTime!.isElsewhere
+            ? NumbersFrom.changedPlan
+            : NumbersFrom.plan,
+      );
+    }
     final userChose = today.indexed.any((it) {
       final (expected, _) = without(today: it.$1);
       return !expected.isWholeSetOf(kind) ||

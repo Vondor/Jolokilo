@@ -18,6 +18,7 @@ Plain-language term map: the word users see, the internal term, and a one-line e
 | Set | set | One round of an exercise: a weight and how often you lifted it |
 | Rest | running rest | The time between two sets; the app counts it down and gives a signal at the end |
 | Warm-up | warm-up | A lighter set before the first heavy one; not counted |
+| Goal | goal (`SetGoals`) | What the plan asks for in a set; it can be the same in every set or differ from set to set |
 | Max strength | training type | Sets of 1 to 6 repetitions with a lot of weight |
 | Muscle building | training type | Sets of 7 to 20 repetitions |
 | Endurance | training type | Sets of 21 or more repetitions; not the same as Cardio |
