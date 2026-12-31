@@ -120,6 +120,16 @@ class Movements(unittest.TestCase):
         "side_bridge": 15,
         "thigh_abductor": 60,
         "thigh_adductor": 60,
+        "neck_press": 30,
+        "one_arm_dumbbell_bench_press": 30,
+        "low_cable_crossover": 30,
+        "push_ups_with_feet_on_an_exercise_ball": 50,
+        "cable_rear_delt_fly": 40,
+        "band_pull_apart": 60,
+        "low_pulley_row_to_neck": 55,
+        "clean": 25,
+        "power_clean": 25,
+        "hang_clean": 25,
     }
 
     def steps(self):
@@ -160,6 +170,16 @@ class Movements(unittest.TestCase):
                 "t_bar_row_with_handle", "straight_arm_pulldown", "tricep_dumbbell_kickback",
                 "box_squat", "pull_through", "one_arm_kettlebell_swings",
                 "bent_over_two_dumbbell_row",
+                "barbell_hack_squat", "clean", "clean_deadlift", "deficit_deadlift",
+                "dumbbell_squat_to_a_bench", "freehand_jump_squat",
+                "front_barbell_squat_to_a_bench", "front_squats_with_two_kettlebells",
+                "hang_clean", "kettlebell_dead_clean", "kettlebell_one_legged_deadlift",
+                "kettlebell_pistol_squat", "kettlebell_thruster", "kneeling_squat",
+                "overhead_squat", "power_clean", "rack_pulls", "romanian_deadlift_from_deficit",
+                "rope_straight_arm_pulldown",
+                "seated_bent_over_two_arm_dumbbell_triceps_extension", "seated_good_mornings",
+                "smith_machine_stiff_legged_deadlift", "snatch", "stiff_leg_barbell_good_morning",
+                "two_arm_kettlebell_row", "zercher_squats",
             },
         )
 
@@ -206,7 +226,8 @@ class Movements(unittest.TestCase):
 
     def test_the_plates_of_a_machine_go_up_with_the_effort(self):
         for name in ("leverage_iso_row", "leverage_incline_chest_press", "leverage_chest_press",
-                     "leverage_shoulder_press"):
+                     "leverage_shoulder_press", "leverage_decline_chest_press",
+                     "leverage_high_row", "lying_t_bar_row", "reverse_hyperextension"):
             low, high = (
                 next(place[1] for kind, ink, place, size in movements.MOVEMENTS[name](lowered)
                      if (kind, ink) == ("dot", m.WEIGHT) and size > 24)
@@ -241,7 +262,7 @@ class Movements(unittest.TestCase):
             self.assertAlmostEqual(plates[0][0], plates[1][0], delta=1.5, msg=name)
             for plate, rail in zip(plates, rails):
                 self.assertAlmostEqual(plate[0], rail[0][0], msg=name)
-        self.assertEqual(found, 7)
+        self.assertEqual(found, 12)
 
     def test_in_the_romanian_deadlift_the_hips_go_back_and_the_bar_stays_close(self):
         def places(step):

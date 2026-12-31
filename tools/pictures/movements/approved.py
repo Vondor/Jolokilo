@@ -36,16 +36,20 @@ def hub_barbell(at):
     return Load([dot(at, 50, WEIGHT), dot(at, 17, CARD)], [], [dot(at, 7, CARD)])
 
 
-def bench_press(lowered, load=hub_barbell, close=False, rail=False):
+def bench_press(lowered, load=hub_barbell, close=False, rail=False, neck=False):
     """With `close`, the elbows stay at the ribs instead of pointing at
-    the viewer; on a `rail` the bar moves straight up."""
+    the viewer; on a `rail` the bar moves straight up; to the `neck` instead of the
+    chest."""
     elbow, hand = ((196, 318), (196, 226)) if lowered else ((172, 205), (178, 138))
     shoulder = (166, 268)
-    if close:
-        hand = (212, 228) if lowered else (178, 147)
-        elbow = fold(shoulder, hand, -1)
+    if neck:
+        elbow, hand = ((170, 312), (142, 224)) if lowered else ((168, 205), (164, 138))
     if rail:  # the bar stays above the same place
-        hand = (190, 226 if lowered else 140)
+        hand = (190, 226 if lowered else 149 if close else 140)
+    elif close:
+        hand = (212, 228) if lowered else (178, 147)
+    if close:
+        elbow = fold(shoulder, hand, -1)
     held = load(hand)
     body = [(140, 258), (170, 247), (215, 247), (262, 257), (306, 263),
             (320, 280), (306, 296), (150, 296), (137, 280)]
