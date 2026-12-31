@@ -301,6 +301,19 @@ def standing_cable_chest_press(lowered):
 
 
 def incline_dumbbell_flyes(lowered):
+    return flyes_on_a_bench(lowered)
+
+
+# For `flyes_on_a_bench`: from the shoulder to elbow and hand, below and above, and
+# from the hip over the knee and the ankle to the toes.
+INCLINE_ARMS = ((6, 60, -8), (12, 118, 0)), ((32, 20, 50), (58, -16, 92))
+INCLINE_LEGS = (0, 16, 0), (88, 30, 4), (90, 32, -84), (116, 36, -86)
+
+
+def flyes_on_a_bench(
+    lowered, slope=34, middle=(208, 277), arms=INCLINE_ARMS, legs=INCLINE_LEGS, seated=True,
+    cables=None, ways=(((128, 211), 92, 170, 110), ((206, 191), 100, 10, 70)),
+):
     """Half from the front and a little from above: from the side both arms would
     lie on one spot, and from the front it would look like a press overhead. The
     arms, slightly bent, open to the sides and close over the chest.
@@ -308,13 +321,13 @@ def incline_dumbbell_flyes(lowered):
     The points are in space: `ahead` from the hip to the feet, `aside` to the
     right of the picture, and `up`.
     """
-    turn, tilt, slope = 42, 16, 34
+    turn, tilt = 42, 16
 
     def seen(point):
         ahead, aside, up = point
         near = ahead * sin(turn) - aside * cos(turn)
         across = ahead * cos(turn) + aside * sin(turn)
-        return (208 + across, 277 - up * cos(tilt) + near * sin(tilt))
+        return (middle[0] + across, middle[1] - up * cos(tilt) + near * sin(tilt))
 
     def lying(along, aside, out=0):
         """A point of the trunk or the pad; `out` is the way to the chest."""
@@ -334,10 +347,7 @@ def incline_dumbbell_flyes(lowered):
 
     def arm(side):
         ahead, aside, up = lying(TORSO, side * SHOULDERS)
-        if lowered:
-            elbow, hand = (6, 60, -8), (12, 118, 0)
-        else:
-            elbow, hand = (32, 20, 50), (58, -16, 92)
+        elbow, hand = arms[0 if lowered else 1]
         return [
             (ahead, aside, up),
             *((ahead + x, aside + side * y, up + z) for x, y, z in (elbow, hand)),
@@ -345,24 +355,29 @@ def incline_dumbbell_flyes(lowered):
 
     def held(side):
         points = arm(side)
-        return [*limb(points, 20), *small_disc(seen(points[-1])).front]
+        hand = seen(points[-1])
+        if cables:
+            return [*cables(lowered, side, hand, seen), *limb(points, 20),
+                    dot(hand, 14, CARD), dot(hand, 10, WEIGHT)]
+        return [*limb(points, 20), *small_disc(hand).front]
 
     def one_leg(side):
-        ahead, aside, up = zip((0, 16, 0), (88, 30, 4), (90, 32, -84), (116, 36, -86))
+        ahead, aside, up = zip(*legs)
         return limb(zip(ahead, [side * y for y in aside], up), 24)
 
     half = [(116, 14), (110, 38), (94, 44), (45, 31), (-6, 30), (-14, 14)]
     body = [seen(lying(*point)) for point in half]
     body += [seen(lying(along, -aside)) for along, aside in half[::-1]]
     head = seen(lying(TORSO + NECK, 0, 4))
-    rest = [lying(along, y, -26) for along, y in ((-10, 26), (164, 26), (164, -26), (-10, -26))]
+    low = -10 if seated else -96
+    rest = [lying(along, y, -26) for along, y in ((low, 26), (164, 26), (164, -26), (low, -26))]
     pad = [(ahead, y, -27) for ahead, y in ((0, 28), (50, 28), (50, -28), (0, -28))]
-    posts = [seen(lying(110, 0, -26)), seen((30, 0, -27))]
-    ways = [swing((128, 211), 92, 170, 110), swing((206, 191), 100, 10, 70)]
+    posts = [seen(lying(110, 0, -26)), seen((30, 0, -27) if seated else lying(-76, 0, -26))]
+    circles = [swing(*way) for way in ways]
     return [
         FLOOR,
         *(line([post, (post[0], 398)], 10, SUPPORT) for post in posts),
-        *flat(pad, 14),
+        *(flat(pad, 14) if seated else []),
         *flat(rest, 12),
         *one_leg(1),
         *(held(1) if lowered else []),
@@ -374,7 +389,7 @@ def incline_dumbbell_flyes(lowered):
         dot(head, 24, FIGURE),
         *([] if lowered else held(1)),
         *held(-1),
-    ] + [shape for way in ways for shape in moving(way, not lowered)]
+    ] + [shape for way in circles for shape in moving(way, not lowered)]
 
 
 # Shoulders
