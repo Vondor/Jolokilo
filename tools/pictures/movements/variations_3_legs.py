@@ -45,6 +45,7 @@ from ..parts import (
     swing,
     up_down,
 )
+from .variations_3_push import bell
 from .variations_legs import on_chest, squatting
 
 ARM = UPPER_ARM + FOREARM - 0.1
@@ -232,19 +233,20 @@ def barbell_side_split_squat(lowered):
 
 
 def raised(height):
-    """What one stands on to get a longer way down."""
-    return bar(164, 404 - height, 96, height, 4, SUPPORT)
+    """What one stands on to get a longer way down; wide enough to be seen beside a
+    plate."""
+    return bar(126, 404 - height, 188, height, 4, SUPPORT)
 
 
 def deficit_deadlift(lowered):
     """Standing on a block, so the bar starts deeper on the shins."""
-    hip, lean = ((136, 280), 27) if lowered else ((198, 183.05), 88)
-    hand = hang(hip, lean, -93 if lowered else -83)
+    hip, lean = ((120, 263), 18) if lowered else ((186, 183.05), 88)
+    hand = hang(hip, lean, -90 if lowered else -83)
     held = barbell(hand)
     body = pose(
-        hip, lean, hand, leg(hip, (200, 366)), elbow=-1, neck=26 if lowered else None, hollow=True
+        hip, lean, hand, leg(hip, (188, 366)), elbow=-1, neck=20 if lowered else None, hollow=True
     )
-    ways = up_down(350, lowered) + hips(58 if lowered else 98, hip[1], lowered)
+    ways = up_down(350, lowered) + hips(52 if lowered else 86, hip[1], lowered)
     return draw(body, [raised(20), *held.behind], front=held.front) + ways
 
 
@@ -453,7 +455,8 @@ def cable_hip_adduction(lowered):
 
 
 def smith_machine_leg_press(lowered):
-    """Lying under the bar, the middle of the feet pushes it straight up."""
+    """Lying under the bar, the middle of the feet pushes it straight up; the knees
+    come over the belly."""
     hip = (222, 379)
     ankle = (226, 276) if lowered else (226, 200)
     toes = at(ankle, 172, FOOT)
@@ -464,7 +467,7 @@ def smith_machine_leg_press(lowered):
             hip,
             180,
             at(at(hip, 180, TORSO), -4, ARM),
-            Leg(joint(hip, ankle, THIGH, SHIN, -1), ankle, toes),
+            Leg(joint(hip, ankle, THIGH, SHIN, 1), ankle, toes),
             elbow=-1,
             neck=176,
         ),
@@ -636,8 +639,9 @@ def kettlebell_thruster(lowered):
     else:
         hand = overhead(at(STANDING, 88, TORSO), 212)
         body = pose(STANDING, 88, hand, leg(STANDING, (200, 386)), elbow=-1, hollow=True)
-        held = two_bells(hand)
-        shapes = draw(body, *held)
+        # The ball rests on the back of the forearm.
+        far = bell((hand[0] - 24, hand[1] - 16), hand[0])
+        shapes = draw(body, far, front=bell(hand, hand[0] + 1))
     return smaller(shapes, 0.8) + up_down(360, lowered, 220)
 
 

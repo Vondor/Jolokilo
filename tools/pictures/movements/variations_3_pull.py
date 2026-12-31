@@ -281,7 +281,7 @@ def curl(lowered, out, load=barbell_front):
     """From the front; `out` is by how much the forearms point outwards."""
     x, low = 200, 200
     hand = at((45, 61.6), out - 90 if lowered else 88 - out, FOREARM)
-    arms = front_arms(x, low - TORSO, hand, 1 if lowered and out < -10 else -1)
+    arms = front_arms(x, low - TORSO, hand, 1 if out < -10 else -1)
     return front((x, low), arms, near=load(x, arms[0][-1][1], plate=26)) + up_down(
         400, lowered, 170
     )
@@ -339,7 +339,7 @@ def cross_body_hammer_curl(lowered):
     x, low = 200, 200
     down, up = at((45, 61.6), -88, FOREARM), at((45, 61.6), 136, FOREARM)
     left = front_arms(x, low - TORSO, down, -1)[0]
-    right = front_arms(x, low - TORSO, down if lowered else up, -1)[1]
+    right = front_arms(x, low - TORSO, down if lowered else up, -1 if lowered else 1)[1]
     over = [
         *small_disc(left[-1]).front,
         *(small_disc(right[-1]).front if lowered else dumbbell(right[-1], 46, 0.9).near),

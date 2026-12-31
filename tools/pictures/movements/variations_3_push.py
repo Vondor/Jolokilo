@@ -23,6 +23,7 @@ from ..parts import (
     at,
     bar,
     barbell,
+    barbell_front,
     bench,
     curve,
     disc,
@@ -362,16 +363,17 @@ def push_ups_with_feet_on_an_exercise_ball(lowered):
 
 
 def handstand_push_ups(lowered):
-    """Upside down with the heels at a wall: the head comes to the floor."""
-    x = 220
-    hand = (x + 16, 390)
-    shoulder = (x, 390 - (66 if lowered else 120.8))
-    hip = (x + 4, shoulder[1] - TORSO)
-    ankle = (x + 40, hip[1] - 178)
-    lean = -math.degrees(math.atan2(shoulder[1] - hip[1], shoulder[0] - hip[0]))
+    """Upside down, straight, with the heels at a wall: the head comes close to the
+    floor beside the hands, the forearms stay upright."""
+    hand, wall = (190, 390), 284
+    shoulder = (hand[0] + 54, 318) if lowered else (hand[0] + 8, 268.4)
+    length = TORSO + THIGH + SHIN - 0.1
+    heel = wall - 22
+    up = math.degrees(math.acos((heel - shoulder[0]) / length))
+    hip, ankle = at(shoulder, up, TORSO), at(shoulder, up, length)
     shapes = draw(
-        pose(hip, lean, hand, leg(hip, ankle, 112, -1), elbow=-1, neck=-104),
-        [line([(x + 60, -60), (x + 60, 398)], 12, SUPPORT)],
+        pose(hip, up + 180, hand, leg(hip, ankle, 112, -1), elbow=-1, neck=-78),
+        [line([(wall, -60), (wall, 398)], 12, SUPPORT)],
     )
     return smaller(shapes, 0.8) + up_down(380, lowered, 200)
 
@@ -426,11 +428,15 @@ def svend_press(lowered):
 
 
 def standing_barbell_press_behind_neck(lowered):
-    hip, lean = (196, 203.05), 88
-    shoulder = at(hip, lean, TORSO)
-    hand = (shoulder[0] - 32, shoulder[1] - 4) if lowered else hang(hip, lean, 92)
-    body = pose(hip, lean, hand, leg(hip, (194, 386)), elbow=-1, neck=74)
-    return smaller(draw(body, *barbell(hand)), 0.8) + up_down(350, lowered, 200)
+    """From the front, where one sees that the elbows are below the bar and the bar
+    runs behind the head."""
+    x, low, grip = 200, 200, 94
+    reach = math.sqrt(ARM**2 - (grip - SHOULDERS) ** 2)
+    hand = (grip, -40 if lowered else -reach)
+    y = low - TORSO
+    held = barbell_front(x, y + hand[1])
+    shapes = front((x, low), front_arms(x, y, hand, -1), behind=held)
+    return smaller(shapes, 0.8) + up_down(400, lowered, 180)
 
 
 def push_press(lowered):
@@ -830,7 +836,8 @@ def dumbbell_tricep_extension_pronated_grip(lowered):
 def one_arm_pronated_dumbbell_triceps_extension(lowered):
     """The free hand holds the upper arm that works."""
     shapes, way = back_to_forehead(lowered, lambda hand, _: small_disc(hand))
-    free = [(232, 268), (222, 250), (182, 254)]
+    shoulder, hand = (182, 288), (182, 246)
+    free = [shoulder, fold(shoulder, hand, -1), hand]
     return [*shapes, line(free, 26, CARD), line(free, 16, FIGURE)] + way
 
 
