@@ -479,20 +479,21 @@ def low_bar(x, y, lifted):
     )
 
 
-def two_towers(hands, lifted):
+def two_towers(hands, lifted, high=True, apart=158):
     """From the front: a cable for each hand, the left one first, from pulleys far
-    apart at the height of the head."""
-    y = 34
+    apart at the height of the head or, if not `high`, near the floor. `apart` is
+    from the middle to each post."""
+    y, lowest = (34, 380) if high else (380, 330)
     shapes = []
     for side, hand in zip((-1, 1), hands):
-        post, pulley = 230 + side * 158, (230 + side * 134, y)
+        post, pulley = 230 + side * apart, (230 + side * (apart - 24), y)
         shapes += [
-            line([(post, 34), (post, 400)], 10, SUPPORT),
+            line([(post, 34 if apart < 200 else 120), (post, 400)], 10, SUPPORT),
             line([(post, y), pulley], 10, SUPPORT),
             line([hand, pulley], 5, WEIGHT),
             dot(pulley, 12, SUPPORT),
             dot(pulley, 5, CARD),
-            *(bar(post - 22, 380 - 17 * i - lifted, 44, 14, 3, WEIGHT) for i in range(4)),
+            *(bar(post - 22, lowest - 17 * i - lifted, 44, 14, 3, WEIGHT) for i in range(4)),
         ]
     grips = [dot(hand, size, ink) for hand in hands for size, ink in ((14, CARD), (10, WEIGHT))]
     return Load(shapes, [], grips)

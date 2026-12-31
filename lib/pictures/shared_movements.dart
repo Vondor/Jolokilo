@@ -51,4 +51,48 @@ const sharedMovements = <String, String>{
   'seated_one_arm_dumbbell_palms_down_wrist_curl':
       'seated_dumbbell_palms_up_wrist_curl',
   'parallel_bar_dip': 'dips',
+
+  'one_arm_kettlebell_clean': 'kettlebell_dead_clean',
+
+  'barbell_guillotine_bench_press': 'neck_press',
+  'reverse_triceps_bench_press': 'close_grip_barbell_bench_press',
+  'incline_dumbbell_flyes_with_a_twist': 'incline_dumbbell_flyes',
+  'incline_push_up_reverse_grip': 'incline_push_up_close_grip',
+  'dumbbell_lying_rear_lateral_raise': 'lying_rear_delt_raise',
+  'dumbbell_lying_one_arm_rear_lateral_raise': 'lying_one_arm_lateral_raise',
+  'one_arm_supinated_dumbbell_triceps_extension':
+      'one_arm_pronated_dumbbell_triceps_extension',
+  'dumbbell_one_arm_triceps_extension':
+      'standing_one_arm_dumbbell_triceps_extension',
+  'seated_bent_over_one_arm_dumbbell_triceps_extension':
+      'seated_bent_over_two_arm_dumbbell_triceps_extension',
+  'standing_bent_over_one_arm_dumbbell_triceps_extension':
+      'tricep_dumbbell_kickback',
+  'standing_bent_over_two_arm_dumbbell_triceps_extension':
+      'tricep_dumbbell_kickback',
+
+  'one_arm_kettlebell_row': 'two_arm_kettlebell_row',
+  'one_arm_long_bar_row': 't_bar_row_with_handle',
+  'bent_over_one_arm_long_bar_row': 't_bar_row_with_handle',
+  'seated_one_arm_cable_pulley_rows': 'seated_cable_rows',
+  'cable_rope_rear_delt_rows': 'low_pulley_row_to_neck',
+
+  'alternate_hammer_curl': 'hammer_curl',
+  'alternate_incline_dumbbell_curl': 'incline_dumbbell_curl',
+  'flexor_incline_dumbbell_curls': 'incline_dumbbell_curl',
+  'zottman_curl': 'biceps_curl',
+  'standing_inner_biceps_curl': 'biceps_curl',
+  'seated_dumbbell_inner_biceps_curl': 'seated_dumbbell_curl',
+  'two_arm_dumbbell_preacher_curl': 'one_arm_dumbbell_preacher_curl',
+  'zottman_preacher_curl': 'one_arm_dumbbell_preacher_curl',
+  'standing_one_arm_cable_curl': 'standing_biceps_cable_curl',
+  'overhead_cable_curl': 'high_cable_curls',
+  'palms_down_wrist_curl_over_a_bench':
+      'palms_up_barbell_wrist_curl_over_a_bench',
+  'palms_down_dumbbell_wrist_curl_over_a_bench':
+      'palms_up_dumbbell_wrist_curl_over_a_bench',
+  'seated_two_arm_palms_up_low_pulley_wrist_curl': 'cable_wrist_curl',
+
+  'rope_crunch': 'cable_crunch',
+  'seated_leg_tucks': 'seated_flat_bench_leg_pull_in',
 };
