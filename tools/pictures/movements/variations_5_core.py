@@ -313,7 +313,7 @@ def seated_barbell_twist(lowered):
 def cable_russian_twists(lowered):
     """The shoulders lie on a ball beside the tower, straight arms hold the handle
     above the chest: the trunk turns away from the pulley."""
-    view = View(256, 350, 115, 24)
+    view = View(256, 348, 115, 24)
     twist = 0 if lowered else -58
     body = Trunk((0, 0, 92), 180, 0, 0, twist)
     up = body.high[1]
