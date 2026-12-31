@@ -12,10 +12,11 @@ import 'package:jolokilo/data/database_files.dart';
 import 'package:jolokilo/data/database_problem.dart';
 import 'package:jolokilo/data/layout.dart';
 import 'package:jolokilo/data/layout_v1.dart';
+import 'package:jolokilo/data/layout_v2.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'backup/support.dart';
-import 'made_up_version_2.dart';
+import 'made_up_version_3.dart';
 import 'support.dart';
 
 /// Whatever stored state comes back, AI is off until the user turns it on
@@ -72,7 +73,7 @@ void main() {
     expect(settings.aiOn, isFalse);
     expect(settings.aiSees, isEmpty);
     expect(await database.read.setting('ai'), isNull);
-    // The made-up version 2 has more columns.
+    // The made-up version 3 has more columns.
     if (layout != jolokiloLayout) return;
     String without(String text) =>
         text.split('\n').where((it) => !it.contains('key: ai,')).join('\n');
@@ -93,8 +94,8 @@ void main() {
         'the copy from $from, instead of a database that is $loss',
         () async {
           if (from == 'an update') {
-            await (await openerFor(folder, layout: version2).open()).close();
-            await setAi(null, layout: version2);
+            await (await openerFor(folder, layout: version3).open()).close();
+            await setAi(null, layout: version3);
           } else {
             final files = openerFor(folder).files;
             files.database.copySync(files.beforeBackup.path);
@@ -108,9 +109,9 @@ void main() {
             case _:
               damage();
           }
-          final opener = openerFor(folder, layout: version2);
+          final opener = openerFor(folder, layout: version3);
           await opener.takeNewestCopy(insteadOfDamaged: loss == 'damaged');
-          await expectOff(layout: version2);
+          await expectOff(layout: version3);
         },
       );
     }
@@ -159,7 +160,7 @@ void main() {
     'an exchange that was cut off and is finished at the next start',
     () async {
       final opener = openerFor(folder);
-      await opener.files.makeCopy(1);
+      await opener.files.makeCopy(2);
       damage();
       // The damaged one can't be set aside: as if the phone went off there.
       final inTheWay = File(opener.files.damaged.path)..writeAsStringSync('');
@@ -180,6 +181,7 @@ void main() {
       final bytes = fileOf(folder).readAsBytesSync();
       final broken = Layout([
         createVersion1,
+        updateToVersion2,
         (_) async => throw Exception('no'),
       ]);
       await expectLater(

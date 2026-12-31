@@ -5,14 +5,15 @@ import '../../domain/exercises/known_exercise.dart';
 import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
 import '../../domain/plans/plan_content.dart';
+import '../../domain/plans/set_goals.dart';
 import '../../domain/plans/starter_plans.dart';
-import '../../domain/workout/effort_rules.dart';
 import '../columns.dart';
 import '../database.dart';
 import '../exercises/exercise_library.dart';
 import '../exercises/exercise_list.dart';
 import '../new_id.dart';
 import '../tables.dart';
+import 'plan_goals.dart';
 import 'plan_store.dart';
 
 /// The exercises inside a plan. Workouts have their own copies, so nothing here
@@ -28,16 +29,20 @@ final class PlanEditor {
     final (plan, rows) = await _database.readTogether(
       (reader) async => (
         await reader.one(Plans.table, planId),
-        await _exercisesOf(reader, planId),
+        [
+          for (final row in await _exercisesOf(reader, planId))
+            await reader.withGoals(row),
+        ],
       ),
     );
     if (plan == null || plan.deletion != null) return null;
     final known = <String, KnownExercise>{};
-    for (final id in {for (final row in rows) row.exerciseId}) {
+    for (final id in {for (final it in rows) it.row.exerciseId}) {
       known[id] = (await _database.knownExercise(id, list))!;
     }
     return PlanContent(plan, [
-      for (final row in rows) PlannedExercise(row, known[row.exerciseId]!),
+      for (final (:row, :goals) in rows)
+        PlannedExercise(row, known[row.exerciseId]!, goals: goals),
     ]);
   }
 
@@ -47,14 +52,17 @@ final class PlanEditor {
     String id,
     ExerciseList list,
   ) async {
-    final (row, others) = await _database.readTogether((reader) async {
+    final (found, others) = await _database.readTogether((reader) async {
       final row = await reader.one(PlanExercises.table, id);
-      return (row, row == null ? <_Other>[] : await _others(reader, row));
+      return row == null
+          ? (null, <_Other>[])
+          : (await reader.withGoals(row), await _others(reader, row));
     });
-    if (row == null) return null;
+    if (found == null) return null;
+    final (:row, :goals) = found;
     final exercise = await _database.knownExercise(row.exerciseId, list);
     return (
-      it: PlannedExercise(row, exercise!),
+      it: PlannedExercise(row, exercise!, goals: goals),
       otherPlans: [
         ...{for (final it in others) it.planId: it.planName}.values,
       ],
@@ -87,6 +95,7 @@ final class PlanEditor {
 
   Future<Undo> removeExercise(String id) => _database.write((writer) async {
     final old = await writer.one(PlanExercises.table, id);
+    final goals = await writer.goalRowsOf(id);
     await writer.erase(PlanExercises.table, id);
     return () async {
       if (old == null) return;
@@ -99,6 +108,9 @@ final class PlanEditor {
         // The switch may have been changed meanwhile.
         final others = await _rowsOf(writer, old.exerciseId);
         await writer.add(PlanExercises.table, old);
+        for (final it in goals) {
+          await writer.add(SetGoalRows.ofPlans, it);
+        }
         if (others.firstOrNull case final other?) {
           await _switchAll(writer, old.exerciseId, on: other.weightInAllPlans);
         }
@@ -125,6 +137,9 @@ final class PlanEditor {
       });
 
   /// Stores the numbers of [wanted]; its place and its times are left alone.
+  /// [goals] says what each set asks for and then counts instead of the sets
+  /// and the target of [wanted]. Without it these two are all that is new: if
+  /// the sets differ, see [SetGoals.changedTo] for what happens to the others.
   ///
   /// The switch for the weight belongs to the exercise, so all its rows say the
   /// same, also a second one in the plan and those in the archive and the bin.
@@ -134,28 +149,38 @@ final class PlanEditor {
   /// exercise twice, only the heavier one follows: the lighter one is meant to
   /// be light.
   ///
+  /// An exercise whose sets differ has no single weight, so its weights neither
+  /// go into other plans nor are they changed from there. Beside it in a plan,
+  /// a lighter one is still the lighter one. It takes part again as soon as all
+  /// its sets are the same; that is like switching it on.
+  ///
   /// Returns every changed row as it was. Give them to [putBack] to undo, or as
   /// [startFrom] to store again as if the last time had not happened.
-  Future<List<PlanExercise>> changeExercise(
+  Future<List<PlanRow>> changeExercise(
     PlanExercise wanted, {
-    List<PlanExercise> startFrom = const [],
+    SetGoals? goals,
+    List<PlanRow> startFrom = const [],
   }) {
     final now = _now().utc;
     return _database.write((writer) async {
       await _putBack(writer, startFrom);
       final old = await writer.one(PlanExercises.table, wanted.id);
       if (old == null) return const [];
-      final before = [old];
-      final weight = wanted.target.weightGrams;
+      final oldGoals = (await writer.withGoals(old)).goals;
+      final before = [(row: old, goals: oldGoals)];
+      final newGoals =
+          goals ?? oldGoals.changedTo(sets: wanted.sets, target: wanted.target);
+      final weight = newGoals.target.weightGrams;
       final oldWeight = old.target.weightGrams;
       final inAll = wanted.weightInAllPlans;
-      final isSwitched = inAll != old.weightInAllPlans;
+      final takesPart = inAll && !newGoals.differ;
+      final tookPart = old.weightInAllPlans && !oldGoals.differ;
       final goesUp = weight != null && weight > (oldWeight ?? -1);
+      await writer.setGoals(old.id, newGoals);
       await writer.change(PlanExercises.table, old.id, [
-        PlanExercises.sets(wanted.sets),
-        PlanExercises.target(wanted.target),
         PlanExercises.restSeconds(wanted.restSeconds),
-        if (!wanted.target.isSameAs(old.target))
+        // One set more or less alone changes no goal.
+        if (!newGoals.isSameAs(oldGoals.withSets(newGoals.sets)))
           PlanExercises.numbersChanged(now),
       ]);
 
@@ -168,21 +193,28 @@ final class PlanEditor {
       for (final (:planId, planName: _, :row) in others) {
         final its = row.target.weightGrams ?? -1;
         final follows =
-            inAll &&
+            takesPart &&
             weight != null &&
-            (goesUp || isSwitched) &&
+            (goesUp || !tookPart) &&
             its == heaviest[planId] &&
             its < weight;
         if (!follows) continue;
-        before.add(row);
-        await writer.change(PlanExercises.table, row.id, [
-          PlanExercises.target(
+        final other = await writer.withGoals(row);
+        if (other.goals.differ) continue;
+        before.add(other);
+        // Not only the target, so that no row of a single set is left over.
+        await writer.setGoals(
+          row.id,
+          SetGoals.same(
+            row.sets,
             Effort(
               weightGrams: weight,
               reps: row.target.reps,
               seconds: row.target.seconds,
             ),
           ),
+        );
+        await writer.change(PlanExercises.table, row.id, [
           PlanExercises.numbersChanged(now),
         ]);
       }
@@ -192,7 +224,7 @@ final class PlanEditor {
   }
 
   /// Takes a [changeExercise] back.
-  Future<void> putBack(List<PlanExercise> rows) =>
+  Future<void> putBack(List<PlanRow> rows) =>
       _database.write((writer) => _putBack(writer, rows));
 
   /// Every row of the exercise, wherever its plan is.
@@ -209,12 +241,11 @@ final class PlanEditor {
     }
   }
 
-  static Future<void> _putBack(Writer writer, List<PlanExercise> rows) async {
-    for (final row in rows) {
+  static Future<void> _putBack(Writer writer, List<PlanRow> rows) async {
+    for (final (:row, :goals) in rows) {
       if (await writer.one(PlanExercises.table, row.id) == null) continue;
+      await writer.setGoals(row.id, goals);
       await writer.change(PlanExercises.table, row.id, [
-        PlanExercises.sets(row.sets),
-        PlanExercises.target(row.target),
         PlanExercises.restSeconds(row.restSeconds),
         PlanExercises.numbersChanged(row.numbersChanged),
       ]);
@@ -263,7 +294,8 @@ Future<List<_Other>> _elsewhere(
 ];
 
 /// Adds one row to a plan. If the user has "Use this weight in all my plans" on
-/// for the exercise, this plan takes part with the heaviest weight so far.
+/// for the exercise, this plan takes part with the heaviest weight so far;
+/// where the sets differ there is no such weight.
 Future<void> addPlanExercise(
   Writer writer, {
   required String id,
@@ -281,7 +313,8 @@ Future<void> addPlanExercise(
   final shared = [
     if (isOn)
       for (final it in await _elsewhere(writer, exerciseId, notIn: planId))
-        it.row.target.weightGrams,
+        if (!(await writer.withGoals(it.row)).goals.differ)
+          it.row.target.weightGrams,
   ];
   final weights = [...shared.nonNulls]..sort();
   await writer.add(

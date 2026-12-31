@@ -17,7 +17,7 @@ import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/platform/backup/backup_place.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import '../made_up_version_2.dart';
+import '../made_up_version_3.dart';
 import '../support.dart';
 import 'support.dart';
 
@@ -668,9 +668,9 @@ void main() {
         final before = await contents(database);
         final old = await backUp();
         await database.close();
-        await open(layout: version2);
+        await open(layout: version3);
         await database.write((it) => it.erase(Folders.table, 'f2'));
-        await restore(old, layout: version2);
+        await restore(old, layout: version3);
         expect(
           (await contents(database)).split('backup_run').first,
           before.split('backup_run').first,
@@ -682,7 +682,7 @@ void main() {
           'green',
         );
         final newer = await backUp();
-        // An app that knows only version 1.
+        // The app of now.
         await database.close();
         folder.deleteSync(recursive: true);
         folder.createSync();

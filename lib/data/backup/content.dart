@@ -16,6 +16,9 @@ typedef ContentPart = ({String table, String? where});
 
 /// The workout that runs is not in here: it is backed up at its end.
 const _running = "(SELECT id FROM workout WHERE state = 'running')";
+const _notOfRunning =
+    'workout_exercise_id NOT IN '
+    '(SELECT id FROM workout_exercise WHERE workout_id = $_running)';
 const _own = '(SELECT id FROM exercise WHERE own_name IS NOT NULL)';
 
 const contentParts = <ContentPart>[
@@ -24,14 +27,11 @@ const contentParts = <ContentPart>[
   (table: 'folder', where: null),
   (table: 'plan', where: null),
   (table: 'plan_exercise', where: null),
+  (table: 'plan_set_goal', where: null),
   (table: 'workout', where: "state = 'finished'"),
   (table: 'workout_exercise', where: 'workout_id IS NOT $_running'),
-  (
-    table: 'logged_set',
-    where:
-        'workout_exercise_id NOT IN '
-        '(SELECT id FROM workout_exercise WHERE workout_id = $_running)',
-  ),
+  (table: 'workout_set_goal', where: _notOfRunning),
+  (table: 'logged_set', where: _notOfRunning),
   (table: 'cardio_entry', where: null),
   (table: 'body_part', where: null),
   (table: 'measurement', where: null),

@@ -8,16 +8,16 @@ Separate agents build and test. The first milestone is planned in detail; each l
 
 | Milestone | Goal | Steps |
 |---|---|---|
-| M2 Train | Plan, train, log and rest with the app in the gym; save everything as a file | 14 |
+| M2 Train | Plan, train, log and rest with the app in the gym; save everything as a file; a goal for each set | 17 |
 | M3 Safe | Automatic backup, restore, bin | 8 |
-| M4 Muscles | Planned and really trained muscles; the 30 basic movements with pictures | 7 |
+| M4 Muscles | Planned and really trained muscles; the 30 basic movements with pictures; later a drawing for every exercise | 8 |
 | M5 Progress | Charts, body data, progress check | 6 |
 | M6 Ask an AI | Hand over question and data, paste the answer | 3 |
 | M7 First release | Google Play and GitHub | 5 |
 | M8 Experts and watches | AI program over the home network, Pebble, Bangle.js | 5 |
 | M9 Calorie app link | Exchange with the calorie app, once that app exists | 2 |
 
-50 steps in total. M0 and M1 are the setup and product description already in [`ROADMAP.md`](ROADMAP.md). All milestones are Alpha work until the maintainer moves the stage. M8 may be built while the closed store test of M7 is waiting; the store release itself does not wait for it.
+54 steps in total. M0 and M1 are the setup and product description already in [`ROADMAP.md`](ROADMAP.md). All milestones are Alpha work until the maintainer moves the stage. M8 may be built while the closed store test of M7 is waiting; the store release itself does not wait for it.
 
 ## 2. Rules for every step
 
@@ -53,6 +53,9 @@ Separate agents build and test. The first milestone is planned in detail; each l
 | **M2.12** | First start, home, cardio, past workouts | 1.1, 1.3, 2.8, 8.1 | M2.7, M2.10 | standard | - |
 | **M2.13** | Save everything as a file | 6.7 | M2.2, M2.3 | standard | - |
 | **M2.14** | Test build for a phone, tester round 1 | - | all of M2 | standard | S, R |
+| **M2.15a** | Goals per set (D-059): storage and model, nothing to see yet | - | M2.8, M2.9, M2.13, M3.2a | strong, data layout | M |
+| **M2.15b** | Goals per set on the plan page | needs a picture | M2.15a, M5.4 | standard | - |
+| **M2.15c** | Goals per set in the workout: goal, today and last time for each set; the rules | needs a picture | M2.15b | strong, the training record | - |
 | **M3.1** | The bin | 6.6 | M2 | strong, deletes data for good | - |
 | **M3.2a** | Backup file: make it, check it, keep the last ten, restore it | - | M3.1 | strong, all the user's data | - |
 | **M3.2b** | A folder on the phone as a place for backups | - | M2 | strong, Android's file access | - |
@@ -66,6 +69,7 @@ Separate agents build and test. The first milestone is planned in detail; each l
 | **M4.3** | Really trained, one muscle, limits | 3.3, 3.4, 3.5 | M4.1 | standard | - |
 | **M4.4** | Muscles of the 30 basic movements, checked against studies | (data in 2.6) | M2.5 | strong, sources | - |
 | **M4.5** to **M4.7** | Movement pictures, three batches | (pictures in 2.1, 2.5, 2.6) | M2.4, M4.4 | standard | - |
+| **M4.8** | A drawing for each of the 741 exercises, in batches | - | M2.15 | standard | - |
 | **M5.1** | Trend rules and test result | - | M2.9 | strong, extra high: statistics that name a person's progress | - |
 | **M5.2** | True-timeline chart, exercise overview and detail | 4.1, 4.2, 8.4 | M5.1 | standard | - |
 | **M5.3** | Body data | 4.7, 4.8 | M5.2 | standard | - |
@@ -309,6 +313,46 @@ Files: `.github/workflows/`, `android/`, `README.md`.
 - [ ] From the first build that a person really uses, **every** database change is a migration with a copy and a test, although the stage is still Alpha.
 - [ ] Tester round 1 is passed and the open points are issues. The phone list of section 8 is handed over.
 
+### M2.15 Goals per set
+
+The next piece of work (D-059). Each set of an exercise in a plan can have its own goal. Three pull requests, one after the other:
+
+**a. Storage and model.** Files: `lib/data/layout_v2.dart`, `lib/domain/plans/set_goals.dart`, `lib/data/plans/`, `lib/data/export/`, `lib/data/backup/`.
+
+- [ ] An update changes no row that is there. Tested with a filled database of version 1, also with an update that breaks off halfway.
+- [ ] Changing, copying, deleting and bringing back a plan, starting a workout, the file with all data, backup and restore keep every goal. A backup of version 1 can be restored.
+- [ ] Nothing on the screen changes.
+
+**b. Plan page.** The same in every set stays one quick entry; a goal for each set is one step away.
+
+- [ ] First of all the 8-week test learns to write goals: `ProgressTestStore` writes sets and weight on its own. Until it uses `Writer.setGoals`, no page may make sets that differ.
+- [ ] The page of a plan and the time a workout takes ("about 50 minutes") know all goals.
+
+**c. Workout and rules.** Every set shows its goal, what was done today and last time.
+
+- [ ] [`WORKOUT_RULES.md`](WORKOUT_RULES.md) says first what holds if the sets differ, then the code follows. A test for each case.
+
+What still takes one number for all sets, for whoever builds b and c:
+
+| Where | What to look at |
+|---|---|
+| `workout_view.dart`: the proposal behind "Same again" | the goal of this set; a step of a pyramid is not "the user changed the weight today" |
+| `warmups.dart` | the light first sets of a pyramid are planned, not warm-ups |
+| `pairs.dart` | "last time" for a set is found by the closest weight, not by its place |
+| `workout_page.dart`, `sets_table.dart`, `change_set_page.dart`, `rest_page.dart` | goal of each set, and of the next one |
+| `rest_texts.dart`, `running_rest.dart`, `workout_service.dart` (`log`) | the next set in the notification and what its button stores |
+| `test_store.dart`, `plan_change.dart`, `open_test.dart` (M5.4) | suggestion, start, end and way back of the 8-week test |
+| `duration.dart`, `home_queries.dart` | how long a workout takes |
+| `plan_exercise_page.dart`, `plan_page.dart` | show and change goals |
+| `past_workout_page.dart`, `workout_done_page.dart` | whether a past workout shows its goals |
+| Progress (`comparable.dart`, `exercise_progress.dart`) | works from the sets done; check that the light sets of a pyramid don't disturb it |
+
+Muscle counts need nothing: they count sets, not weights.
+
+### M4.8 A drawing for each exercise
+
+The maintainer decided (2026-12-30) that all 741 exercises get a drawing, the common ones in a gym first, after M2.15. Exercises with the same movement may share a drawing if it is wrong for neither.
+
 ## 7. Data model
 
 One SQLite database. All names below are concepts; `docs/DATA_FORMAT.md` gets the exact ones in M2.2.
@@ -322,6 +366,7 @@ One SQLite database. All names below are concepts; `docs/DATA_FORMAT.md` gets th
 | Folder | name, order, "training now" |
 | Plan | folder, name, order, times per week, archived since |
 | Plan exercise | plan, exercise, order, sets, weight, repetitions or seconds, rest, "in all plans", when its weight was last changed |
+| Goal of a set | plan exercise, which set, weight, repetitions or seconds; only if the sets differ (D-059). A workout has a copy |
 | Workout | plan and folder it came from, **copy of both names**, start, end, state, note |
 | Workout exercise | exercise, **copy of its name, kind and muscles**, **copy of the planned sets, weight, repetitions and rest**, order, note |
 | Logged set | place in the exercise, weight, repetitions or seconds, moment, warm-up as computed, warm-up as chosen by the user, note, where it was logged |
@@ -363,6 +408,7 @@ They are not among the 56 pictures. Each is drawn in the same style and approved
 | M2.10 | First time with an exercise (no last time); correcting a logged set; reaching another exercise; one more set |
 | M2.11 | The two questions for permissions |
 | M2.12 | Past workouts: list and one workout; an unfinished workout on the home screen |
+| M2.15 | A goal for each set on the plan page; goal, today and last time for each set in the workout |
 | M3.4 | Signing in to Nextcloud |
 | M5 | The question after a workout; a running test; "can't tell yet"; charts for exercises without kilos; choosing the date of a measurement; muscles of a plan over time |
 

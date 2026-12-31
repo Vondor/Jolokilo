@@ -4,12 +4,16 @@
 import '../exercises/known_exercise.dart';
 import '../model/choices.dart';
 import '../model/records.dart';
+import 'set_goals.dart';
 
 /// One exercise as it stands in a plan.
 final class PlannedExercise {
-  const PlannedExercise(this.planned, this.exercise);
+  const PlannedExercise(this.planned, this.exercise, {required this.goals});
 
   final PlanExercise planned;
+
+  /// What each of its sets asks for.
+  final SetGoals goals;
   final KnownExercise exercise;
 }
 

@@ -4,6 +4,7 @@
 import 'package:sqflite/sqlite_api.dart';
 
 import 'layout_v1.dart';
+import 'layout_v2.dart';
 
 /// One step of the layout: changes a database of the version before it. It
 /// runs inside a transaction, with foreign keys switched off, so a table can
@@ -25,7 +26,7 @@ final class Layout {
 }
 
 /// The layout of this app. Described in `docs/DATA_FORMAT.md`.
-const jolokiloLayout = Layout([createVersion1]);
+const jolokiloLayout = Layout([createVersion1, updateToVersion2]);
 
 /// `JOLO`, written into the file so that no other database is taken for ours.
 const jolokiloApplicationId = 0x4A4F4C4F;

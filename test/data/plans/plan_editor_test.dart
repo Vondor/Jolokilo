@@ -8,6 +8,7 @@ import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/database.dart';
 import 'package:jolokilo/data/new_id.dart';
 import 'package:jolokilo/data/plans/plan_editor.dart';
+import 'package:jolokilo/data/plans/plan_goals.dart';
 import 'package:jolokilo/data/plans/plan_store.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/data/workouts/workout_service.dart';
@@ -50,12 +51,12 @@ void main() {
       (await database.read.one(PlanExercises.table, id))!;
   Future<int?> grams(String id) async => (await row(id)).target.weightGrams;
 
-  Future<List<PlanExercise>> change(
+  Future<List<PlanRow>> change(
     String id, {
     int? grams,
     int? reps,
     bool? inAll,
-    List<PlanExercise> startFrom = const [],
+    List<PlanRow> startFrom = const [],
   }) async {
     final old = await row(id);
     return editor.changeExercise(
