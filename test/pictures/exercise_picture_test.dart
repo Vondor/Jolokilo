@@ -16,6 +16,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'examples.dart';
 
+/// Held, so that one position is all there is to see.
+const held = {'plank', 'side_bridge'};
+
 final exercises = [
   for (final exercise
       in (jsonDecode(File('assets/exercises/exercises.json').readAsStringSync())
@@ -35,7 +38,11 @@ void main() {
       for (final exercise in exercises) exercise['key'],
     }, containsAll(movements.keys));
     for (final MapEntry(key: exercise, value: steps) in movements.entries) {
-      expect(steps, hasLength(exercise == 'plank' ? 1 : 2), reason: exercise);
+      expect(
+        steps,
+        hasLength(held.contains(exercise) ? 1 : 2),
+        reason: exercise,
+      );
     }
     expect(ExercisePicture.hasMovement('squat'), isTrue);
     expect(ExercisePicture.hasMovement(null), isFalse);
@@ -109,7 +116,7 @@ void main() {
         expect(find.byType(BodyPicture), findsNothing);
         expect(
           find.bySemanticsLabel(
-            exercise == 'plank'
+            held.contains(exercise)
                 ? 'Name: the position to hold'
                 : 'Name: the movement in two steps',
           ),
@@ -135,10 +142,13 @@ void main() {
     }
 
     final (card, step) = await sizes('squat');
-    final (heldCard, held) = await sizes('plank');
+    final (heldCard, position) = await sizes('plank');
     expect(heldCard, card);
-    expect(held.size, step.size);
-    expect(held.center.dx, tester.getCenter(find.byType(ExercisePicture)).dx);
+    expect(position.size, step.size);
+    expect(
+      position.center.dx,
+      tester.getCenter(find.byType(ExercisePicture)).dx,
+    );
   });
 
   for (final (what, exercise, muscles) in [

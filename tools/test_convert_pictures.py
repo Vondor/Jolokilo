@@ -37,7 +37,7 @@ class Pictures(unittest.TestCase):
 
     def test_only_a_held_exercise_has_a_single_step(self):
         held = [key for key, draw in movements.MOVEMENTS.items() if len(c.steps(draw)) == 1]
-        self.assertEqual(held, ["plank"])
+        self.assertEqual(held, ["plank", "side_bridge"])
 
     def test_a_closed_curve_passes_through_every_point_and_ends_at_the_start(self):
         points = [(0, 0), (10, 0), (10, 10), (0, 10)]
@@ -108,6 +108,18 @@ class Movements(unittest.TestCase):
         "dumbbell_bench_press_with_neutral_grip": 30,
         "smith_machine_bench_press": 30,
         "squat": 5,
+        # Here, too, arms or thighs point at the viewer in one of the steps.
+        "pushups": 50,
+        "incline_push_up": 50,
+        "decline_push_up": 50,
+        "incline_dumbbell_flyes": 60,
+        "butterfly": 40,
+        "reverse_machine_flyes": 40,
+        "arnold_dumbbell_press": 15,
+        "face_pull": 55,
+        "side_bridge": 15,
+        "thigh_abductor": 60,
+        "thigh_adductor": 60,
     }
 
     def steps(self):
@@ -146,6 +158,8 @@ class Movements(unittest.TestCase):
                 "good_morning", "bent_over_two_dumbbell_row_with_palms_in",
                 "smith_machine_bent_over_row", "one_arm_dumbbell_row", "seated_cable_rows",
                 "t_bar_row_with_handle", "straight_arm_pulldown", "tricep_dumbbell_kickback",
+                "box_squat", "pull_through", "one_arm_kettlebell_swings",
+                "bent_over_two_dumbbell_row",
             },
         )
 
@@ -185,6 +199,32 @@ class Movements(unittest.TestCase):
             self.assertAlmostEqual(elbow[0], hand[0], delta=1, msg=name)
             self.assertGreater(elbow[1], hand[1], name)
 
+    def arm_of(self, name, lowered):
+        """Shoulder, elbow and hand of the arm that lies on top."""
+        return [points for kind, ink, points, width in movements.MOVEMENTS[name](lowered)
+                if (kind, ink, width) == ("line", m.FIGURE, 20)][-1]
+
+    def test_the_plates_of_a_machine_go_up_with_the_effort(self):
+        for name in ("leverage_iso_row", "leverage_incline_chest_press", "leverage_chest_press",
+                     "leverage_shoulder_press"):
+            low, high = (
+                next(place[1] for kind, ink, place, size in movements.MOVEMENTS[name](lowered)
+                     if (kind, ink) == ("dot", m.WEIGHT) and size > 24)
+                for lowered in (True, False)
+            )
+            self.assertGreater(low, high + 15, name)
+
+    def test_the_elbows_are_where_they_push_or_pull_best(self):
+        _, elbow, hand = self.arm_of("dip_machine", True)
+        self.assertLess(elbow[1], hand[1] - 30)
+        shoulder, elbow, hand = self.arm_of("inverted_row", False)
+        self.assertGreater(hand[0], shoulder[0] + 30)
+        self.assertGreater(elbow[1], max(shoulder[1], hand[1]) + 40)
+        # Push-ups end with the hands beside the chest, not below the face.
+        for name in ("pushups", "incline_push_up", "decline_push_up"):
+            shoulder, elbow, hand = self.arm_of(name, True)
+            self.assertLess(hand[0], shoulder[0], name)
+
     def test_in_a_smith_machine_the_bar_stays_on_its_rail(self):
         found = 0
         for name, *steps in self.steps():
@@ -201,7 +241,7 @@ class Movements(unittest.TestCase):
             self.assertAlmostEqual(plates[0][0], plates[1][0], delta=1.5, msg=name)
             for plate, rail in zip(plates, rails):
                 self.assertAlmostEqual(plate[0], rail[0][0], msg=name)
-        self.assertEqual(found, 5)
+        self.assertEqual(found, 7)
 
     def test_in_the_romanian_deadlift_the_hips_go_back_and_the_bar_stays_close(self):
         def places(step):

@@ -196,14 +196,14 @@ def incline_hammer_curls(lowered):
     return incline_dumbbell_curl(lowered, dumbbell)
 
 
-def preacher_curl(lowered):
+def preacher_curl(lowered, load=lambda hand, elbow: barbell(hand, 30)):
     """The whole upper arm lies on the slanted pad; the forearm stops before it is
     upright, so the bar stays clear of the face."""
     hip, lean, slope = (128, 292), 74, -48
     shoulder = at(hip, lean, TORSO)
     elbow = at(shoulder, slope, UPPER_ARM)
     hand = at(elbow, slope + 6 if lowered else 66, FOREARM)
-    held = barbell(hand, 30)
+    held = load(hand, elbow)
     pad = [at(at(shoulder, slope, along), slope - 90, 24) for along in (22, 104)]
     return draw(
         pose(hip, lean, hand, leg(hip, (172, 386)), elbow=-1),
@@ -213,7 +213,7 @@ def preacher_curl(lowered):
             line([(226, 399), (298, 399)], 10, SUPPORT),
             *held.behind,
         ],
-        [line(pad, 28, CARD), line(pad, 18, SUPPORT)],
+        [line(pad, 28, CARD), line(pad, 18, SUPPORT), *held.near],
         held.front,
     ) + moving(swing(elbow, 118, -22, 40), not lowered)
 

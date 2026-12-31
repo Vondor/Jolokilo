@@ -10,6 +10,10 @@ import 'movements/approved.g.dart';
 import 'movements/batch_1.g.dart';
 import 'movements/batch_2.g.dart';
 import 'movements/batch_3.g.dart';
+import 'movements/variations_2_core.g.dart';
+import 'movements/variations_2_legs.g.dart';
+import 'movements/variations_2_pull.g.dart';
+import 'movements/variations_2_push.g.dart';
 import 'movements/variations_legs.g.dart';
 import 'movements/variations_pull.g.dart';
 import 'movements/variations_push.g.dart';
@@ -23,6 +27,10 @@ const movementBatches = <String, Map<String, List<List<PictureShape>>>>{
   'batch_1': batch1,
   'batch_2': batch2,
   'batch_3': batch3,
+  'variations_2_core': variations2Core,
+  'variations_2_legs': variations2Legs,
+  'variations_2_pull': variations2Pull,
+  'variations_2_push': variations2Push,
   'variations_legs': variationsLegs,
   'variations_pull': variationsPull,
   'variations_push': variationsPush,
@@ -36,6 +44,10 @@ const movements = <String, List<List<PictureShape>>>{
   ...batch1,
   ...batch2,
   ...batch3,
+  ...variations2Core,
+  ...variations2Legs,
+  ...variations2Pull,
+  ...variations2Push,
   ...variationsLegs,
   ...variationsPull,
   ...variationsPush,

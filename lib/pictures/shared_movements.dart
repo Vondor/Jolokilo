@@ -24,6 +24,12 @@ const sharedMovements = <String, String>{
   'dumbbell_shoulder_press': 'seated_dumbbell_press',
   'barbell_shoulder_press': 'seated_barbell_military_press',
 
+  'decline_smith_press': 'smith_machine_decline_press',
+  'push_up_wide': 'pushups',
+  'incline_push_up_medium': 'incline_push_up',
+  'incline_push_up_wide': 'incline_push_up',
+  'push_ups_with_feet_elevated': 'decline_push_up',
+
   'reverse_grip_bent_over_rows': 'row',
   'bent_over_two_arm_long_bar_row': 't_bar_row_with_handle',
   'underhand_cable_pulldowns': 'close_grip_front_lat_pulldown',
@@ -35,5 +41,13 @@ const sharedMovements = <String, String>{
   'triceps_pushdown_v_bar_attachment': 'triceps_pushdown',
   'reverse_grip_triceps_pushdown': 'triceps_pushdown',
   'ez_bar_skullcrusher': 'lying_triceps_press',
+  'standing_dumbbell_reverse_curl': 'biceps_curl',
+  'machine_bicep_curl': 'machine_preacher_curls',
+  'seated_dumbbell_palms_down_wrist_curl':
+      'seated_dumbbell_palms_up_wrist_curl',
+  'seated_one_arm_dumbbell_palms_up_wrist_curl':
+      'seated_dumbbell_palms_up_wrist_curl',
+  'seated_one_arm_dumbbell_palms_down_wrist_curl':
+      'seated_dumbbell_palms_up_wrist_curl',
   'parallel_bar_dip': 'dips',
 };
