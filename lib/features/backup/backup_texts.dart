@@ -66,7 +66,9 @@ extension BackupTexts on AppLocalizations {
   String whyNoList(PlaceProblem problem, String? folder) => switch (problem) {
     PlaceProblem.gone => backupPlaceGone(folderNamed(folder)),
     PlaceProblem.full => backupPhoneFull,
-    PlaceProblem.noSuchFile || PlaceProblem.failed => backupNoList,
+    PlaceProblem.offline ||
+    PlaceProblem.noSuchFile ||
+    PlaceProblem.failed => backupNoList,
   };
 
   /// Why a backup was not taken. Nothing on the phone was changed.

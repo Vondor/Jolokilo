@@ -1,0 +1,335 @@
+// SPDX-FileCopyrightText: 2027 Jolokilo contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+/// A certificate for `localhost` and 127.0.0.1 that nobody signed, made anew
+/// for each run. Needs openssl. With it, the tests of Flutter let real
+/// connections through.
+final class ThrowawayCertificate {
+  ThrowawayCertificate._(this.certificate, this.key);
+
+  static Future<ThrowawayCertificate> make(
+    Directory folder, {
+    String names = 'DNS:localhost,IP:127.0.0.1',
+  }) async {
+    HttpOverrides.global = null;
+    final at = await folder.createTemp('certificate');
+    final certificate = '${at.path}/certificate.pem';
+    final key = '${at.path}/key.pem';
+    final made = await Process.run('openssl', [
+      ...['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2'],
+      ...['-subj', '/CN=localhost', '-keyout', key, '-out', certificate],
+      ...['-addext', 'subjectAltName=$names'],
+    ]);
+    if (made.exitCode != 0) throw StateError('openssl: ${made.stderr}');
+    return ThrowawayCertificate._(certificate, key);
+  }
+
+  final String certificate;
+  final String key;
+
+  SecurityContext get forServer => SecurityContext()
+    ..useCertificateChain(certificate)
+    ..usePrivateKey(key);
+
+  /// Trusts this certificate and no other one.
+  HttpClient client() => HttpClient(
+    context: SecurityContext()..setTrustedCertificates(certificate),
+  );
+}
+
+final class CloudFile {
+  CloudFile(this.bytes, this.changed);
+  CloudFile.folder(this.changed) : bytes = null;
+
+  final List<int>? bytes;
+  DateTime changed;
+  bool get isFolder => bytes == null;
+}
+
+/// A Nextcloud on this computer that behaves as its documentation says, as far
+/// as the app uses it. [fault] makes it misbehave.
+final class FakeNextcloud {
+  FakeNextcloud._(this._server, this.root);
+
+  static Future<FakeNextcloud> start(
+    ThrowawayCertificate certificate, {
+    String root = '',
+  }) async {
+    final server = await HttpServer.bindSecure(
+      InternetAddress.loopbackIPv4,
+      0,
+      certificate.forServer,
+    );
+    final cloud = FakeNextcloud._(server, root);
+    server.listen(cloud._answer, onError: (_) {});
+    return cloud;
+  }
+
+  final HttpServer _server;
+
+  /// Where it is installed, such as `/nextcloud`.
+  final String root;
+
+  static const loginName = 'sam@example.org';
+  static const password = 'its-app-password';
+  static const token = 'its+poll/token=';
+
+  /// The user's name on the server. The default has signs that have to be
+  /// written differently in an address.
+  String user = 'sam ü&%41';
+
+  int get port => _server.port;
+  String get address => 'https://localhost:$port$root';
+
+  /// What it calls itself in its answers.
+  late String ownAddress = address;
+
+  /// Whether the user has agreed in the browser.
+  var hasAgreed = false;
+  var _passwordGiven = false;
+  var isPasswordValid = true;
+
+  /// What is in the user's files, by path.
+  final files = <String, CloudFile>{};
+
+  /// Every question as `METHOD path`, decoded.
+  final log = <String>[];
+
+  /// What came with each question.
+  final authorizations = <String?>[];
+  final userAgents = <String?>{};
+
+  /// Runs before the normal answer; true if it has answered itself.
+  Future<bool> Function(HttpRequest request)? fault;
+
+  /// The prefix of WebDAV's names in the answers.
+  String prefix = 'd';
+
+  Future<void> close() => _server.close(force: true);
+
+  Future<void> _answer(HttpRequest request) async {
+    try {
+      request.response.done.ignore();
+      final path = Uri.decodeFull(request.uri.path);
+      log.add('${request.method} $path');
+      authorizations.add(request.headers.value('authorization'));
+      userAgents.add(request.headers.value('user-agent'));
+      if (await fault?.call(request) ?? false) return;
+      final out = <int>[];
+      final status = await _normal(request, out);
+      request.response
+        ..statusCode = status
+        ..headers.date = DateTime.now()
+        ..contentLength = out.length
+        ..add(out);
+      await request.response.close();
+    } on Exception {
+      // The app went away.
+    }
+  }
+
+  Future<int> _normal(HttpRequest request, List<int> out) async {
+    final method = request.method;
+    final path = request.uri.path;
+    if (!path.startsWith('$root/')) return 404;
+    final body = method == 'PUT' ? null : await utf8.decodeStream(request);
+    switch ('$method ${path.substring(root.length)}') {
+      case 'POST /index.php/login/v2':
+        _json(out, {
+          'poll': {'token': token, 'endpoint': '$ownAddress/login/v2/poll'},
+          'login': '$ownAddress/login/v2/flow/abc',
+        });
+        return 200;
+      case 'POST /login/v2/poll':
+        if (Uri.splitQueryString(body!)['token'] != token ||
+            !hasAgreed ||
+            _passwordGiven) {
+          _json(out, const <Object>[]);
+          return 404;
+        }
+        _passwordGiven = true;
+        _json(out, {
+          'server': ownAddress,
+          'loginName': loginName,
+          'appPassword': password,
+        });
+        return 200;
+    }
+    final right = base64.encode(utf8.encode('$loginName:$password'));
+    if (!isPasswordValid ||
+        request.headers.value('authorization') != 'Basic $right') {
+      request.response.headers.set(
+        'www-authenticate',
+        'Basic realm="Nextcloud"',
+      );
+      return 401;
+    }
+    if (path.startsWith('$root/ocs/')) {
+      if (request.headers.value('ocs-apirequest') != 'true') return 412;
+      switch ('$method ${path.substring(root.length)}') {
+        case 'GET /ocs/v1.php/cloud/user':
+          _json(out, {
+            'ocs': {
+              'meta': {'status': 'ok', 'statuscode': 100, 'message': 'OK'},
+              'data': {'id': user, 'display-name': 'Sam'},
+            },
+          });
+          return 200;
+        case 'DELETE /ocs/v2.php/core/apppassword':
+          isPasswordValid = false;
+          _json(out, {
+            'ocs': {
+              'meta': {'status': 'ok', 'statuscode': 200, 'message': 'OK'},
+              'data': <Object>[],
+            },
+          });
+          return 200;
+      }
+      return 404;
+    }
+    return _dav(request, out);
+  }
+
+  static void _json(List<int> out, Object json) =>
+      out.addAll(utf8.encode(jsonEncode(json)));
+
+  /// The path below the user's files, or null if it is not there.
+  String? _below(Uri uri) {
+    final parts = [...uri.pathSegments];
+    if (parts.last.isEmpty) parts.removeLast();
+    final home = [
+      ...root.split('/').skip(1),
+      ...['remote.php', 'dav', 'files', user],
+    ];
+    if (parts.length < home.length) return null;
+    for (var i = 0; i < home.length; i++) {
+      if (parts[i] != home[i]) return null;
+    }
+    return parts.skip(home.length).join('/');
+  }
+
+  Future<int> _dav(HttpRequest request, List<int> out) async {
+    final path = _below(request.uri);
+    if (path == null) return 404;
+    final there = files[path];
+    final parent = path.contains('/')
+        ? path.substring(0, path.lastIndexOf('/'))
+        : null;
+    final hasParent = parent == null || (files[parent]?.isFolder ?? false);
+    switch (request.method) {
+      case 'PROPFIND':
+        if (there == null) return 404;
+        final inside = request.headers.value('depth') == '1'
+            ? [
+                for (final it in files.keys)
+                  if (it.startsWith('$path/')) it,
+              ]
+            : const <String>[];
+        request.response.headers.contentType = ContentType(
+          'application',
+          'xml',
+          charset: 'utf-8',
+        );
+        out.addAll(utf8.encode(multistatus([path, ...inside])));
+        return 207;
+      case 'MKCOL':
+        if (there != null) return 405;
+        if (!hasParent) return 409;
+        files[path] = CloudFile.folder(DateTime.now());
+        return 201;
+      case 'PUT':
+        if (path.toLowerCase().endsWith('.part')) return 400;
+        if (request.headers.value('if-none-match') == '*' && there != null) {
+          return 412;
+        }
+        if (!hasParent) return 409;
+        final bytes = <int>[];
+        await request.forEach(bytes.addAll);
+        if (bytes.length != request.contentLength) return 400;
+        files[path] = CloudFile(bytes, DateTime.now());
+        return there == null ? 201 : 204;
+      case 'GET':
+        if (there == null) return 404;
+        if (there.isFolder) return 501;
+        out.addAll(there.bytes!);
+        return 200;
+      case 'DELETE':
+        if (there == null) return 404;
+        files.removeWhere((it, _) => it == path || it.startsWith('$path/'));
+        return 204;
+      case 'MOVE':
+        if (there == null) return 404;
+        final to = Uri.parse(request.headers.value('destination')!);
+        if (to.authority != 'localhost:$port') return 502;
+        final target = _below(to)!;
+        final isTaken = files.containsKey(target);
+        if (isTaken && request.headers.value('overwrite') == 'F') return 412;
+        files[target] = files.remove(path)!;
+        return isTaken ? 204 : 201;
+    }
+    return 501;
+  }
+
+  /// The answer to a PROPFIND as Nextcloud writes it.
+  String multistatus(List<String> paths) {
+    final p = prefix.isEmpty ? '' : '$prefix:';
+    final uses = prefix.isEmpty ? 'xmlns' : 'xmlns:$prefix';
+    final text = StringBuffer(
+      '<?xml version="1.0"?>\n<${p}multistatus $uses="DAV:" '
+      'xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns">',
+    );
+    for (final path in paths) {
+      final file = files[path]!;
+      final href = [
+        ...root.split('/'),
+        ...['remote.php', 'dav', 'files', user],
+        ...path.split('/'),
+        if (file.isFolder) '',
+      ].map(Uri.encodeComponent).join('/');
+      final date = HttpDate.format(file.changed);
+      text.write(
+        file.isFolder
+            ? '<${p}response><${p}href>$href</${p}href><${p}propstat><${p}prop>'
+                  '<${p}resourcetype><${p}collection/></${p}resourcetype>'
+                  '<${p}getlastmodified>$date</${p}getlastmodified></${p}prop>'
+                  '<${p}status>HTTP/1.1 200 OK</${p}status></${p}propstat>'
+                  '<${p}propstat><${p}prop><${p}getcontentlength/></${p}prop>'
+                  '<${p}status>HTTP/1.1 404 Not Found</${p}status>'
+                  '</${p}propstat></${p}response>'
+            : '<${p}response><${p}href>$href</${p}href><${p}propstat><${p}prop>'
+                  '<${p}resourcetype/><${p}getcontentlength>'
+                  '${file.bytes!.length}</${p}getcontentlength>'
+                  '<${p}getlastmodified>$date</${p}getlastmodified></${p}prop>'
+                  '<${p}status>HTTP/1.1 200 OK</${p}status></${p}propstat>'
+                  '</${p}response>',
+      );
+    }
+    return '$text</${p}multistatus>';
+  }
+}
+
+/// Answers every question with [status], whatever it was.
+Future<bool> Function(HttpRequest) always(
+  int status, {
+  Map<String, String> headers = const {},
+  String body = '',
+}) => (request) async {
+  await request.drain<void>();
+  final response = request.response..statusCode = status;
+  headers.forEach(response.headers.set);
+  response.write(body);
+  await response.close();
+  return true;
+};
+
+/// Breaks the connection off after [sent].
+Future<void> cutOff(HttpRequest request, [String sent = '']) async {
+  final socket = await request.response.detachSocket(writeHeaders: false);
+  socket.write(sent);
+  await socket.flush();
+  socket.destroy();
+}
