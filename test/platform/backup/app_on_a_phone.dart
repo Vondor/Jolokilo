@@ -37,7 +37,9 @@ Future<void> main() async {
 }
 
 Future<void> _answer(Directory cache, Map<String, Object?> asked) async {
-  const folder = BackupFolder();
+  final folder = asked['looks'] == true
+      ? const BackupFolder().visit
+      : const BackupFolder();
   const keys = PhoneKeyStore();
   const signIn = PhoneKeyStore.nextcloud();
   final name = asked['name'] as String? ?? '';

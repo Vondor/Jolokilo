@@ -36,7 +36,10 @@ final class NextcloudAccess extends ChangeNotifier {
     this._browser = const PhoneBrowser(),
     this._newClient,
     NextcloudSignIn? signIn,
-  }) : _signIn = signIn ?? NextcloudSignIn(newClient: _newClient);
+  }) : _signIn = signIn ?? NextcloudSignIn(newClient: _newClient) {
+    _signIn.onLeftBehind = (server) =>
+        unawaited(_changeAnyway((it) => it.leftBehindAt(_textOf(server)!)));
+  }
 
   final KeyStore _store;
   final PhoneBrowser _browser;
@@ -73,21 +76,29 @@ final class NextcloudAccess extends ChangeNotifier {
   SignInProblem? get problem => _problem;
   SignInProblem? _problem;
 
-  /// True if a server did not say that it took the app's password back, after
-  /// [leave], after signing in elsewhere, or at the next start if the app had
-  /// ended before that. Then the password may still work, and the user can
-  /// remove "Jolokilo" in the security settings of their Nextcloud.
-  bool get passwordMayRemain => _passwordMayRemain;
-  var _passwordMayRemain = false;
+  /// The servers that did not say that they took the app's password back. It
+  /// may still work there, and the user can remove "Jolokilo" in the security
+  /// settings of that Nextcloud. As [server] says it, or empty if nobody knows
+  /// any more which one it was. It is stored until [dismissRemains].
+  ///
+  /// One of them can be in use again, with a newer password: then the user must
+  /// not remove that one.
+  List<String> get remains => _kept.remains;
 
-  /// For the screen: `cloud.example.org/nextcloud`, where the backups go or
-  /// would go; without a sign-in, of the one that waits.
-  String? get server => _textOf(
-    (_kept.account ?? _kept.visit)?.account.server ?? _kept.pending?.server,
-  );
+  /// Whether there are any [remains].
+  bool get passwordMayRemain => remains.isNotEmpty;
+
+  /// The user has read about this [server], one of [remains].
+  Future<void> dismissRemains(String server) =>
+      _changeAnyway((it) => it.dismissed(server));
+
+  /// For the screen: `cloud.example.org/nextcloud`, where the backup has its
+  /// sign-in. Null without one, also during a visit: whoever is asked to sign in
+  /// again there must not be sent to another server.
+  String? get server => _textOf(_kept.account?.account.server);
 
   /// For the screen, of the same.
-  String? get loginName => (_kept.account ?? _kept.visit)?.account.loginName;
+  String? get loginName => _kept.account?.account.loginName;
 
   /// For the screen: where [place] is.
   String? get placeServer => _textOf(_newest?.account.server);
@@ -173,7 +184,6 @@ final class NextcloudAccess extends ChangeNotifier {
     await _endPending();
     if (isOver()) return SignInProblem.cancelled;
     _problem = null;
-    _passwordMayRemain = false;
     notifyListeners();
     try {
       final pending = await _signIn.start(typed);
@@ -290,20 +300,19 @@ final class NextcloudAccess extends ChangeNotifier {
 
   /// Forgets every sign-in and asks the servers to take the app's passwords
   /// back, once no backup needs them any more, see [useForBackup]. What is in
-  /// the folders stays. If a server does not do it, [passwordMayRemain] says so.
+  /// the folders stays. If a server does not do it, [remains] says so.
   ///
   /// The sign-in is forgotten at once, but without a network or with a backup on
   /// its way the rest takes minutes: no page should wait for this.
-  Future<void> leave() async {
+  /// [onForgotten] runs when it is stored that they have to be given back: from
+  /// then on the next start does it if the app ends.
+  Future<void> leave({Future<void> Function()? onForgotten}) async {
     await read();
     await cancel();
-    if (_isLost) {
-      // Nobody can give back what nobody can read.
-      _passwordMayRemain = true;
-      return _changeAnyway((_) => const _Kept(), evenIfLost: true);
+    // Nobody can give back what nobody can read: then `_take` says so.
+    if (await _changeAnyway((it) => it.left, evenIfLost: true)) {
+      await onForgotten?.call();
     }
-    // Stored first: if the app ends now, the next start gives it back.
-    await _changeAnyway((it) => it.left);
     await finishLeaving();
   }
 
@@ -331,15 +340,19 @@ final class NextcloudAccess extends ChangeNotifier {
         for (final use in _uses)
           if (use.mark == seat.mark) use.end,
       ]);
-      await _signOut(seat.account);
-      await _changeAnyway((it) => it.without(seat));
+      final isGone = await _signIn.signOut(seat.account);
+      // In one step: one of the two is always stored.
+      await _changeAnyway(
+        (it) => isGone
+            ? it.without(seat)
+            : it.without(seat).leftBehindAt(_textOf(seat.account.server)!),
+      );
     }
   }
 
   Future<void> _signOut(NextcloudAccount account) async {
     if (await _signIn.signOut(account)) return;
-    _passwordMayRemain = true;
-    notifyListeners();
+    await _changeAnyway((it) => it.leftBehindAt(_textOf(account.server)!));
   }
 
   NextcloudFolder _folderOf(_Seat seat) =>
@@ -361,8 +374,9 @@ final class NextcloudAccess extends ChangeNotifier {
     _Kept Function(_Kept now) change, {
     bool evenIfLost = false,
   }) => _inTurn(() async {
-    final next = change(_kept);
-    if (identical(next, _kept) && !(_isLost && evenIfLost)) return;
+    final changed = change(_kept);
+    if (identical(changed, _kept) && !(_isLost && evenIfLost)) return;
+    final next = _withWhatIsLost(changed);
     if (next.isEmpty) {
       await _store.clear();
     } else {
@@ -372,21 +386,25 @@ final class NextcloudAccess extends ChangeNotifier {
   });
 
   /// The same for what counts in any case: if it can't be stored, it is so at
-  /// least until the app ends.
-  Future<void> _changeAnyway(
+  /// least until the app ends. False then.
+  Future<bool> _changeAnyway(
     _Kept Function(_Kept now) change, {
     bool evenIfLost = false,
   }) async {
     try {
       await _change(change, evenIfLost: evenIfLost);
+      return true;
     } on KeyStoreProblem {
-      _take(change(_kept));
+      _take(_withWhatIsLost(change(_kept)));
+      return false;
     }
   }
 
+  /// Something else takes the place of what could not be read. A password in it
+  /// may still work.
+  _Kept _withWhatIsLost(_Kept next) => _isLost ? next.leftBehindAt('') : next;
+
   void _take(_Kept next) {
-    // Something else took the place of what could not be read.
-    if (_isLost) _passwordMayRemain = true;
     _kept = next;
     _isLost = false;
     notifyListeners();
@@ -453,6 +471,7 @@ final class _Kept {
     this.pending,
     this.pendingTurnsOn = false,
     this.leaving = const [],
+    this.remains = const [],
   });
 
   /// Throws a [FormatException] that says nothing about the content.
@@ -487,6 +506,10 @@ final class _Kept {
         if (json['leaving'] case final List<Object?> all)
           for (final it in all) _Seat.of(it),
       ],
+      remains: [
+        if (json['remains'] case final List<Object?> all)
+          ...all.whereType<String>(),
+      ],
     );
   }
 
@@ -504,8 +527,32 @@ final class _Kept {
   /// Their passwords still have to be taken back on the server.
   final List<_Seat> leaving;
 
+  /// See [NextcloudAccess.remains].
+  final List<String> remains;
+
   bool get isEmpty =>
-      account == null && visit == null && pending == null && leaving.isEmpty;
+      account == null &&
+      visit == null &&
+      pending == null &&
+      leaving.isEmpty &&
+      remains.isEmpty;
+
+  _Kept leftBehindAt(String server) =>
+      remains.contains(server) ? this : _withRemains([...remains, server]);
+  _Kept dismissed(String server) => remains.contains(server)
+      ? _withRemains([
+          for (final it in remains)
+            if (it != server) it,
+        ])
+      : this;
+  _Kept _withRemains(List<String> remains) => _Kept(
+    account: account,
+    visit: visit,
+    pending: pending,
+    pendingTurnsOn: pendingTurnsOn,
+    leaving: leaving,
+    remains: remains,
+  );
 
   _Kept waiting(PendingSignIn pending, bool turnsOn) => _Kept(
     account: account,
@@ -513,15 +560,25 @@ final class _Kept {
     pending: pending,
     pendingTurnsOn: turnsOn,
     leaving: leaving,
+    remains: remains,
   );
   _Kept get withoutPending =>
-      _Kept(account: account, visit: visit, leaving: leaving);
+      _Kept(account: account, visit: visit, leaving: leaving, remains: remains);
 
   _Kept signedIn(NextcloudAccount signedIn) {
     final seat = _Seat(signedIn, turnsOn: pendingTurnsOn);
     return !pendingTurnsOn && (account?.isSameUserAs(signedIn) ?? false)
-        ? _Kept(account: seat, leaving: [...leaving, ?account, ?visit])
-        : _Kept(account: account, visit: seat, leaving: [...leaving, ?visit]);
+        ? _Kept(
+            account: seat,
+            leaving: [...leaving, ?account, ?visit],
+            remains: remains,
+          )
+        : _Kept(
+            account: account,
+            visit: seat,
+            leaving: [...leaving, ?visit],
+            remains: remains,
+          );
   }
 
   _Kept get takenOver => switch (visit) {
@@ -530,6 +587,7 @@ final class _Kept {
       pending: pending,
       pendingTurnsOn: pendingTurnsOn,
       leaving: [...leaving, ?account],
+      remains: remains,
     ),
     _ => this,
   };
@@ -540,6 +598,7 @@ final class _Kept {
       pending: pending,
       pendingTurnsOn: pendingTurnsOn,
       leaving: leaving,
+      remains: remains,
     ),
     _ => this,
   };
@@ -549,6 +608,7 @@ final class _Kept {
           pending: pending,
           pendingTurnsOn: pendingTurnsOn,
           leaving: [...leaving, ?account, ?visit],
+          remains: remains,
         );
   _Kept get withoutVisit => switch (visit) {
     final visit? when !visit.turnsOn => _Kept(
@@ -556,6 +616,7 @@ final class _Kept {
       pending: pending,
       pendingTurnsOn: pendingTurnsOn,
       leaving: [...leaving, visit],
+      remains: remains,
     ),
     _ => this,
   };
@@ -568,6 +629,7 @@ final class _Kept {
       for (final it in leaving)
         if (it.mark != gone.mark) it,
     ],
+    remains: remains,
   );
 
   Uint8List toBytes() => utf8.encode(
@@ -578,6 +640,7 @@ final class _Kept {
         'pending': {...pending.toJson(), if (pendingTurnsOn) 'turns_on': true},
       if (leaving.isNotEmpty)
         'leaving': [for (final it in leaving) it.toJson()],
+      if (remains.isNotEmpty) 'remains': remains,
     }),
   );
 }

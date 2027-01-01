@@ -74,6 +74,33 @@ void main() {
     }
   });
 
+  test('the folder to look into is another one for Android, too', () async {
+    final visit = folder.visit;
+    expect(kotlin, contains('call.argument<Boolean>("looks")'));
+    answer((call) async => call.method == 'list' ? <Object?>[] : null);
+    await visit.name();
+    await visit.list();
+    await visit.read('a', File('/b'));
+    await visit.forget();
+    expect(asked.map((it) => (it.arguments as Map)['looks']), [
+      for (var i = 0; i < 4; i++) true,
+    ]);
+    expect((asked[2].arguments as Map)['name'], 'a');
+    await folder.read('a', File('/b'));
+    expect(asked.last.arguments, {'name': 'a', 'path': '/b'});
+
+    // One of them waiting for its window is no answer for the other.
+    final window = Completer<String>();
+    answer((_) => window.future);
+    final both = [folder.choose(), visit.choose()];
+    window.complete('chosen');
+    await Future.wait(both);
+    expect(asked.map((it) => it.arguments), [
+      null,
+      {'looks': true},
+    ]);
+  });
+
   test('gives the names, sizes and paths on', () async {
     answer(
       (_) async => [

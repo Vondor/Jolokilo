@@ -164,7 +164,7 @@ class _BackupPageState extends State<BackupPage> {
         if (isGone && !_backup.isRunning)
           AppButton.primary(
             texts.backupPickAgain,
-            onPressed: () => unawaited(pickBackupFolder(context)),
+            onPressed: () => unawaited(pickBackupFolder(context, turnOn: true)),
           ),
         if (_backup.needsPassword && !_backup.isRunning)
           AppButton.primary(
@@ -201,7 +201,7 @@ class _BackupPageState extends State<BackupPage> {
             AppRow(
               title: texts.backupMove,
               sub: texts.backupMoveSub(folder),
-              onTap: () => unawaited(pickBackupFolder(context)),
+              onTap: () => unawaited(pickBackupFolder(context, turnOn: true)),
             ),
             AppRow(
               title: texts.backupTurnOff,
