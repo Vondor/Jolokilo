@@ -394,6 +394,7 @@ class FolderCheck:
         self.expect_value("the key after a restart of the phone", "lasts", "read key")
         self.expect_value("chosen after a restart of the phone", FOLDER, "name")
         self.write_and_look("after the restart.zip")
+        self.folder_to_look_into()
         self.another_folder()
         self.right_taken_away()
         self.expect_no_crash()
@@ -694,6 +695,23 @@ class FolderCheck:
         self.pick(self.way_to(FOLDER))
         expect("the first folder again", self.answer(number)["value"], "chosen")
         self.expect_value("its name", FOLDER, "name")
+
+    def folder_to_look_into(self):
+        """A second one, only to get a backup back: the first stays."""
+        self.make(f"{SHOWN}/Looked/Older")
+        self.make(f"{SHOWN}/Looked/there.txt", "1234567")
+        number = self.send("choose", looks=True)
+        self.pick(self.way_to("Looked"))
+        expect("a folder to look into", self.answer(number)["value"], "chosen")
+        self.expect_value("its name", "Looked", "name", looks=True)
+        self.expect_value("what is there", {"there.txt": 7}, "list", looks=True)
+        self.expect_value("the backups stay", FOLDER, "name")
+        self.write_and_look("while looking elsewhere.zip")
+        expect("a right for each", len(self.rights()), 2)
+        self.expect_value("looked enough", None, "forget", looks=True)
+        expect("only the first right is left", len(self.rights()), 1)
+        self.expect_value("nothing to look into", None, "name", looks=True)
+        self.write_and_look("after looking elsewhere.zip")
 
     def another_folder(self):
         self.make(f"{SHOWN}/Second/Older")

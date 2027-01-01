@@ -115,7 +115,7 @@ class _BackupPageState extends State<BackupPage> {
           _Note(AppIcons.info, texts.backupHasPassword),
       ],
       children: [
-        if (_backup.nextcloud.passwordMayRemain) const _Remains(),
+        for (final it in _backup.nextcloud.remains) _Remains(_backup, it),
         if (_backup.asks)
           AppBox(
             gap: 10,
@@ -143,7 +143,7 @@ class _BackupPageState extends State<BackupPage> {
               cloudSub: _backup.nextcloud.isWaiting
                   ? texts.cloudRowWaiting
                   : _isSignedInOnly
-                  ? texts.cloudSignedIn(_backup.nextcloud.server!)
+                  ? texts.cloudSignedIn(_backup.serverName!)
                   : null,
               last: false,
               onPick: _turnOnIn,
@@ -160,7 +160,7 @@ class _BackupPageState extends State<BackupPage> {
         ),
         if (_isSignedInOnly)
           AppButton.quiet(
-            texts.cloudSignOut(_backup.nextcloud.server!),
+            texts.cloudSignOut(_backup.serverName!),
             onPressed: () => unawaited(_backup.nextcloud.leave()),
           ),
         Text(texts.backupHowTo, style: context.text.bodyMuted),
@@ -201,7 +201,7 @@ class _BackupPageState extends State<BackupPage> {
       ],
       children: [
         _State(_backup),
-        if (_backup.nextcloud.passwordMayRemain) const _Remains(),
+        for (final it in _backup.nextcloud.remains) _Remains(_backup, it),
         Text(
           texts.backupRuns(Backups.kept),
           style: context.text.bodyMuted.copyWith(fontSize: 17),
@@ -340,17 +340,45 @@ class _State extends StatelessWidget {
   }
 }
 
-/// The server did not say that it took the app's password back.
+/// A server did not say that it took the app's password back. It stays until
+/// the user has read it.
 class _Remains extends StatelessWidget {
-  const _Remains();
+  const _Remains(this.backup, this.server);
+
+  final BackupJob backup;
+
+  /// One of [NextcloudAccess.remains]: empty if nobody knows which.
+  final String server;
+
+  /// The app is signed in there again, or perhaps: then the user must not
+  /// remove the entry that works.
+  bool get _isInUse {
+    final nextcloud = backup.nextcloud;
+    return server.isEmpty
+        ? nextcloud.isSignedIn
+        : server == nextcloud.server || server == nextcloud.placeServer;
+  }
 
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     return AppBox(
       children: [
-        WarningTitle(texts.cloudRemainsTitle),
-        Text(texts.cloudRemainsText, style: context.text.body),
+        WarningTitle(
+          _isInUse ? texts.cloudRemainsInUseTitle : texts.cloudRemainsTitle,
+        ),
+        FitText(
+          server.isEmpty ? texts.cloudRemainsSomewhere : server,
+          style: context.text.label,
+        ),
+        Text(
+          _isInUse ? texts.cloudRemainsInUse : texts.cloudRemainsText,
+          style: context.text.body,
+        ),
+        AppButton.secondary(
+          texts.commonDone,
+          onPressed: () => unawaited(backup.nextcloud.dismissRemains(server)),
+        ),
       ],
     );
   }

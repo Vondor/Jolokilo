@@ -209,6 +209,20 @@ void main() {
   );
 
   looks(
+    'backup_cloud_remains_in_use',
+    page: BackupPage.new,
+    services: (tester) {
+      count(10);
+      cloud.signIn(remains: [CloudOfTest.host]);
+      return on(tester);
+    },
+    prepare: (tester) async {
+      await waitUntil(tester, () => job(tester).count == 10);
+      await done(tester);
+    },
+  );
+
+  looks(
     'backup_cloud_signed_in',
     page: BackupPage.new,
     services: (tester) {

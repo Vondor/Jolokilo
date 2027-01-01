@@ -118,7 +118,7 @@ Future<AppServices> openWithBackup(
   if (cloud == null) {
     folders.picked = 'Gym copies';
   } else {
-    cloud.signIn();
+    if (cloud.secrets.content == null) cloud.signIn();
   }
   final (services, itsClock) = await openSplit(
     tester,

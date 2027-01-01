@@ -18,6 +18,7 @@ class PlaceRows extends StatelessWidget {
     required this.onPick,
     this.cloudSub,
     this.last = true,
+    this.toGetBack = false,
     super.key,
   });
 
@@ -28,6 +29,9 @@ class PlaceRows extends StatelessWidget {
 
   /// False if other rows come below.
   final bool last;
+
+  /// To look for backups, not to keep them there.
+  final bool toGetBack;
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +47,7 @@ class PlaceRows extends StatelessWidget {
         ),
         AppRow(
           title: texts.backupFolderRow,
-          sub: texts.backupFolderSub,
+          sub: toGetBack ? texts.backupFolderPickSub : texts.backupFolderSub,
           icon: AppIcons.folder,
           height: 78,
           last: last,
@@ -58,11 +62,15 @@ class PlaceRows extends StatelessWidget {
 Future<BackupPlaceKind?> askForPlace(
   BuildContext context, {
   required String title,
+  bool toGetBack = false,
 }) => showAppSheet<BackupPlaceKind>(
   context,
   title: title,
   children: (context) => [
-    PlaceRows(onPick: (kind) => Navigator.pop(context, kind)),
+    PlaceRows(
+      toGetBack: toGetBack,
+      onPick: (kind) => Navigator.pop(context, kind),
+    ),
   ],
 );
 

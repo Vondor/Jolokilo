@@ -763,6 +763,16 @@ void main() {
     await tap(tester, 'Pick the folder again');
     await waitForText(tester, 'Use this backup');
     await quiet(tester);
+    // That was only to look: the backup does not move from there.
+    expect(services!.backup.failure, BackupFailure.placeGone);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await waitUntil(tester, () => folders.visit.picked == null);
+    await tester.pump(const Duration(seconds: 1));
+    await tap(tester, 'Pick the folder again');
+    await waitForText(tester, 'Backed up');
+    await quiet(tester);
     expect(services!.backup.failure, isNull);
     await end(tester);
   });
@@ -904,13 +914,17 @@ void main() {
         await quiet(tester);
         expect(find.text('The backup is off right now'), findsNothing);
         expect((services!.backup.asks, folders.picked), (false, null));
-        expect(
-          await beside(
+        // That the places are left is stored at the end.
+        for (var i = 0; ; i++) {
+          final stored = await beside(
             tester,
             () => services!.database.read.setting(BackupJob.setting),
-          ),
-          isNull,
-        );
+          );
+          if (stored == null) break;
+          expect((stored as Map)['on'], isFalse);
+          expect(i, lessThan(1000));
+        }
+        await quiet(tester);
         await end(tester);
       }
     });

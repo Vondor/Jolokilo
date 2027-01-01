@@ -130,16 +130,18 @@ final class CloudOfTest implements PhoneBrowser {
   }
 
   /// Signed in since earlier.
-  void signIn() => secrets.content = utf8.encode(
-    jsonEncode({
-      'account': NextcloudAccount(
-        server: Uri.parse('https://$host'),
-        loginName: FakeNextcloud.loginName,
-        userId: server.user,
-        appPassword: FakeNextcloud.password,
-      ).toJson(),
-    }),
-  );
+  void signIn({List<String> remains = const []}) =>
+      secrets.content = utf8.encode(
+        jsonEncode({
+          'account': NextcloudAccount(
+            server: Uri.parse('https://$host'),
+            loginName: FakeNextcloud.loginName,
+            userId: server.user,
+            appPassword: FakeNextcloud.password,
+          ).toJson(),
+          if (remains.isNotEmpty) 'remains': remains,
+        }),
+      );
 
   /// The user has agreed in the browser.
   void agree() => server.hasAgreed = true;

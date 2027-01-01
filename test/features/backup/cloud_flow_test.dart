@@ -7,6 +7,7 @@
 @TestOn('linux')
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -202,8 +203,12 @@ void main() {
     await openBackup(tester);
     await tap(tester, 'Nextcloud');
     await waitForText(tester, 'Where is your Nextcloud?');
+    expect(find.textContaining('Type the address'), findsNothing);
     await tap(tester, 'Connect');
+    expect(find.textContaining('Type the address'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'my cloud');
+    await tester.pump();
+    expect(find.textContaining('Type the address'), findsNothing);
     await tap(tester, 'Connect');
     await waitUntil(
       tester,
@@ -299,6 +304,68 @@ void main() {
     await waitForText(tester, 'Backed up');
     await quiet(tester);
     expect(cloud.names, hasLength(1));
+    await end(tester);
+  });
+
+  testWidgets('the sign-in ran out while the app was away: the page for the '
+      'address says so', (tester) async {
+    await train(tester);
+    await start(tester);
+    await openBackup(tester);
+    await tap(tester, 'Nextcloud');
+    await waitForText(tester, 'Where is your Nextcloud?');
+    await tester.enterText(find.byType(TextField), CloudOfTest.host);
+    await tap(tester, 'Connect');
+    await waitForText(tester, 'Allow it in the browser');
+    final kept =
+        jsonDecode(utf8.decode(cloud.secrets.content!)) as Map<String, Object?>;
+    await end(tester);
+    final pending = kept['pending']! as Map<String, Object?>;
+    pending['started_utc_ms'] =
+        (pending['started_utc_ms']! as int) -
+        const Duration(minutes: 30).inMilliseconds;
+    cloud.secrets.content = utf8.encode(jsonEncode(kept));
+
+    await start(tester);
+    await openBackup(tester);
+    await waitUntil(tester, () => !cloud.access.isWaiting);
+    await waitForText(tester, 'Your own cloud');
+    await tap(tester, 'Nextcloud');
+    await waitForText(tester, 'Where is your Nextcloud?');
+    expect(find.textContaining('That took too long'), findsOneWidget);
+    await end(tester);
+  });
+
+  testWidgets('the yes comes while the page for getting a backup back is open '
+      'again: the list, and no second question for the address', (
+    tester,
+  ) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    await end(tester);
+    takeNewPhone();
+    await start(tester);
+    await tap(tester, 'I have a backup');
+    await tap(tester, 'Nextcloud');
+    await waitForText(tester, 'Where is your Nextcloud?');
+    await tester.enterText(find.byType(TextField), CloudOfTest.host);
+    await tap(tester, 'Connect');
+    await waitForText(tester, 'Allow it in the browser');
+    final kept = cloud.secrets.content;
+    await end(tester);
+    cloud.secrets.content = kept;
+
+    await start(tester);
+    await tap(tester, 'I have a backup');
+    await waitForText(tester, 'Where are your backups?');
+    // Here it is no matter that the folder is lost with the phone.
+    expect(find.text('On the phone or its memory card'), findsOneWidget);
+    expect(find.text('Doesn’t help if the phone is lost'), findsNothing);
+    cloud.agree();
+    await waitForText(tester, 'Use this backup');
+    expect(find.text('Nextcloud, cloud.example.org'), findsOneWidget);
+    expect((cloud.opened, services!.backup.isOn), (2, false));
     await end(tester);
   });
 
@@ -432,7 +499,8 @@ void main() {
     await addWorkout(tester, 'other');
     await quiet(tester);
     await tap(tester, 'Get a backup back');
-    await tap(tester, 'Get it from a Nextcloud');
+    await tap(tester, 'Pick another place');
+    await tap(tester, 'Nextcloud');
     await connect(tester);
     await waitForText(tester, 'Nextcloud, cloud.example.org');
     await tap(tester, 'Use this backup');
@@ -450,6 +518,36 @@ void main() {
     await end(tester);
   });
 
+  testWidgets('a look into another folder while the backups go into one: they '
+      'still go there', (tester) async {
+    await train(tester);
+    await start(tester);
+    await openBackup(tester);
+    await tap(tester, 'A folder on this phone');
+    await waitForText(tester, 'Backed up');
+    await quiet(tester);
+    folders
+      ..folders['Card'] = MemoryPlace()
+      ..next = 'Card';
+    await tap(tester, 'Get a backup back');
+    await tap(tester, 'Pick another place');
+    await tap(tester, 'A folder on this phone');
+    await waitForText(tester, 'No backup here: Folder “Card”');
+    expect((folders.picked, folders.visit.picked), ('Gym copies', 'Card'));
+    await rest(tester);
+    await lookAt(tester);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await waitUntil(tester, () => folders.visit.picked == null);
+    expect(find.textContaining('Gym copies'), findsWidgets);
+    await addWorkout(tester, 'other');
+    await quiet(tester);
+    await waitUntil(tester, () => folders.first.files.length == 2);
+    await quiet(tester);
+    expect(folders.folders['Card']!.files, isEmpty);
+    await end(tester);
+  });
+
   testWidgets('a look into a folder while the backups go to a Nextcloud: they '
       'still do, and the folder is given back', (tester) async {
     await train(tester);
@@ -458,7 +556,7 @@ void main() {
     await tap(tester, 'Get a backup back');
     await tap(tester, 'Pick another place');
     await tap(tester, 'A folder on this phone');
-    await waitUntil(tester, () => folders.picked != null);
+    await waitUntil(tester, () => folders.visit.picked != null);
     await waitForText(tester, 'Pick another place');
     expect(find.text('Use this backup'), findsNothing);
     expect(
@@ -469,7 +567,7 @@ void main() {
     await lookAt(tester);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await waitUntil(tester, () => folders.picked == null);
+    await waitUntil(tester, () => folders.visit.picked == null);
     await addWorkout(tester, 'other');
     await quiet(tester);
     await waitUntil(tester, () => cloud.names.length == 2);
@@ -495,6 +593,16 @@ void main() {
     await waitForText(tester, 'Damaged, can’t be used');
     expect(find.text('Use this backup'), findsNothing);
     expect(await stored(tester), before);
+    await quiet(tester);
+
+    // After signing in again it can be another file with that name.
+    file.bytes![file.bytes!.length - 30] ^= 1;
+    cloud.server.forgetSignIn();
+    await tap(tester, 'Pick another place');
+    await tap(tester, 'Nextcloud');
+    await connect(tester);
+    await waitForText(tester, 'Use this backup');
+    expect(find.text('Damaged, can’t be used'), findsNothing);
     await quiet(tester);
     await end(tester);
   });
@@ -542,6 +650,35 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Turn backup off').last);
     await waitForText(tester, 'Remove Jolokilo from your Nextcloud');
+    expect(find.text(CloudOfTest.host), findsOneWidget);
+    await end(tester);
+
+    // It is there until somebody has read it, and never tells them to remove
+    // the entry that works.
+    cloud
+      ..comeBack()
+      ..server.forgetSignIn();
+    await start(tester);
+    await openBackup(tester);
+    await waitForText(tester, 'Remove Jolokilo from your Nextcloud');
+    await tap(tester, 'Nextcloud');
+    await connect(tester);
+    await waitForText(tester, 'Backed up');
+    await quiet(tester);
+    await waitForText(tester, 'Remove the old sign-in');
+    expect(find.text('Remove Jolokilo from your Nextcloud'), findsNothing);
+    expect(find.textContaining('If it is there once, keep it'), findsOneWidget);
+    await tap(tester, 'Done');
+    await waitUntil(
+      tester,
+      () => find.text('Remove the old sign-in').evaluate().isEmpty,
+    );
+    await end(tester);
+    await start(tester);
+    await openBackup(tester);
+    await waitForText(tester, 'Backed up');
+    expect(find.text('Remove the old sign-in'), findsNothing);
+    await quiet(tester);
     await end(tester);
   });
 

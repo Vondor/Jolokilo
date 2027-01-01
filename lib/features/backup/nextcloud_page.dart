@@ -68,6 +68,9 @@ class _NextcloudPageState extends State<NextcloudPage> {
 
   final _address = TextEditingController();
   SignInProblem? _problem;
+
+  /// "Connect" without an address.
+  var _isEmpty = false;
   var _isConnecting = false;
   late bool _wasWaiting;
 
@@ -92,6 +95,9 @@ class _NextcloudPageState extends State<NextcloudPage> {
         _address.text = server;
         unawaited(_connect());
       }
+    } else if (_access.problem == SignInProblem.expired) {
+      // Nobody has looked since. Otherwise it would seem to have forgotten it.
+      _problem = SignInProblem.expired;
     }
   }
 
@@ -114,7 +120,13 @@ class _NextcloudPageState extends State<NextcloudPage> {
   }
 
   Future<void> _connect() async {
-    if (_isConnecting || _address.text.trim().isEmpty) return;
+    if (_isConnecting) return;
+    if (_address.text.trim().isEmpty) {
+      return setState(() {
+        _isEmpty = true;
+        _problem = null;
+      });
+    }
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _isConnecting = true;
@@ -192,12 +204,13 @@ class _NextcloudPageState extends State<NextcloudPage> {
           child: FitText(texts.cloudAddressTitle, style: context.text.headline),
         ),
         Semantics(
-          liveRegion: _problem != null,
+          liveRegion: _isEmpty || _problem != null,
           child: AppTextField(
             label: texts.cloudAddress,
             controller: _address,
             hint: texts.cloudAddressExample,
             error: switch (_problem) {
+              _ when _isEmpty => texts.cloudNoAddress,
               null => null,
               final problem => texts.whyNotSignedIn(problem),
             },
@@ -205,7 +218,11 @@ class _NextcloudPageState extends State<NextcloudPage> {
             autofocus: !widget.again,
             textInputAction: TextInputAction.go,
             onChanged: (_) {
-              if (_problem != null) setState(() => _problem = null);
+              if (!_isEmpty && _problem == null) return;
+              setState(() {
+                _isEmpty = false;
+                _problem = null;
+              });
             },
             onSubmitted: (_) => unawaited(_connect()),
           ),

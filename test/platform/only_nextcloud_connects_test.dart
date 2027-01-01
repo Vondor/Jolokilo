@@ -19,14 +19,23 @@ final _inDart = RegExp(
   r'InternetAddress|NetworkInterface|NetworkImage|NetworkAssetBundle|'
   r'Image\.network|FadeInImage|EventSource|HttpRequest)\b|'
   r'dart:(html|js|js_interop|ffi|_http)|'
-  r'package:(http|dio|web|web_socket_channel|url_launcher)[/_]',
+  // Code from elsewhere, and other programs of the phone.
+  r'\bIsolate\.spawnUri|\bProcess\.(run|runSync|start)\b',
+);
+
+/// What the app may use. A new one is a decision (AGENTS.md §3.2), also about
+/// whether it can go online.
+const _packages = {'cryptography', 'flutter', 'intl', 'material_ui', 'sqflite'};
+final _import = RegExp(
+  r"""^\s*(?:import|export)\s+['"]package:(\w+)/""",
+  multiLine: true,
 );
 
 /// The same for Android. `android.net.Uri` is only an address.
 final _inKotlin = RegExp(
   r'java\.net|javax\.net|android\.net\.(?!Uri\b)|android\.webkit|'
   r'DownloadManager|\b(URL|Socket|WebView|HttpURLConnection|HttpEngine)\(|'
-  r'okhttp|java\.nio\.channels\.\w*Socket',
+  r'ProcessBuilder|getRuntime\(|okhttp|java\.nio\.channels\.\w*Socket',
 );
 
 Iterable<File> _files(String folder, String ending) =>
@@ -35,11 +44,12 @@ Iterable<File> _files(String folder, String ending) =>
         .whereType<File>()
         .where((it) => it.path.endsWith(ending));
 
-/// The code without what is only said about it.
-String _code(File file) => file
-    .readAsLinesSync()
-    .where((it) => !RegExp(r'^\s*(//|\*|/\*)').hasMatch(it))
-    .join('\n');
+/// The code without what is only said about it. What follows such a remark in
+/// its line is code. In doubt something is left in, so that it is looked at.
+String _code(String text) => text
+    .replaceAll(RegExp(r'^[ \t]*/\*[\s\S]*?\*/', multiLine: true), '')
+    .replaceAll(RegExp(r'^[ \t]*//.*$', multiLine: true), '');
+String _codeIn(File file) => _code(file.readAsStringSync());
 
 void main() {
   bool mayConnect(File it) =>
@@ -50,21 +60,54 @@ void main() {
     expect(files.length, greaterThan(200));
     expect([
       for (final it in files)
-        if (!mayConnect(it) && _inDart.hasMatch(_code(it))) it.path,
+        if (!mayConnect(it) && _inDart.hasMatch(_codeIn(it))) it.path,
     ], isEmpty);
     // It does find them.
     expect([
       for (final it in files)
-        if (mayConnect(it) && _inDart.hasMatch(_code(it))) it.path,
+        if (mayConnect(it) && _inDart.hasMatch(_codeIn(it))) it.path,
     ], contains('lib/platform/backup/nextcloud_connection.dart'));
   });
 
-  test('nothing else uses that connection directly', () {
+  test('nothing else uses that connection or the folder there directly', () {
+    final direct = RegExp(
+      r'nextcloud_(connection|folder)\.dart|\bNextcloud(Connection|Folder)\b',
+    );
     expect([
       for (final it in _files('lib', '.dart'))
-        if (!mayConnect(it) && _code(it).contains('nextcloud_connection.dart'))
-          it.path,
+        if (!mayConnect(it) && direct.hasMatch(_codeIn(it))) it.path,
     ], isEmpty);
+  });
+
+  test('no package that is not on the list', () {
+    final used = {
+      for (final it in _files('lib', '.dart'))
+        for (final found in _import.allMatches(_codeIn(it))) found[1]!,
+    };
+    expect(used.difference(_packages), isEmpty);
+    expect(used, contains('sqflite'));
+  });
+
+  test('remarks are left out, and nothing that stands beside them', () {
+    for (final remark in [
+      '// HttpClient()',
+      '  /// A [Socket]',
+      '/* HttpClient() */',
+      '/**\n * Socket\n */',
+    ]) {
+      expect(_inDart.hasMatch(_code(remark)), isFalse, reason: remark);
+    }
+    for (final code in [
+      '/* */ HttpClient();',
+      '/**\n * why\n */ HttpClient();',
+      'final a = 1; /* */ HttpClient();',
+      '  * HttpClient().hashCode',
+      "Isolate.spawnUri(Uri.parse('https://example.org'), [], null);",
+      "Process.run('curl', []);",
+      "await Process.start('curl', []);",
+    ]) {
+      expect(_inDart.hasMatch(_code(code)), isTrue, reason: code);
+    }
   });
 
   test('the Android side opens none', () {
@@ -72,7 +115,7 @@ void main() {
     expect(files, isNotEmpty);
     expect([
       for (final it in files)
-        if (_inKotlin.hasMatch(_code(it))) it.path,
+        if (_inKotlin.hasMatch(_codeIn(it))) it.path,
     ], isEmpty);
   });
 }

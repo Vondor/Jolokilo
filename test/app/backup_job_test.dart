@@ -423,7 +423,7 @@ void main() {
         expect(job.failure, BackupFailure.placeGone);
         expect(job.daysWithout, 10);
         // Picking the folder again helps at once.
-        expect(await job.choose(), FolderChoice.chosen);
+        expect(await job.choose(turnOn: true), FolderChoice.chosen);
         await settle();
         expect((job.daysWithout, job.failure), (null, null));
       },
@@ -446,7 +446,7 @@ void main() {
         ..folders['Card']!.before = folders.first.before;
       for (final folder in ['Gym copies', 'Card']) {
         folders.next = folder;
-        expect(await job.choose(), FolderChoice.chosen);
+        expect(await job.choose(turnOn: true), FolderChoice.chosen);
         await settle();
         expect(job.daysWithout, 10, reason: folder);
       }
@@ -584,16 +584,75 @@ void main() {
       folders
         ..folders['Card'] = MemoryPlace()
         ..next = 'Card';
-      expect(await job.choose(), FolderChoice.chosen);
+      expect(await job.choose(turnOn: true), FolderChoice.chosen);
       await settle();
       expect((job.folderName, job.count, made()), ('Card', 1, 2));
       folders.next = null;
-      expect(await job.choose(), FolderChoice.cancelled);
+      expect(await job.choose(turnOn: true), FolderChoice.cancelled);
       await workout();
       await settle();
       expect((job.isOn, job.count), (true, 2));
       expect(folders.first.files, hasLength(1));
     });
+
+    test('only to look for a backup in another one: it stays where it is, and '
+        'the other folder is given back', () async {
+      await turnOn();
+      folders
+        ..folders['Card'] = MemoryPlace()
+        ..next = 'Card';
+      expect(await job.choose(), FolderChoice.chosen);
+      await settle();
+      expect((job.folderName, folders.picked), ('Gym copies', 'Gym copies'));
+      expect(await job.folderToLook.name(), 'Card');
+      await workout();
+      await settle();
+      expect((folders.first.files.length, job.count), (2, 2));
+      expect(folders.folders['Card']!.files, isEmpty);
+      await job.endVisit();
+      expect((folders.picked, folders.visit.picked), ('Gym copies', null));
+
+      // The same folder can be both.
+      folders.next = 'Gym copies';
+      expect(await job.choose(), FolderChoice.chosen);
+      // The app ends before the page closes.
+      await close();
+      await open();
+      await settle();
+      expect((folders.picked, folders.visit.picked), ('Gym copies', null));
+      expect((job.isOn, job.failure), (true, null));
+    });
+
+    test(
+      'what came back from a folder that was only looked into does not count '
+      'as backed up',
+      () async {
+        await turnOn();
+        for (final isVisit in [false, true]) {
+          await services.database.write((writer) async {
+            final stored = await writer.setting(BackupJob.setting);
+            await writer.setSetting(BackupJob.setting, {
+              ...stored! as Map<String, Object?>,
+              'covers': 'something else',
+            });
+          });
+          await close();
+          final had = made();
+          await open(start: false);
+          await job.start(
+            after: RestoreNote(
+              made: now(),
+              plans: 0,
+              workouts: 0,
+              isFromFolder: true,
+              isVisit: isVisit,
+            ),
+          );
+          await settle();
+          expect(made(), isVisit ? had + 1 : had);
+        }
+      },
+    );
 
     test('only to get a backup back: it stays off', () async {
       expect(await job.choose(), FolderChoice.chosen);

@@ -75,7 +75,11 @@ class _RestorePageState extends State<RestorePage> {
       ? context.services
       : null;
   late final Backups? _backups = widget._backups ?? _services!.backup.backups;
-  late final BackupFolder _folder = widget._folder ?? _services!.backup.folder;
+  BackupFolder get _folder =>
+      widget._folder ??
+      (_pickedKind == BackupPlaceKind.folder
+          ? _services!.backup.folderToLook
+          : _services!.backup.folder);
 
   late final NextcloudAccess _nextcloud =
       widget._nextcloud ?? _services!.backup.nextcloud;
@@ -95,6 +99,13 @@ class _RestorePageState extends State<RestorePage> {
   /// What [Backups.prepare] found in files of a Nextcloud, where the list tells
   /// only their names.
   final _checked = <String, BackupState>{};
+
+  /// The sign-ins this page knows, see [DistantPlace.mark]. Null until it has
+  /// looked: from then on it hears of a new one.
+  Set<String>? _signIns;
+
+  /// The page for the address is open: what comes of it is its answer.
+  var _isSigningIn = false;
 
   bool get _isCloud => _kind == BackupPlaceKind.nextcloud;
   BackupPlace get _place => _isCloud ? _nextcloud.place : _folder;
@@ -131,9 +142,20 @@ class _RestorePageState extends State<RestorePage> {
 
   @override
   void dispose() {
+    _nextcloud.removeListener(_hear);
     // What was picked only for this page, while the backups go elsewhere.
     if (_services case final services?) unawaited(services.backup.endVisit());
     super.dispose();
+  }
+
+  /// The yes for a sign-in that began earlier can come while this page is open.
+  void _hear() {
+    final mark = _nextcloud.place.mark;
+    if (!mounted || _isSigningIn || _isChecking || mark.isEmpty) return;
+    if (!_signIns!.add(mark)) return;
+    _checked.clear();
+    _pickedKind = BackupPlaceKind.nextcloud;
+    unawaited(_load());
   }
 
   Future<BackupPlaceKind> _kindNow() async {
@@ -184,6 +206,12 @@ class _RestorePageState extends State<RestorePage> {
       if (running == null && _backups != null) {
         earlier = await _backups.earlierStates();
         await _nextcloud.read();
+        if (!mounted) return;
+        if (_signIns == null) _nextcloud.addListener(_hear);
+        (_signIns ??= {}).addAll([
+          _nextcloud.place.mark,
+          _nextcloud.backupPlace.mark,
+        ]);
         kind = await _kindNow();
         if (kind == BackupPlaceKind.folder) {
           name = await _folder.name();
@@ -253,6 +281,7 @@ class _RestorePageState extends State<RestorePage> {
     final kind = await askForPlace(
       context,
       title: AppLocalizations.of(context).backupPickTitle,
+      toGetBack: true,
     );
     if (kind != null && mounted) await _pick(kind);
   }
@@ -264,13 +293,16 @@ class _RestorePageState extends State<RestorePage> {
 
   /// A backup that is on stays where it is.
   Future<void> _signIn({bool again = false}) async {
+    _isSigningIn = true;
     final isIn = await signInToNextcloud(
       context,
       turnOn: false,
       again: again,
       rescue: widget._nextcloud,
     );
+    _isSigningIn = false;
     if (!isIn) return;
+    _checked.clear();
     // Nobody could tell which of them the backup was from.
     if (_isRescue) await _forgetFolder();
     _pickedKind = BackupPlaceKind.nextcloud;
@@ -288,6 +320,7 @@ class _RestorePageState extends State<RestorePage> {
   Future<void> _pickFolder() async {
     if (_services != null) {
       if (await pickBackupFolder(context) && mounted) {
+        _checked.clear();
         _pickedKind = BackupPlaceKind.folder;
         await _load();
       }
@@ -302,6 +335,7 @@ class _RestorePageState extends State<RestorePage> {
     }
     if (!mounted || !isFolderChosen(context, choice)) return;
     unawaited(_nextcloud.leave());
+    _checked.clear();
     _pickedKind = BackupPlaceKind.folder;
     await _load();
   }
@@ -349,6 +383,8 @@ class _RestorePageState extends State<RestorePage> {
         ready,
         isFromFolder: choice.backup != null,
         place: _kind,
+        // The backup that is on does not go there.
+        isVisit: _pickedKind != null && (_services?.backup.isOn ?? false),
       );
     } finally {
       if (mounted) setState(() => _isChecking = false);
@@ -457,11 +493,6 @@ class _RestorePageState extends State<RestorePage> {
       );
     }
     final problem = _problem;
-    // While the backup goes into a folder, picking another one would move it.
-    final movesIt = switch (_services?.backup) {
-      null => false,
-      final backup => backup.isOn && backup.place == BackupPlaceKind.folder,
-    };
     final chosen = _chosen;
     return AppPage(
       title: texts.backupGetBack,
@@ -489,7 +520,7 @@ class _RestorePageState extends State<RestorePage> {
         else if (problem != null)
           AppButton.primary(texts.backupTryAgain, onPressed: _load),
         if (chosen == null) ...[
-          if (_hasPlace && !(movesIt && _isCloud))
+          if (_hasPlace)
             AppButton.secondary(texts.backupPickOther, onPressed: _pickOther),
         ] else
           AppButton.secondary(
@@ -512,7 +543,7 @@ class _RestorePageState extends State<RestorePage> {
           )
         else if (!_hasPlace) ...[
           FitText(texts.backupPickTitle, style: context.text.headline),
-          PlaceRows(onPick: (kind) => unawaited(_pick(kind))),
+          PlaceRows(toGetBack: true, onPick: (kind) => unawaited(_pick(kind))),
           Text(texts.backupPickText, style: context.text.bodyMuted),
         ] else if (_found.isEmpty) ...[
           if (_isCloud) FitText(place, style: context.text.bodyMuted),
@@ -538,17 +569,11 @@ class _RestorePageState extends State<RestorePage> {
           _list(context, texts),
         ],
         // A place picked only for this can be the wrong one.
-        if (chosen != null && !movesIt && _hasPlace)
+        if (chosen != null && _hasPlace)
           AppButton.quiet(
             texts.backupPickOther,
             accent: true,
             onPressed: _isChecking ? null : _pickOther,
-          )
-        else if (chosen != null && movesIt && !_isCloud)
-          AppButton.quiet(
-            texts.cloudGetBack,
-            accent: true,
-            onPressed: _isChecking ? null : _signIn,
           ),
         if (_earlier.isNotEmpty) ..._copies(context, texts),
       ],

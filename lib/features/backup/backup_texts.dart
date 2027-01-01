@@ -51,7 +51,7 @@ extension BackupTexts on AppLocalizations {
   /// The place of the backups as the user knows it.
   String placeNamed(BackupJob backup) => switch (backup.place) {
     BackupPlaceKind.folder => folderNamed(backup.folderName),
-    BackupPlaceKind.nextcloud => nextcloudNamed(backup.nextcloud.server),
+    BackupPlaceKind.nextcloud => nextcloudNamed(backup.serverName),
   };
 
   String nextcloudNamed(String? server) =>

@@ -358,6 +358,7 @@ final class NextcloudSignIn {
   /// If that answer is on its way just then, or the network is gone, the
   /// password stays valid on the server though nobody has it any more. The
   /// user can remove "Jolokilo" in the security settings of their Nextcloud.
+  /// [onLeftBehind] hears of it in the second case.
   void cancel() {
     _waiting?.end();
     _waiting = null;
@@ -367,11 +368,16 @@ final class NextcloudSignIn {
     }
   }
 
+  /// Hears the address of a server that gave the app a password which nobody
+  /// keeps and which could not be given back. Not about [signOut], which says
+  /// it itself.
+  void Function(Uri server)? onLeftBehind;
+
   /// Takes the app's password for [account] back on the server. It returns
-  /// whether the server said that it did so, and never throws: the app forgets
-  /// the account in any case. If it is false, the password may still work, and
-  /// the user can look for "Jolokilo" in the security settings of their
-  /// Nextcloud.
+  /// whether the password is known to work no more, also if somebody had taken
+  /// it back before, and never throws: the app forgets the account in any case.
+  /// If it is false, the password may still work, and the user can look for
+  /// "Jolokilo" in the security settings of their Nextcloud.
   Future<bool> signOut(NextcloudAccount account) =>
       _withdraw(account.server, account.loginName, account.appPassword);
 
@@ -456,7 +462,10 @@ final class NextcloudSignIn {
     } on NetProblem catch (error) {
       // The password was in there, and it does not come twice.
       final isLost = error.status == HttpStatus.ok && password == null;
-      if (isLost) _used.add(waiting.pending.token);
+      if (isLost) {
+        _used.add(waiting.pending.token);
+        onLeftBehind?.call(server);
+      }
       if (waiting.isOver) {
         throw const SignInException(SignInProblem.cancelled);
       }
@@ -505,11 +514,20 @@ final class NextcloudSignIn {
         appPassword: appPassword,
       );
       if (at == null || !isSameServer(at, pending.server)) {
-        unawaited(_withdraw(pending.server, loginName, appPassword));
+        unawaited(
+          _forget((
+            pending: pending,
+            server: pending.server,
+            loginName: loginName,
+            appPassword: appPassword,
+          )),
+        );
         throw const SignInException(SignInProblem.wrongSetUp, 'answer');
       }
       return received;
     }
+    // A password may have been in there.
+    onLeftBehind?.call(pending.server);
     throw const SignInException(SignInProblem.failed, 'answer');
   }
 
@@ -550,8 +568,12 @@ final class NextcloudSignIn {
     }
   }
 
-  Future<bool> _forget(_Received received) =>
-      _withdraw(received.server, received.loginName, received.appPassword);
+  Future<void> _forget(_Received received) async {
+    final (:server, :loginName, :appPassword, pending: _) = received;
+    if (!await _withdraw(server, loginName, appPassword)) {
+      onLeftBehind?.call(server);
+    }
+  }
 
   Future<bool> _withdraw(Uri server, String loginName, String password) async {
     final connection = _connect(server, loginName, password);
@@ -561,6 +583,9 @@ final class NextcloudSignIn {
         addressOf(server, ['ocs', 'v2.php', 'core', 'apppassword']),
         headers: _ocs,
       );
+      // The server does not know the password any more, for example because the
+      // user has revoked it there.
+      if (answer.status == HttpStatus.unauthorized) return true;
       if (answer.status != HttpStatus.ok) return false;
       return switch (_json(answer.body)) {
         {'ocs': {'meta': {'statuscode': 100 || 200}}} => true,

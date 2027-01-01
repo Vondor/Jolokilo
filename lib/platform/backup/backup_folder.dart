@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -33,11 +34,29 @@ enum FolderChoice {
 ///
 /// While a file is written it has another name, which ends in `.part`. If the
 /// phone goes off then, that file stays until the folder is used next.
+///
+/// There are two of it at most, with a right of its own each: this one, and the
+/// [visit].
 class BackupFolder implements BackupPlace {
-  const BackupFolder();
+  const BackupFolder() : _looks = false;
+  const BackupFolder._visit() : _looks = true;
+
+  /// One that the user picks only to look for a backup, while the backups go on
+  /// into this one. Nothing is written or deleted there.
+  BackupFolder get visit => const BackupFolder._visit();
+
+  final bool _looks;
 
   static const _channel = MethodChannel('jolokilo/backup_folder');
-  static Future<FolderChoice>? _question;
+
+  /// By [_looks].
+  static final _questions = <bool, Future<FolderChoice>>{};
+
+  Future<T?> _invoke<T>(String method, [Map<String, Object>? arguments]) =>
+      _channel.invokeMethod<T>(
+        method,
+        _looks ? {...?arguments, 'looks': true} : arguments,
+      );
 
   /// Opens Android's window. A second tap while it opens gets the same answer.
   ///
@@ -46,53 +65,45 @@ class BackupFolder implements BackupPlace {
   ///
   /// Android writes the lasting right down only about 10 seconds later. If the
   /// phone goes off before that, the folder is [PlaceProblem.gone].
-  Future<FolderChoice> choose() => _question ??= _choose().whenComplete(() {
-    _question = null;
-  });
+  Future<FolderChoice> choose() => _questions[_looks] ??= _choose()
+      .whenComplete(() => unawaited(_questions.remove(_looks)));
 
   Future<FolderChoice> _choose() async {
-    final answer = await _ask(() => _channel.invokeMethod<String>('choose'));
+    final answer = await _ask(() => _invoke<String>('choose'));
     return FolderChoice.values.asNameMap()[answer] ?? FolderChoice.failed;
   }
 
   /// The name of the chosen folder for the screen, also while it is gone. Null
   /// if none is chosen. Like everything else it waits for its turn, which can
   /// take long behind a big file.
-  Future<String?> name() => _ask(() => _channel.invokeMethod<String>('name'));
+  Future<String?> name() => _ask(() => _invoke<String>('name'));
 
   /// Gives the right to use the folder back to Android. The files stay.
-  Future<void> forget() => _ask(() => _channel.invokeMethod<void>('forget'));
+  Future<void> forget() => _ask(() => _invoke<void>('forget'));
 
   @override
   Future<List<PlacedFile>> list() => _ask(() async {
-    final files = await _channel.invokeListMethod<Map<Object?, Object?>>(
-      'list',
-    );
+    final files = (await _invoke<List<Object?>>('list'))!
+        .cast<Map<Object?, Object?>>();
     return [
-      for (final file in files!)
+      for (final file in files)
         (name: file['name']! as String, bytes: file['bytes']! as int),
     ];
   });
 
   @override
   Future<void> write(String name, File from) => _ask(
-    () => _channel.invokeMethod<void>('write', {
-      'name': name,
-      'path': from.absolute.path,
-    }),
+    () => _invoke<void>('write', {'name': name, 'path': from.absolute.path}),
   );
 
   @override
   Future<void> read(String name, File to) => _ask(
-    () => _channel.invokeMethod<void>('read', {
-      'name': name,
-      'path': to.absolute.path,
-    }),
+    () => _invoke<void>('read', {'name': name, 'path': to.absolute.path}),
   );
 
   @override
   Future<void> delete(String name) =>
-      _ask(() => _channel.invokeMethod<void>('delete', {'name': name}));
+      _ask(() => _invoke<void>('delete', {'name': name}));
 
   static Future<T> _ask<T>(Future<T> Function() question) async {
     try {

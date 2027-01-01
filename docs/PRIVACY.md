@@ -11,6 +11,7 @@ For the Android app **Jolokilo** by SerpentSoftware. As of 1 January 2027. [Deut
 - running, cycling and other cardio you enter
 - your body weight, body fat, muscle mass and measurements such as your waist, if you enter them
 - your settings, such as language and light or dark
+- if you connect your own Nextcloud: its address, your login name there and the password it gave the app
 
 The app uses this only to show you your plans, your training and your progress. We can't see it, and we don't pass it on to anyone or sell it.
 
@@ -28,11 +29,11 @@ Nothing leaves the app unless you want it to. Your data gets out of it only in t
 Nextcloud is an online storage that you or somebody you chose runs. We don't run one, and nothing of this comes to us.
 
 - **When the app goes online:** only after you have typed the address of your Nextcloud and tapped "Connect", and only to that address. From then on it connects to make backups, for example after a workout, to look which ones are there, to get one back, and to sign out.
-- **What is sent:** the backups, with everything you entered, also your workouts, notes and body data; and what is needed to sign in. As with every website, the server also sees the internet address of your phone. The connection is always encrypted.
+- **What is sent:** the backups, with everything you entered, also your workouts, notes and body data; and what is needed to sign in, with the name "Jolokilo", under which your Nextcloud lists the app. As with every website, the server also sees the internet address of your phone. The connection is always encrypted.
 - **Who can read it:** whoever runs the server can read a backup that has no password. With a password on the page "Backup", they can't read your data in the backups made after that. For what happens on the server, the rules of whoever runs it apply.
-- **Signing in:** you do that in your browser, so the app never sees your Nextcloud password. Your Nextcloud gives the app a password of its own, which lies in your phone's secure storage. That password would open all files of your Nextcloud account, because Nextcloud offers no narrower one for this. The app uses only its own folder there, "Jolokilo".
+- **Signing in:** you do that in your browser, so the app never sees your Nextcloud password. Your Nextcloud gives the app a password of its own, which lies in your phone's secure storage, with the address and your login name. That password would open all files of your Nextcloud account, because Nextcloud offers no narrower one for this. The app uses only its own folder there, "Jolokilo".
 - **How long it stays:** the app keeps about ten backups there and deletes older ones of its own.
-- **How to stop it:** turn the backup off in the app. It then forgets its password and asks your Nextcloud to delete it. If your Nextcloud doesn't confirm that, the app tells you. You can always remove the access yourself: in your Nextcloud under "Settings", "Security", "Devices & sessions", revoke "Jolokilo". Do that too if you uninstall the app without turning the backup off first. The backups stay in the folder "Jolokilo" until you delete them there.
+- **How to stop it:** turn the backup off in the app. It then forgets its password and asks your Nextcloud to delete it. If you signed in only to get a backup back and haven't turned the backup on, tap "Sign out" on the page "Backup" instead. If your Nextcloud doesn't confirm that the password is deleted, the page "Backup" tells you and names the server. You can always remove the access yourself: in your Nextcloud under "Settings", "Security", "Devices & sessions", revoke "Jolokilo". Do that too if you uninstall the app, or choose "Clear storage" in your phone's settings, without turning the backup off or signing out first: the password stays valid then. The backups stay in the folder "Jolokilo" until you delete them there.
 
 ## What the app may do on your phone
 
@@ -84,6 +85,7 @@ Für die Android-App **Jolokilo** von SerpentSoftware. Stand: 1. Januar 2027.
 - Laufen, Radfahren und anderes Cardio, das du einträgst
 - dein Körpergewicht, Körperfett, Muskelmasse und Maße wie deinen Bauchumfang, wenn du sie einträgst
 - deine Einstellungen, zum Beispiel Sprache und hell oder dunkel
+- wenn du deine eigene Nextcloud verbindest: ihre Adresse, deinen Anmeldenamen dort und das Passwort, das sie der App gegeben hat
 
 Die App nutzt das nur, um dir deine Pläne, dein Training und deine Fortschritte zu zeigen. Wir können es nicht sehen, geben es an niemanden weiter und verkaufen es nicht.
 
@@ -101,11 +103,11 @@ Nichts verlässt die App, wenn du es nicht willst. Nur so kommen deine Daten aus
 Nextcloud ist ein Online-Speicher, den du selbst betreibst oder jemand, den du dir ausgesucht hast. Wir betreiben keinen, und nichts davon kommt zu uns.
 
 - **Wann die App ins Internet geht:** erst wenn du die Adresse deiner Nextcloud eingegeben und auf „Verbinden“ getippt hast, und nur zu dieser Adresse. Danach verbindet sie sich, um Backups zu machen, zum Beispiel nach einem Training, um zu sehen, welche da sind, um eins zurückzuholen und um sich abzumelden.
-- **Was gesendet wird:** die Backups mit allem, was du eingetragen hast, auch deine Trainings, Notizen und Körperdaten; und was für die Anmeldung nötig ist. Wie bei jeder Website sieht der Server auch die Internetadresse deines Handys. Die Verbindung ist immer verschlüsselt.
+- **Was gesendet wird:** die Backups mit allem, was du eingetragen hast, auch deine Trainings, Notizen und Körperdaten; und was für die Anmeldung nötig ist, mit dem Namen „Jolokilo“, unter dem deine Nextcloud die App aufführt. Wie bei jeder Website sieht der Server auch die Internetadresse deines Handys. Die Verbindung ist immer verschlüsselt.
 - **Wer es lesen kann:** Wer den Server betreibt, kann ein Backup ohne Passwort lesen. Mit einem Passwort auf der Seite „Backup“ kann er deine Daten in den Backups, die danach entstehen, nicht lesen. Für das, was auf dem Server passiert, gelten die Regeln des Betreibers.
-- **Anmelden:** Das machst du in deinem Browser, deshalb sieht die App dein Nextcloud-Passwort nie. Deine Nextcloud gibt der App ein eigenes Passwort, das im sicheren Speicher deines Handys liegt. Dieses Passwort würde alle Dateien deines Nextcloud-Kontos öffnen, weil Nextcloud dafür kein engeres anbietet. Die App benutzt dort nur ihren eigenen Ordner „Jolokilo“.
+- **Anmelden:** Das machst du in deinem Browser, deshalb sieht die App dein Nextcloud-Passwort nie. Deine Nextcloud gibt der App ein eigenes Passwort, das mit der Adresse und deinem Anmeldenamen im sicheren Speicher deines Handys liegt. Dieses Passwort würde alle Dateien deines Nextcloud-Kontos öffnen, weil Nextcloud dafür kein engeres anbietet. Die App benutzt dort nur ihren eigenen Ordner „Jolokilo“.
 - **Wie lange es bleibt:** Die App behält dort etwa zehn Backups und löscht ältere, die von ihr sind.
-- **So beendest du es:** Schalte das Backup in der App aus. Dann vergisst sie ihr Passwort und bittet deine Nextcloud, es zu löschen. Bestätigt deine Nextcloud das nicht, sagt die App es dir. Den Zugang kannst du jederzeit selbst entfernen: in deiner Nextcloud unter „Einstellungen“, „Sicherheit“, „Geräte & Sitzungen“ bei „Jolokilo“ auf „Widerrufen“. Mach das auch, wenn du die App deinstallierst, ohne vorher das Backup auszuschalten. Die Backups bleiben im Ordner „Jolokilo“, bis du sie dort löschst.
+- **So beendest du es:** Schalte das Backup in der App aus. Dann vergisst sie ihr Passwort und bittet deine Nextcloud, es zu löschen. Hast du dich nur angemeldet, um ein Backup zurückzuholen, und das Backup nicht eingeschaltet, tippe stattdessen auf der Seite „Backup“ auf „Abmelden“. Bestätigt deine Nextcloud nicht, dass das Passwort gelöscht ist, sagt es dir die Seite „Backup“ und nennt den Server. Den Zugang kannst du jederzeit selbst entfernen: in deiner Nextcloud unter „Einstellungen“, „Sicherheit“, „Geräte & Sitzungen“ bei „Jolokilo“ auf „Widerrufen“. Mach das auch, wenn du die App deinstallierst oder in den Einstellungen deines Handys „Speicherinhalt löschen“ wählst, ohne vorher das Backup auszuschalten oder dich abzumelden: Dann gilt das Passwort weiter. Die Backups bleiben im Ordner „Jolokilo“, bis du sie dort löschst.
 
 ## Was die App auf deinem Handy darf
 
