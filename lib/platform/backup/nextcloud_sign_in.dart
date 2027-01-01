@@ -5,6 +5,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import 'nextcloud_address.dart';
 import 'nextcloud_connection.dart';
 
@@ -14,6 +16,10 @@ enum SignInProblem {
 
   /// The address begins with http://. We never send anything that way.
   notSecure,
+
+  /// The name of the server has letters that the app can't turn into the form
+  /// of the internet. It works if that form is typed (`xn--…`).
+  otherLetters,
 
   /// No network, or nobody answers at this address.
   offline,
@@ -32,6 +38,10 @@ enum SignInProblem {
 
   /// Nobody agreed in the browser within 20 minutes. Starting again helps.
   expired,
+
+  /// This sign-in has already had its answer, and a server gives it only once.
+  /// Starting again helps.
+  used,
 
   /// [NextcloudSignIn.cancel] was called.
   cancelled,
@@ -153,7 +163,7 @@ typedef _Received = ({
 /// [start], then open [PendingSignIn.login] in the browser, then [finish].
 final class NextcloudSignIn {
   NextcloudSignIn({
-    this._newClient,
+    @visibleForTesting this._newClient,
     this._limits = const NetLimits(
       silence: Duration(seconds: 20),
       answer: Duration(seconds: 30),
@@ -171,6 +181,13 @@ final class NextcloudSignIn {
 
   _Waiting? _waiting;
 
+  /// The tokens whose answer came, for which the server has no second one.
+  final _used = <String>{};
+
+  /// How long the sign-ins started here have been waiting. The phone's clock
+  /// may jump.
+  final _since = <String, Stopwatch>{};
+
   /// The server gives the password away only once, so it is kept here until
   /// [finish] has everything.
   _Received? _received;
@@ -178,16 +195,36 @@ final class NextcloudSignIn {
   /// Asks the server at the address that somebody [typed] for a new sign-in.
   /// Nothing about the user is sent. Throws a [SignInException].
   Future<PendingSignIn> start(String typed) async {
-    final Uri server;
+    final List<Uri> servers;
     try {
-      server = nextcloudAddress(typed);
+      servers = nextcloudAddresses(typed);
     } on AddressException catch (error) {
       throw SignInException(switch (error.problem) {
         AddressProblem.notAnAddress => SignInProblem.notAnAddress,
         AddressProblem.notSecure => SignInProblem.notSecure,
+        AddressProblem.otherLetters => SignInProblem.otherLetters,
       });
     }
+    SignInException? problem;
+    for (final server in servers) {
+      try {
+        return await _start(server);
+      } on SignInException catch (error) {
+        // A shorter address can only help if somebody else answered.
+        if (error.problem != SignInProblem.noNextcloud &&
+            error.problem != SignInProblem.failed) {
+          rethrow;
+        }
+        // "failed" comes from a server in trouble and says more.
+        if (problem?.problem != SignInProblem.failed) problem = error;
+      }
+    }
+    throw problem!;
+  }
+
+  Future<PendingSignIn> _start(Uri server) async {
     final started = _now();
+    final waiting = Stopwatch()..start();
     final connection = _connect(server);
     try {
       final answer = await connection.ask(
@@ -219,6 +256,7 @@ final class NextcloudSignIn {
             !isSameServer(loginAt, server)) {
           throw const SignInException(SignInProblem.wrongSetUp, 'start');
         }
+        _since[token] = waiting;
         return PendingSignIn(
           server: server,
           login: loginAt,
@@ -245,13 +283,18 @@ final class NextcloudSignIn {
   /// It can be called again with the same [pending], also after
   /// [SignInProblem.offline], after [cancel], or by a new [NextcloudSignIn] if
   /// Android had ended the app. If it still runs, the answer is the same; with
-  /// another [pending] the one before is cancelled.
+  /// another [pending] the one before is cancelled. Once the answer came, it
+  /// ends with [SignInProblem.used]; only the same [NextcloudSignIn] knows that,
+  /// another one asks until the time is over.
   Future<NextcloudAccount> finish(PendingSignIn pending) {
     if (_waiting case final before?) {
       if (before.pending.token == pending.token) return before.account;
       cancel();
     }
     if (_received?.pending.token != pending.token) cancel();
+    if (_received == null && _used.contains(pending.token)) {
+      return Future.error(const SignInException(SignInProblem.used));
+    }
     final waiting = _Waiting(pending);
     _waiting = waiting;
     waiting.account = _finish(waiting).whenComplete(() {
@@ -263,6 +306,10 @@ final class NextcloudSignIn {
 
   /// Ends [finish]. If the server had already given the app a password, it is
   /// told to forget it.
+  ///
+  /// If that answer is on its way just then, or the network is gone, the
+  /// password stays valid on the server though nobody has it any more. The
+  /// user can remove "Jolokilo" in the security settings of their Nextcloud.
   void cancel() {
     _waiting?.end();
     _waiting = null;
@@ -273,9 +320,10 @@ final class NextcloudSignIn {
   }
 
   /// Takes the app's password for [account] back on the server. It returns
-  /// whether the password surely does not work any more, and never throws: the
-  /// app forgets the account in any case. If it is false, the user can remove
-  /// "Jolokilo" in the security settings of their Nextcloud.
+  /// whether the server said that it did so, and never throws: the app forgets
+  /// the account in any case. If it is false, the password may still work, and
+  /// the user can look for "Jolokilo" in the security settings of their
+  /// Nextcloud.
   Future<bool> signOut(NextcloudAccount account) =>
       _withdraw(account.server, account.loginName, account.appPassword);
 
@@ -332,8 +380,11 @@ final class NextcloudSignIn {
       });
       if (received != null) return received;
       // Only after asking: the user may have agreed in time while Android held
-      // the app. The stopwatch is for a clock that was set back.
-      if (_now().difference(pending.started) > PendingSignIn.validFor ||
+      // the app. The phone's clock counts only for a sign-in from before the
+      // app was ended.
+      final waited =
+          _since[pending.token]?.elapsed ?? _now().difference(pending.started);
+      if (waited > PendingSignIn.validFor ||
           running.elapsed > PendingSignIn.validFor) {
         throw const SignInException(SignInProblem.expired);
       }
@@ -355,15 +406,27 @@ final class NextcloudSignIn {
     try {
       return await ask(connection);
     } on NetProblem catch (error) {
+      // The password was in there, and it does not come twice.
+      final isLost = error.status == HttpStatus.ok && password == null;
+      if (isLost) _used.add(waiting.pending.token);
       if (waiting.isOver) {
         throw const SignInException(SignInProblem.cancelled);
       }
-      // The password was in there, and it does not come twice.
-      if (error.status == HttpStatus.ok && password == null) {
+      if (isLost) {
         throw SignInException(
           SignInProblem.failed,
           'answer lost: ${error.trouble.name}',
         );
+      }
+      // It would say the same the next time. Only a server in trouble, and one
+      // that has no password for us yet, can have another answer later.
+      final isFinal = switch (error.trouble) {
+        NetTrouble.moved => true,
+        NetTrouble.strange => password != null && (error.status ?? 0) < 500,
+        NetTrouble.offline || NetTrouble.untrusted => false,
+      };
+      if (isFinal) {
+        throw SignInException(SignInProblem.failed, error.trouble.name);
       }
       return null;
     } finally {
@@ -373,6 +436,7 @@ final class NextcloudSignIn {
   }
 
   _Received _readReceived(PendingSignIn pending, List<int> body) {
+    _used.add(pending.token);
     if (_json(body)
         case {
           'server': final String server,
@@ -449,8 +513,11 @@ final class NextcloudSignIn {
         addressOf(server, ['ocs', 'v2.php', 'core', 'apppassword']),
         headers: _ocs,
       );
-      return answer.status == HttpStatus.ok ||
-          answer.status == HttpStatus.unauthorized;
+      if (answer.status != HttpStatus.ok) return false;
+      return switch (_json(answer.body)) {
+        {'ocs': {'meta': {'statuscode': 100 || 200}}} => true,
+        _ => false,
+      };
     } on NetProblem {
       return false;
     } finally {

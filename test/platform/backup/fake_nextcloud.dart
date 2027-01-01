@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 /// A certificate for `localhost` and 127.0.0.1 that nobody signed, made anew
 /// for each run. Needs openssl. With it, the tests of Flutter let real
@@ -106,6 +107,9 @@ final class FakeNextcloud {
   /// Runs before the normal answer; true if it has answered itself.
   Future<bool> Function(HttpRequest request)? fault;
 
+  /// Whether something before it packs answers though nobody asked for it.
+  var packsAlways = false;
+
   /// The prefix of WebDAV's names in the answers.
   String prefix = 'd';
 
@@ -119,8 +123,18 @@ final class FakeNextcloud {
       authorizations.add(request.headers.value('authorization'));
       userAgents.add(request.headers.value('user-agent'));
       if (await fault?.call(request) ?? false) return;
-      final out = <int>[];
+      var out = <int>[];
       final status = await _normal(request, out);
+      // As its middleware for JSON and its plugin for lists do.
+      final asked = request.headers.value('accept-encoding') ?? '';
+      final isText =
+          status == 207 ||
+          status == 200 && request.method != 'GET' ||
+          status == 200 && request.uri.path.contains('/ocs/');
+      if (isText && out.isNotEmpty && (asked.contains('gzip') || packsAlways)) {
+        out = gzip.encode(out);
+        request.response.headers.set('content-encoding', 'gzip');
+      }
       request.response
         ..statusCode = status
         ..headers.date = DateTime.now()
@@ -325,6 +339,18 @@ Future<bool> Function(HttpRequest) always(
   await response.close();
   return true;
 };
+
+/// Answers [status] with a few bytes that unpack to 100 MB.
+Future<bool> Function(HttpRequest) bomb(int status) => (request) async {
+  await request.drain<void>();
+  request.response
+    ..statusCode = status
+    ..headers.set('content-encoding', 'gzip')
+    ..add(_bomb);
+  await request.response.close();
+  return true;
+};
+final _bomb = gzip.encode(Uint8List(100 * 1000 * 1000));
 
 /// Breaks the connection off after [sent].
 Future<void> cutOff(HttpRequest request, [String sent = '']) async {

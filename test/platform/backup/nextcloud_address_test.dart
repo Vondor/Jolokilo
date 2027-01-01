@@ -17,9 +17,6 @@ void main() {
     'example.org/nextcloud/index.php': 'https://example.org/nextcloud',
     'https://cloud.example.org/index.php/apps/files/?dir=/&x=1':
         'https://cloud.example.org',
-    'https://example.org/nc/apps/files/files?dir=/': 'https://example.org/nc',
-    'https://example.org/nc/apps/dashboard/': 'https://example.org/nc',
-    'https://cloud.example.org/login#top': 'https://cloud.example.org',
     'https://cloud.example.org/remote.php/dav/files/sam':
         'https://cloud.example.org',
     'https://cloud.example.org/remote.php/webdav/': 'https://cloud.example.org',
@@ -28,6 +25,14 @@ void main() {
     '192.0.2.7/nextcloud': 'https://192.0.2.7/nextcloud',
     '[2001:db8::7]:8443': 'https://[2001:db8::7]:8443',
     'xn--mnchen-3ya.example': 'https://xn--mnchen-3ya.example',
+    'https:/cloud.example.org/nc': 'https://cloud.example.org/nc',
+    'https:///cloud.example.org': 'https://cloud.example.org',
+    // These say the same as Python's punycode.
+    'München.example': 'https://xn--mnchen-3ya.example',
+    'https://bücher.straße.example:8443/ü':
+        'https://xn--bcher-kva.xn--strae-oqa.example:8443/%C3%BC',
+    'łódź.example': 'https://xn--d-uga0v4h.example',
+    'åäöåäö-x.example': 'https://xn---x-uiaadb2jc.example',
   };
   for (final MapEntry(key: typed, :value) in good.entries) {
     test('"${typed.trim()}" is $value', () {
@@ -38,7 +43,11 @@ void main() {
     });
   }
 
-  for (final typed in ['http://cloud.example.org', ' HTTP://x.example/nc']) {
+  for (final typed in [
+    'http://cloud.example.org',
+    ' HTTP://x.example/nc',
+    'http:/cloud.example.org',
+  ]) {
     test('"$typed" is refused, everybody on the way could read along', () {
       expect(
         () => nextcloudAddress(typed),
@@ -67,7 +76,9 @@ void main() {
     'cloud.example.org:99999',
     'cloud.example.org:port',
     r'cloud.example.org\nextcloud',
-    'münchen.example',
+    'cloud.example.org:99999999999999999999',
+    'https://[::1]:99999999999999999999/nc',
+    '[::1',
     'cloud.example.org\u0000',
     'https://https://cloud.example.org',
     '${'a' * 2000}.example',
@@ -86,6 +97,43 @@ void main() {
     });
   }
 
+  for (final typed in ['мой.example', 'u\u0308.example', '例え.example']) {
+    test('"$typed" is told apart from nonsense', () {
+      expect(
+        () => nextcloudAddress(typed),
+        throwsA(
+          isA<AddressException>().having(
+            (it) => it.problem,
+            'problem',
+            AddressProblem.otherLetters,
+          ),
+        ),
+      );
+    });
+  }
+
+  const pages = {
+    'example.org/nc': ['/nc'],
+    'example.org/nc/apps/files/files?dir=/': ['/nc/apps/files/files', '/nc'],
+    'example.org/apps/calendar/': ['/apps/calendar', ''],
+    'example.org/settings/user/security': ['/settings/user/security', ''],
+    'example.org/nc/s/Ab12': ['/nc/s/Ab12', '/nc'],
+    'example.org/nc/f/12': ['/nc/f/12', '/nc'],
+    'example.org/login#top': ['/login', ''],
+    'example.org/login?redirect_url=https://x.example/apps/a': ['/login', ''],
+    'example.org/nc/index.php/s/Ab12': ['/nc'],
+    'example.org/apps/nc/apps/files': ['/apps/nc/apps/files', '/apps/nc', ''],
+    'example.org/fine/stuff': ['/fine/stuff'],
+    'example.org/s/s/s/s/s': ['/s/s/s/s/s', '/s/s', '/s', ''],
+  };
+  for (final MapEntry(key: typed, value: paths) in pages.entries) {
+    test('where "$typed" can lead', () {
+      expect(nextcloudAddresses(typed).map((it) => '$it'), [
+        for (final path in paths) 'https://example.org$path',
+      ]);
+    });
+  }
+
   test('the same server is the same name, port and https', () {
     final server = Uri.parse('https://cloud.example.org/nc');
     bool same(String uri) => isSameServer(Uri.parse(uri), server);
@@ -98,6 +146,9 @@ void main() {
     expect(same('https://cloud.example.org@evil.example/'), isFalse);
     expect(same('//cloud.example.org/'), isFalse);
     expect(same('/login/v2/poll'), isFalse);
+    const many = 'https://cloud.example.org:99999999999999999999/';
+    expect(same(many), isFalse);
+    expect(isSameServer(server, Uri.parse(many)), isFalse);
   });
 
   test('a part of a path stays one part, whatever is in it', () {

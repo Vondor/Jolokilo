@@ -44,16 +44,18 @@ final class NetLimits {
   const NetLimits({
     this.silence = const Duration(seconds: 60),
     this.answer = const Duration(seconds: 90),
-    this.perMegabyte = const Duration(seconds: 10),
+    this.perMegabyte = const Duration(seconds: 40),
   });
 
-  /// Without a single byte moving.
+  /// Without a single byte moving, as far as the app can see. While it sends a
+  /// file it only sees the system taking the bytes, which can be long before
+  /// they leave the phone, so then [perMegabyte] comes on top of it.
   final Duration silence;
 
   /// For a whole question and its answer, without the file in it.
   final Duration answer;
 
-  /// For the file, on top of [answer].
+  /// For the file, on top of [answer]. 40 seconds are 26 KB in a second.
   final Duration perMegabyte;
 }
 
@@ -78,7 +80,7 @@ final class NextcloudConnection {
       ..userAgent = 'Jolokilo'
       ..connectionTimeout = const Duration(seconds: 20)
       ..idleTimeout = const Duration(seconds: 10)
-      // Otherwise a small answer could become a huge one.
+      // Otherwise a small answer could become a huge one; see _Collector.
       ..autoUncompress = false;
     _closed.future.ignore();
   }
@@ -107,7 +109,7 @@ final class NextcloudConnection {
     File? file,
     int bytes = 0,
     int most = 64 * 1024,
-  }) => _limited(bytes, (alive) async {
+  }) => _limited(bytes, (clock) async {
     final response = await _send(method, uri, headers, (request) async {
       if (file == null) {
         request
@@ -117,29 +119,30 @@ final class NextcloudConnection {
         request.contentLength = bytes;
         await request.addStream(
           file.openRead(0, bytes).map((part) {
-            alive();
+            clock.sees(bytes);
             return part;
           }),
         );
       }
     });
-    alive();
+    clock.sees();
     final status = response.statusCode;
     try {
       if (response.contentLength > most) {
         throw const NetProblem(NetTrouble.strange);
       }
-      final answer = BytesBuilder(copy: false);
+      final answer = _Collector(most);
+      final unpack = _isPacked(response)
+          ? gzip.decoder.startChunkedConversion(answer)
+          : answer;
       await for (final part in response) {
-        alive();
-        if (answer.length + part.length > most) {
-          throw const NetProblem(NetTrouble.strange);
-        }
-        answer.add(part);
+        clock.sees();
+        unpack.add(part);
       }
+      unpack.close();
       return (
         status: status,
-        body: answer.takeBytes(),
+        body: answer.bytes.takeBytes(),
         date: response.headers.value(HttpHeaders.dateHeader),
       );
     } catch (error) {
@@ -159,20 +162,24 @@ final class NextcloudConnection {
     File to, {
     required Future<int> Function() size,
     required int most,
-  }) => _limited(most, (alive) async {
+  }) => _limited(0, (clock) async {
     final response = await _send('GET', uri, const {}, (_) async {});
     final status = response.statusCode;
     if (status != HttpStatus.ok) return status;
+    // A file says itself how long it is, and no packed one does.
+    if (_isPacked(response)) throw NetProblem(NetTrouble.strange, status);
     final expected = response.contentLength >= 0
         ? response.contentLength
         : await size();
     if (expected > most) throw const NetProblem(NetTrouble.strange);
-    alive();
+    clock
+      ..expects(expected)
+      ..sees();
     final file = await to.open(mode: FileMode.writeOnly);
     try {
       var received = 0;
       await for (final part in response) {
-        alive();
+        clock.sees();
         received += part.length;
         if (received > expected) throw const NetProblem(NetTrouble.strange);
         await file.writeFrom(part);
@@ -198,6 +205,8 @@ final class NextcloudConnection {
     // Its error comes through the other futures, too.
     request.done.ignore();
     request.followRedirects = false;
+    // Without this Dart asks for gzip, whatever autoUncompress says.
+    request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
     headers.forEach(request.headers.set);
     if (_authorization case final value?) {
       request.headers.set(HttpHeaders.authorizationHeader, value);
@@ -213,33 +222,29 @@ final class NextcloudConnection {
     if (response.statusCode ~/ 100 == 3) {
       throw NetProblem(NetTrouble.moved, response.statusCode);
     }
-    final packed = response.headers.value(HttpHeaders.contentEncodingHeader);
-    if (packed != null && packed.toLowerCase() != 'identity') {
-      throw NetProblem(NetTrouble.strange, response.statusCode);
-    }
     return response;
   }
 
-  /// Runs [act], which calls `alive` whenever something moved. Nothing but a
+  /// Something between the server and us may pack an answer though we did not
+  /// ask for it. That must not lose the one answer with the password.
+  static bool _isPacked(HttpClientResponse response) {
+    final how = response.headers[HttpHeaders.contentEncodingHeader];
+    return switch (how?.join(',').trim().toLowerCase()) {
+      null || '' || 'identity' => false,
+      'gzip' || 'x-gzip' => true,
+      _ => throw NetProblem(NetTrouble.strange, response.statusCode),
+    };
+  }
+
+  /// Runs [act], which tells the clock whenever something moved. Nothing but a
   /// [NetProblem], a [FileSystemException] or what `size` of [download] throws
   /// as a [PlaceException] comes out.
-  Future<R> _limited<R>(
-    int bytes,
-    Future<R> Function(void Function() alive) act,
-  ) async {
-    Timer? silence;
-    void alive() {
-      silence?.cancel();
-      silence = Timer(_limits.silence, close);
-    }
-
-    alive();
-    final all = Timer(
-      _limits.answer + _limits.perMegabyte * (bytes / (1 << 20)),
-      close,
-    );
+  Future<R> _limited<R>(int bytes, Future<R> Function(_Clock clock) act) async {
+    final clock = _Clock(_limits, close)
+      ..expects(bytes)
+      ..sees(bytes);
     try {
-      return await Future.any([act(alive), _closed.future]);
+      return await Future.any([act(clock), _closed.future]);
     } on FileSystemException {
       rethrow;
     } on PlaceException {
@@ -249,8 +254,7 @@ final class NextcloudConnection {
     } catch (error) {
       throw NetProblem(_troubleOf(error));
     } finally {
-      silence?.cancel();
-      all.cancel();
+      clock.stop();
     }
   }
 
@@ -262,4 +266,53 @@ final class NextcloudConnection {
     IOException() => NetTrouble.offline,
     _ => NetTrouble.strange,
   };
+}
+
+/// Calls [_giveUp] when something takes too long.
+final class _Clock {
+  _Clock(this._limits, this._giveUp);
+
+  final NetLimits _limits;
+  final void Function() _giveUp;
+  Timer? _silence;
+  Timer? _all;
+
+  Duration _for(int bytes) => _limits.perMegabyte * (bytes / (1 << 20));
+
+  /// A file of so many [bytes] goes over the line from now on.
+  void expects(int bytes) {
+    _all?.cancel();
+    _all = Timer(_limits.answer + _for(bytes), _giveUp);
+  }
+
+  /// Something moved. Up to [unsent] bytes may still be in the phone.
+  void sees([int unsent = 0]) {
+    _silence?.cancel();
+    _silence = Timer(_limits.silence + _for(unsent), _giveUp);
+  }
+
+  void stop() {
+    _silence?.cancel();
+    _all?.cancel();
+  }
+}
+
+/// Takes at most [_most] bytes. What unpacks an answer hands them over in small
+/// parts, so a few bytes that would become gigabytes end here at once.
+final class _Collector implements Sink<List<int>> {
+  _Collector(this._most);
+
+  final int _most;
+  final bytes = BytesBuilder(copy: false);
+
+  @override
+  void add(List<int> part) {
+    if (bytes.length + part.length > _most) {
+      throw const NetProblem(NetTrouble.strange);
+    }
+    bytes.add(part);
+  }
+
+  @override
+  void close() {}
 }

@@ -85,6 +85,26 @@ void main() {
     expect(watch.elapsed, lessThan(const Duration(seconds: 20)));
   });
 
+  test('many prefixes for many elements do not hold up the app', () {
+    final spaces = [for (var i = 0; i < 20000; i++) 'xmlns:p$i="$i"'].join(' ');
+    final watch = Stopwatch()..start();
+    expect(
+      () => read('<a $spaces>${'<b xmlns:q="1"/>' * 100000}</a>'),
+      refuses,
+    );
+    // One at a time, in elements within each other.
+    final nested = [
+      for (var i = 0; i < 31; i++)
+        '<a xmlns:p$i="1" '
+            'xmlns:q$i="1">',
+    ].join();
+    expect(() => read('$nested${'<b xmlns:q="1"/>' * 100000}'), refuses);
+    // As many as are allowed.
+    final most = [for (var i = 0; i < 30; i++) 'xmlns:p$i="$i"'].join(' ');
+    read('<a $most>${'<b xmlns:p1="1"/>' * 50000}</a>');
+    expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
+  });
+
   group('a list of files', () {
     final asked = Uri.parse(
       'https://cloud.example.org/nc/remote.php/dav/files/sam/Jolokilo',

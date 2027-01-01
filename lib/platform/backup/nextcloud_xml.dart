@@ -33,6 +33,11 @@ const _wrong = FormatException('XML: not as expected');
 const _deepest = 32;
 const _mostElements = 200000;
 
+/// For one element. Each that says what a prefix means costs time for every
+/// element after it, so there is a limit for those, too.
+const _mostAttributes = 32;
+const _mostPrefixes = 32;
+
 const _nameSigns = r'[A-Za-z_\u0080-\uffff][\w.\-\u0080-\uffff]*';
 final _name = RegExp('($_nameSigns)(?::($_nameSigns))?');
 final _space = RegExp(r'[ \t\r\n]*');
@@ -117,13 +122,15 @@ final class _XmlReader {
     final own = <String, String>{};
     final seen = <String>{};
     while (true) {
+      if (seen.length > _mostAttributes) throw _wrong;
       final before = _at;
       _skipSpace();
       if (_take('/>') || _take('>')) {
-        return (
-          spaces: own.isEmpty ? outside : {...outside, ...own},
-          isEmpty: _text[_at - 2] == '/',
-        );
+        final isEmpty = _text[_at - 2] == '/';
+        if (own.isEmpty) return (spaces: outside, isEmpty: isEmpty);
+        final spaces = {...outside, ...own};
+        if (spaces.length > _mostPrefixes) throw _wrong;
+        return (spaces: spaces, isEmpty: isEmpty);
       }
       if (_at == before) throw _wrong;
       final (prefix, name, tag) = _readName();

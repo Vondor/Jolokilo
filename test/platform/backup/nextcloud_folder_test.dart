@@ -51,6 +51,7 @@ void main() {
     limits: const NetLimits(
       silence: Duration(seconds: 1),
       answer: Duration(seconds: 10),
+      perMegabyte: Duration(milliseconds: 100),
     ),
   );
 
@@ -342,6 +343,41 @@ void main() {
     ]);
   });
 
+  test('nothing that goes wrong while cleaning up stops the backup', () async {
+    final old = DateTime.now().subtract(const Duration(days: 2));
+    for (final answer in [
+      hangUp,
+      always(500),
+      always(200, body: 'x' * 1000000),
+      always(302, headers: {'location': 'https://evil.example'}),
+    ]) {
+      put('Jolokilo/jolokilo-unfinished-aaaaaaaaaaaaaaaaaaaa.tmp', [1], old);
+      fault('DELETE', answer);
+      await place.write(name, from);
+      expect(cloud.files[path]!.bytes, content);
+      cloud.files.clear();
+    }
+  });
+
+  test('a slow way out is no silence', () async {
+    final big = File('${folder.path}/slow')
+      ..writeAsBytesSync(Uint8List(3000000));
+    place = make(
+      limits: const NetLimits(
+        silence: Duration(seconds: 1),
+        answer: Duration(seconds: 2),
+        perMegabyte: Duration(seconds: 20),
+      ),
+    );
+    // The bytes wait in the phone meanwhile.
+    fault('PUT', (_) async {
+      await Future<void>.delayed(const Duration(seconds: 4));
+      return false;
+    });
+    await place.write(name, big);
+    expect(cloud.files[path]!.bytes, hasLength(3000000));
+  });
+
   group('reading fails', () {
     setUp(() => put(path, content));
     tearDown(() {
@@ -499,6 +535,60 @@ void main() {
       };
       await expectLater(place.list(), fails(PlaceProblem.failed));
     });
+  });
+
+  test('a packed list is read, and one that never ends is not', () async {
+    put(path);
+    cloud.packsAlways = true;
+    expect(await place.list(), [(name: name, bytes: 3)]);
+    cloud.fault = bomb(207);
+    await expectLater(place.list(), fails(PlaceProblem.failed));
+  });
+
+  test('the limit counts what is unpacked', () async {
+    cloud.fault = bomb(200);
+    final connection = NextcloudConnection(
+      Uri.parse(cloud.address),
+      newClient: certificate.client,
+    );
+    addTearDown(connection.close);
+    await expectLater(
+      connection.ask('GET', Uri.parse(cloud.address), most: 1 << 20),
+      throwsA(
+        isA<NetProblem>().having(
+          (it) => it.trouble,
+          'trouble',
+          NetTrouble.strange,
+        ),
+      ),
+    );
+  });
+
+  test('a list that names a file twice shows it once', () async {
+    put(path);
+    cloud.fault = always(
+      207,
+      body: cloud.multistatus(['Jolokilo', path, path]),
+    );
+    expect(await place.list(), [(name: name, bytes: 3)]);
+  });
+
+  test('a foreign file without a size is left out, ours is not', () async {
+    put(path, [1, 2, 3, 4]);
+    put('Jolokilo/holiday.jpg');
+    String without(String size) => cloud
+        .multistatus(['Jolokilo', 'Jolokilo/holiday.jpg', path])
+        .replaceFirst('<d:getcontentlength>$size</d:getcontentlength>', '');
+    cloud.fault = always(207, body: without('3'));
+    expect(await place.list(), [(name: name, bytes: 4)]);
+    cloud.fault = always(207, body: without('4'));
+    await expectLater(place.list(), fails(PlaceProblem.failed));
+    // Its name is taken all the same.
+    await expectLater(
+      place.write('Holiday.jpg', from),
+      fails(PlaceProblem.failed),
+    );
+    expect(cloud.log.where((it) => it.startsWith('PUT')), isEmpty);
   });
 
   test('a list that shows something from elsewhere is refused', () async {

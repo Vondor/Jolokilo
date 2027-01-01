@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+
 import 'backup_place.dart';
 import 'nextcloud_address.dart';
 import 'nextcloud_connection.dart';
@@ -27,7 +29,7 @@ import 'nextcloud_xml.dart';
 final class NextcloudFolder implements BackupPlace {
   NextcloudFolder(
     this._account, {
-    this._newClient,
+    @visibleForTesting this._newClient,
     this._limits = const NetLimits(),
   });
 
@@ -62,7 +64,13 @@ final class NextcloudFolder implements BackupPlace {
     final (:files, now: _) = await _look(connection);
     return [
       for (final file in files)
-        if (!file.isFolder) (name: file.name, bytes: file.bytes),
+        if (!file.isFolder)
+          if (file.bytes case final bytes?)
+            (name: file.name, bytes: bytes)
+          // One of somebody else does not matter, one of ours must not be
+          // missing unnoticed.
+          else if (file.name.toLowerCase().contains('.jolokilo'))
+            throw const PlaceException(PlaceProblem.failed, 'no size'),
     ];
   });
 
@@ -83,7 +91,7 @@ final class NextcloudFolder implements BackupPlace {
         if (files.any((it) => it.name.toLowerCase() == name.toLowerCase())) {
           throw const PlaceException(PlaceProblem.failed, 'name is taken');
         }
-        await _dropUnfinished(connection, files, now);
+        await _dropUnfinished(files, now);
         isThere = true;
         final put = await connection.ask(
           'PUT',
@@ -105,7 +113,7 @@ final class NextcloudFolder implements BackupPlace {
         isThere = false;
       });
     } on PlaceException catch (error) {
-      if (isThere) await _dropQuietly(part);
+      if (isThere) await _dropQuietly([part]);
       if (error.problem == PlaceProblem.noSuchFile) {
         throw PlaceException(PlaceProblem.failed, error.detail);
       }
@@ -198,22 +206,21 @@ final class NextcloudFolder implements BackupPlace {
         files.any((it) => it.name == name && it.bytes == bytes);
   }
 
-  Future<void> _dropUnfinished(
-    NextcloudConnection connection,
-    List<_Found> files,
-    DateTime? now,
-  ) async {
+  /// On a connection of its own: whatever goes wrong here, the backup goes on.
+  Future<void> _dropUnfinished(List<_Found> files, DateTime? now) async {
     if (now == null) return;
+    final old = <String>[];
     for (final file in files) {
       if (file.isFolder || !_unfinished.hasMatch(file.name)) continue;
       final changed = file.changed;
       if (changed == null || now.difference(changed).inHours < 24) continue;
-      // Whether it worked does not matter, the next time tries again.
-      await connection.ask('DELETE', _at(file.name));
+      old.add(file.name);
     }
+    if (old.isNotEmpty) await _dropQuietly(old);
   }
 
-  Future<void> _dropQuietly(String part) async {
+  /// Tries it only once: the next backup tries again.
+  Future<void> _dropQuietly(List<String> names) async {
     final connection = _connect(
       const NetLimits(
         silence: Duration(seconds: 10),
@@ -221,9 +228,11 @@ final class NextcloudFolder implements BackupPlace {
       ),
     );
     try {
-      await connection.ask('DELETE', _at(part));
+      for (final name in names) {
+        await connection.ask('DELETE', _at(name));
+      }
     } on NetProblem {
-      // See _dropUnfinished.
+      // It stays.
     } finally {
       connection.close();
     }
@@ -252,6 +261,7 @@ final class NextcloudFolder implements BackupPlace {
     _expect(answer, 'PROPFIND', const {207});
     final folder = _at().pathSegments;
     final files = <_Found>[];
+    final names = <String>{};
     var isThere = false;
     for (final entry in readDavEntries(answer.body, _at())) {
       if (_isSame(entry.path, folder)) {
@@ -265,13 +275,11 @@ final class NextcloudFolder implements BackupPlace {
           !_isSame(entry.path.sublist(0, folder.length), folder)) {
         throw const PlaceException(PlaceProblem.failed, 'other folder');
       }
-      final bytes = entry.isFolder ? 0 : entry.bytes;
-      if (bytes == null) {
-        throw const PlaceException(PlaceProblem.failed, 'no size');
-      }
+      // No server has two files of one name; a confused one may say so.
+      if (!names.add(entry.path.last)) continue;
       files.add((
         name: entry.path.last,
-        bytes: bytes,
+        bytes: entry.bytes,
         isFolder: entry.isFolder,
         changed: entry.changed,
       ));
@@ -385,8 +393,8 @@ final class NextcloudFolder implements BackupPlace {
         code == 28 || code == 122 ? PlaceProblem.full : PlaceProblem.failed,
         'on the phone: $code',
       );
-    } on FormatException catch (error) {
-      throw PlaceException(PlaceProblem.failed, error.message);
+    } on FormatException {
+      throw const PlaceException(PlaceProblem.failed, 'answer');
     } catch (error) {
       throw PlaceException(PlaceProblem.failed, '${error.runtimeType}');
     } finally {
@@ -395,4 +403,4 @@ final class NextcloudFolder implements BackupPlace {
   }
 }
 
-typedef _Found = ({String name, int bytes, bool isFolder, DateTime? changed});
+typedef _Found = ({String name, int? bytes, bool isFolder, DateTime? changed});

@@ -99,6 +99,34 @@ void main() {
     expect(cloud.log.last, 'GET /ocs/v1.php/cloud/user');
   });
 
+  test('takes packed answers, though it does not ask for them', () async {
+    cloud
+      ..packsAlways = true
+      ..hasAgreed = true;
+    final asked = <String?>{};
+    cloud.fault = (request) async {
+      asked.add(request.headers.value('accept-encoding'));
+      return false;
+    };
+    final account = await signIn.finish(await signIn.start(cloud.address));
+    expect(account.userId, cloud.user);
+    expect(await signIn.signOut(account), isTrue);
+    expect(asked, {'identity'});
+  });
+
+  test('finds the server behind the address of a page', () async {
+    for (final page in ['apps/files/files?dir=/', 's/Ab12', 'login#x']) {
+      final pending = await signIn.start('${cloud.address}/$page');
+      expect('${pending.server}', cloud.address);
+    }
+    // A folder that is called like a page is taken as it is.
+    final other = await FakeNextcloud.start(certificate, root: '/apps/cloud');
+    addTearDown(other.close);
+    final pending = await signIn.start(other.address);
+    expect('${pending.server}', other.address);
+    expect(other.log, hasLength(1));
+  });
+
   test('works for a Nextcloud in a folder of its server', () async {
     final other = await FakeNextcloud.start(certificate, root: '/a/nextcloud');
     addTearDown(other.close);
@@ -208,6 +236,14 @@ void main() {
         always(200, headers: {'content-encoding': 'gzip'}, body: 'x'),
         SignInProblem.noNextcloud,
       ),
+      'an unknown packing': (
+        always(200, headers: {'content-encoding': 'br'}, body: 'x'),
+        SignInProblem.noNextcloud,
+      ),
+      'a few bytes that become gigabytes': (
+        bomb(200),
+        SignInProblem.noNextcloud,
+      ),
     };
     for (final MapEntry(key: name, value: (fault, problem))
         in answers.entries) {
@@ -240,6 +276,7 @@ void main() {
         'http://localhost:${cloud.port}',
         'https://127.0.0.1:${cloud.port}',
         'https://localhost:1',
+        'https://localhost:99999999999999999999',
         'https://evil.example',
         'https://localhost:${cloud.port}@evil.example',
         '',
@@ -333,6 +370,79 @@ void main() {
       await until(isForgotten);
     });
 
+    test('gives the password back if the port is no number', () async {
+      cloud
+        ..hasAgreed = true
+        ..ownAddress = 'https://localhost:99999999999999999999';
+      await expectLater(
+        signIn.finish(pending),
+        fails(SignInProblem.wrongSetUp),
+      );
+      await until(isForgotten);
+    });
+
+    test('ends at once if the answer came before', () async {
+      cloud.hasAgreed = true;
+      await signIn.finish(pending);
+      final asked = polls();
+      await expectLater(signIn.finish(pending), fails(SignInProblem.used));
+      // Also after a password that was taken back.
+      final other = await FakeNextcloud.start(certificate);
+      addTearDown(other.close);
+      final mine = make();
+      other
+        ..hasAgreed = true
+        ..user = '..';
+      final its = await mine.start(other.address);
+      await expectLater(mine.finish(its), fails(SignInProblem.failed));
+      await expectLater(mine.finish(its), fails(SignInProblem.used));
+      expect(polls(), asked);
+    });
+
+    test('ends at once with a redirect', () async {
+      cloud.fault = always(302, headers: {'location': 'https://evil.example'});
+      await expectLater(signIn.finish(pending), fails(SignInProblem.failed));
+      expect(polls(), 1);
+    });
+
+    test('goes on after a huge answer that is no yes', () async {
+      cloud.fault = always(503, body: ' ' * 1000000);
+      final account = signIn.finish(pending);
+      await until(() => polls() > 2);
+      cloud
+        ..fault = null
+        ..hasAgreed = true;
+      expect((await account).userId, cloud.user);
+    });
+
+    final useless = {
+      'a redirect': always(302, headers: {'location': 'https://evil.example'}),
+      'a huge answer': always(200, body: ' ' * 1000000),
+      'a few bytes that become gigabytes': bomb(200),
+    };
+    for (final MapEntry(key: name, value: answer) in useless.entries) {
+      test('gives the password back for $name instead of a user', () async {
+        cloud
+          ..hasAgreed = true
+          ..fault = (request) async =>
+              request.uri.path.endsWith('/user') && await answer(request);
+        await expectLater(signIn.finish(pending), fails(SignInProblem.failed));
+        expect(cloud.isPasswordValid, isFalse);
+        expect(cloud.log.where((it) => it.endsWith('/user')), hasLength(1));
+      });
+    }
+
+    test('a clock that jumps ahead does not end it', () async {
+      var now = DateTime.now();
+      final mine = make(now: () => now);
+      final its = await mine.start(cloud.address);
+      now = now.add(const Duration(days: 1));
+      final account = mine.finish(its);
+      await until(() => polls() > 2);
+      cloud.hasAgreed = true;
+      expect((await account).userId, cloud.user);
+    });
+
     test('fails soon if the one answer with the password got lost', () async {
       cloud.fault = (request) async {
         await cutOff(
@@ -353,7 +463,7 @@ void main() {
         '{"server":"${cloud.address}","loginName":"a","appPassword":1}',
       ]) {
         cloud.fault = always(200, body: body);
-        await expectLater(signIn.finish(pending), fails(SignInProblem.failed));
+        await expectLater(make().finish(pending), fails(SignInProblem.failed));
       }
     });
 
@@ -416,11 +526,15 @@ void main() {
       expect(await signIn.signOut(account), isTrue);
       expect(cloud.log, ['DELETE /ocs/v2.php/core/apppassword']);
       expect(isForgotten(), isTrue);
-      // Somebody had done that on the server.
-      expect(await signIn.signOut(account), isTrue);
+      // Nobody can say why it is refused now.
+      expect(await signIn.signOut(account), isFalse);
     });
 
     test('says so if it did not work, and never throws', () async {
+      for (final body in ['', '[]', '{"ocs":{"meta":{"statuscode":997}}}']) {
+        cloud.fault = always(200, body: body);
+        expect(await signIn.signOut(account), isFalse);
+      }
       cloud.fault = always(403);
       expect(await signIn.signOut(account), isFalse);
       cloud.fault = always(302, headers: {'location': 'https://evil.example'});
@@ -453,6 +567,7 @@ void main() {
         for (final name in stored.keys) {...stored, name: 1},
         {...stored, 'server': 'http://cloud.example.org'},
         {...stored, 'user_id': '../other'},
+        {...stored, 'server': 'https://x.example:99999999999999999999'},
       ]) {
         expect(
           () => NextcloudAccount.fromJson(wrong),
