@@ -53,7 +53,7 @@ internal class BackupFolder(private val activity: Activity) {
 
     private enum class Slot(val tree: String, val folderName: String, val requestCode: Int) {
         BACKUP("tree", "name", 2514),
-        LOOK("look_tree", "look_name", 2515);
+        LOOK("look_tree", "look_name", 2521);
 
         /** Chosen, but its turn to be stored has not come yet. */
         val newest = AtomicReference<Uri?>()
