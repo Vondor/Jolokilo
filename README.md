@@ -8,7 +8,7 @@ Release stage: **Alpha**. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Install
 
-There is no release yet. [`docs/TEST_BUILD.md`](docs/TEST_BUILD.md) says how testers get the newest test build onto a phone; [`docs/SCOPE.md`](docs/SCOPE.md) describes what the finished app will do.
+There is no release yet. Testers get the app from Google Play's internal test ([`docs/GOOGLE_PLAY.md`](docs/GOOGLE_PLAY.md)); [`docs/TEST_BUILD.md`](docs/TEST_BUILD.md) is the way without Google Play. [`docs/SCOPE.md`](docs/SCOPE.md) describes what the finished app will do.
 
 ## Build and test
 
@@ -17,7 +17,8 @@ Needs [Flutter](https://docs.flutter.dev/install) **3.50.4** (exactly this versi
 ```sh
 flutter pub get --enforce-lockfile
 
-# Before every push; CI runs the same:
+# Before a push, with only the tests of what you touched (AGENTS.md, section 7).
+# CI runs all of it before a merge:
 dart format .
 flutter analyze --fatal-infos --fatal-warnings
 flutter test

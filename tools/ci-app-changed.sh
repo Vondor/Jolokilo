@@ -24,8 +24,9 @@ set -eu
 
 # Without --no-renames, code moved into docs/ would only show its new place.
 changed=$(git diff --no-renames --name-only "$1...$2")
-# The licence check reads this one.
-if echo "$changed" | grep -qx docs/THIRD_PARTY.md; then
+# Tests and the licence check read these. tools/test_ci_app_changed.py finds one
+# that is missing here.
+if echo "$changed" | grep -qxE 'docs/(DATA_FORMAT|EXERCISES|EXPORT_FORMAT|RESEARCH|SHARE_FORMAT|TEST_BUILD|THIRD_PARTY)\.md'; then
     echo app=true
 elif echo "$changed" | grep -qvE '^docs/|\.md$|^\.github/ISSUE_TEMPLATE/|^CODEOWNERS$|^$'; then
     echo app=true

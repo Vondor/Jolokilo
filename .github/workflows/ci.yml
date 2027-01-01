@@ -111,7 +111,7 @@ jobs:
   apk:
     name: Release APK (permissions, backup, library licences)
     needs: changes
-    # Not again after the merge: test-build.yml builds main then, with the same checks.
+    # Not again after the merge: play.yml builds main then and looks into the file.
     if: github.event_name == 'pull_request' && needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -371,7 +371,7 @@ jobs:
     # nobody waits longer. No secret here; the key is this runner's own.
     name: App before this change (for the update)
     needs: changes
-    # Not again after the merge: test-build.yml tries the update on main then.
+    # Not again after the merge: this tried the pull request together with main.
     if: github.event_name == 'pull_request' && needs.changes.outputs.update == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
