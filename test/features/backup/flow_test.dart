@@ -760,7 +760,9 @@ void main() {
     await waitForText(tester, 'The last backup didn’t work');
     await tap(tester, 'Get a backup back');
     await waitForText(tester, 'Can’t look into the folder');
-    await tap(tester, 'Pick the folder again');
+    // Not the same words as on the page of the backup, which moves it there.
+    expect(find.text('Pick the folder again'), findsNothing);
+    await tap(tester, 'Pick the folder');
     await waitForText(tester, 'Use this backup');
     await quiet(tester);
     // That was only to look: the backup does not move from there.

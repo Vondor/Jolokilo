@@ -679,6 +679,9 @@ class BackupJob extends ChangeNotifier {
 
   var _isChoosing = false;
 
+  /// The same only for [BackupFolder.visit].
+  var _isChoosingVisit = false;
+
   /// Opens Android's window for the folder. With [turnOn] the backup goes there
   /// from now on, for the first time at once. Otherwise it is only to get a
   /// backup back, from [folderToLook]: a backup that is on goes on where it is,
@@ -688,6 +691,7 @@ class BackupJob extends ChangeNotifier {
     _isChoosing = true;
     try {
       if (isOn && !turnOn) {
+        _isChoosingVisit = true;
         final choice = await _choice(folder.visit);
         // Nobody could tell where a backup would come from.
         if (choice == FolderChoice.chosen) unawaited(nextcloud.endVisit());
@@ -720,12 +724,12 @@ class BackupJob extends ChangeNotifier {
         }
       } else if (choice == FolderChoice.chosen) {
         // Nobody could tell where a backup would come from.
-        unawaited(nextcloud.leave());
+        unawaited(nextcloud.leave(onForgotten: _hasLeft));
       }
       if (!_isOver) notifyListeners();
       return choice;
     } finally {
-      _isChoosing = false;
+      _isChoosing = _isChoosingVisit = false;
     }
   }
 
@@ -791,7 +795,7 @@ class BackupJob extends ChangeNotifier {
   }
 
   Future<void> _forgetVisit() async {
-    if (_isChoosing) return;
+    if (_isChoosingVisit) return;
     try {
       if (await folder.visit.name() != null) await folder.visit.forget();
     } on PlaceException catch (error, trace) {
@@ -814,7 +818,7 @@ class BackupJob extends ChangeNotifier {
   Future<SignInProblem?> signInToNextcloud(
     String typed, {
     bool turnOn = false,
-  }) => _usedAfter(nextcloud.signIn(typed, turnOn: turnOn));
+  }) => _usedAfter(nextcloud.signIn(typed, turnOn: turnOn, onKept: _hasLeft));
 
   /// Goes on with the one that ended with [SignInProblem.offline].
   Future<SignInProblem?> goOnWithSignIn() => _usedAfter(nextcloud.goOn());
@@ -883,12 +887,16 @@ class BackupJob extends ChangeNotifier {
   Future<void> _leaveAll() async {
     await forgetFolder();
     await _forgetVisit();
-    await nextcloud.leave(
-      onForgotten: () async {
-        final stored = await _store((it) => it.left);
-        if (!isOn && !stored.isOn) _stored = stored;
-      },
-    );
+    await nextcloud.leave(onForgotten: _hasLeft);
+  }
+
+  /// The secret storage knows what has to be given back. Without this the next
+  /// start would leave everything once more, also what the user has picked or
+  /// begun since.
+  Future<void> _hasLeft() async {
+    if (!_stored.leaves) return;
+    final stored = await _store((it) => it.left);
+    if (!isOn && !stored.isOn) _stored = stored;
   }
 
   Future<void> forgetFolder() async {

@@ -37,8 +37,10 @@ final class NextcloudAccess extends ChangeNotifier {
     this._newClient,
     NextcloudSignIn? signIn,
   }) : _signIn = signIn ?? NextcloudSignIn(newClient: _newClient) {
-    _signIn.onLeftBehind = (server) =>
-        unawaited(_changeAnyway((it) => it.leftBehindAt(_textOf(server)!)));
+    _signIn
+      ..onLeftBehind = ((server) =>
+          unawaited(_changeAnyway((it) => it.leftBehindAt(_textOf(server)!))))
+      ..onReceived = _keepAnswer;
   }
 
   final KeyStore _store;
@@ -177,7 +179,14 @@ final class NextcloudAccess extends ChangeNotifier {
   ///
   /// With [SignInProblem.offline] in the end the user may have agreed already:
   /// while [isWaiting], call [goOn] before a new one.
-  Future<SignInProblem?> signIn(String typed, {bool turnOn = false}) async {
+  ///
+  /// [onKept] runs when it is stored, and with it everything that was [leave]d
+  /// before, and before the browser opens.
+  Future<SignInProblem?> signIn(
+    String typed, {
+    bool turnOn = false,
+    Future<void> Function()? onKept,
+  }) async {
     final turn = ++_turns;
     bool isOver() => turn != _turns;
     await read();
@@ -189,6 +198,8 @@ final class NextcloudAccess extends ChangeNotifier {
       final pending = await _signIn.start(typed);
       // Before the browser opens: Android can end the app right behind it.
       await _change((it) => isOver() ? it : it.waiting(pending, turnOn));
+      if (isOver()) return SignInProblem.cancelled;
+      await onKept?.call();
       if (isOver()) return SignInProblem.cancelled;
       if (!await openPage()) {
         if (isOver()) return SignInProblem.cancelled;
@@ -262,9 +273,25 @@ final class NextcloudAccess extends ChangeNotifier {
       return SignInProblem.cancelled;
     } on KeyStoreProblem {
       // It would be gone at the next start, and nobody could give it back.
-      unawaited(_signOut(account));
+      // With an answer, [_dropPending] does that.
+      if (_kept.pending?.answer == null) unawaited(_signOut(account));
       await _dropPending(pending);
       return _ends(SignInProblem.notKept);
+    }
+  }
+
+  /// The server gives the password only once, and the app can end, or lose the
+  /// network for longer, before the sign-in is complete.
+  Future<bool> _keepAnswer(PendingSignIn answered) async {
+    var isKept = false;
+    try {
+      await _change((it) {
+        isKept = it.pending?.token == answered.token;
+        return isKept ? it.waiting(answered, it.pendingTurnsOn) : it;
+      });
+      return isKept;
+    } on KeyStoreProblem {
+      return false;
     }
   }
 
@@ -285,9 +312,12 @@ final class NextcloudAccess extends ChangeNotifier {
     await dropped;
   }
 
-  Future<void> _dropPending(PendingSignIn pending) => _changeAnyway(
-    (it) => it.pending?.token == pending.token ? it.withoutPending : it,
-  );
+  Future<void> _dropPending(PendingSignIn pending) async {
+    await _changeAnyway(
+      (it) => it.pending?.token == pending.token ? it.withoutPending : it,
+    );
+    unawaited(finishLeaving());
+  }
 
   /// The backup goes to where the user signed in for it. If they did that only
   /// for a visit, this happens only if the backup has no sign-in of its own.
@@ -375,13 +405,16 @@ final class NextcloudAccess extends ChangeNotifier {
     bool evenIfLost = false,
   }) => _inTurn(() async {
     final changed = change(_kept);
-    if (identical(changed, _kept) && !(_isLost && evenIfLost)) return;
+    if (identical(changed, _kept) && !_isBehind && !(_isLost && evenIfLost)) {
+      return;
+    }
     final next = _withWhatIsLost(changed);
     if (next.isEmpty) {
       await _store.clear();
     } else {
       await _store.write(next.toBytes());
     }
+    _isBehind = false;
     _take(next);
   });
 
@@ -395,10 +428,15 @@ final class NextcloudAccess extends ChangeNotifier {
       await _change(change, evenIfLost: evenIfLost);
       return true;
     } on KeyStoreProblem {
+      _isBehind = true;
       _take(_withWhatIsLost(change(_kept)));
       return false;
     }
   }
+
+  /// What is stored is older than [_kept], because the phone refused the last
+  /// change.
+  var _isBehind = false;
 
   /// Something else takes the place of what could not be read. A password in it
   /// may still work.
@@ -562,8 +600,30 @@ final class _Kept {
     leaving: leaving,
     remains: remains,
   );
-  _Kept get withoutPending =>
-      _Kept(account: account, visit: visit, leaving: leaving, remains: remains);
+
+  /// A password that the server has given already has to go back.
+  _Kept get withoutPending => _Kept(
+    account: account,
+    visit: visit,
+    leaving: [
+      ...leaving,
+      if (pending?.answer case (
+        :final server,
+        :final loginName,
+        :final appPassword,
+      ))
+        _Seat(
+          NextcloudAccount(
+            server: server,
+            loginName: loginName,
+            // Nobody knows it, and nobody needs it to give the password back.
+            userId: '-',
+            appPassword: appPassword,
+          ),
+        ),
+    ],
+    remains: remains,
+  );
 
   _Kept signedIn(NextcloudAccount signedIn) {
     final seat = _Seat(signedIn, turnsOn: pendingTurnsOn);

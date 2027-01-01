@@ -110,7 +110,7 @@ In `lib/platform/backup/nextcloud*.dart` (D-064), used by `BackupJob` (D-065). T
 - `signInToNextcloud(context, turnOn: …)` in `nextcloud_page.dart` asks for the address, waits for the browser and is true once the user is signed in. `RestorePage` shows `Backups.glance`, which asks a distant place only for names and sizes.
 - `DistantPlace` is a `BackupPlace` behind a network. `Backups` asks it for its list before it does any work, reads each file there only once, and waits as long as the place says. Its `mark` is another one after each sign-in, so nothing that was found at one server is believed at the next.
 
-- `NextcloudSignIn`: `start(typed)` asks the server and gives a `PendingSignIn`; open its `login` in the browser; `finish(pending)` waits for the user's yes and gives the `NextcloudAccount`. Keep the pending value: with it `finish` goes on after the app was in the background. `cancel()` ends it, `signOut(account)` takes the app's password back.
+- `NextcloudSignIn`: `start(typed)` asks the server and gives a `PendingSignIn`; open its `login` in the browser; `finish(pending)` waits for the user's yes and gives the `NextcloudAccount`. Keep the pending value: with it `finish` goes on after the app was in the background. `onReceived` hands on the password as soon as it is there, and whoever stores it gives it back. `cancel()` ends it, `signOut(account)` takes the app's password back.
 - `NextcloudAccount.toJson` is for the phone's secret storage and for nothing else. `userId`, not `loginName`, is the name of the user's folder.
 - `NextcloudFolder(account)` is the `DistantPlace` with the files.
 - `NextcloudConnection` is the only code that talks to the internet. It sends the password only to the account's own server.

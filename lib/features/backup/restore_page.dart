@@ -513,7 +513,7 @@ class _RestorePageState extends State<RestorePage> {
           )
         else if (problem == PlaceProblem.gone)
           AppButton.primary(
-            _isCloud ? texts.cloudSignInAgain : texts.backupPickAgain,
+            _isCloud ? texts.cloudSignInAgain : texts.backupPickToLook,
             onPressed: () =>
                 unawaited(_isCloud ? _signIn(again: true) : _pickFolder()),
           )

@@ -91,6 +91,17 @@ void main() {
     },
   );
 
+  looks(
+    'cloud_address_empty',
+    page: address,
+    services: empty,
+    prepare: (tester) async {
+      await known(tester);
+      await tester.testTextInput.receiveAction(TextInputAction.go);
+      await waitForText(tester, texts(tester, NextcloudPage).cloudNoAddress);
+    },
+  );
+
   /// Begun before the app and outside the made-up time, so that no timer is
   /// left for the test.
   Future<AppServices> waiting(WidgetTester tester) async {
