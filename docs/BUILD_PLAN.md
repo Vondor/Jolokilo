@@ -62,7 +62,7 @@ Separate agents build and test. The first milestone is planned in detail; each l
 | **M3.2c** | Pages: choose the place, backup after each workout, restore | 6.1, 6.2, 6.4 | M3.2a, M3.2b | strong | - |
 | **M3.3** | Backup password | 6.3 | M3.2c | strong, encryption | D, S |
 | **M3.4a** | Nextcloud, part 1: the connection, signing in and out, the folder there (D-064); nothing to see yet, and the app still can't go online | - | M3.2b | strong, credentials | S |
-| **M3.4b** | Nextcloud, part 2, in two halves. First the backup itself: it goes to the folder or to the Nextcloud, the app password lies in the phone's secret storage (D-065). Then pages, internet permission, privacy page | 6.1, 6.2 (adds a place) | M3.2c, M3.4a | strong, credentials | D, S |
+| **M3.4b** | Nextcloud, part 2, in two halves. First the backup itself: it goes to the folder or to the Nextcloud, the app password lies in the phone's secret storage (D-065). Then pages, internet permission, privacy page, and a folder of the user's around the one of the app (D-066) | 6.1, 6.2 (adds a place) | M3.2c, M3.4a | strong, credentials | D, S |
 | **M3.5** | Google Drive | 6.1, 6.2 (adds a place) | M3.2c | strong, sign-in | D, S |
 | **M3.6** | "No backup for a week", backup line on the home screen | 6.5 | M3.2c | standard, medium | - |
 | **M4.1** | Counting rules for muscles | - | M2 | strong, wrong-number risk | - |
