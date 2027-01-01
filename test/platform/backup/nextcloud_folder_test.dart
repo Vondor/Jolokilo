@@ -1,0 +1,615 @@
+// SPDX-FileCopyrightText: 2027 Jolokilo contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jolokilo/platform/backup/backup_place.dart';
+import 'package:jolokilo/platform/backup/nextcloud_connection.dart';
+import 'package:jolokilo/platform/backup/nextcloud_folder.dart';
+import 'package:jolokilo/platform/backup/nextcloud_sign_in.dart';
+
+import 'fake_nextcloud.dart';
+
+void main() {
+  late Directory folder;
+  late ThrowawayCertificate certificate;
+  late FakeNextcloud cloud;
+  late NextcloudFolder place;
+  late File from;
+  late File to;
+
+  final content = Uint8List.fromList([
+    for (var i = 0; i < 300000; i++) (i * 7 + i ~/ 256) % 256,
+  ]);
+  const name = 'jolokilo-2026-12-29-18.05-1a2b3c4d-12.jolokilo';
+  const path = 'Jolokilo/$name';
+
+  setUpAll(() async {
+    folder = await Directory.systemTemp.createTemp('nextcloud-folder');
+    certificate = await ThrowawayCertificate.make(folder);
+    from = File('${folder.path}/from')..writeAsBytesSync(content);
+    to = File('${folder.path}/to');
+  });
+  tearDownAll(() => folder.delete(recursive: true));
+
+  NextcloudAccount account() => NextcloudAccount(
+    server: Uri.parse(cloud.address),
+    loginName: FakeNextcloud.loginName,
+    userId: cloud.user,
+    appPassword: FakeNextcloud.password,
+  );
+
+  NextcloudFolder make({NetLimits limits = const NetLimits()}) =>
+      NextcloudFolder(account(), newClient: certificate.client, limits: limits);
+
+  /// Gives up soon. Only for tests that wait for it: a busy computer needs
+  /// longer now and then.
+  NextcloudFolder makeHasty() => make(
+    limits: const NetLimits(
+      silence: Duration(seconds: 1),
+      answer: Duration(seconds: 10),
+      perMegabyte: Duration(milliseconds: 100),
+    ),
+  );
+
+  setUp(() async {
+    cloud = await FakeNextcloud.start(certificate, root: '/nextcloud');
+    place = make();
+    if (to.existsSync()) to.deleteSync();
+  });
+  tearDown(() => cloud.close());
+
+  Matcher fails(PlaceProblem problem) => throwsA(
+    isA<PlaceException>()
+        .having((it) => it.problem, 'problem', problem)
+        .having(
+          (it) => '$it',
+          'text',
+          allOf(
+            isNot(contains('localhost')),
+            isNot(contains('127.0.0.1')),
+            isNot(contains('sam')),
+            isNot(contains(FakeNextcloud.password)),
+          ),
+        ),
+  );
+
+  void put(String path, [List<int> bytes = const [1, 2, 3], DateTime? when]) {
+    cloud.files['Jolokilo'] ??= CloudFile.folder(DateTime.now());
+    cloud.files[path] = CloudFile(bytes, when ?? DateTime.now());
+  }
+
+  /// Misbehaves only when [method] is asked for, and only [times] often.
+  void fault(
+    String method,
+    Future<bool> Function(HttpRequest request) act, {
+    int times = 1000,
+  }) {
+    var left = times;
+    cloud.fault = (request) async =>
+        request.method == method && left-- > 0 && await act(request);
+  }
+
+  Future<bool> hangUp(HttpRequest request) async {
+    await cutOff(request);
+    return true;
+  }
+
+  List<String> leftOver() => [
+    for (final it in cloud.files.keys)
+      if (it != 'Jolokilo') it,
+  ];
+
+  test('makes its folder, writes, lists, reads and deletes', () async {
+    cloud.files['Private.txt'] = CloudFile([1], DateTime.now());
+    expect(await place.list(), isEmpty);
+    expect(cloud.files['Jolokilo']!.isFolder, isTrue);
+    await place.write(name, from);
+    expect(cloud.files[path]!.bytes, content);
+    expect(await place.list(), [(name: name, bytes: content.length)]);
+    await place.read(name, to);
+    expect(to.readAsBytesSync(), content);
+    await place.delete(name);
+    expect(await place.list(), isEmpty);
+    expect(cloud.files.keys, unorderedEquals(['Private.txt', 'Jolokilo']));
+    // Everything stayed in the folder.
+    final ours = '/nextcloud/remote.php/dav/files/${cloud.user}/Jolokilo';
+    expect(
+      cloud.log.every((it) => it.split(' ').skip(1).join(' ').startsWith(ours)),
+      isTrue,
+    );
+  });
+
+  test('writes under another name first, and it is none of a backup', () async {
+    String? during;
+    fault('MOVE', (request) async {
+      during = leftOver().single;
+      return false;
+    });
+    await place.write(name, from);
+    // The backups look for ".jolokilo", and Nextcloud refuses ".part".
+    expect(during, startsWith('Jolokilo/jolokilo-unfinished-'));
+    expect(during, isNot(contains('.jolokilo')));
+    expect(during, isNot(endsWith('.part')));
+    expect(leftOver(), [path]);
+  });
+
+  test('makes its folder again if the user deleted it', () async {
+    await place.list();
+    cloud.files.clear();
+    await place.write(name, from);
+    expect(leftOver(), [path]);
+  });
+
+  test('copes with an empty file and with other signs in names', () async {
+    final empty = File('${folder.path}/empty')..writeAsBytesSync([]);
+    const odd = 'a b%41 ü?#&+;.jolokilo';
+    await place.write(odd, empty);
+    expect(await place.list(), [(name: odd, bytes: 0)]);
+    await place.read(odd, to);
+    expect(to.lengthSync(), 0);
+    await place.delete(odd);
+    expect(leftOver(), isEmpty);
+  });
+
+  test('lists other files, but no folders and nothing in them', () async {
+    put('Jolokilo/holiday.jpg');
+    cloud.files['Jolokilo/more'] = CloudFile.folder(DateTime.now());
+    for (final prefix in ['d', 'D', 'x1', '']) {
+      cloud.prefix = prefix;
+      expect(await place.list(), [(name: 'holiday.jpg', bytes: 3)]);
+    }
+  });
+
+  test('a folder is never deleted or read as a file', () async {
+    put('Jolokilo/more/inside');
+    cloud.files['Jolokilo/more'] = CloudFile.folder(DateTime.now());
+    await expectLater(place.delete('more'), fails(PlaceProblem.noSuchFile));
+    await expectLater(place.read('more', to), fails(PlaceProblem.failed));
+    expect(cloud.files, contains('Jolokilo/more/inside'));
+  });
+
+  test('a file that is not there', () async {
+    await place.list();
+    await expectLater(place.read(name, to), fails(PlaceProblem.noSuchFile));
+    await expectLater(place.delete(name), fails(PlaceProblem.noSuchFile));
+    expect(to.existsSync(), isFalse);
+  });
+
+  test('a name that leads out of the folder is refused', () async {
+    cloud.files['Private.txt'] = CloudFile([1], DateTime.now());
+    for (final bad in ['../Private.txt', '..', '.', '', 'a/b', r'a\b', 'a\n']) {
+      await expectLater(place.write(bad, from), fails(PlaceProblem.failed));
+      await expectLater(place.read(bad, to), fails(PlaceProblem.failed));
+      await expectLater(place.delete(bad), fails(PlaceProblem.failed));
+    }
+    expect(cloud.log, isEmpty);
+  });
+
+  group('a name that is taken', () {
+    test('is refused, also with other capital letters', () async {
+      for (final taken in [path, path.toUpperCase()]) {
+        put(taken.replaceFirst('JOLOKILO/', 'Jolokilo/'));
+        await expectLater(place.write(name, from), fails(PlaceProblem.failed));
+        expect(cloud.files.values.last.bytes, [1, 2, 3]);
+        cloud.files.clear();
+      }
+      expect(cloud.log.where((it) => it.startsWith('PUT')), isEmpty);
+    });
+
+    test('is not touched if it was taken in the meantime', () async {
+      fault('MOVE', (request) async {
+        put(path);
+        return false;
+      });
+      await expectLater(place.write(name, from), fails(PlaceProblem.failed));
+      expect(cloud.files[path]!.bytes, [1, 2, 3]);
+      expect(leftOver(), [path]);
+    });
+  });
+
+  group('writing fails', () {
+    tearDown(() => expect(leftOver(), isEmpty));
+
+    test('without room', () async {
+      fault('PUT', always(507));
+      await expectLater(place.write(name, from), fails(PlaceProblem.full));
+    });
+
+    test('without room, if the server says so before it read all', () async {
+      final big = File('${folder.path}/big')
+        ..writeAsBytesSync(Uint8List(30000000));
+      fault('PUT', (request) async {
+        final socket = await request.response.detachSocket(writeHeaders: false);
+        socket.write(
+          'HTTP/1.1 507 Insufficient Storage\r\nContent-Length: 0\r\n'
+          'Connection: close\r\n\r\n',
+        );
+        await socket.flush();
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        socket.destroy();
+        return true;
+      });
+      await expectLater(
+        place.write(name, big),
+        throwsA(
+          isA<PlaceException>().having(
+            (it) => it.problem,
+            'problem',
+            // If the connection breaks first, the answer can be lost.
+            anyOf(PlaceProblem.full, PlaceProblem.offline),
+          ),
+        ),
+      );
+    });
+
+    test('if not all of it arrived', () async {
+      fault('PUT', (request) async {
+        await request.drain<void>();
+        final part = request.uri.pathSegments.last;
+        put('Jolokilo/$part', content.sublist(1));
+        request.response.statusCode = 201;
+        await request.response.close();
+        return true;
+      });
+      await expectLater(place.write(name, from), fails(PlaceProblem.failed));
+    });
+
+    test('if the connection ends in the middle', () async {
+      fault('PUT', hangUp);
+      await expectLater(place.write(name, from), fails(PlaceProblem.offline));
+    });
+
+    test('if the answer to the file is lost', () async {
+      fault('PUT', (request) async {
+        await request.drain<void>();
+        put('Jolokilo/${request.uri.pathSegments.last}', content);
+        return hangUp(request);
+      });
+      await expectLater(place.write(name, from), fails(PlaceProblem.offline));
+    });
+
+    test('if the server takes nothing any more', () async {
+      final big = File('${folder.path}/big')
+        ..writeAsBytesSync(Uint8List(30000000));
+      fault('PUT', (_) => Completer<bool>().future);
+      place = makeHasty();
+      final watch = Stopwatch()..start();
+      await expectLater(place.write(name, big), fails(PlaceProblem.offline));
+      expect(watch.elapsed, lessThan(const Duration(seconds: 20)));
+    });
+
+    test('if the server can not rename', () async {
+      for (final status in [403, 423, 500]) {
+        fault('MOVE', always(status));
+        await expectLater(place.write(name, from), fails(PlaceProblem.failed));
+      }
+      fault('MOVE', always(507));
+      await expectLater(place.write(name, from), fails(PlaceProblem.full));
+      fault('MOVE', hangUp);
+      await expectLater(place.write(name, from), fails(PlaceProblem.offline));
+    });
+
+    test('if the file on the phone is gone', () async {
+      await expectLater(
+        place.write(name, File('${folder.path}/nowhere')),
+        fails(PlaceProblem.failed),
+      );
+    });
+
+    test('if the folder goes away in the middle', () async {
+      fault('PUT', (_) async {
+        cloud.files.clear();
+        return false;
+      });
+      await expectLater(place.write(name, from), fails(PlaceProblem.failed));
+      fault('MOVE', (_) async {
+        cloud.files.clear();
+        return false;
+      });
+      await expectLater(place.write(name, from), fails(PlaceProblem.failed));
+    });
+  });
+
+  test('a file that got its name counts, even if the answer is lost', () async {
+    for (final end in [hangUp, always(504)]) {
+      fault('MOVE', (request) async {
+        cloud.files[path] = cloud.files.remove(leftOver().single)!;
+        return end(request);
+      });
+      await place.write(name, from);
+      expect(cloud.files[path]!.bytes, content);
+      cloud.files.clear();
+    }
+  });
+
+  test('cleans up what was left a day ago, and only that', () async {
+    final old = DateTime.now().subtract(const Duration(hours: 25));
+    final recent = DateTime.now().subtract(const Duration(hours: 23));
+    const unfinished = 'Jolokilo/jolokilo-unfinished-';
+    put('${unfinished}aaaaaaaaaaaaaaaaaa-_.tmp', [1], old);
+    put('${unfinished}bbbbbbbbbbbbbbbbbbbb.tmp', [1], recent);
+    put('${unfinished}workout.tmp', [1], old);
+    put('Jolokilo/holiday.jpg', [1], old);
+    await place.write(name, from);
+    expect(leftOver(), [
+      '${unfinished}bbbbbbbbbbbbbbbbbbbb.tmp',
+      '${unfinished}workout.tmp',
+      'Jolokilo/holiday.jpg',
+      path,
+    ]);
+  });
+
+  test('nothing that goes wrong while cleaning up stops the backup', () async {
+    final old = DateTime.now().subtract(const Duration(days: 2));
+    for (final answer in [
+      hangUp,
+      always(500),
+      always(200, body: 'x' * 1000000),
+      always(302, headers: {'location': 'https://evil.example'}),
+    ]) {
+      put('Jolokilo/jolokilo-unfinished-aaaaaaaaaaaaaaaaaaaa.tmp', [1], old);
+      fault('DELETE', answer);
+      await place.write(name, from);
+      expect(cloud.files[path]!.bytes, content);
+      cloud.files.clear();
+    }
+  });
+
+  test('a slow way out is no silence', () async {
+    final big = File('${folder.path}/slow')
+      ..writeAsBytesSync(Uint8List(3000000));
+    place = make(
+      limits: const NetLimits(
+        silence: Duration(seconds: 1),
+        answer: Duration(seconds: 2),
+        perMegabyte: Duration(seconds: 20),
+      ),
+    );
+    // The bytes wait in the phone meanwhile.
+    fault('PUT', (_) async {
+      await Future<void>.delayed(const Duration(seconds: 4));
+      return false;
+    });
+    await place.write(name, big);
+    expect(cloud.files[path]!.bytes, hasLength(3000000));
+  });
+
+  group('reading fails', () {
+    setUp(() => put(path, content));
+    tearDown(() {
+      expect(to.existsSync(), isFalse);
+      expect(File('${to.path}.part').existsSync(), isFalse);
+      expect(cloud.files[path]!.bytes, content);
+    });
+
+    test('if it is cut off', () async {
+      fault('GET', (request) async {
+        await cutOff(
+          request,
+          'HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nhalf',
+        );
+        return true;
+      });
+      await expectLater(place.read(name, to), fails(PlaceProblem.offline));
+    });
+
+    test('if it is cut off and the server had told no length', () async {
+      fault('GET', (request) async {
+        await cutOff(request, 'HTTP/1.1 200 OK\r\n\r\nhalf');
+        return true;
+      });
+      await expectLater(place.read(name, to), fails(PlaceProblem.offline));
+    });
+
+    test('if more comes than there is', () async {
+      fault('GET', (request) async {
+        await cutOff(
+          request,
+          'HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n${'x' * 300001}',
+        );
+        return true;
+      });
+      await expectLater(place.read(name, to), fails(PlaceProblem.failed));
+    });
+
+    test('if the server says it is bigger than any backup', () async {
+      fault('GET', (request) async {
+        await cutOff(
+          request,
+          'HTTP/1.1 200 OK\r\nContent-Length: 99999999999999\r\n\r\nx',
+        );
+        return true;
+      });
+      await expectLater(place.read(name, to), fails(PlaceProblem.failed));
+    });
+
+    test('if it stops in the middle', () async {
+      fault('GET', (request) async {
+        request.response
+          ..contentLength = 1000
+          ..write('half');
+        await request.response.flush();
+        return Completer<bool>().future;
+      });
+      place = makeHasty();
+      await expectLater(place.read(name, to), fails(PlaceProblem.offline));
+    });
+
+    test('if the phone has no place for it', () async {
+      await expectLater(
+        place.read(name, File('${folder.path}/nowhere/to')),
+        fails(PlaceProblem.failed),
+      );
+    });
+
+    test('if the phone is full', () async {
+      // Linux has a file that is always full.
+      final full = Link('${to.path}.part');
+      await full.create('/dev/full');
+      addTearDown(() async {
+        if (full.existsSync()) await full.delete();
+      });
+      await expectLater(place.read(name, to), fails(PlaceProblem.full));
+    }, skip: File('/dev/full').existsSync() ? false : 'only on Linux');
+  });
+
+  group('everything fails', () {
+    Future<void> allFail(PlaceProblem problem) async {
+      await expectLater(place.list(), fails(problem));
+      await expectLater(place.write(name, from), fails(problem));
+      await expectLater(place.read(name, to), fails(problem));
+      await expectLater(place.delete(name), fails(problem));
+    }
+
+    test('once the password was taken back', () async {
+      put(path);
+      cloud.isPasswordValid = false;
+      await allFail(PlaceProblem.gone);
+      expect(cloud.files[path]!.bytes, [1, 2, 3]);
+    });
+
+    test('without the server', () async {
+      await cloud.close();
+      await allFail(PlaceProblem.offline);
+    });
+
+    test('with errors and answers that make no sense', () async {
+      for (final answer in [
+        always(500),
+        always(503),
+        always(429),
+        always(200, body: '<html>Please sign in</html>'),
+        always(207, body: '<html>Please sign in</html>'),
+        always(207, body: '<d:multistatus xmlns:d="DAV:"/>'),
+        always(207, body: '<!DOCTYPE a [<!ENTITY x "y">]><a>&x;</a>'),
+      ]) {
+        cloud.fault = answer;
+        await expectLater(place.list(), fails(PlaceProblem.failed));
+        await expectLater(place.write(name, from), fails(PlaceProblem.failed));
+        await expectLater(place.delete(name), fails(PlaceProblem.failed));
+      }
+      expect(cloud.log.where((it) => !it.startsWith('PROPFIND')), isEmpty);
+    });
+
+    test('with a redirect, and the password goes nowhere else', () async {
+      final other = await FakeNextcloud.start(certificate, root: '/nextcloud');
+      addTearDown(other.close);
+      final plain = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => plain.close(force: true));
+      var asked = 0;
+      plain.listen((_) => asked++);
+      for (final to in [
+        other.address,
+        'http://localhost:${plain.port}/',
+        'http://${Uri.parse(cloud.address).authority}/',
+      ]) {
+        for (final status in [301, 302, 307, 308]) {
+          cloud.fault = always(status, headers: {'location': to});
+          await allFail(PlaceProblem.failed);
+        }
+      }
+      expect(other.log, isEmpty);
+      expect(asked, 0);
+    });
+
+    test('with a certificate that nobody signed, as the app is made', () async {
+      place = NextcloudFolder(account());
+      await allFail(PlaceProblem.failed);
+      expect(cloud.log, isEmpty);
+    });
+
+    test('with an endless list', () async {
+      final much = 'x' * (1 << 20);
+      cloud.fault = (request) async {
+        request.response.statusCode = 207;
+        for (var i = 0; i < 40; i++) {
+          request.response.write(much);
+          await request.response.flush();
+        }
+        await request.response.close();
+        return true;
+      };
+      await expectLater(place.list(), fails(PlaceProblem.failed));
+    });
+  });
+
+  test('a packed list is read, and one that never ends is not', () async {
+    put(path);
+    cloud.packsAlways = true;
+    expect(await place.list(), [(name: name, bytes: 3)]);
+    cloud.fault = bomb(207);
+    await expectLater(place.list(), fails(PlaceProblem.failed));
+  });
+
+  test('the limit counts what is unpacked', () async {
+    cloud.fault = bomb(200);
+    final connection = NextcloudConnection(
+      Uri.parse(cloud.address),
+      newClient: certificate.client,
+    );
+    addTearDown(connection.close);
+    await expectLater(
+      connection.ask('GET', Uri.parse(cloud.address), most: 1 << 20),
+      throwsA(
+        isA<NetProblem>().having(
+          (it) => it.trouble,
+          'trouble',
+          NetTrouble.strange,
+        ),
+      ),
+    );
+  });
+
+  test('a list that names a file twice shows it once', () async {
+    put(path);
+    cloud.fault = always(
+      207,
+      body: cloud.multistatus(['Jolokilo', path, path]),
+    );
+    expect(await place.list(), [(name: name, bytes: 3)]);
+  });
+
+  test('a foreign file without a size is left out, ours is not', () async {
+    put(path, [1, 2, 3, 4]);
+    put('Jolokilo/holiday.jpg');
+    String without(String size) => cloud
+        .multistatus(['Jolokilo', 'Jolokilo/holiday.jpg', path])
+        .replaceFirst('<d:getcontentlength>$size</d:getcontentlength>', '');
+    cloud.fault = always(207, body: without('3'));
+    expect(await place.list(), [(name: name, bytes: 4)]);
+    cloud.fault = always(207, body: without('4'));
+    await expectLater(place.list(), fails(PlaceProblem.failed));
+    // Its name is taken all the same.
+    await expectLater(
+      place.write('Holiday.jpg', from),
+      fails(PlaceProblem.failed),
+    );
+    expect(cloud.log.where((it) => it.startsWith('PUT')), isEmpty);
+  });
+
+  test('a list that shows something from elsewhere is refused', () async {
+    put(path);
+    cloud.files['Private.txt'] = CloudFile([1], DateTime.now());
+    cloud.files['Jolokilo/more'] = CloudFile.folder(DateTime.now());
+    put('Jolokilo/more/inside');
+    for (final shown in [
+      ['Jolokilo', 'Private.txt'],
+      ['Jolokilo', 'Jolokilo/more/inside'],
+      [path],
+      <String>[],
+    ]) {
+      cloud.fault = always(207, body: cloud.multistatus(shown));
+      await expectLater(place.list(), fails(PlaceProblem.failed));
+    }
+  });
+
+  test('a file called like the folder is not touched', () async {
+    cloud.files['Jolokilo'] = CloudFile([1], DateTime.now());
+    await expectLater(place.write(name, from), fails(PlaceProblem.failed));
+    expect(cloud.files['Jolokilo']!.bytes, [1]);
+  });
+}

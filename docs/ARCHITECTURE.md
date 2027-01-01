@@ -100,4 +100,14 @@ A new table or column shows up in the file: a column by itself, a table when it 
 
 The app works fully without a network. Only the backup and the AI access may use it, and both are off by default.
 
+### Nextcloud
+
+In `lib/platform/backup/nextcloud*.dart` (D-064). No page uses it yet, and the app has no internet permission.
+
+- `NextcloudSignIn`: `start(typed)` asks the server and gives a `PendingSignIn`; open its `login` in the browser; `finish(pending)` waits for the user's yes and gives the `NextcloudAccount`. Keep the pending value: with it `finish` goes on after the app was in the background. `cancel()` ends it, `signOut(account)` takes the app's password back.
+- `NextcloudAccount.toJson` is for the phone's secret storage and for nothing else. `userId`, not `loginName`, is the name of the user's folder.
+- `NextcloudFolder(account)` is a `BackupPlace` like the folder on the phone, so `Backups` needs nothing new.
+- `NextcloudConnection` is the only code that talks to the internet. It sends the password only to the account's own server.
+- The tests run against `FakeNextcloud`, a server on the computer that answers as Nextcloud's documentation says and packs its answers like a real one. On 2027-01-01 the start of a sign-in, storing, a full quota and maintenance were also tried against a real Nextcloud 32.0.3, with a one-line fix that is now part of the code.
+
 **AI:** show anything that mentions it only while `context.settings.aiOn`, and use only what `aiSees` allows. `test/features/ai/hidden_test.dart` opens every page with AI off and lists the files that may mention it (D-055).

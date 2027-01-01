@@ -15,6 +15,10 @@ enum PlaceProblem {
   /// has to choose it again.
   gone,
 
+  /// The place can't be reached now, for example without a network. Nothing is
+  /// wrong with it as far as anybody knows.
+  offline,
+
   /// The file asked for is not there.
   noSuchFile,
 

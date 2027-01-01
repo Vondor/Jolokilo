@@ -515,7 +515,7 @@ final class Backups {
       PlaceProblem.full => BackupFailure.placeFull,
       PlaceProblem.gone => BackupFailure.placeGone,
       PlaceProblem.noSuchFile => BackupFailure.notAsWritten,
-      PlaceProblem.failed => BackupFailure.placeFailed,
+      PlaceProblem.offline || PlaceProblem.failed => BackupFailure.placeFailed,
     },
     _NoAnswer() => BackupFailure.placeFailed,
     _NotAsWritten() => BackupFailure.notAsWritten,
@@ -1245,6 +1245,7 @@ final class Backups {
     PlaceException(:final problem) => RestoreProblem(switch (problem) {
       PlaceProblem.gone => RestoreProblemKind.placeGone,
       PlaceProblem.noSuchFile => RestoreProblemKind.noSuchBackup,
+      PlaceProblem.offline ||
       PlaceProblem.failed => RestoreProblemKind.placeFailed,
       // While reading, only the phone can be full.
       PlaceProblem.full => RestoreProblemKind.phoneFull,

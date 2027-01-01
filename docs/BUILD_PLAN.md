@@ -9,7 +9,7 @@ Separate agents build and test. The first milestone is planned in detail; each l
 | Milestone | Goal | Steps |
 |---|---|---|
 | M2 Train | Plan, train, log and rest with the app in the gym; save everything as a file; a goal for each set | 17 |
-| M3 Safe | Automatic backup, restore, bin | 8 |
+| M3 Safe | Automatic backup, restore, bin | 9 |
 | M4 Muscles | Planned and really trained muscles; the 30 basic movements with pictures; later a drawing for every exercise | 8 |
 | M5 Progress | Charts, body data, progress check | 6 |
 | M6 Ask an AI | Hand over question and data, paste the answer | 3 |
@@ -17,7 +17,7 @@ Separate agents build and test. The first milestone is planned in detail; each l
 | M8 Experts and watches | AI program over the home network, Pebble, Bangle.js | 5 |
 | M9 Calorie app link | Exchange with the calorie app, once that app exists | 2 |
 
-54 steps in total. M0 and M1 are the setup and product description already in [`ROADMAP.md`](ROADMAP.md). All milestones are Alpha work until the maintainer moves the stage. M8 may be built while the closed store test of M7 is waiting; the store release itself does not wait for it.
+55 steps in total. M0 and M1 are the setup and product description already in [`ROADMAP.md`](ROADMAP.md). All milestones are Alpha work until the maintainer moves the stage. M8 may be built while the closed store test of M7 is waiting; the store release itself does not wait for it.
 
 ## 2. Rules for every step
 
@@ -61,7 +61,8 @@ Separate agents build and test. The first milestone is planned in detail; each l
 | **M3.2b** | A folder on the phone as a place for backups | - | M2 | strong, Android's file access | - |
 | **M3.2c** | Pages: choose the place, backup after each workout, restore | 6.1, 6.2, 6.4 | M3.2a, M3.2b | strong | - |
 | **M3.3** | Backup password | 6.3 | M3.2c | strong, encryption | D, S |
-| **M3.4** | Nextcloud | 6.1, 6.2 (adds a place) | M3.2c | standard | D, S |
+| **M3.4a** | Nextcloud, part 1: the connection, signing in and out, the folder there (D-064); nothing to see yet, and the app still can't go online | - | M3.2b | strong, credentials | S |
+| **M3.4b** | Nextcloud, part 2: pages, keeping the app password in the phone's secret storage, internet permission, privacy page | 6.1, 6.2 (adds a place) | M3.2c, M3.4a | strong, credentials | D, S |
 | **M3.5** | Google Drive | 6.1, 6.2 (adds a place) | M3.2c | strong, sign-in | D, S |
 | **M3.6** | "No backup for a week", backup line on the home screen | 6.5 | M3.2c | standard, medium | - |
 | **M4.1** | Counting rules for muscles | - | M2 | strong, wrong-number risk | - |
@@ -415,7 +416,7 @@ They are not among the 56 pictures. Each is drawn in the same style and approved
 | M2.11 | The two questions for permissions |
 | M2.12 | Past workouts: list and one workout; an unfinished workout on the home screen |
 | M2.15 | A goal for each set on the plan page; goal, today and last time for each set in the workout |
-| M3.4 | Signing in to Nextcloud |
+| M3.4b | Signing in to Nextcloud |
 | M5 | The question after a workout; a running test; "can't tell yet"; charts for exercises without kilos; choosing the date of a measurement; muscles of a plan over time |
 
 ## 10. Later milestones in short
