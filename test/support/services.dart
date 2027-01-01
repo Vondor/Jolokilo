@@ -101,6 +101,7 @@ Future<AppServices> openServices(
   Moment Function() now = Moment.now,
   DatabaseFactory? factory,
   BackupFolder? backupFolder,
+  NextcloudAccess? nextcloud,
   SharedFiles sharedFiles = const NoSharedFiles(),
   Uint8List? from,
 }) async {
@@ -116,6 +117,7 @@ Future<AppServices> openServices(
       restSignal: restSignal,
       now: now,
       backupFolder: backupFolder,
+      nextcloud: nextcloud,
       sharedFiles: sharedFiles,
     );
     if (fill != null) await services.database.write(fill);

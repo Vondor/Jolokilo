@@ -152,7 +152,7 @@ Files: `pubspec.yaml`, `lib/main.dart`, `android/`, `.github/workflows/`, `LICEN
 
 - [ ] Flutter 3.50.4 (stable, 2026-12-21), pinned in CI and README; package versions pinned exactly and listed in `THIRD_PARTY.md`.
 - [ ] Android 7.0 (API 24) is the lowest version, API 36 the target. The application id is the one the maintainer chose.
-- [ ] The finished app asks for **no internet permission** (checked in CI on the built release manifest) and has no analytics. The check is changed only by the step that adds the first connection.
+- [ ] The finished app asks only for the **listed permissions** (checked in CI on the built release manifest) and has no analytics. Since M3.4b the internet is one of them, only for the user's own Nextcloud (D-066); a test fails if any other part of the code opens a connection.
 - [ ] Android's own backup is off, including phone-to-phone transfer (D-018).
 - [ ] CI runs format, analysis with warnings as errors, tests, REUSE, and builds an APK; an emulator run starts the app and closes it again. The existing job names stay.
 - [ ] Every direct and indirect package licence is compared with the allowlist by a small script; an unknown one fails the build.

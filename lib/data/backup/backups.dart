@@ -84,13 +84,15 @@ final class FoundBackup {
     this.plans,
     this.workouts,
     this.series,
+    this.isUnread = false,
     this._number = 0,
   });
 
   final String name;
   final int bytes;
 
-  /// Null if the place did not give the file just now: nobody knows.
+  /// Null if the place did not give the file just now: nobody knows. Also if
+  /// [isUnread].
   final BackupState? state;
 
   /// As the file says; null if it doesn't.
@@ -98,8 +100,13 @@ final class FoundBackup {
   final int? plans;
   final int? workouts;
 
-  /// Of the database it was made from, see [Backups.ownSeries].
+  /// Of the database it was made from, see [Backups.ownSeries]. Only how it
+  /// begins if [isUnread].
   final String? series;
+
+  /// From [Backups.glance]: only its name and size are known, and
+  /// [Backups.prepare] says whether it is good.
+  final bool isUnread;
   final int _number;
 }
 
@@ -949,19 +956,60 @@ final class Backups {
           ),
         );
       }
-      int time(FoundBackup it) => it.made?.utc.millisecondsSinceEpoch ?? -1;
-      return found..sort((a, b) {
-        final byTime = time(b).compareTo(time(a));
-        if (byTime != 0) return byTime;
-        final byNumber = b._number.compareTo(a._number);
-        return byNumber != 0 ? byNumber : a.name.compareTo(b.name);
-      });
+      return found..sort(_newestFirst);
     } on _NoAnswer {
       throw const PlaceException(PlaceProblem.failed, 'No answer');
     } finally {
       await _tidy(folder);
     }
   });
+
+  static int _newestFirst(FoundBackup a, FoundBackup b) {
+    int time(FoundBackup it) => it.made?.utc.millisecondsSinceEpoch ?? -1;
+    final byTime = time(b).compareTo(time(a));
+    if (byTime != 0) return byTime;
+    final byNumber = b._number.compareTo(a._number);
+    return byNumber != 0 ? byNumber : a.name.compareTo(b.name);
+  }
+
+  /// The same for a [DistantPlace], where reading all of them would be ten
+  /// downloads before anybody has picked one. Only the names and sizes are
+  /// asked for, and a name proves nothing: [prepare] reads the whole file and
+  /// checks it before anything is replaced.
+  Future<List<FoundBackup>> glance(DistantPlace at) => _inTurn(() async {
+    try {
+      return [
+        for (final file in await _AnsweringPlace(at, _answerWithin).list())
+          if (_isOurs(file.name)) _glanceAt(file),
+      ]..sort(_newestFirst);
+    } on _NoAnswer {
+      throw const PlaceException(PlaceProblem.failed, 'No answer');
+    }
+  });
+
+  static FoundBackup _glanceAt(PlacedFile file) {
+    final its = _parseName(file.name);
+    return FoundBackup(
+      name: file.name,
+      bytes: file.bytes,
+      state: null,
+      isUnread: true,
+      made: its == null ? null : _timeIn(file.name),
+      series: its?.series,
+      number: its?.number ?? 0,
+    );
+  }
+
+  /// By the clock of the phone that made it, which the name does not say: so
+  /// only for the screen. Null if there is no such day or time.
+  static Moment? _timeIn(String name) {
+    final text = '${name.substring(9, 19)}T${name.substring(20, 25)}'
+        .replaceFirst('.', ':');
+    final time = DateTime.tryParse('${text}Z');
+    return time == null || !time.toIso8601String().startsWith(text)
+        ? null
+        : Moment(time, offsetMinutes: 0);
+  }
 
   /// The same for the same key, and for no other one.
   static String? _idOf(KeyRecipe? it) =>

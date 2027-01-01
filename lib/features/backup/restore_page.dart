@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/backup_job.dart';
 import '../../app/database_gate.dart';
 import '../../app/routes.dart';
 import '../../app/services.dart';
@@ -14,9 +15,11 @@ import '../../app/theme.dart';
 import '../../data/backup/backups.dart';
 import '../../data/home/home_queries.dart';
 import '../../domain/model/moment.dart';
+import '../../l10n/formats.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../platform/backup/backup_folder.dart';
 import '../../platform/backup/backup_place.dart';
+import '../../platform/backup/nextcloud_access.dart';
 import '../../widgets/app_box.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_messages.dart';
@@ -27,23 +30,30 @@ import '../../widgets/tap_guard.dart';
 import 'backup_password_page.dart';
 import 'backup_texts.dart';
 import 'backup_warning.dart';
+import 'nextcloud_page.dart';
 import 'pick_folder.dart';
+import 'pick_place.dart';
 
-/// Picture 6.4: the backups in the folder and the copies on the phone, and
+/// Picture 6.4: the backups in the folder or the Nextcloud and the copies on the phone, and
 /// taking one of them. Also the first page of a new phone leads here, and the
 /// page that says that the database can't be opened.
 class RestorePage extends StatefulWidget {
-  const RestorePage({super.key}) : _backups = null, _folder = null;
+  const RestorePage({super.key})
+    : _backups = null,
+      _folder = null,
+      _nextcloud = null;
 
   /// Without the services of the app, because there is no database.
   const RestorePage.rescue(
     Backups this._backups,
-    BackupFolder this._folder, {
+    BackupFolder this._folder,
+    NextcloudAccess this._nextcloud, {
     super.key,
   });
 
   final Backups? _backups;
   final BackupFolder? _folder;
+  final NextcloudAccess? _nextcloud;
 
   @override
   State<RestorePage> createState() => _RestorePageState();
@@ -51,7 +61,9 @@ class RestorePage extends StatefulWidget {
 
 extension on FoundBackup {
   bool get canBeUsed =>
-      state == BackupState.good || state == BackupState.locked;
+      state == null && isUnread ||
+      state == BackupState.good ||
+      state == BackupState.locked;
 }
 
 /// Something that can be taken.
@@ -65,7 +77,27 @@ class _RestorePageState extends State<RestorePage> {
   late final Backups? _backups = widget._backups ?? _services!.backup.backups;
   late final BackupFolder _folder = widget._folder ?? _services!.backup.folder;
 
+  late final NextcloudAccess _nextcloud =
+      widget._nextcloud ?? _services!.backup.nextcloud;
+
   bool get _isRescue => _services == null;
+
+  /// Where the list is from. It need not be where the backups go: with a folder
+  /// for them, one can still come from a Nextcloud.
+  var _kind = BackupPlaceKind.folder;
+
+  /// Picked on this page.
+  BackupPlaceKind? _pickedKind;
+
+  /// Whether there is anywhere to look.
+  var _hasPlace = false;
+
+  /// What [Backups.prepare] found in files of a Nextcloud, where the list tells
+  /// only their names.
+  final _checked = <String, BackupState>{};
+
+  bool get _isCloud => _kind == BackupPlaceKind.nextcloud;
+  BackupPlace get _place => _isCloud ? _nextcloud.place : _folder;
 
   var _isLoading = true;
   var _loads = 0;
@@ -97,6 +129,42 @@ class _RestorePageState extends State<RestorePage> {
     unawaited(_load());
   }
 
+  @override
+  void dispose() {
+    // Signed in only for this page, while the backups go into a folder.
+    if (_services?.backup
+        case BackupJob(isOn: true, place: BackupPlaceKind.folder)
+        when _nextcloud.isSignedIn) {
+      unawaited(_nextcloud.leave());
+    }
+    super.dispose();
+  }
+
+  Future<BackupPlaceKind> _kindNow() async {
+    if (_pickedKind case final picked?) return picked;
+    if (_services case final services?) return services.backup.place;
+    return _nextcloud.isSignedIn && await _folder.name() == null
+        ? BackupPlaceKind.nextcloud
+        : BackupPlaceKind.folder;
+  }
+
+  Future<List<FoundBackup>> _look(BackupPlaceKind kind) async => [
+    if (kind == BackupPlaceKind.folder)
+      ...await _backups!.list(_folder)
+    else
+      for (final it in await _backups!.glance(_nextcloud.place))
+        if (_checked[it.name] case final state?)
+          FoundBackup(
+            name: it.name,
+            bytes: it.bytes,
+            state: state,
+            made: it.made,
+            series: it.series,
+          )
+        else
+          it,
+  ];
+
   Future<void> _load() async {
     final load = ++_loads;
     setState(() {
@@ -106,6 +174,8 @@ class _RestorePageState extends State<RestorePage> {
     var isEmptyPhone = false;
     String? running;
     String? name;
+    var kind = _kind;
+    var hasPlace = false;
     PlaceProblem? problem;
     var found = <FoundBackup>[];
     var earlier = <EarlierState>[];
@@ -117,8 +187,16 @@ class _RestorePageState extends State<RestorePage> {
       }
       if (running == null && _backups != null) {
         earlier = await _backups.earlierStates();
-        name = await _folder.name();
-        if (name != null) found = await _backups.list(_folder);
+        await _nextcloud.read();
+        kind = await _kindNow();
+        if (kind == BackupPlaceKind.folder) {
+          name = await _folder.name();
+          hasPlace = name != null;
+        } else {
+          // Without a sign-in the place says that it is gone.
+          hasPlace = true;
+        }
+        if (hasPlace) found = await _look(kind);
         ownSeries = await _backups.ownSeries();
       }
     } on PlaceException catch (error, trace) {
@@ -131,24 +209,27 @@ class _RestorePageState extends State<RestorePage> {
     if (!mounted || load != _loads) return;
     TapGuard.of(context)?.changed();
     final good = found.where((it) => it.canBeUsed);
-    final own = good.where((it) => it.series == ownSeries).firstOrNull;
+    bool isOwn(FoundBackup it) => _isOf(ownSeries, it);
+    final own = good.where(isOwn).firstOrNull;
     setState(() {
       _isLoading = false;
       _isEmptyPhone = isEmptyPhone;
       _runningWorkout = running;
       _name = name;
+      _kind = kind;
+      _hasPlace = hasPlace;
       _problem = problem;
       _found = found;
       _earlier = earlier;
       _showsAll = false;
-      _ownSeries = own?.series;
+      _ownSeries = own == null ? null : ownSeries;
       _marksOthers = switch (ownSeries) {
         // A new phone has none, and without a database nobody can say it.
         null =>
           !_isRescue &&
               !isEmptyPhone &&
               {for (final it in good) it.series}.length > 1,
-        _ => good.any((it) => it.series != ownSeries),
+        _ => !good.every(isOwn),
       };
       // Never by itself one of another phone if there is one of this.
       _chosen = switch (own ?? good.firstOrNull) {
@@ -157,6 +238,10 @@ class _RestorePageState extends State<RestorePage> {
       };
     });
   }
+
+  /// The name of a file has only the beginning of its series.
+  static bool _isOf(String? series, FoundBackup it) =>
+      series != null && it.series != null && series.startsWith(it.series!);
 
   /// One without any set is on no page, and nothing is lost with it.
   static Future<String?> _running(AppServices services) async {
@@ -167,9 +252,49 @@ class _RestorePageState extends State<RestorePage> {
     return null;
   }
 
-  Future<void> _pick() async {
+  /// Asks for the place first.
+  Future<void> _pickOther() async {
+    final kind = await askForPlace(
+      context,
+      title: AppLocalizations.of(context).backupPickTitle,
+    );
+    if (kind != null && mounted) await _pick(kind);
+  }
+
+  Future<void> _pick(BackupPlaceKind kind) async => switch (kind) {
+    BackupPlaceKind.folder => _pickFolder(),
+    BackupPlaceKind.nextcloud => _signIn(),
+  };
+
+  /// A backup that is on stays where it is.
+  Future<void> _signIn({bool again = false}) async {
+    final isIn = await signInToNextcloud(
+      context,
+      turnOn: false,
+      again: again,
+      rescue: widget._nextcloud,
+    );
+    if (!isIn) return;
+    // Nobody could tell which of them the backup was from.
+    if (_isRescue) await _forgetFolder();
+    _pickedKind = BackupPlaceKind.nextcloud;
+    if (mounted) await _load();
+  }
+
+  Future<void> _forgetFolder() async {
+    try {
+      await _folder.forget();
+    } on PlaceException catch (error, trace) {
+      reportToConsole(error, trace);
+    }
+  }
+
+  Future<void> _pickFolder() async {
     if (_services != null) {
-      if (await pickBackupFolder(context) && mounted) await _load();
+      if (await pickBackupFolder(context) && mounted) {
+        _pickedKind = BackupPlaceKind.folder;
+        await _load();
+      }
       return;
     }
     FolderChoice choice;
@@ -179,7 +304,10 @@ class _RestorePageState extends State<RestorePage> {
       reportToConsole(error, trace);
       choice = FolderChoice.failed;
     }
-    if (mounted && isFolderChosen(context, choice)) await _load();
+    if (!mounted || !isFolderChosen(context, choice)) return;
+    unawaited(_nextcloud.leave());
+    _pickedKind = BackupPlaceKind.folder;
+    await _load();
   }
 
   Future<void> _use(_Choice choice) async {
@@ -201,6 +329,13 @@ class _RestorePageState extends State<RestorePage> {
       } on RestoreProblem catch (error, trace) {
         reportToConsole(error, trace);
         if (!mounted) return;
+        if (choice.backup case FoundBackup(:final name, isUnread: true)) {
+          if (error.kind case RestoreProblemKind.damaged) {
+            _checked[name] = BackupState.damaged;
+          } else if (error.kind case RestoreProblemKind.newer) {
+            _checked[name] = BackupState.newer;
+          }
+        }
         if (error.kind == RestoreProblemKind.workoutRunning) {
           return await _load();
         }
@@ -217,6 +352,7 @@ class _RestorePageState extends State<RestorePage> {
         backups,
         ready,
         isFromFolder: choice.backup != null,
+        place: _kind,
       );
     } finally {
       if (mounted) setState(() => _isChecking = false);
@@ -227,7 +363,7 @@ class _RestorePageState extends State<RestorePage> {
   Future<ReadyRestore?> _prepare(String name) async {
     final backups = _backups!;
     try {
-      return await backups.prepare(_folder, name);
+      return await backups.prepare(_place, name);
     } on RestoreProblem catch (error) {
       if (error.kind != RestoreProblemKind.passwordNeeded) rethrow;
     }
@@ -235,7 +371,7 @@ class _RestorePageState extends State<RestorePage> {
     return await openWithPassword(
       context,
       open: (typed) async => await backups.prepare(
-        _folder,
+        _place,
         name,
         password: await backups.preparePassword(typed),
       ),
@@ -275,7 +411,7 @@ class _RestorePageState extends State<RestorePage> {
       context,
       title: texts.backupNotUsed,
       children: (context) => [
-        Text(texts.whyNotBack(problem), style: context.text.body),
+        Text(texts.whyNotBack(problem, _kind), style: context.text.body),
         Text(texts.backupNothingChanged, style: context.text.body),
         AppButton.primary(
           texts.commonDone,
@@ -294,7 +430,9 @@ class _RestorePageState extends State<RestorePage> {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final name = _name;
+    final place = _isCloud
+        ? texts.nextcloudNamed(_nextcloud)
+        : texts.folderNamed(_name);
     if (_isLoading) {
       return AppPage(
         title: texts.backupGetBack,
@@ -342,21 +480,20 @@ class _RestorePageState extends State<RestorePage> {
             _isChecking ? texts.backupChecking : texts.backupUse,
             onPressed: _isChecking ? null : () => unawaited(_use(chosen)),
           )
-        else if (problem != null && problem != PlaceProblem.gone)
+        else if (problem == PlaceProblem.gone)
+          AppButton.primary(
+            _isCloud ? texts.cloudSignInAgain : texts.backupPickAgain,
+            onPressed: () =>
+                unawaited(_isCloud ? _signIn(again: true) : _pickFolder()),
+          )
+        else if (problem != null)
           AppButton.primary(texts.backupTryAgain, onPressed: _load),
-        if (chosen == null)
-          if (problem != null && problem != PlaceProblem.gone)
-            AppButton.secondary(texts.backupPickOther, onPressed: _pick)
-          else
-            AppButton.primary(
-              problem == PlaceProblem.gone
-                  ? texts.backupPickAgain
-                  : name == null
-                  ? texts.backupPick
-                  : texts.backupPickOther,
-              onPressed: _pick,
-            )
-        else
+        if (chosen == null) ...[
+          // While the backup goes into a Nextcloud, a folder would take its
+          // place.
+          if (_hasPlace && !(isOn && _isCloud))
+            AppButton.secondary(texts.backupPickOther, onPressed: _pickOther),
+        ] else
           AppButton.secondary(
             texts.commonCancel,
             onPressed: _isChecking ? null : () => Navigator.pop(context),
@@ -366,38 +503,55 @@ class _RestorePageState extends State<RestorePage> {
         if (problem != null)
           AppBox(
             children: [
-              WarningTitle(texts.backupNoListTitle),
-              Text(texts.whyNoList(problem, name), style: context.text.body),
+              WarningTitle(
+                _isCloud ? texts.cloudNoListTitle : texts.backupNoListTitle,
+              ),
+              Text(
+                texts.whyNoList(problem, _kind, folder: _name),
+                style: context.text.body,
+              ),
             ],
           )
-        else if (name == null) ...[
+        else if (!_hasPlace) ...[
           FitText(texts.backupPickTitle, style: context.text.headline),
-          Text(texts.backupPickText, style: context.text.lead),
-          Text(texts.backupPickNewPhone, style: context.text.lead),
-        ] else if (_found.isEmpty)
+          PlaceRows(onPick: (kind) => unawaited(_pick(kind))),
+          Text(texts.backupPickText, style: context.text.bodyMuted),
+        ] else if (_found.isEmpty) ...[
+          if (_isCloud) FitText(place, style: context.text.bodyMuted),
           AppBox(
             children: [
               Semantics(
                 header: true,
                 child: FitText(
-                  texts.backupEmptyTitle(texts.folderNamed(name)),
+                  _isCloud
+                      ? texts.cloudEmptyTitle
+                      : texts.backupEmptyTitle(place),
                   style: context.text.boxTitle,
                 ),
               ),
-              Text(texts.backupEmptyText, style: context.text.body),
+              Text(
+                _isCloud ? texts.cloudEmptyText : texts.backupEmptyText,
+                style: context.text.body,
+              ),
             ],
-          )
-        else ...[
-          FitText(texts.folderNamed(name), style: context.text.bodyMuted),
+          ),
+        ] else ...[
+          FitText(place, style: context.text.bodyMuted),
           _list(context, texts),
         ],
         // A folder picked only for this can be the wrong one. While the backup
         // is on, picking another one would move it.
-        if (chosen != null && !isOn)
+        if (chosen != null && !isOn && _hasPlace)
           AppButton.quiet(
-            name == null ? texts.backupPick : texts.backupPickOther,
+            texts.backupPickOther,
             accent: true,
-            onPressed: _isChecking ? null : _pick,
+            onPressed: _isChecking ? null : _pickOther,
+          )
+        else if (chosen != null && isOn && !_isCloud)
+          AppButton.quiet(
+            texts.cloudGetBack,
+            accent: true,
+            onPressed: _isChecking ? null : _signIn,
           ),
         if (_earlier.isNotEmpty) ..._copies(context, texts),
       ],
@@ -428,7 +582,7 @@ class _RestorePageState extends State<RestorePage> {
   /// The one that is chosen at first is never hidden. -1 without.
   int get _firstOwn => _ownSeries == null
       ? -1
-      : _found.indexWhere((it) => it.canBeUsed && it.series == _ownSeries);
+      : _found.indexWhere((it) => it.canBeUsed && _isOf(_ownSeries, it));
 
   Widget _row(BuildContext context, AppLocalizations texts, FoundBackup it) {
     final now = _services?.now() ?? Moment.now();
@@ -439,12 +593,15 @@ class _RestorePageState extends State<RestorePage> {
       sub: switch (it.state) {
         BackupState.good || BackupState.locked => [
           texts.backupHolds(it.workouts!, it.plans!),
-          if (_marksOthers && it.series != _ownSeries)
-            texts.backupFromElsewhere,
+          if (_marksOthers && !_isOf(_ownSeries, it)) texts.backupFromElsewhere,
           if (it.state == BackupState.locked) texts.backupRowLocked,
         ].join('\n'),
         BackupState.newer => texts.backupIsNewer,
         BackupState.damaged => texts.backupRowDamaged,
+        null when it.isUnread => [
+          _size(texts, it.bytes),
+          if (_marksOthers && !_isOf(_ownSeries, it)) texts.backupFromElsewhere,
+        ].join('\n'),
         null => texts.backupRowNotRead,
       },
       chosen: _chosen?.backup == it,
@@ -454,6 +611,11 @@ class _RestorePageState extends State<RestorePage> {
           : () => setState(() => _chosen = (backup: it, earlier: null)),
     );
   }
+
+  /// "1.2 MB", and never nothing.
+  String _size(AppLocalizations texts, int bytes) => texts.cloudSize(
+    Formats.of(context).decimal(max(1, (bytes / 100000).round()), decimals: 1),
+  );
 
   /// The way back to what was there before.
   List<Widget> _copies(BuildContext context, AppLocalizations texts) {

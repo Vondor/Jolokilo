@@ -299,7 +299,10 @@ final class FakeNextcloud {
       case 'MOVE':
         if (there == null) return 404;
         final to = Uri.parse(request.headers.value('destination')!);
-        if (to.authority != 'localhost:$port') return 502;
+        if (to.authority != 'localhost:$port' &&
+            to.authority != Uri.parse(ownAddress).authority) {
+          return 502;
+        }
         final target = _below(to)!;
         final isTaken = files.containsKey(target);
         if (isTaken && request.headers.value('overwrite') == 'F') return 412;

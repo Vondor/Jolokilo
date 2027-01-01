@@ -1,8 +1,8 @@
 # Privacy policy of Jolokilo
 
-For the Android app **Jolokilo** by SerpentSoftware. As of 31 December 2026. [Deutsch weiter unten](#datenschutzerklärung-von-jolokilo).
+For the Android app **Jolokilo** by SerpentSoftware. As of 1 January 2027. [Deutsch weiter unten](#datenschutzerklärung-von-jolokilo).
 
-**In short: we get none of your data.** The app has no account, no ads and no tracking, and it can't use the internet. What you enter stays on your phone.
+**In short: we get none of your data.** The app has no account, no ads and no tracking. What you enter stays on your phone, unless you take it out yourself. The app goes online only if you connect your own Nextcloud for the backup, and then only to the address you typed.
 
 ## What the app stores on your phone
 
@@ -16,15 +16,27 @@ The app uses this only to show you your plans, your training and your progress. 
 
 ## What can leave the app
 
-The app sends nothing by itself. Your data gets out of it only in these ways:
+Nothing leaves the app unless you want it to. Your data gets out of it only in these ways:
 
 - **You save it as a file.** You choose the place in Android's own window. The file holds everything you entered, and it has no password: anyone who gets it can read it. If you choose a place that belongs to an online storage app, that app sends the file to its provider, and its privacy policy applies.
-- **You turn on the backup.** It is off until you turn it on. The app then puts copies into a folder on your phone that you pick. They have no password until you set one on the page “Backup”. With a password, nobody can read your data in the files made after that without it. When a backup was made and how many plans and workouts it has can still be read. The app does not store the password itself, only a key made from it, which stays on your phone.
+- **You turn on the backup.** It is off until you turn it on. The app then puts copies into a folder on your phone that you pick, or into your own Nextcloud (see below). They have no password until you set one on the page “Backup”. With a password, nobody can read your data in the files made after that without it. When a backup was made and how many plans and workouts it has can still be read. The app does not store the password itself, only a key made from it, which stays on your phone.
 - **You share a plan or a folder.** The app makes a file for the app you pick in Android's share window, for example a chat. In it are the names of the plans and the folder, the exercises, sets, repetitions and rests, and your own exercises with their muscles. Your weights are only in it if you switch that on. Your workouts, notes, body data and settings never are. The file has no password, and the other app's privacy policy applies. The app deletes its own copy later.
 - **The signal at the end of a rest** is an Android notification with your next exercise. If a watch is connected to your phone, Android may show it there too.
 
+## If you connect your own Nextcloud
+
+Nextcloud is an online storage that you or somebody you chose runs. We don't run one, and nothing of this comes to us.
+
+- **When the app goes online:** only after you have typed the address of your Nextcloud and tapped "Connect", and only to that address. From then on it connects to make backups, for example after a workout, to look which ones are there, to get one back, and to sign out.
+- **What is sent:** the backups, with everything you entered, also your workouts, notes and body data; and what is needed to sign in. As with every website, the server also sees the internet address of your phone. The connection is always encrypted.
+- **Who can read it:** whoever runs the server can read a backup that has no password. With a password on the page "Backup", they can't read your data in the backups made after that. For what happens on the server, the rules of whoever runs it apply.
+- **Signing in:** you do that in your browser, so the app never sees your Nextcloud password. Your Nextcloud gives the app a password of its own, which lies in your phone's secure storage. That password would open all files of your Nextcloud account, because Nextcloud offers no narrower one for this. The app uses only its own folder there, "Jolokilo".
+- **How long it stays:** the app keeps about ten backups there and deletes older ones of its own.
+- **How to stop it:** turn the backup off in the app. It then forgets its password and asks your Nextcloud to delete it. If your Nextcloud doesn't confirm that, the app tells you. You can always remove the access yourself: in your Nextcloud under "Settings", "Security", "Devices & sessions", revoke "Jolokilo". Do that too if you uninstall the app without turning the backup off first. The backups stay in the folder "Jolokilo" until you delete them there.
+
 ## What the app may do on your phone
 
+- **Use the internet:** only for the backup into your own Nextcloud. Without one the app never goes online. Android doesn't ask you about this, so the app waits for your tap on "Connect".
 - **Notifications, exact alarms and vibration:** for the signal at the end of a rest. Android asks you about notifications, and you can say no.
 - **Start after a restart of the phone:** so that a rest that is still running gets its signal.
 - It can't see your other files, only a file or folder you pick.
@@ -38,7 +50,7 @@ The data lies in the app's own storage, which Android keeps closed to other apps
 - Your data stays until you delete it.
 - What you delete in the app goes to the bin and is erased after about four weeks, or at once if you empty the bin.
 - Before some updates, and before a backup replaces what is in the app, it makes a safety copy on your phone. It keeps only a limited number of them, and they can still hold something you have erased since.
-- **To delete everything,** uninstall the app, or choose "Clear storage" for Jolokilo in your phone's settings. Files you saved, and backups in your folder, stay: delete those yourself.
+- **To delete everything,** uninstall the app, or choose "Clear storage" for Jolokilo in your phone's settings. Files you saved, and backups in your folder or your Nextcloud, stay: delete those yourself.
 
 ## If you get the app from a store, or write to us
 
@@ -53,15 +65,17 @@ SerpentSoftware, **dev@serpentsoftware.de**
 
 ## Changes
 
-If the app starts to handle data differently, for example with a backup to an online storage, we change this page first. [All earlier versions](https://github.com/Vondor/Jolokilo/commits/main/docs/PRIVACY.md) stay visible.
+- **1 January 2027:** the backup into your own Nextcloud is new. Before, the app couldn't use the internet at all.
+
+If the app starts to handle data differently, we change this page first. [All earlier versions](https://github.com/Vondor/Jolokilo/commits/main/docs/PRIVACY.md) stay visible.
 
 ---
 
 # Datenschutzerklärung von Jolokilo
 
-Für die Android-App **Jolokilo** von SerpentSoftware. Stand: 31. Dezember 2026.
+Für die Android-App **Jolokilo** von SerpentSoftware. Stand: 1. Januar 2027.
 
-**Kurz gesagt: Wir bekommen keine Daten von dir.** Die App hat kein Konto, keine Werbung und kein Tracking, und sie kann nicht ins Internet. Was du einträgst, bleibt auf deinem Handy.
+**Kurz gesagt: Wir bekommen keine Daten von dir.** Die App hat kein Konto, keine Werbung und kein Tracking. Was du einträgst, bleibt auf deinem Handy, außer du holst es selbst heraus. Ins Internet geht die App nur, wenn du für das Backup deine eigene Nextcloud verbindest, und dann nur zu der Adresse, die du eingegeben hast.
 
 ## Was die App auf deinem Handy speichert
 
@@ -75,15 +89,27 @@ Die App nutzt das nur, um dir deine Pläne, dein Training und deine Fortschritte
 
 ## Was die App verlassen kann
 
-Von sich aus verschickt die App nichts. Nur so kommen deine Daten aus ihr heraus:
+Nichts verlässt die App, wenn du es nicht willst. Nur so kommen deine Daten aus ihr heraus:
 
 - **Du speicherst sie als Datei.** Den Ort wählst du im Fenster von Android. In der Datei steht alles, was du eingetragen hast, und sie hat kein Passwort: Wer sie bekommt, kann sie lesen. Wählst du einen Ort, der zu einer App für Online-Speicher gehört, schickt diese App die Datei an ihren Anbieter, und es gilt dessen Datenschutzerklärung.
-- **Du schaltest das Backup ein.** Es ist aus, bis du es einschaltest. Dann legt die App Kopien in einen Ordner auf deinem Handy, den du aussuchst. Sie haben kein Passwort, bis du auf der Seite „Backup“ eins setzt. Mit Passwort kann ohne es niemand deine Daten in den Dateien lesen, die danach entstehen. Wann ein Backup gemacht wurde und wie viele Pläne und Trainings darin sind, kann man weiter lesen. Das Passwort selbst speichert die App nicht, nur einen daraus gemachten Schlüssel, der auf deinem Handy bleibt.
+- **Du schaltest das Backup ein.** Es ist aus, bis du es einschaltest. Dann legt die App Kopien in einen Ordner auf deinem Handy, den du aussuchst, oder in deine eigene Nextcloud (siehe unten). Sie haben kein Passwort, bis du auf der Seite „Backup“ eins setzt. Mit Passwort kann ohne es niemand deine Daten in den Dateien lesen, die danach entstehen. Wann ein Backup gemacht wurde und wie viele Pläne und Trainings darin sind, kann man weiter lesen. Das Passwort selbst speichert die App nicht, nur einen daraus gemachten Schlüssel, der auf deinem Handy bleibt.
 - **Du teilst einen Plan oder Ordner.** Die App macht eine Datei für die App, die du im Teilen-Fenster von Android aussuchst, zum Beispiel einen Chat. Darin stehen die Namen der Pläne und des Ordners, die Übungen, Sätze, Wiederholungen und Pausen und deine eigenen Übungen mit ihren Muskeln. Deine Gewichte stehen nur darin, wenn du das einschaltest. Deine Trainings, Notizen, Körperdaten und Einstellungen nie. Die Datei hat kein Passwort, und es gilt die Datenschutzerklärung der anderen App. Ihre eigene Kopie löscht die App später.
 - **Das Signal am Ende einer Pause** ist eine Benachrichtigung von Android mit deiner nächsten Übung. Ist eine Uhr mit deinem Handy verbunden, zeigt Android sie vielleicht auch dort.
 
+## Wenn du deine eigene Nextcloud verbindest
+
+Nextcloud ist ein Online-Speicher, den du selbst betreibst oder jemand, den du dir ausgesucht hast. Wir betreiben keinen, und nichts davon kommt zu uns.
+
+- **Wann die App ins Internet geht:** erst wenn du die Adresse deiner Nextcloud eingegeben und auf „Verbinden“ getippt hast, und nur zu dieser Adresse. Danach verbindet sie sich, um Backups zu machen, zum Beispiel nach einem Training, um zu sehen, welche da sind, um eins zurückzuholen und um sich abzumelden.
+- **Was gesendet wird:** die Backups mit allem, was du eingetragen hast, auch deine Trainings, Notizen und Körperdaten; und was für die Anmeldung nötig ist. Wie bei jeder Website sieht der Server auch die Internetadresse deines Handys. Die Verbindung ist immer verschlüsselt.
+- **Wer es lesen kann:** Wer den Server betreibt, kann ein Backup ohne Passwort lesen. Mit einem Passwort auf der Seite „Backup“ kann er deine Daten in den Backups, die danach entstehen, nicht lesen. Für das, was auf dem Server passiert, gelten die Regeln des Betreibers.
+- **Anmelden:** Das machst du in deinem Browser, deshalb sieht die App dein Nextcloud-Passwort nie. Deine Nextcloud gibt der App ein eigenes Passwort, das im sicheren Speicher deines Handys liegt. Dieses Passwort würde alle Dateien deines Nextcloud-Kontos öffnen, weil Nextcloud dafür kein engeres anbietet. Die App benutzt dort nur ihren eigenen Ordner „Jolokilo“.
+- **Wie lange es bleibt:** Die App behält dort etwa zehn Backups und löscht ältere, die von ihr sind.
+- **So beendest du es:** Schalte das Backup in der App aus. Dann vergisst sie ihr Passwort und bittet deine Nextcloud, es zu löschen. Bestätigt deine Nextcloud das nicht, sagt die App es dir. Den Zugang kannst du jederzeit selbst entfernen: in deiner Nextcloud unter „Einstellungen“, „Sicherheit“, „Geräte & Sitzungen“ bei „Jolokilo“ auf „Widerrufen“. Mach das auch, wenn du die App deinstallierst, ohne vorher das Backup auszuschalten. Die Backups bleiben im Ordner „Jolokilo“, bis du sie dort löschst.
+
 ## Was die App auf deinem Handy darf
 
+- **Ins Internet gehen:** nur für das Backup in deine eigene Nextcloud. Ohne eine geht die App nie ins Internet. Android fragt dich danach nicht, deshalb wartet die App, bis du auf „Verbinden“ tippst.
 - **Benachrichtigungen, genaue Wecker und Vibration:** für das Signal am Ende einer Pause. Android fragt dich wegen der Benachrichtigungen, und du kannst Nein sagen.
 - **Nach einem Neustart des Handys starten:** damit eine laufende Pause noch ihr Signal bekommt.
 - Deine anderen Dateien sieht sie nicht, nur eine Datei oder einen Ordner, den du aussuchst.
@@ -97,7 +123,7 @@ Die Daten liegen im eigenen Speicher der App, den Android vor anderen Apps versc
 - Deine Daten bleiben, bis du sie löschst.
 - Was du in der App löschst, kommt in den Papierkorb und ist nach etwa vier Wochen weg, oder sofort, wenn du den Papierkorb leerst.
 - Vor manchen Updates, und bevor ein Backup ersetzt, was in der App ist, macht sie eine Sicherheitskopie auf deinem Handy. Sie behält nur eine begrenzte Zahl davon, und darin kann noch etwas stehen, das du inzwischen gelöscht hast.
-- **Um alles zu löschen,** deinstalliere die App oder wähle in den Einstellungen deines Handys bei Jolokilo „Speicherinhalt löschen“. Gespeicherte Dateien und Backups in deinem Ordner bleiben: Die löschst du selbst.
+- **Um alles zu löschen,** deinstalliere die App oder wähle in den Einstellungen deines Handys bei Jolokilo „Speicherinhalt löschen“. Gespeicherte Dateien und Backups in deinem Ordner oder deiner Nextcloud bleiben: Die löschst du selbst.
 
 ## Wenn du die App aus einem Store holst oder uns schreibst
 
@@ -112,4 +138,6 @@ SerpentSoftware, **dev@serpentsoftware.de**
 
 ## Änderungen
 
-Wenn die App einmal anders mit Daten umgeht, zum Beispiel mit einem Backup in einen Online-Speicher, ändern wir zuerst diese Seite. [Alle früheren Fassungen](https://github.com/Vondor/Jolokilo/commits/main/docs/PRIVACY.md) bleiben sichtbar.
+- **1. Januar 2027:** Das Backup in deine eigene Nextcloud ist neu. Vorher konnte die App gar nicht ins Internet.
+
+Wenn die App einmal anders mit Daten umgeht, ändern wir zuerst diese Seite. [Alle früheren Fassungen](https://github.com/Vondor/Jolokilo/commits/main/docs/PRIVACY.md) bleiben sichtbar.

@@ -30,7 +30,8 @@ void main() {
       open: _openServices,
       takeCopy: ({required insteadOfDamaged}) async =>
           (await _opener()).takeNewestCopy(insteadOfDamaged: insteadOfDamaged),
-      rescue: () async => (await _backups(null), const BackupFolder()),
+      rescue: () async =>
+          (await _backups(null), const BackupFolder(), _nextcloud),
       app: (services, settings) =>
           JolokiloApp(services: services, settings: settings),
     ),

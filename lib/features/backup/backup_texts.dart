@@ -3,12 +3,14 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/backup_job.dart';
 import '../../data/backup/backups.dart';
 import '../../domain/model/day.dart';
 import '../../domain/model/moment.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../platform/backup/backup_place.dart';
+import '../../platform/backup/nextcloud_access.dart';
 import '../workout/parts/workout_texts.dart';
 
 /// By the clock of the place where it was made.
@@ -47,48 +49,68 @@ extension BackupTexts on AppLocalizations {
   String folderNamed(String? name) =>
       name == null ? backupFolder : backupFolderNamed(name);
 
-  /// Why a backup failed and what to do. [failure] is null if it never got to
-  /// its end.
-  String whyNotBackedUp(BackupFailure? failure, String? folder) =>
-      switch (failure) {
-        null => backupCutOff,
-        BackupFailure.placeFull => backupPlaceFull,
-        BackupFailure.placeGone => backupPlaceGone(folderNamed(folder)),
-        BackupFailure.placeFailed ||
-        // Both only with Nextcloud, whose pages come with M3.4b.
-        BackupFailure.placeOffline ||
-        BackupFailure.placeRefused ||
-        BackupFailure.notAsWritten => backupPlaceFailed,
-        BackupFailure.phoneFull => backupPhoneFull,
-        BackupFailure.databaseDamaged => backupDamagedHere,
-        BackupFailure.passwordGone => backupPasswordGone,
-        BackupFailure.failed => backupFailed,
-      };
+  /// The place of the backups as the user knows it.
+  String placeNamed(BackupJob backup) => switch (backup.place) {
+    BackupPlaceKind.folder => folderNamed(backup.folderName),
+    BackupPlaceKind.nextcloud => nextcloudNamed(backup.nextcloud),
+  };
 
-  /// Why the folder can't be read and what to do.
-  String whyNoList(PlaceProblem problem, String? folder) => switch (problem) {
+  String nextcloudNamed(NextcloudAccess access) => switch (access.server) {
+    null => cloudRow,
+    final server => cloudNamed(server),
+  };
+
+  /// Why the last backup failed and what to do, also if it never got to its
+  /// end.
+  String whyNotBackedUp(BackupJob backup) {
+    final isCloud = backup.place == BackupPlaceKind.nextcloud;
+    return switch (backup.failure) {
+      null => backupCutOff,
+      BackupFailure.placeFull => isCloud ? cloudFull : backupPlaceFull,
+      BackupFailure.placeGone =>
+        isCloud ? cloudGone : backupPlaceGone(folderNamed(backup.folderName)),
+      BackupFailure.placeOffline => cloudOffline,
+      BackupFailure.placeRefused => cloudRefused,
+      BackupFailure.placeFailed ||
+      BackupFailure.notAsWritten => isCloud ? cloudFailed : backupPlaceFailed,
+      BackupFailure.phoneFull => backupPhoneFull,
+      BackupFailure.databaseDamaged => backupDamagedHere,
+      BackupFailure.passwordGone => backupPasswordGone,
+      BackupFailure.failed => backupFailed,
+    };
+  }
+
+  /// Why the [place] can't be read and what to do. [folder] is its name.
+  String whyNoList(
+    PlaceProblem problem,
+    BackupPlaceKind place, {
+    String? folder,
+  }) => switch (problem) {
+    PlaceProblem.gone when place == BackupPlaceKind.nextcloud => cloudGone,
     PlaceProblem.gone => backupPlaceGone(folderNamed(folder)),
     PlaceProblem.full => backupPhoneFull,
-    PlaceProblem.offline ||
-    PlaceProblem.refused ||
-    PlaceProblem.noSuchFile ||
-    PlaceProblem.failed => backupNoList,
+    PlaceProblem.offline => cloudOffline,
+    PlaceProblem.refused => cloudRefused,
+    PlaceProblem.noSuchFile || PlaceProblem.failed =>
+      place == BackupPlaceKind.nextcloud ? cloudTrouble : backupNoList,
   };
 
-  /// Why a backup was not taken. Nothing on the phone was changed.
-  String whyNotBack(RestoreProblemKind problem) => switch (problem) {
-    RestoreProblemKind.placeGone => backupPlaceGone(backupFolder),
-    RestoreProblemKind.placeFailed ||
-    RestoreProblemKind.placeOffline ||
-    RestoreProblemKind.placeRefused => backupNoList,
-    RestoreProblemKind.noSuchBackup => backupIsGone,
-    RestoreProblemKind.damaged => backupIsDamaged,
-    RestoreProblemKind.newer => backupIsNewer,
-    // Both are asked for on the page.
-    RestoreProblemKind.passwordNeeded => backupPasswordAsk,
-    RestoreProblemKind.passwordWrong => backupPasswordWrong,
-    RestoreProblemKind.workoutRunning => backupWorkoutRuns,
-    RestoreProblemKind.phoneFull => backupPhoneFull,
-    RestoreProblemKind.failed => backupFailed,
-  };
+  /// Why a backup from the [place] was not taken. Nothing on the phone was
+  /// changed.
+  String whyNotBack(RestoreProblemKind problem, BackupPlaceKind place) =>
+      switch (problem) {
+        RestoreProblemKind.placeGone => whyNoList(PlaceProblem.gone, place),
+        RestoreProblemKind.placeFailed => whyNoList(PlaceProblem.failed, place),
+        RestoreProblemKind.placeOffline => cloudOffline,
+        RestoreProblemKind.placeRefused => cloudRefused,
+        RestoreProblemKind.noSuchBackup => backupIsGone,
+        RestoreProblemKind.damaged => backupIsDamaged,
+        RestoreProblemKind.newer => backupIsNewer,
+        // Both are asked for on the page.
+        RestoreProblemKind.passwordNeeded => backupPasswordAsk,
+        RestoreProblemKind.passwordWrong => backupPasswordWrong,
+        RestoreProblemKind.workoutRunning => backupWorkoutRuns,
+        RestoreProblemKind.phoneFull => backupPhoneFull,
+        RestoreProblemKind.failed => backupFailed,
+      };
 }

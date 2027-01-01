@@ -127,7 +127,7 @@ jobs:
           version=$(sh tools/build-version.sh)
           code=$(sh tools/version-code.sh "$version")
           flutter build apk --release --build-name "$version" --build-number "$code"
-      - name: No internet, no Android backup, right Android versions
+      - name: Only listed permissions, nothing unencrypted, no Android backup, right Android versions
         run: python3 tools/check_apk.py build/app/outputs/flutter-apk/app-release.apk
       - name: Licences of the Android libraries in the APK
         run: |

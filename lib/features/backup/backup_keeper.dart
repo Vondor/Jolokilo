@@ -73,7 +73,7 @@ class _BackupKeeperState extends State<BackupKeeper> {
     final texts = AppLocalizations.of(context);
     return [
       Text(
-        texts.backupKeepOn(texts.folderNamed(_backup.folderName)),
+        texts.backupKeepOn(texts.placeNamed(_backup)),
         style: context.text.body,
       ),
       if (_backup.password == BackupPasswordState.on)
@@ -99,12 +99,12 @@ class _BackupKeeperState extends State<BackupKeeper> {
   }
 
   Future<void> _tell(RestoreNote note) async {
-    // Only if the folder with the backup was picked for that, or was in use
+    // Only if the place of the backup was picked for that, or was in use
     // before the database was lost.
     final mayTurnOn =
         note.problem == null &&
         !_backup.isOn &&
-        (_backup.asks || note.isFromFolder && await _backup.hasFolder());
+        (_backup.asks || note.isFromFolder && await _backup.hasPlace());
     if (!mounted) return;
     final turnOn = await showAppSheet<bool>(
       context,
@@ -116,7 +116,10 @@ class _BackupKeeperState extends State<BackupKeeper> {
         final texts = AppLocalizations.of(context);
         return [
           if (note.problem case final problem?) ...[
-            Text(texts.whyNotBack(problem), style: context.text.body),
+            Text(
+              texts.whyNotBack(problem, note.place),
+              style: context.text.body,
+            ),
             Text(texts.backupNothingChanged, style: context.text.body),
           ] else
             Text(

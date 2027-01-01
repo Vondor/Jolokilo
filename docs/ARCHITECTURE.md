@@ -70,7 +70,7 @@ The language and light or dark follow the phone until the user chooses. Android 
 
 ## Checks
 
-GitHub Actions (`.github/workflows/ci.yml`) runs format, analysis, tests and the licence check, builds the release APK and looks into it: only listed permissions, no internet, no backup or transfer by Android. The same APK is then started and closed on an emulator with the lowest and the target Android version, where it also has to save its data as a file (`tools/emulator_save.py`), share plans with another app and open them (`tools/emulator_share.py`) and give the signal at the end of a rest on time (`tools/emulator_rest.py`). If the backup, an app id or the way data is stored changes, more emulators try the folder for backups, getting a backup back, and moving from the test build to the store version (`tools/check_move_to_store.py`). Pull requests that change only documentation skip these. After a merge, `play.yml` makes the build for Google Play ([`GOOGLE_PLAY.md`](GOOGLE_PLAY.md)). `test-build.yml` makes one for phones without Google Play, only when started by hand ([`TEST_BUILD.md`](TEST_BUILD.md)).
+GitHub Actions (`.github/workflows/ci.yml`) runs format, analysis, tests and the licence check, builds the release APK and looks into it: only listed permissions, no unencrypted connections, no backup or transfer by Android. The same APK is then started and closed on an emulator with the lowest and the target Android version, where it also has to save its data as a file (`tools/emulator_save.py`), share plans with another app and open them (`tools/emulator_share.py`) and give the signal at the end of a rest on time (`tools/emulator_rest.py`). If the backup, an app id or the way data is stored changes, more emulators try the folder for backups, getting a backup back, and moving from the test build to the store version (`tools/check_move_to_store.py`). Pull requests that change only documentation skip these. After a merge, `play.yml` makes the build for Google Play ([`GOOGLE_PLAY.md`](GOOGLE_PLAY.md)). `test-build.yml` makes one for phones without Google Play, only when started by hand ([`TEST_BUILD.md`](TEST_BUILD.md)).
 
 ## Data storage
 
@@ -98,15 +98,16 @@ A new table or column shows up in the file: a column by itself, a table when it 
 
 ## Boundaries
 
-The app works fully without a network. Only the backup and the AI access may use it, and both are off by default.
+The app works fully without a network. Only the backup into the user's own Nextcloud uses it, and it is off by default. `test/platform/only_nextcloud_connects_test.dart` fails if anything but `lib/platform/backup/nextcloud*.dart` opens a connection; whoever adds another one needs a decision, a line in the privacy policy and an answer in Google's form first.
 
 ### Nextcloud
 
-In `lib/platform/backup/nextcloud*.dart` (D-064), used by `BackupJob` (D-065). No page leads to it yet, and the app has no internet permission.
+In `lib/platform/backup/nextcloud*.dart` (D-064), used by `BackupJob` (D-065). The pages are in `lib/features/backup/` (D-066).
 
 - `BackupJob` is what pages use: `signInToNextcloud(typed, turnOn: …)`, `turnOff`, `place`, `files`, `isOffline`. Each backup goes to one place, and it alone moves from one to the other.
 - `NextcloudAccess` is the one sign-in of the app (`BackupJob.nextcloud`): it keeps the account in the phone's secret storage, goes on with a sign-in after Android had ended the app, and gives the password back. It needs no database, so it also works on the page that says that the database can't be opened. Its `place` is the folder there, whoever is signed in.
 - `PhoneBrowser` opens the page to sign in, only https. Starting a browser needs no `queries` entry in the manifest.
+- `signInToNextcloud(context, turnOn: …)` in `nextcloud_page.dart` asks for the address, waits for the browser and is true once the user is signed in. `RestorePage` shows `Backups.glance`, which asks a distant place only for names and sizes.
 - `DistantPlace` is a `BackupPlace` behind a network. `Backups` asks it for its list before it does any work, reads each file there only once, and waits as long as the place says.
 
 - `NextcloudSignIn`: `start(typed)` asks the server and gives a `PendingSignIn`; open its `login` in the browser; `finish(pending)` waits for the user's yes and gives the `NextcloudAccount`. Keep the pending value: with it `finish` goes on after the app was in the background. `cancel()` ends it, `signOut(account)` takes the app's password back.

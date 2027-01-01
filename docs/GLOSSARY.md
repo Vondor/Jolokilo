@@ -39,4 +39,6 @@ Plain-language term map: the word users see, the internal term, and a one-line e
 | guess | check state `guess` | A kind of a checked exercise that took over its muscles |
 | My own exercise | own exercise | An exercise the user added; its muscles are the user's choice |
 | My AI | MCP client | An AI program of your choice that you allow to see parts of the app |
+| Nextcloud | `BackupPlaceKind.nextcloud`, `NextcloudAccess` | An online storage that the user or somebody they chose runs; one of the two places for the backup |
+| Connect, Sign in | Login flow v2, app password | The user agrees in the browser, and their Nextcloud gives the app a password of its own, which they can take back there |
 | Look | theme mode | Light, dark, or the same as the phone |

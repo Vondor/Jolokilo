@@ -6,8 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Started from the template of `flutter create` (The Flutter Authors, BSD-3-Clause).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Only in this development build: Flutter's tools talk to the running
-         app (hot reload, breakpoints). The release build has no internet
-         permission, which CI checks. -->
+    <!-- In this development build Flutter's tools also talk to the running app
+         (hot reload, breakpoints), whatever the main manifest asks for. -->
     <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

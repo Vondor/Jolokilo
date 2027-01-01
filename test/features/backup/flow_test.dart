@@ -22,6 +22,7 @@ import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/features/backup/restore_page.dart';
 import 'package:jolokilo/platform/backup/backup_place.dart';
+import 'package:jolokilo/platform/backup/nextcloud_access.dart';
 import 'package:jolokilo/widgets/app_radio_row.dart';
 import 'package:jolokilo/widgets/tap_guard.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,11 +30,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/backup/support.dart';
 import '../../data/support.dart';
 import '../../support/backup.dart';
+import '../../support/cloud.dart';
 import '../../support/looks.dart';
 import '../../support/services.dart';
 
 void main() {
   late FoldersOfTest folders;
+  late NextcloudAccess nextcloud;
   late Directory phone;
   late AndroidLikeFactory android;
   final phones = <Directory>[];
@@ -47,6 +50,7 @@ void main() {
 
   setUp(() {
     folders = FoldersOfTest();
+    nextcloud = NextcloudAccess(store: MemoryKeyStore());
     android = AndroidLikeFactory();
     phone = newPhone();
   });
@@ -115,12 +119,14 @@ void main() {
           phone,
           factory: android,
           backupFolder: folders,
+          nextcloud: nextcloud,
         ),
         takeCopy: ({required insteadOfDamaged}) => openerFor(
           phone,
           factory: android,
         ).takeNewestCopy(insteadOfDamaged: insteadOfDamaged),
-        rescue: () async => (backupsOf(phone, null, factory: android), folders),
+        rescue: () async =>
+            (backupsOf(phone, null, factory: android), folders, nextcloud),
         app: (services, settings) =>
             JolokiloApp(services: services, settings: settings),
       ),
@@ -185,7 +191,7 @@ void main() {
     await start(tester);
     await tap(tester, 'I have a backup');
     await waitForText(tester, 'Where are your backups?');
-    await tap(tester, 'Pick the folder');
+    await tap(tester, 'A folder on this phone');
     await waitForText(tester, 'Use this backup');
     // Nothing can be lost here, so nothing is asked.
     await tap(tester, 'Use this backup');
@@ -248,7 +254,7 @@ void main() {
     await start(tester);
     await tap(tester, 'I have a backup');
     await waitForText(tester, 'Where are your backups?');
-    await tap(tester, 'Pick the folder');
+    await tap(tester, 'A folder on this phone');
     await waitForText(tester, 'Use this backup');
     expect(find.textContaining('Needs its password'), findsOneWidget);
     await tap(tester, 'Use this backup');
@@ -916,11 +922,12 @@ void main() {
       damage();
       await start(tester);
       await tap(tester, 'Get a backup back');
-      await tap(tester, 'Pick the folder');
+      await tap(tester, 'A folder on this phone');
       await waitForText(tester, 'No backup here: Folder “Gym copies”');
       folders.first.before = (_, _) =>
           throw const PlaceException(PlaceProblem.failed);
-      await tap(tester, 'Pick another folder');
+      await tap(tester, 'Pick another place');
+      await tap(tester, 'A folder on this phone');
       await waitForText(tester, 'Can’t look into the folder');
       folders.first.before = null;
       await tap(tester, 'Try again');

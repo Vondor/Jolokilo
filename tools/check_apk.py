@@ -16,13 +16,17 @@ import sys
 import zipfile
 from pathlib import Path
 
-# Only the step that adds the first connection may allow INTERNET here.
+# INTERNET is for the backup into the user's own Nextcloud and nothing else
+# (D-066); test/platform/only_nextcloud_connects_test.dart looks at the code.
+# Everything else about the network stays forbidden, also ACCESS_NETWORK_STATE.
 # DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION comes from androidx.core. The app
 # grants it to itself, it gives access to nothing and no user is asked.
 # The others are for the signal at the end of a rest (D-034). None of them gives
-# access to data or to the internet.
+# access to data.
+INTERNET = "android.permission.INTERNET"
 ALLOWED_PERMISSIONS = {
     "{id}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+    INTERNET,
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.SCHEDULE_EXACT_ALARM",
@@ -67,12 +71,20 @@ def manifest_problems(badging, manifest):
         yield "this is a debug build"
 
     allowed = {name.format(id=app_id) for name in ALLOWED_PERMISSIONS}
-    for name in re.findall(r"^uses-permission[^:]*: name='([^']+)'", badging, re.MULTILINE):
+    asked = re.findall(r"^uses-permission[^:]*: name='([^']+)'", badging, re.MULTILINE)
+    for name in asked:
         if name not in allowed:
             yield f"asks for the permission {name}"
+    if INTERNET not in asked:
+        yield "can't reach a Nextcloud, because it does not ask for the internet"
 
     if not re.search(r":allowBackup\(0x[0-9a-f]+\)=false", manifest):
         yield "android:allowBackup is not false"
+    if not re.search(r":usesCleartextTraffic\(0x[0-9a-f]+\)=false", manifest):
+        yield "android:usesCleartextTraffic is not false, so unencrypted connections are allowed"
+    # From Android 7 on it would count instead.
+    if ":networkSecurityConfig(" in manifest:
+        yield "android:networkSecurityConfig is set, which nobody looks into"
 
 
 def transfer_problems(rules):
@@ -141,7 +153,10 @@ def main():
     for problem in problems:
         print(f"PROBLEM  {problem}")
     if not problems:
-        print("The APK asks for no internet and leaves nothing to Android's backup.")
+        print(
+            "The APK asks for the internet and the signal of a rest, allows nothing "
+            "unencrypted and leaves nothing to Android's backup."
+        )
     return 1 if problems else 0
 
 

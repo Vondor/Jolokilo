@@ -11,7 +11,6 @@ import 'package:jolokilo/data/backup/backups.dart';
 import 'package:jolokilo/features/backup/backup_page.dart';
 import 'package:jolokilo/features/backup/backup_password_page.dart';
 import 'package:jolokilo/features/backup/restore_page.dart';
-import 'package:jolokilo/l10n/generated/app_localizations.dart';
 import 'package:jolokilo/platform/backup/backup_place.dart';
 import 'package:jolokilo/widgets/app_radio_row.dart';
 import 'package:jolokilo/widgets/app_tab_bar.dart';
@@ -27,85 +26,16 @@ void main() {
   late FoldersOfTest folders;
   setUp(() => folders = FoldersOfTest());
 
-  /// Once more on a phone that is only 320 wide.
-  void looks(
-    String name, {
-    required Future<AppServices> Function(WidgetTester tester) services,
-    Widget Function()? page,
-    Future<void> Function(WidgetTester tester)? prepare,
-  }) {
-    testLooks(name, page: page, services: services, prepare: prepare);
-    for (final language in languages) {
-      testWidgets('$name: 320 wide with the largest text, $language', (
-        tester,
-      ) async {
-        setPhone(
-          tester,
-          size: const Size(320, 568),
-          language: language,
-          textScale: 2,
-        );
-        await startApp(tester, services: await services(tester));
-        if (page != null) await openPage(tester, page());
-        await prepare?.call(tester);
-        await lookAt(tester);
-        expectNothingCutOff(tester);
-        await expectEverythingInReach(tester);
-      });
-    }
-  }
-
   Future<AppServices> empty(WidgetTester tester) =>
       openServices(tester, backupFolder: folders, now: () => at(29, 19, 0));
   Future<AppServices> used(WidgetTester tester) async =>
       (await openSplit(tester, backupFolder: folders)).$1;
-
-  BackupJob job(WidgetTester tester) =>
-      tester.widget<ServicesScope>(find.byType(ServicesScope)).services.backup;
-
-  /// Until the app knows how things are, and is done with every look into the
-  /// database. One that is left half done would keep the test from closing it.
-  Future<void> known(WidgetTester tester) async {
-    await waitUntil(tester, () => job(tester).isRead);
-    for (var i = 0; i < 20; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 5)),
-      );
-      await tester.pump(const Duration(milliseconds: 1));
-    }
-  }
-
-  /// The same, once the backup that started by itself is done.
-  Future<void> done(WidgetTester tester) async {
-    await waitUntil(tester, () => job(tester).isRead && !job(tester).isRunning);
-    await known(tester);
-  }
 
   Future<void> count(int files) async {
     for (var i = 0; i < files; i++) {
       folders.first.files['jolokilo-$i.jolokilo'] = broken;
     }
   }
-
-  /// Scrolls to it and taps it.
-  Future<void> reach(WidgetTester tester, String text, Type page) async {
-    await tester.scrollUntilVisible(
-      find.text(text),
-      100,
-      scrollable: find
-          .descendant(of: find.byType(page), matching: find.byType(Scrollable))
-          .first,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(text));
-  }
-
-  AppLocalizations texts(WidgetTester tester, Type page) =>
-      AppLocalizations.of(tester.element(find.byType(page)));
-
-  AppLocalizations onHome(WidgetTester tester) => AppLocalizations.of(
-    tester.element(find.byType(AppTabBar, skipOffstage: false)),
-  );
 
   // The pages for backing up.
 
