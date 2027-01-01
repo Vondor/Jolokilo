@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 
 import check_on_emulator
-from check_on_emulator import is_shown, print_app_log, wait_for
+from check_on_emulator import install, is_shown, print_app_log, wait_for
 from emulator_database import become_root
 from emulator_save import SaveCheck
 
@@ -718,15 +718,7 @@ def main():
     pictures.mkdir(parents=True, exist_ok=True)
     api = int(shell("getprop ro.build.version.sdk"))
     before = set(shell("pm list packages").split())
-    for attempt in range(3):
-        try:
-            adb("install", "-r", apk, timeout=100)
-            break
-        except subprocess.TimeoutExpired:
-            # Android 7 once never answered, just after it had started.
-            if attempt == 2:
-                raise
-            print("installing takes too long, once more")
+    install("-r", apk, run=adb)
     (app_id,) = set(shell("pm list packages").split()) - before
     app_id = app_id.removeprefix("package:")
     print(f"installed {app_id} on API {api}")
