@@ -140,7 +140,7 @@ jobs:
         with:
           name: not-for-phones-unchecked
           path: apks
-      - name: No internet, no Android backup, right Android versions
+      - name: Only listed permissions, nothing unencrypted, no Android backup, right Android versions
         run: python3 tools/check_apk.py apks/new.apk
       - name: Right key, no debug key, own id and name, higher version code
         run: python3 tools/check_test_build.py apks/new.apk apks/before.apk apks/certificate.sha256

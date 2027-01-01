@@ -65,7 +65,7 @@ If the backup is on already, tap **Back up now** instead and remember the name o
 **2. In Jolokilo: get it back**
 
 1. Install Jolokilo from Google Play ([`GOOGLE_PLAY.md`](GOOGLE_PLAY.md)) and open it. Don't make a plan.
-2. On the first page tap **I have a backup**, then **Pick the folder**.
+2. On the first page tap **I have a backup**, then **A folder on this phone**.
 3. In Android's window tap the folder `Jolokilo`. A file whose name starts with "jolokilo" is in it. Tap **Use this folder**, then **Allow**.
 4. The newest backup is chosen already. Tap **Use this backup**.
 5. The app says **Everything is back**. Tap **Yes, turn backup on**.

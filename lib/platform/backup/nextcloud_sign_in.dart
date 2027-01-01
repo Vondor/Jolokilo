@@ -135,6 +135,7 @@ final class PendingSignIn {
     required this.poll,
     required this.token,
     required this.started,
+    this.answer,
   });
 
   final Uri server;
@@ -146,6 +147,20 @@ final class PendingSignIn {
   final Uri poll;
   final String token;
   final DateTime started;
+
+  /// The user has agreed. Only the name of their folder is still missing, and
+  /// the server does not give this a second time, see
+  /// [NextcloudSignIn.onReceived].
+  final ReceivedPassword? answer;
+
+  PendingSignIn answered(ReceivedPassword answer) => PendingSignIn(
+    server: server,
+    login: login,
+    poll: poll,
+    token: token,
+    started: started,
+    answer: answer,
+  );
 
   /// Throws a [FormatException] that says nothing about the content.
   factory PendingSignIn.fromJson(Object? json) {
@@ -169,6 +184,20 @@ final class PendingSignIn {
             poll: pollAt,
             token: token,
             started: DateTime.fromMillisecondsSinceEpoch(started, isUtc: true),
+            answer: switch (json['answer']) {
+              {
+                'server': final String server,
+                'login_name': final String loginName,
+                'app_password': final String appPassword,
+              }
+                  when _isPlain(loginName) && _isPlain(appPassword) =>
+                (
+                  server: nextcloudAddress(server),
+                  loginName: loginName,
+                  appPassword: appPassword,
+                ),
+              _ => null,
+            },
           );
         }
       } on AddressException {
@@ -190,17 +219,26 @@ final class PendingSignIn {
     'poll': '$poll',
     'token': token,
     'started_utc_ms': started.millisecondsSinceEpoch,
+    if (answer case final answer?)
+      'answer': {
+        'server': '${answer.server}',
+        'login_name': answer.loginName,
+        'app_password': answer.appPassword,
+      },
   };
 
   @override
   String toString() => 'PendingSignIn';
 }
 
+/// What the server gives once the user has agreed.
+typedef ReceivedPassword = ({Uri server, String loginName, String appPassword});
+
+/// [isKept]: somebody else gives it back, see [NextcloudSignIn.onReceived].
 typedef _Received = ({
   PendingSignIn pending,
-  Uri server,
-  String loginName,
-  String appPassword,
+  ReceivedPassword answer,
+  bool isKept,
 });
 
 /// Signs the app in to somebody's own Nextcloud, with Nextcloud's "Login flow
@@ -333,13 +371,17 @@ final class NextcloudSignIn {
   /// Android had ended the app. If it still runs, the answer is the same; with
   /// another [pending] the one before is cancelled. Once the answer came, it
   /// ends with [SignInProblem.used]; only the same [NextcloudSignIn] knows that,
-  /// another one asks until the time is over.
+  /// another one asks until the time is over. With [PendingSignIn.answer] it
+  /// does not ask for that again.
   Future<NextcloudAccount> finish(PendingSignIn pending) {
     if (_waiting case final before?) {
       if (before.pending.token == pending.token) return before.account;
       cancel();
     }
     if (_received?.pending.token != pending.token) cancel();
+    if (pending.answer case final answer?) {
+      _received ??= (pending: pending, answer: answer, isKept: true);
+    }
     if (_received == null && _used.contains(pending.token)) {
       return Future.error(const SignInException(SignInProblem.used));
     }
@@ -353,7 +395,7 @@ final class NextcloudSignIn {
   }
 
   /// Ends [finish]. If the server had already given the app a password, it is
-  /// told to forget it.
+  /// told to forget it, unless [onReceived] took care of it.
   ///
   /// If that answer is on its way just then, or the network is gone, the
   /// password stays valid on the server though nobody has it any more. The
@@ -373,6 +415,12 @@ final class NextcloudSignIn {
   /// it itself.
   void Function(Uri server)? onLeftBehind;
 
+  /// Gets the sign-in with its [PendingSignIn.answer] as soon as the password
+  /// is there, to store it before anything else can go wrong. True if it is
+  /// stored: then whoever stored it gives the password back if the sign-in does
+  /// not come to its end. Must not throw.
+  Future<bool> Function(PendingSignIn answered)? onReceived;
+
   /// Takes the app's password for [account] back on the server. It returns
   /// whether the password is known to work no more, also if somebody had taken
   /// it back before, and never throws: the app forgets the account in any case.
@@ -384,17 +432,23 @@ final class NextcloudSignIn {
   Future<NextcloudAccount> _finish(_Waiting waiting) async {
     var received = _received;
     if (received == null) {
-      received = await _ask(waiting);
+      final answer = await _ask(waiting);
+      final pending = waiting.pending.answered(answer);
+      received = (
+        pending: pending,
+        answer: answer,
+        isKept: await onReceived?.call(pending) ?? false,
+      );
       if (waiting.isOver) {
         unawaited(_forget(received));
         throw const SignInException(SignInProblem.cancelled);
       }
       _received = received;
     }
-    final (:server, :loginName, :appPassword, pending: _) = received;
+    final (:server, :loginName, :appPassword) = received.answer;
     final String userId;
     try {
-      userId = await _userId(waiting, received);
+      userId = await _userId(waiting, received.answer);
     } on SignInException catch (error) {
       if (error.problem != SignInProblem.offline &&
           identical(_received, received)) {
@@ -412,7 +466,7 @@ final class NextcloudSignIn {
     );
   }
 
-  Future<_Received> _ask(_Waiting waiting) async {
+  Future<ReceivedPassword> _ask(_Waiting waiting) async {
     final pending = waiting.pending;
     final running = Stopwatch()..start();
     while (true) {
@@ -492,7 +546,7 @@ final class NextcloudSignIn {
     }
   }
 
-  _Received _readReceived(PendingSignIn pending, List<int> body) {
+  ReceivedPassword _readReceived(PendingSignIn pending, List<int> body) {
     _used.add(pending.token);
     if (_json(body)
         case {
@@ -508,15 +562,13 @@ final class NextcloudSignIn {
         // Below.
       }
       final received = (
-        pending: pending,
         server: at ?? pending.server,
         loginName: loginName,
         appPassword: appPassword,
       );
       if (at == null || !isSameServer(at, pending.server)) {
         unawaited(
-          _forget((
-            pending: pending,
+          _withdrawOrSay((
             server: pending.server,
             loginName: loginName,
             appPassword: appPassword,
@@ -532,7 +584,7 @@ final class NextcloudSignIn {
   }
 
   /// Asks for the name of the user's folder (see [NextcloudAccount.userId]).
-  Future<String> _userId(_Waiting waiting, _Received received) async {
+  Future<String> _userId(_Waiting waiting, ReceivedPassword received) async {
     final running = Stopwatch()..start();
     while (true) {
       final userId = await _once(
@@ -569,7 +621,11 @@ final class NextcloudSignIn {
   }
 
   Future<void> _forget(_Received received) async {
-    final (:server, :loginName, :appPassword, pending: _) = received;
+    if (!received.isKept) await _withdrawOrSay(received.answer);
+  }
+
+  Future<void> _withdrawOrSay(ReceivedPassword received) async {
+    final (:server, :loginName, :appPassword) = received;
     if (!await _withdraw(server, loginName, appPassword)) {
       onLeftBehind?.call(server);
     }

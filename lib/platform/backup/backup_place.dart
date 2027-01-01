@@ -3,6 +3,14 @@
 
 import 'dart:io';
 
+/// The names that this app gives its backups, such as
+/// `jolokilo-2026-12-29-18.05-1a2b3c4d-12.jolokilo`: when, the beginning of the
+/// series, and the number. A name proves nothing about what is in the file.
+final backupName = RegExp(
+  r'^jolokilo-\d{4}-\d\d-\d\d-\d\d\.\d\d-([0-9a-f]{8})-([1-9]\d{0,8})'
+  r'\.jolokilo$',
+);
+
 /// A file at a [BackupPlace].
 typedef PlacedFile = ({String name, int bytes});
 
@@ -23,6 +31,17 @@ enum PlaceProblem {
   /// again does not help, and neither does choosing it again: the user has to
   /// allow it there.
   refused,
+
+  /// The place works, but the folder in it that held the backups is gone:
+  /// deleted, renamed or moved. A new one is made only if the user says so.
+  missing,
+
+  /// There can't be a folder where it was asked for: a file has its name, or
+  /// the place does not take such a name.
+  noFolder,
+
+  /// The app may look into the folder, but not change what is in it.
+  readOnly,
 
   /// The file asked for is not there.
   noSuchFile,
@@ -71,7 +90,7 @@ abstract interface class DistantPlace implements BackupPlace {
   /// itself has given up. Whoever waits longer than that waits for nothing.
   Duration longest(int bytes);
 
-  /// Another one for each server, user and sign-in. What was found in a file at
+  /// Another one for each server, user, folder and sign-in. What was found in a file at
   /// one place says nothing about a file with the same name at another. It names
   /// nobody, so it may be stored anywhere. Empty: nothing may be remembered.
   String get mark;

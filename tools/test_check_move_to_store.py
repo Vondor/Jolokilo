@@ -33,7 +33,7 @@ class MoveTest(unittest.TestCase):
         texts = json.loads((ROOT / "lib/l10n/app_en.arb").read_text(encoding="utf-8"))
         for key in [
             "tabsMore", "backupTitle", "backupFolderRow", "backupDone", "backupHaveOne",
-            "backupPick", "backupUse", "backupBackTitle", "backupKeepOnYes", "backupTurnOff",
+            "backupUse", "backupBackTitle", "backupKeepOnYes", "backupTurnOff",
             "homePlans", "historyTitle",
         ]:
             with self.subTest(key):

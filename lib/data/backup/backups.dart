@@ -49,6 +49,16 @@ enum BackupFailure {
   /// [PlaceProblem.refused].
   placeRefused('place_refused'),
 
+  /// The folder there is gone, see [PlaceProblem.missing]: the user has to say
+  /// where the backups go from now on.
+  placeMissing('place_missing'),
+
+  /// See [PlaceProblem.noFolder].
+  placeNoFolder('place_no_folder'),
+
+  /// See [PlaceProblem.readOnly].
+  placeReadOnly('place_read_only'),
+
   /// What came back from the place is not what was written.
   notAsWritten('not_as_written'),
   phoneFull('phone_full'),
@@ -84,13 +94,15 @@ final class FoundBackup {
     this.plans,
     this.workouts,
     this.series,
+    this.isUnread = false,
     this._number = 0,
   });
 
   final String name;
   final int bytes;
 
-  /// Null if the place did not give the file just now: nobody knows.
+  /// Null if the place did not give the file just now: nobody knows. Also if
+  /// [isUnread].
   final BackupState? state;
 
   /// As the file says; null if it doesn't.
@@ -98,8 +110,13 @@ final class FoundBackup {
   final int? plans;
   final int? workouts;
 
-  /// Of the database it was made from, see [Backups.ownSeries].
+  /// Of the database it was made from, see [Backups.ownSeries]. Only how it
+  /// begins if [isUnread].
   final String? series;
+
+  /// From [Backups.glance]: only its name and size are known, and
+  /// [Backups.prepare] says whether it is good.
+  final bool isUnread;
   final int _number;
 }
 
@@ -132,6 +149,9 @@ enum RestoreProblemKind {
 
   /// See [PlaceProblem.refused].
   placeRefused,
+
+  /// See [PlaceProblem.missing].
+  placeMissing,
   noSuchBackup,
 
   /// Cut off, changed, or no backup at all.
@@ -454,6 +474,7 @@ final class Backups {
             bytes: await made.file.length(),
             isGood: true,
             lock: _idOf(key?.recipe),
+            isOurs: true,
           ),
         };
       }
@@ -551,6 +572,9 @@ final class Backups {
       PlaceProblem.noSuchFile => BackupFailure.notAsWritten,
       PlaceProblem.offline => BackupFailure.placeOffline,
       PlaceProblem.refused => BackupFailure.placeRefused,
+      PlaceProblem.missing => BackupFailure.placeMissing,
+      PlaceProblem.noFolder => BackupFailure.placeNoFolder,
+      PlaceProblem.readOnly => BackupFailure.placeReadOnly,
       PlaceProblem.failed => BackupFailure.placeFailed,
     },
     _NoAnswer() => BackupFailure.placeFailed,
@@ -785,6 +809,11 @@ final class Backups {
   /// not in [seen]: somebody may have copied the files to another server, and
   /// not all of them well, see [DistantPlace.mark]. [seen] is brought up to date
   /// here.
+  ///
+  /// At a [DistantPlace] only files go that this app put there itself since the
+  /// user signed in. There the user can have a collection of backups, copied by
+  /// hand, and nobody could tell them from ours. After signing in again a few
+  /// too many stay.
   Future<Set<String>> _dropOlder(
     _Made made,
     Directory folder,
@@ -823,6 +852,7 @@ final class Backups {
                 header!.series == newest.series &&
                 header.number == file.number,
             lock: _idOf(header?.lock?.recipe),
+            isOurs: false,
           );
           seen?[file.name] = found;
         }
@@ -832,7 +862,7 @@ final class Backups {
           if (found.lock == null || found.lock == _idOf(made.key?.recipe)) {
             good++;
           }
-        } else {
+        } else if (seen == null || found.isOurs) {
           old.add(file.name);
         }
       }
@@ -861,13 +891,8 @@ final class Backups {
         '$number$backupEnding';
   }
 
-  static final _names = RegExp(
-    r'^jolokilo-\d{4}-\d\d-\d\d-\d\d\.\d\d-([0-9a-f]{8})-([1-9]\d{0,8})'
-    r'\.jolokilo$',
-  );
-
   static ({String series, int number})? _parseName(String name) =>
-      switch (_names.firstMatch(name)) {
+      switch (backupName.firstMatch(name)) {
         null => null,
         final match => (series: match[1]!, number: int.parse(match[2]!)),
       };
@@ -951,19 +976,64 @@ final class Backups {
           ),
         );
       }
-      int time(FoundBackup it) => it.made?.utc.millisecondsSinceEpoch ?? -1;
-      return found..sort((a, b) {
-        final byTime = time(b).compareTo(time(a));
-        if (byTime != 0) return byTime;
-        final byNumber = b._number.compareTo(a._number);
-        return byNumber != 0 ? byNumber : a.name.compareTo(b.name);
-      });
+      return found..sort(_newestFirst);
     } on _NoAnswer {
       throw const PlaceException(PlaceProblem.failed, 'No answer');
     } finally {
       await _tidy(folder);
     }
   });
+
+  static int _newestFirst(FoundBackup a, FoundBackup b) {
+    int time(FoundBackup it) => it.made?.utc.millisecondsSinceEpoch ?? -1;
+    final byTime = time(b).compareTo(time(a));
+    if (byTime != 0) return byTime;
+    final byNumber = b._number.compareTo(a._number);
+    return byNumber != 0 ? byNumber : a.name.compareTo(b.name);
+  }
+
+  /// The same for a [DistantPlace], where reading all of them would be ten
+  /// downloads before anybody has picked one. Only the names and sizes are
+  /// asked for, and a name proves nothing: [prepare] reads the whole file and
+  /// checks it before anything is replaced.
+  Future<List<FoundBackup>> glance(DistantPlace at) => _inTurn(() async {
+    try {
+      return [
+        for (final file in await _AnsweringPlace(at, _answerWithin).list())
+          if (_isOurs(file.name)) _glanceAt(file),
+      ]..sort(_newestFirst);
+    } on _NoAnswer {
+      throw const PlaceException(PlaceProblem.failed, 'No answer');
+    }
+  });
+
+  static FoundBackup _glanceAt(PlacedFile file) {
+    final its = _parseName(file.name);
+    return FoundBackup(
+      name: file.name,
+      bytes: file.bytes,
+      state: null,
+      isUnread: true,
+      made: its == null ? null : _timeIn(file.name),
+      series: its?.series,
+      number: its?.number ?? 0,
+    );
+  }
+
+  /// The same for a name alone. Null if it is not one that this app gives.
+  static Moment? timeOf(String name) =>
+      _parseName(name) == null ? null : _timeIn(name);
+
+  /// By the clock of the phone that made it, which the name does not say: so
+  /// only for the screen. Null if there is no such day or time.
+  static Moment? _timeIn(String name) {
+    final text = '${name.substring(9, 19)}T${name.substring(20, 25)}'
+        .replaceFirst('.', ':');
+    final time = DateTime.tryParse('${text}Z');
+    return time == null || !time.toIso8601String().startsWith(text)
+        ? null
+        : Moment(time, offsetMinutes: 0);
+  }
 
   /// The same for the same key, and for no other one.
   static String? _idOf(KeyRecipe? it) =>
@@ -987,6 +1057,7 @@ final class Backups {
       return switch (error.problem) {
         PlaceProblem.gone ||
         PlaceProblem.offline ||
+        PlaceProblem.missing ||
         PlaceProblem.refused => throw error,
         _ => null,
       };
@@ -1318,6 +1389,9 @@ final class Backups {
       PlaceProblem.noSuchFile => RestoreProblemKind.noSuchBackup,
       PlaceProblem.offline => RestoreProblemKind.placeOffline,
       PlaceProblem.refused => RestoreProblemKind.placeRefused,
+      PlaceProblem.missing => RestoreProblemKind.placeMissing,
+      PlaceProblem.noFolder ||
+      PlaceProblem.readOnly ||
       PlaceProblem.failed => RestoreProblemKind.placeFailed,
       // While reading, only the phone can be full.
       PlaceProblem.full => RestoreProblemKind.phoneFull,
@@ -1431,8 +1505,8 @@ typedef _Made = ({
 });
 
 /// What was found in a file at a [DistantPlace] when it was read whole. [lock]
-/// says which key it needs.
-typedef _Seen = ({int bytes, bool isGood, String? lock});
+/// says which key it needs. [isOurs] if the app has put it there itself.
+typedef _Seen = ({int bytes, bool isGood, String? lock, bool isOurs});
 
 /// What [Backups.seriesSetting] holds.
 final class _Numbers {
@@ -1487,9 +1561,14 @@ final class _Numbers {
       for (final MapEntry(key: name, :value) in stored.entries)
         if (value case {'bytes': final int bytes})
           if (value case {'bad': true})
-            name: (bytes: bytes, isGood: false, lock: null)
+            name: (bytes: bytes, isGood: false, lock: null, isOurs: false)
           else if (value['lock'] case final String? lock)
-            name: (bytes: bytes, isGood: true, lock: lock),
+            name: (
+              bytes: bytes,
+              isGood: true,
+              lock: lock,
+              isOurs: value['ours'] == true,
+            ),
   };
 
   /// Every number is used once, also when a backup fails or an older copy of
@@ -1508,7 +1587,8 @@ final class _Numbers {
       series,
       number,
       [
-        ...unchecked.where(names.contains),
+        // Nor is it clear there who put one of that name there.
+        if (mark == seenAt) ...unchecked.where(names.contains),
         Backups._nameOf(made, series, number),
       ],
       {
@@ -1540,13 +1620,14 @@ final class _Numbers {
     'series': series,
     'last_number': last,
     if (unchecked.isNotEmpty) 'unchecked': unchecked,
-    if (seen.isNotEmpty) 'seen_at': seenAt,
+    if (seenAt.isNotEmpty) 'seen_at': seenAt,
     if (seen.isNotEmpty)
       'seen': {
         for (final MapEntry(key: name, value: it) in seen.entries)
           name: {
             'bytes': it.bytes,
             'lock': ?it.lock,
+            if (it.isOurs) 'ours': true,
             if (!it.isGood) 'bad': true,
           },
       },

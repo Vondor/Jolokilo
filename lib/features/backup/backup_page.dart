@@ -21,10 +21,12 @@ import '../../widgets/fit_text.dart';
 import '../../widgets/tap_guard.dart';
 import 'backup_texts.dart';
 import 'backup_warning.dart';
+import 'nextcloud_page.dart';
 import 'pick_folder.dart';
+import 'pick_place.dart';
 
-/// Pictures 6.1 while the backup is off, and 6.2 while it is on. Google Drive,
-/// Nextcloud get their rows with M3.4 and M3.5.
+/// Pictures 6.1 while the backup is off, and 6.2 while it is on. Google Drive
+/// gets its row with M3.5.
 class BackupPage extends StatefulWidget {
   const BackupPage({super.key});
 
@@ -59,18 +61,40 @@ class _BackupPageState extends State<BackupPage> {
     super.dispose();
   }
 
+  /// That page may have found out that the folder is gone.
+  Future<void> _getBack() async {
+    await AppRoute.restore.open<void>(context);
+    if (mounted) await _backup.countThem();
+  }
+
   Future<void> _turnOff() async {
     final texts = AppLocalizations.of(context);
     final yes = await askFirst(
       context,
       title: texts.backupTurnOffTitle,
-      text: texts.backupTurnOffText,
+      text: _backup.place == BackupPlaceKind.nextcloud
+          ? texts.cloudTurnOffText
+          : texts.backupTurnOffText,
       yes: texts.backupTurnOff,
       no: texts.backupKeepIt,
       danger: true,
     );
-    if (yes) await _backup.turnOff();
+    // It can take minutes until a Nextcloud has the password back.
+    if (yes) unawaited(_backup.turnOff());
   }
+
+  /// Signed in already, if only to get a backup back: then it needs no second
+  /// yes in the browser.
+  void _turnOnIn(BackupPlaceKind place) => unawaited(switch (place) {
+    BackupPlaceKind.folder => pickBackupFolder(context, turnOn: true),
+    BackupPlaceKind.nextcloud when _isSignedInOnly => _backup.turnOnHere(),
+    BackupPlaceKind.nextcloud => signInToNextcloud(context, turnOn: true),
+  });
+
+  bool get _isSignedInOnly =>
+      !_backup.isOn &&
+      !_backup.asks &&
+      _backup.place == BackupPlaceKind.nextcloud;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -97,14 +121,15 @@ class _BackupPageState extends State<BackupPage> {
           _Note(AppIcons.info, texts.backupHasPassword),
       ],
       children: [
+        for (final it in _backup.nextcloud.remains) _Remains(_backup, it),
         if (_backup.asks)
           AppBox(
             gap: 10,
             children: [
               WarningTitle(texts.backupAskTitle),
               Text(texts.backupAskText, style: context.text.body),
-              Text(
-                texts.backupKeepOn(texts.folderNamed(_backup.folderName)),
+              FitText(
+                texts.backupKeepOn(texts.placeNamed(_backup)),
                 style: context.text.body,
               ),
               AppButton.primary(
@@ -120,12 +145,17 @@ class _BackupPageState extends State<BackupPage> {
         Text(texts.backupWhere, style: context.text.lead),
         Column(
           children: [
-            AppRow(
-              title: texts.backupFolderRow,
-              sub: texts.backupFolderSub,
-              icon: AppIcons.folder,
-              height: 78,
-              onTap: () => unawaited(pickBackupFolder(context, turnOn: true)),
+            PlaceRows(
+              cloudSub: _backup.nextcloud.isWaiting
+                  ? texts.cloudRowWaiting
+                  : _isSignedInOnly
+                  ? texts.cloudSignedIn(
+                      '${_backup.serverName!}\n'
+                      '${shownPath(_backup.folderThere, isShort: true)}',
+                    )
+                  : null,
+              last: false,
+              onPick: _turnOnIn,
             ),
             AppRow(
               title: texts.backupGetBack,
@@ -137,6 +167,11 @@ class _BackupPageState extends State<BackupPage> {
             ),
           ],
         ),
+        if (_isSignedInOnly)
+          AppButton.quiet(
+            texts.cloudSignOut(_backup.serverName!),
+            onPressed: () => unawaited(_backup.nextcloud.leave()),
+          ),
         Text(texts.backupHowTo, style: context.text.bodyMuted),
       ],
     );
@@ -144,8 +179,9 @@ class _BackupPageState extends State<BackupPage> {
 
   Widget _on(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final folder = texts.folderNamed(_backup.folderName);
-    final isGone = _backup.failure == BackupFailure.placeGone;
+    final isCloud = _backup.place == BackupPlaceKind.nextcloud;
+    final needsFolder = _backup.needsFolderThere;
+    final isGone = needsFolder || _backup.failure == BackupFailure.placeGone;
     final now = AppButton.secondary(
       _backup.isRunning ? texts.backupRunning : texts.backupNow,
       onPressed: _backup.isRunning ? null : () => unawaited(_backup.backUp()),
@@ -153,18 +189,22 @@ class _BackupPageState extends State<BackupPage> {
     return AppPage(
       title: texts.backupTitle,
       bottom: [
-        _Note(
-          AppIcons.info,
-          _backup.password == BackupPasswordState.off
-              ? texts.backupNoPasswordHere
-              : texts.backupHasPasswordHere,
-        ),
+        _Note(AppIcons.info, switch (_backup.password) {
+          BackupPasswordState.off when isCloud => texts.cloudNoPassword,
+          BackupPasswordState.off => texts.backupNoPasswordHere,
+          _ when isCloud => texts.cloudHasPassword,
+          _ => texts.backupHasPasswordHere,
+        }),
       ],
       footer: [
         if (isGone && !_backup.isRunning)
           AppButton.primary(
-            texts.backupPickAgain,
-            onPressed: () => unawaited(pickBackupFolder(context, turnOn: true)),
+            needsFolder
+                ? texts.cloudFolderPick
+                : isCloud
+                ? texts.cloudSignInAgain
+                : texts.backupPickAgain,
+            onPressed: () => unawaited(pickPlaceAgain(context)),
           ),
         if (_backup.needsPassword && !_backup.isRunning)
           AppButton.primary(
@@ -175,6 +215,7 @@ class _BackupPageState extends State<BackupPage> {
       ],
       children: [
         _State(_backup),
+        for (final it in _backup.nextcloud.remains) _Remains(_backup, it),
         Text(
           texts.backupRuns(Backups.kept),
           style: context.text.bodyMuted.copyWith(fontSize: 17),
@@ -194,14 +235,21 @@ class _BackupPageState extends State<BackupPage> {
               title: texts.backupGetBack,
               sub: switch (_backup.count) {
                 null => null,
+                // Beside "the last good one" it would sound as if that is gone.
+                0 when needsFolder => null,
                 final count => texts.backupCount(count),
               },
-              onTap: () => AppRoute.restore.open<void>(context),
+              onTap: () => unawaited(_getBack()),
             ),
             AppRow(
               title: texts.backupMove,
-              sub: texts.backupMoveSub(folder),
-              onTap: () => unawaited(pickBackupFolder(context, turnOn: true)),
+              sub: texts.backupMoveSub(
+                [
+                  texts.placeNamed(_backup, isShort: true),
+                  if (isCloud) ?_backup.nextcloud.loginName,
+                ].join('\n'),
+              ),
+              onTap: () => unawaited(moveBackup(context)),
             ),
             AppRow(
               title: texts.backupTurnOff,
@@ -228,7 +276,7 @@ class _State extends StatelessWidget {
     final texts = AppLocalizations.of(context);
     final now = context.services.now();
     final good = backup.lastGood;
-    final folder = texts.folderNamed(backup.folderName);
+    final place = texts.placeNamed(backup, isShort: true);
     final lastGood = good == null
         ? texts.backupNoneYet
         : texts.backupLastGood(backupTime(context, good.when, now: now));
@@ -239,6 +287,21 @@ class _State extends StatelessWidget {
         builder: (context) => [
           FitText(texts.backupRunning, style: context.text.headline),
           Text(texts.backupRunningText, style: context.text.body),
+        ],
+      );
+    } else if (backup.isOffline) {
+      // Nothing is wrong, and nobody has to do anything.
+      box = AppBox(
+        children: [
+          Semantics(
+            header: true,
+            child: FitText(
+              texts.cloudNoConnection,
+              style: context.text.boxTitle,
+            ),
+          ),
+          Text(texts.cloudLater, style: context.text.body),
+          Text(lastGood, style: context.text.label),
         ],
       );
     } else if (!backup.hasFailed && good != null && backup.isWaiting) {
@@ -265,9 +328,10 @@ class _State extends StatelessWidget {
                   children: [
                     FitText(texts.backupDone, style: context.text.headline),
                     Text(
-                      '${backupTime(context, good.when, now: now)}\n$folder',
+                      backupTime(context, good.when, now: now),
                       style: context.text.body,
                     ),
+                    FitText(place, style: context.text.body),
                   ],
                 ),
               ),
@@ -283,15 +347,56 @@ class _State extends StatelessWidget {
                 ? texts.backupDamagedHereTitle
                 : texts.backupNotDone,
           ),
-          Text(
-            texts.whyNotBackedUp(backup.failure, backup.folderName),
-            style: context.text.body,
-          ),
+          FitText(texts.whyNotBackedUp(backup), style: context.text.body),
           Text(lastGood, style: context.text.label),
         ],
       );
     }
     return Semantics(container: true, liveRegion: true, child: box);
+  }
+}
+
+/// A server did not say that it took the app's password back. It stays until
+/// the user has read it.
+class _Remains extends StatelessWidget {
+  const _Remains(this.backup, this.server);
+
+  final BackupJob backup;
+
+  /// One of [NextcloudAccess.remains]: empty if nobody knows which.
+  final String server;
+
+  /// The app is signed in there again, or perhaps: then the user must not
+  /// remove the entry that works.
+  bool get _isInUse {
+    final nextcloud = backup.nextcloud;
+    return server.isEmpty
+        ? nextcloud.isSignedIn
+        : server == nextcloud.server || server == nextcloud.placeServer;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    return AppBox(
+      children: [
+        WarningTitle(
+          _isInUse ? texts.cloudRemainsInUseTitle : texts.cloudRemainsTitle,
+        ),
+        FitText(
+          server.isEmpty ? texts.cloudRemainsSomewhere : server,
+          style: context.text.label,
+        ),
+        Text(
+          _isInUse ? texts.cloudRemainsInUse : texts.cloudRemainsText,
+          style: context.text.body,
+        ),
+        AppButton.secondary(
+          texts.commonDone,
+          onPressed: () => unawaited(backup.nextcloud.dismissRemains(server)),
+        ),
+      ],
+    );
   }
 }
 
@@ -328,8 +433,12 @@ class BackupRow extends StatelessWidget {
           BackupJob(isRead: false) => null,
           BackupJob(isOn: false) => texts.backupOff,
           BackupJob(isRunning: true) => texts.backupRunning,
-          BackupJob(hasFailed: false, isWaiting: true, lastGood: _?) =>
-            texts.backupNotAll,
+          BackupJob(isOffline: true) ||
+          BackupJob(
+            hasFailed: false,
+            isWaiting: true,
+            lastGood: _?,
+          ) => texts.backupNotAll,
           BackupJob(hasFailed: false, :final lastGood?) => backupTime(
             context,
             lastGood.when,

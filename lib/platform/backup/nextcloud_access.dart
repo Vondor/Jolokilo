@@ -11,6 +11,8 @@ import 'package:flutter/foundation.dart';
 import 'backup_place.dart';
 import 'key_store.dart';
 import 'nextcloud_folder.dart';
+import 'nextcloud_path.dart';
+import 'nextcloud_search.dart';
 import 'nextcloud_sign_in.dart';
 import 'phone_browser.dart';
 
@@ -37,8 +39,10 @@ final class NextcloudAccess extends ChangeNotifier {
     this._newClient,
     NextcloudSignIn? signIn,
   }) : _signIn = signIn ?? NextcloudSignIn(newClient: _newClient) {
-    _signIn.onLeftBehind = (server) =>
-        unawaited(_changeAnyway((it) => it.leftBehindAt(_textOf(server)!)));
+    _signIn
+      ..onLeftBehind = ((server) =>
+          unawaited(_changeAnyway((it) => it.leftBehindAt(_textOf(server)!))))
+      ..onReceived = _keepAnswer;
   }
 
   final KeyStore _store;
@@ -100,8 +104,24 @@ final class NextcloudAccess extends ChangeNotifier {
   /// For the screen, of the same.
   String? get loginName => _kept.account?.account.loginName;
 
+  /// The folder of the backup there, such as `Backups/Jolokilo`. Null without a
+  /// sign-in.
+  String? get folder => _kept.account?.path;
+
   /// For the screen: where [place] is.
   String? get placeServer => _textOf(_newest?.account.server);
+  String? get placeFolder => _newest?.path;
+
+  /// Where the backup goes if it goes to the Nextcloud of [place]. The folder
+  /// where a backup was found can have any name; see [ownFolderIn].
+  String? get placeFolderForBackup => switch (_newest) {
+    null => null,
+    final seat => ownFolderIn(seat.path),
+  };
+
+  /// Whether the folder of [place] was ever seen there. If not, nobody knows
+  /// yet where the backups are, see [findFolders].
+  bool get knowsPlaceFolder => _newest?.isKnown ?? false;
 
   static String? _textOf(Uri? uri) => uri == null
       ? null
@@ -117,8 +137,8 @@ final class NextcloudAccess extends ChangeNotifier {
   bool get wantsBackup =>
       (_kept.visit?.turnsOn ?? false) || (_kept.account?.turnsOn ?? false);
 
-  /// The folder "Jolokilo" of the newest sign-in, to look at what is there and
-  /// to get it back. It can be kept: each step uses the sign-in there is then,
+  /// The folder of the newest sign-in, to look at what is there and to get it
+  /// back. It can be kept: each step uses the sign-in there is then,
   /// and without one it is [PlaceProblem.gone].
   late final DistantPlace place = _PlaceOfAccess(this, () => _newest);
 
@@ -137,7 +157,7 @@ final class NextcloudAccess extends ChangeNotifier {
     final seat = _kept.account;
     if (seat == null) return act(const _Nowhere());
     final end = Completer<void>();
-    final use = (mark: seat.mark, end: end.future);
+    final use = (account: seat.account, end: end.future);
     _uses.add(use);
     try {
       return await act(_folderOf(seat));
@@ -147,7 +167,8 @@ final class NextcloudAccess extends ChangeNotifier {
     }
   }
 
-  final _uses = <({String mark, Future<void> end})>{};
+  /// By the sign-in, not by the folder: one sign-in can have two of them.
+  final _uses = <({NextcloudAccount account, Future<void> end})>{};
 
   /// Looks into the secret storage, once. What can't be opened is tried again
   /// the next time.
@@ -177,7 +198,19 @@ final class NextcloudAccess extends ChangeNotifier {
   ///
   /// With [SignInProblem.offline] in the end the user may have agreed already:
   /// while [isWaiting], call [goOn] before a new one.
-  Future<SignInProblem?> signIn(String typed, {bool turnOn = false}) async {
+  ///
+  /// [folder] is where the backup goes there, see [nextcloudPath], or what
+  /// [place] shows. It belongs to this sign-in from the beginning, also if the
+  /// app ends behind the browser.
+  ///
+  /// [onKept] runs when it is stored, and with it everything that was [leave]d
+  /// before, and before the browser opens.
+  Future<SignInProblem?> signIn(
+    String typed, {
+    String folder = nextcloudFolderName,
+    bool turnOn = false,
+    Future<void> Function()? onKept,
+  }) async {
     final turn = ++_turns;
     bool isOver() => turn != _turns;
     await read();
@@ -186,9 +219,12 @@ final class NextcloudAccess extends ChangeNotifier {
     _problem = null;
     notifyListeners();
     try {
+      final path = await _composed(folder);
       final pending = await _signIn.start(typed);
       // Before the browser opens: Android can end the app right behind it.
-      await _change((it) => isOver() ? it : it.waiting(pending, turnOn));
+      await _change((it) => isOver() ? it : it.waiting(pending, path, turnOn));
+      if (isOver()) return SignInProblem.cancelled;
+      await onKept?.call();
       if (isOver()) return SignInProblem.cancelled;
       if (!await openPage()) {
         if (isOver()) return SignInProblem.cancelled;
@@ -202,6 +238,46 @@ final class NextcloudAccess extends ChangeNotifier {
     } on KeyStoreProblem {
       return isOver() ? SignInProblem.cancelled : _ends(SignInProblem.notKept);
     }
+  }
+
+  /// Nextcloud keeps names in this form, and finds them in it. Without it "ü"
+  /// from another keyboard would look like another folder here.
+  Future<String> _composed(String path) async {
+    try {
+      final composed = await _store.composed(path);
+      return isNextcloudPath(composed) ? composed : path;
+    } on KeyStoreProblem {
+      return path;
+    }
+  }
+
+  /// The backup goes to another [folder] in the same Nextcloud from now on,
+  /// with the sign-in it has: [wantsBackup] is true until [isTurnedOn]. It is a
+  /// place of its own, see [DistantPlace.mark], and is made when the first
+  /// backup goes there. Nothing in the old one is touched. Throws a
+  /// [KeyStoreProblem] if the phone can't store it; then nothing changes.
+  Future<void> moveTo(String folder) async {
+    await read();
+    final path = await _composed(folder);
+    await _change((it) => it.movedTo(path));
+  }
+
+  /// [place] shows another [folder] of the same Nextcloud, to get a backup back
+  /// from there. The backup does not move. One that [isTyped] is for
+  /// [nextcloudPath] to make; any other is as [findFolders] named it.
+  Future<void> lookInto(String folder, {bool isTyped = false}) async {
+    await read();
+    final path = isTyped ? await _composed(folder) : folder;
+    await _changeAnyway((it) => it.lookingInto(path));
+  }
+
+  /// The folders with backups in the Nextcloud of [place], see
+  /// [findNextcloudFolders].
+  Future<List<FoundFolder>> findFolders() async {
+    if (!_isRead || _isLost) await read();
+    final seat = _newest;
+    if (seat == null) throw _gone;
+    return findNextcloudFolders(seat.account, newClient: _newClient);
   }
 
   SignInProblem _ends(SignInProblem problem) {
@@ -262,9 +338,25 @@ final class NextcloudAccess extends ChangeNotifier {
       return SignInProblem.cancelled;
     } on KeyStoreProblem {
       // It would be gone at the next start, and nobody could give it back.
-      unawaited(_signOut(account));
+      // With an answer, [_dropPending] does that.
+      if (_kept.pending?.answer == null) unawaited(_signOut(account));
       await _dropPending(pending);
       return _ends(SignInProblem.notKept);
+    }
+  }
+
+  /// The server gives the password only once, and the app can end, or lose the
+  /// network for longer, before the sign-in is complete.
+  Future<bool> _keepAnswer(PendingSignIn answered) async {
+    var isKept = false;
+    try {
+      await _change((it) {
+        isKept = it.pending?.token == answered.token;
+        return isKept ? it.answered(answered) : it;
+      });
+      return isKept;
+    } on KeyStoreProblem {
+      return false;
     }
   }
 
@@ -285,9 +377,12 @@ final class NextcloudAccess extends ChangeNotifier {
     await dropped;
   }
 
-  Future<void> _dropPending(PendingSignIn pending) => _changeAnyway(
-    (it) => it.pending?.token == pending.token ? it.withoutPending : it,
-  );
+  Future<void> _dropPending(PendingSignIn pending) async {
+    await _changeAnyway(
+      (it) => it.pending?.token == pending.token ? it.withoutPending : it,
+    );
+    unawaited(finishLeaving());
+  }
 
   /// The backup goes to where the user signed in for it. If they did that only
   /// for a visit, this happens only if the backup has no sign-in of its own.
@@ -338,7 +433,7 @@ final class NextcloudAccess extends ChangeNotifier {
     for (final seat in _kept.leaving) {
       await Future.wait([
         for (final use in _uses)
-          if (use.mark == seat.mark) use.end,
+          if (seat.sharesPasswordWith(use.account)) use.end,
       ]);
       final isGone = await _signIn.signOut(seat.account);
       // In one step: one of the two is always stored.
@@ -355,8 +450,16 @@ final class NextcloudAccess extends ChangeNotifier {
     await _changeAnyway((it) => it.leftBehindAt(_textOf(account.server)!));
   }
 
-  NextcloudFolder _folderOf(_Seat seat) =>
-      NextcloudFolder(seat.account, mark: seat.mark, newClient: _newClient);
+  NextcloudFolder _folderOf(_Seat seat) => NextcloudFolder(
+    seat.account,
+    path: seat.path,
+    isKnown: seat.isKnown,
+    onKnown: (path) async {
+      await _changeAnyway((it) => it.knowing(seat.mark, path));
+    },
+    mark: seat.mark,
+    newClient: _newClient,
+  );
 
   Future<NextcloudFolder> _folder(_Seat? Function() which) async {
     if (!_isRead || _isLost) await read();
@@ -375,13 +478,16 @@ final class NextcloudAccess extends ChangeNotifier {
     bool evenIfLost = false,
   }) => _inTurn(() async {
     final changed = change(_kept);
-    if (identical(changed, _kept) && !(_isLost && evenIfLost)) return;
+    if (identical(changed, _kept) && !_isBehind && !(_isLost && evenIfLost)) {
+      return;
+    }
     final next = _withWhatIsLost(changed);
     if (next.isEmpty) {
       await _store.clear();
     } else {
       await _store.write(next.toBytes());
     }
+    _isBehind = false;
     _take(next);
   });
 
@@ -395,14 +501,20 @@ final class NextcloudAccess extends ChangeNotifier {
       await _change(change, evenIfLost: evenIfLost);
       return true;
     } on KeyStoreProblem {
+      _isBehind = true;
       _take(_withWhatIsLost(change(_kept)));
       return false;
     }
   }
 
+  /// What is stored is older than [_kept], because the phone refused the last
+  /// change.
+  var _isBehind = false;
+
   /// Something else takes the place of what could not be read. A password in it
   /// may still work.
-  _Kept _withWhatIsLost(_Kept next) => _isLost ? next.leftBehindAt('') : next;
+  _Kept _withWhatIsLost(_Kept next) =>
+      (_isLost ? next.leftBehindAt('') : next).withoutWhatIsInUse;
 
   void _take(_Kept next) {
     _kept = next;
@@ -419,10 +531,15 @@ final class NextcloudAccess extends ChangeNotifier {
   }
 }
 
-/// A sign-in that worked.
+/// A sign-in that worked, and its folder there. Two can have the same sign-in.
 final class _Seat {
-  _Seat(this.account, {String? mark, this.turnsOn = false})
-    : mark = mark ?? _newMark();
+  _Seat(
+    this.account, {
+    this.path = nextcloudFolderName,
+    this.isKnown = false,
+    String? mark,
+    this.turnsOn = false,
+  }) : mark = mark ?? _newMark();
 
   static final _random = Random.secure();
   static String _newMark() =>
@@ -432,6 +549,13 @@ final class _Seat {
   factory _Seat.of(Object? json) => switch (json) {
     final Map<String, Object?> json => _Seat(
       NextcloudAccount.fromJson(json),
+      path: switch (json['folder']) {
+        null => nextcloudFolderName,
+        final String path when isNextcloudPath(path) => path,
+        // Another folder in its place would be an empty one.
+        _ => throw const FormatException('No folder'),
+      },
+      isKnown: json['known'] == true,
       // Without one everything there is read again.
       mark: switch (json['mark']) {
         final String mark => mark,
@@ -444,20 +568,45 @@ final class _Seat {
 
   final NextcloudAccount account;
 
-  /// See [DistantPlace.mark]. Each sign-in has one of its own.
+  /// See [NextcloudFolder.path].
+  final String path;
+
+  /// See [NextcloudFolder.isKnown].
+  final bool isKnown;
+
+  /// See [DistantPlace.mark]. Each sign-in has one of its own, and each folder.
   final String mark;
 
   /// The user wants the backup to go there, and it does not yet.
   final bool turnsOn;
 
-  _Seat _with({required bool turnsOn}) =>
-      _Seat(account, mark: mark, turnsOn: turnsOn);
+  _Seat _with({bool? turnsOn, bool? isKnown, String? path}) => _Seat(
+    account,
+    path: path ?? this.path,
+    isKnown: isKnown ?? this.isKnown,
+    mark: mark,
+    turnsOn: turnsOn ?? this.turnsOn,
+  );
+
+  /// To make backups there, see [ownFolderIn].
+  _Seat get forBackup {
+    final own = ownFolderIn(path);
+    return own == path
+        ? _with(turnsOn: true)
+        : _Seat(account, path: own, turnsOn: true);
+  }
+
+  bool sharesPasswordWith(NextcloudAccount other) =>
+      account.server == other.server &&
+      account.appPassword == other.appPassword;
 
   bool isSameUserAs(NextcloudAccount other) =>
       account.server == other.server && account.userId == other.userId;
 
   Map<String, Object> toJson() => {
     ...account.toJson(),
+    if (path != nextcloudFolderName) 'folder': path,
+    if (isKnown) 'known': true,
     'mark': mark,
     if (turnsOn) 'turns_on': true,
   };
@@ -469,6 +618,7 @@ final class _Kept {
     this.account,
     this.visit,
     this.pending,
+    this.pendingPath = nextcloudFolderName,
     this.pendingTurnsOn = false,
     this.leaving = const [],
     this.remains = const [],
@@ -487,6 +637,9 @@ final class _Kept {
     final waiting = json['pending'];
     PendingSignIn? pending;
     try {
+      if (waiting is Map && !_isPath(waiting['folder'])) {
+        throw const FormatException('No folder');
+      }
       if (waiting != null) pending = PendingSignIn.fromJson(waiting);
     } on FormatException {
       // Only this one has to begin anew.
@@ -501,6 +654,10 @@ final class _Kept {
         final stored => _Seat.of(stored),
       },
       pending: pending,
+      pendingPath: switch (waiting) {
+        {'folder': final String path} when pending != null => path,
+        _ => nextcloudFolderName,
+      },
       pendingTurnsOn: waiting is Map && waiting['turns_on'] == true,
       leaving: [
         if (json['leaving'] case final List<Object?> all)
@@ -513,12 +670,18 @@ final class _Kept {
     );
   }
 
+  static bool _isPath(Object? stored) =>
+      stored == null || stored is String && isNextcloudPath(stored);
+
   /// That of the backup.
   final _Seat? account;
 
   /// The newest one, as long as it is not that of the backup.
   final _Seat? visit;
   final PendingSignIn? pending;
+
+  /// The folder that [pending] is for.
+  final String pendingPath;
 
   /// Only about [pending]: whoever signed in before may have wanted something
   /// else.
@@ -549,33 +712,143 @@ final class _Kept {
     account: account,
     visit: visit,
     pending: pending,
+    pendingPath: pendingPath,
     pendingTurnsOn: pendingTurnsOn,
     leaving: leaving,
     remains: remains,
   );
 
-  _Kept waiting(PendingSignIn pending, bool turnsOn) => _Kept(
+  _Kept waiting(PendingSignIn pending, String path, bool turnsOn) => _Kept(
     account: account,
     visit: visit,
     pending: pending,
+    pendingPath: path,
     pendingTurnsOn: turnsOn,
     leaving: leaving,
     remains: remains,
   );
-  _Kept get withoutPending =>
-      _Kept(account: account, visit: visit, leaving: leaving, remains: remains);
+  _Kept answered(PendingSignIn pending) =>
+      waiting(pending, pendingPath, pendingTurnsOn);
+
+  /// One sign-in can be that of the backup and of a visit to another folder. As
+  /// long as one of them needs its password, that does not go back; and never
+  /// twice.
+  _Kept get withoutWhatIsInUse {
+    final needed = <_Seat>[];
+    for (final it in leaving) {
+      if (![
+        ?account,
+        ?visit,
+        ...needed,
+      ].any((other) => other.sharesPasswordWith(it.account))) {
+        needed.add(it);
+      }
+    }
+    return needed.length == leaving.length
+        ? this
+        : _with(account: account, visit: visit, leaving: needed);
+  }
+
+  /// Everything that is not about a sign-in that worked stays as it is.
+  _Kept _with({
+    required _Seat? account,
+    required _Seat? visit,
+    required List<_Seat> leaving,
+  }) => _Kept(
+    account: account,
+    visit: visit,
+    pending: pending,
+    pendingPath: pendingPath,
+    pendingTurnsOn: pendingTurnsOn,
+    leaving: leaving,
+    remains: remains,
+  );
+
+  _Kept movedTo(String path) => switch (account) {
+    final account? => _with(
+      account: _Seat(account.account, path: path, turnsOn: true),
+      visit: visit,
+      leaving: leaving,
+    ),
+    _ => this,
+  };
+
+  _Kept lookingInto(String path) {
+    final newest = visit ?? account;
+    if (newest == null || newest.path == path) return this;
+    if (visit != null && account?.path == path) {
+      // Back to that of the backup, if it is the same sign-in.
+      if (account!.sharesPasswordWith(newest.account)) {
+        return _with(account: account, visit: null, leaving: leaving);
+      }
+    }
+    return _with(
+      account: account,
+      visit: _Seat(
+        newest.account,
+        path: path,
+        turnsOn: visit?.turnsOn ?? false,
+      ),
+      leaving: leaving,
+    );
+  }
+
+  /// The folder was seen, at this [path].
+  _Kept knowing(String mark, String path) {
+    _Seat? seen(_Seat? it) =>
+        it?.mark == mark ? it!._with(isKnown: true, path: path) : it;
+    return account?.mark == mark || visit?.mark == mark
+        ? _with(account: seen(account), visit: seen(visit), leaving: leaving)
+        : this;
+  }
+
+  /// A password that the server has given already has to go back.
+  _Kept get withoutPending => _Kept(
+    account: account,
+    visit: visit,
+    leaving: [
+      ...leaving,
+      if (pending?.answer case (
+        :final server,
+        :final loginName,
+        :final appPassword,
+      ))
+        _Seat(
+          NextcloudAccount(
+            server: server,
+            loginName: loginName,
+            // Nobody knows it, and nobody needs it to give the password back.
+            userId: '-',
+            appPassword: appPassword,
+          ),
+        ),
+    ],
+    remains: remains,
+  );
 
   _Kept signedIn(NextcloudAccount signedIn) {
-    final seat = _Seat(signedIn, turnsOn: pendingTurnsOn);
-    return !pendingTurnsOn && (account?.isSameUserAs(signedIn) ?? false)
+    final account = this.account;
+    final isSameUser = account?.isSameUserAs(signedIn) ?? false;
+    _Seat seat(String path, {bool turnsOn = false}) => _Seat(
+      signedIn,
+      path: path,
+      // Signing in again does not bring back a folder that was there.
+      isKnown: [
+        ?account,
+        ?visit,
+      ].any((it) => it.isKnown && it.path == path && it.isSameUserAs(signedIn)),
+      turnsOn: turnsOn,
+    );
+    return !pendingTurnsOn && isSameUser
         ? _Kept(
-            account: seat,
-            leaving: [...leaving, ?account, ?visit],
+            account: seat(account!.path, turnsOn: account.turnsOn),
+            visit: pendingPath == account.path ? null : seat(pendingPath),
+            leaving: [...leaving, account, ?visit],
             remains: remains,
           )
         : _Kept(
             account: account,
-            visit: seat,
+            visit: seat(pendingPath, turnsOn: pendingTurnsOn),
             leaving: [...leaving, ?visit],
             remains: remains,
           );
@@ -583,8 +856,9 @@ final class _Kept {
 
   _Kept get takenOver => switch (visit) {
     final visit? when visit.turnsOn || account == null => _Kept(
-      account: visit._with(turnsOn: true),
+      account: visit.forBackup,
       pending: pending,
+      pendingPath: pendingPath,
       pendingTurnsOn: pendingTurnsOn,
       leaving: [...leaving, ?account],
       remains: remains,
@@ -596,6 +870,7 @@ final class _Kept {
       account: account._with(turnsOn: false),
       visit: visit,
       pending: pending,
+      pendingPath: pendingPath,
       pendingTurnsOn: pendingTurnsOn,
       leaving: leaving,
       remains: remains,
@@ -606,6 +881,7 @@ final class _Kept {
       ? this
       : _Kept(
           pending: pending,
+          pendingPath: pendingPath,
           pendingTurnsOn: pendingTurnsOn,
           leaving: [...leaving, ?account, ?visit],
           remains: remains,
@@ -614,6 +890,7 @@ final class _Kept {
     final visit? when !visit.turnsOn => _Kept(
       account: account,
       pending: pending,
+      pendingPath: pendingPath,
       pendingTurnsOn: pendingTurnsOn,
       leaving: [...leaving, visit],
       remains: remains,
@@ -624,6 +901,7 @@ final class _Kept {
     account: account,
     visit: visit,
     pending: pending,
+    pendingPath: pendingPath,
     pendingTurnsOn: pendingTurnsOn,
     leaving: [
       for (final it in leaving)
@@ -637,7 +915,11 @@ final class _Kept {
       'account': ?account?.toJson(),
       'visit': ?visit?.toJson(),
       if (pending case final pending?)
-        'pending': {...pending.toJson(), if (pendingTurnsOn) 'turns_on': true},
+        'pending': {
+          ...pending.toJson(),
+          if (pendingPath != nextcloudFolderName) 'folder': pendingPath,
+          if (pendingTurnsOn) 'turns_on': true,
+        },
       if (leaving.isNotEmpty)
         'leaving': [for (final it in leaving) it.toJson()],
       if (remains.isNotEmpty) 'remains': remains,

@@ -207,7 +207,7 @@ class MoveCheck:
             store.make(f"/data/media/0/{FOLDER}/Older")
         store.start()
         store.tap(r"^I have a backup$")
-        store.tap(r"^Pick the folder$")
+        store.tap(r"^A folder on this phone")
         store.picked()
         store.screen.wait_for(USE)
         store.screen.picture("found")

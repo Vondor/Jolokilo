@@ -623,6 +623,22 @@ void main() {
       expect((job.isOn, job.failure), (true, null));
     });
 
+    test('looked into a second folder, and moved to a third one right away: '
+        'Android gets the second one back', () async {
+      await turnOn();
+      folders
+        ..folders['Card'] = MemoryPlace()
+        ..folders['Stick'] = MemoryPlace()
+        ..next = 'Card';
+      expect(await job.choose(), FolderChoice.chosen);
+      expect(folders.visit.picked, 'Card');
+      folders.next = 'Stick';
+      expect(await job.choose(turnOn: true), FolderChoice.chosen);
+      await settle();
+      expect((folders.picked, folders.visit.picked), ('Stick', null));
+      expect(folders.folders['Stick']!.files, hasLength(1));
+    });
+
     test(
       'what came back from a folder that was only looked into does not count '
       'as backed up',

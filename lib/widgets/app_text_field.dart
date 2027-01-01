@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/theme.dart';
 import 'app_icon.dart';
+import 'fit_text.dart';
 
 /// A field for text, with its [label] above it.
 class AppTextField extends StatelessWidget {
@@ -22,6 +23,7 @@ class AppTextField extends StatelessWidget {
     this.autofocus = false,
     this.obscure = false,
     this.isSecret = false,
+    this.isAddress = false,
     this.maxLength,
     this.maxLines = 1,
     this.keyboardType,
@@ -45,6 +47,7 @@ class AppTextField extends StatelessWidget {
        autofocus = false,
        obscure = false,
        isSecret = false,
+       isAddress = false,
        maxLength = null,
        maxLines = 1,
        keyboardType = null,
@@ -72,6 +75,9 @@ class AppTextField extends StatelessWidget {
   /// The keyboard neither learns nor corrects what is typed, and no other app is
   /// asked to fill it in or to store it.
   final bool isSecret;
+
+  /// An address in the internet: the keyboard for it, which corrects nothing.
+  final bool isAddress;
   final int? maxLength;
   final int maxLines;
   final TextInputType? keyboardType;
@@ -105,14 +111,16 @@ class AppTextField extends StatelessWidget {
                   FocusManager.instance.primaryFocus?.unfocus(),
               autofocus: autofocus,
               obscureText: obscure,
-              enableSuggestions: !isSecret,
-              autocorrect: isSecret ? false : null,
+              enableSuggestions: !isSecret && !isAddress,
+              autocorrect: isSecret || isAddress ? false : null,
               enableIMEPersonalizedLearning: !isSecret,
               // Null asks nobody; an empty list lets Android guess.
               autofillHints: isSecret ? null : const [],
               maxLines: maxLines,
               keyboardType: isSecret
                   ? TextInputType.visiblePassword
+                  : isAddress
+                  ? TextInputType.url
                   : keyboardType,
               inputFormatters: [
                 if (maxLength != null)
@@ -122,7 +130,15 @@ class AppTextField extends StatelessWidget {
               textInputAction: textInputAction,
               style: context.text.field,
               decoration: InputDecoration(
-                hintText: hint,
+                // An address has no place to break.
+                hint: switch (hint) {
+                  final hint? when isAddress => FitText(
+                    hint,
+                    style: context.text.field.copyWith(color: colors.muted),
+                  ),
+                  _ => null,
+                },
+                hintText: isAddress ? null : hint,
                 hintStyle: context.text.field.copyWith(color: colors.muted),
                 hintMaxLines: 3,
                 errorText: error,

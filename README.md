@@ -27,7 +27,7 @@ python3 tools/check_licences.py
 reuse lint
 git ls-files -z '*.sh' | xargs -0 shellcheck
 
-# Build the app and look into the finished file (no internet, no Android backup):
+# Build the app and look into the finished file (permissions, nothing unencrypted, no Android backup):
 flutter build apk --release --build-name "$(sh tools/build-version.sh)"
 python3 tools/check_apk.py build/app/outputs/flutter-apk/app-release.apk
 

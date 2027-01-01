@@ -78,9 +78,9 @@ The steps and criteria of M2 to M9 are in [`BUILD_PLAN.md`](BUILD_PLAN.md).
 
 - M3.3 A password for the backup. Status: done; the states without an approved picture wait for the maintainer's judgement. PR: #143
 
-- M3.4a Nextcloud, part 1: the connection (D-064). Status: done; no page leads to it yet, and the app has no internet permission. PR: #145
+- M3.4a Nextcloud, part 1: the connection (D-064). Status: done. PR: #145
 
-- M3.4b Nextcloud, part 2. Status: first half in review, the backup can go there and the app password is kept (D-065), PR: #147; pages, internet permission and privacy page are open
+- M3.4b Nextcloud, part 2. Status: both halves in review: the backup can go there and the app password is kept (D-065), PR: #147; pages, internet permission and privacy page (D-066), PR: #148. The maintainer still has to see the privacy page and answer Q-014
 
 - M3.6 "No backup for a week" on the first page and under "More". Status: done. PR: #100
 

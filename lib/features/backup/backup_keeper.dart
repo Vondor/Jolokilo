@@ -14,6 +14,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_messages.dart';
+import '../../widgets/fit_text.dart';
 import 'backup_texts.dart';
 
 /// Keeps the backup going for as long as the app is open: no page that ends a
@@ -72,8 +73,8 @@ class _BackupKeeperState extends State<BackupKeeper> {
   List<Widget> _question(BuildContext context) {
     final texts = AppLocalizations.of(context);
     return [
-      Text(
-        texts.backupKeepOn(texts.folderNamed(_backup.folderName)),
+      FitText(
+        texts.backupKeepOn(texts.placeNamed(_backup)),
         style: context.text.body,
       ),
       if (_backup.password == BackupPasswordState.on)
@@ -93,18 +94,18 @@ class _BackupKeeperState extends State<BackupKeeper> {
     if (turnOn ?? false) {
       await _backup.turnOnHere();
     } else if (turnOn == false || !_backup.asks) {
-      await _backup.turnOff();
+      unawaited(_backup.turnOff());
     }
     // Without an answer it is asked again, and the page says so.
   }
 
   Future<void> _tell(RestoreNote note) async {
-    // Only if the folder with the backup was picked for that, or was in use
+    // Only if the place of the backup was picked for that, or was in use
     // before the database was lost.
     final mayTurnOn =
         note.problem == null &&
         !_backup.isOn &&
-        (_backup.asks || note.isFromFolder && await _backup.hasFolder());
+        (_backup.asks || note.isFromFolder && await _backup.hasPlace());
     if (!mounted) return;
     final turnOn = await showAppSheet<bool>(
       context,
@@ -116,7 +117,14 @@ class _BackupKeeperState extends State<BackupKeeper> {
         final texts = AppLocalizations.of(context);
         return [
           if (note.problem case final problem?) ...[
-            Text(texts.whyNotBack(problem), style: context.text.body),
+            FitText(
+              texts.whyNotBack(
+                problem,
+                note.place,
+                folder: _backup.nextcloud.placeFolder,
+              ),
+              style: context.text.body,
+            ),
             Text(texts.backupNothingChanged, style: context.text.body),
           ] else
             Text(

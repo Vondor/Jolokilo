@@ -487,6 +487,35 @@ void main() {
       expect(polls(), asked);
     });
 
+    test('hands the password on to whoever keeps it, and another one goes on '
+        'with that', () async {
+      cloud
+        ..hasAgreed = true
+        ..fault = (request) async =>
+            request.uri.path.contains('/ocs/') && await always(503)(request);
+      late String kept;
+      signIn = make(tryUserFor: const Duration(milliseconds: 100))
+        ..onReceived = (answered) async {
+          kept = jsonEncode(answered);
+          return true;
+        };
+      await expectLater(signIn.finish(pending), fails(SignInProblem.offline));
+      // Whoever keeps it gives it back.
+      cloud.fault = null;
+      signIn.cancel();
+      final asked = polls();
+      final late = make(now: () => DateTime.now().add(const Duration(days: 1)));
+      final again = PendingSignIn.fromJson(jsonDecode(kept));
+      expect('$again', 'PendingSignIn');
+      expect((await late.finish(again)).toJson(), {
+        'server': cloud.address,
+        'login_name': FakeNextcloud.loginName,
+        'user_id': cloud.user,
+        'app_password': FakeNextcloud.password,
+      });
+      expect((polls(), cloud.isPasswordValid), (asked, true));
+    });
+
     test('gives the password back when cancelled then', () async {
       cloud
         ..hasAgreed = true

@@ -15,6 +15,7 @@ import '../features/backup/restore_page.dart';
 import '../domain/model/moment.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../platform/backup/backup_folder.dart';
+import '../platform/backup/nextcloud_access.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_messages.dart';
 import '../widgets/app_page.dart';
@@ -29,7 +30,7 @@ import 'theme.dart';
 
 /// What the page for a database that can't be opened needs to get a backup
 /// back: [Backups] without a database.
-typedef Rescue = Future<(Backups, BackupFolder)> Function();
+typedef Rescue = Future<(Backups, BackupFolder, NextcloudAccess)> Function();
 
 /// Opens the database and reads the settings before the app starts, and says
 /// what to do if that fails. It also puts a backup in its place, because then
@@ -230,11 +231,11 @@ class _DatabaseGateState extends State<DatabaseGate> {
 
   Future<void> _rescue(BuildContext context) async {
     final navigator = Navigator.of(context);
-    final (backups, folder) = await widget.rescue!();
+    final (backups, folder, nextcloud) = await widget.rescue!();
     if (!navigator.mounted) return;
     await navigator.push(
       MaterialPageRoute<void>(
-        builder: (_) => RestorePage.rescue(backups, folder),
+        builder: (_) => RestorePage.rescue(backups, folder, nextcloud),
       ),
     );
   }
@@ -304,7 +305,7 @@ class DatabaseProblemPage extends StatelessWidget {
   final DateTime? copyMade;
   final VoidCallback? onTakeCopy;
 
-  /// Gets a backup from a folder instead, for the same two.
+  /// Gets a backup from elsewhere instead, for the same two.
   final VoidCallback? onRescue;
 
   /// Says why getting a backup back did not work.
@@ -380,7 +381,7 @@ class DatabaseProblemPage extends StatelessWidget {
           Semantics(
             liveRegion: true,
             child: Text(
-              '${texts.backupNotUsed}. ${texts.whyNotBack(problem)}',
+              '${texts.backupNotUsed}. ${texts.whyNotBack(problem, note!.place)}',
               style: context.text.body.copyWith(color: context.colors.warning),
             ),
           ),

@@ -30,6 +30,37 @@ A yellow note **"as a draft"** is no error: as long as the app's set-up in the P
 
 An upload also sends other changes of this app that wait in the Play Console, so leave nothing half-finished there.
 
+## Data safety form
+
+In the Play Console under **App content → Data safety**. The backup into the user's own Nextcloud (D-066) is the first thing with which the app sends data over the internet, so the answers have to be looked at again **before** a version with it goes further than the internal test. Google also wants a link to the [privacy policy](PRIVACY.md).
+
+**What Google says,** read on 2027-01-01 in [Provide information for Google Play's Data safety section](https://support.google.com/googleplay/android-developer/answer/10787469), in our words:
+
+- Section "Data collection": data is collected when the app sends it off the phone. Two things don't count: what stays on the phone, and what is encrypted from end to end so that nobody in between can read it.
+- Section "Data sharing": data is shared when it goes to a third party. It need not be declared as shared if the user starts it and can expect it.
+- Section "Frequently asked questions", "Completing the Data safety form": one question there is nearly our case, an app that lets users upload their data to Google Drive or Dropbox. It depends on how the app is built. Nothing has to be declared as collected if the user uploads straight to their own account, under that provider's terms and privacy policy, and the app never collects the data or gets at it. Google writes "the app", not "the developer", and doesn't mention a server people run themselves or an upload that runs by itself.
+
+**Recommended answers.** This is our reading, not a certain one, and no legal advice: the backup goes straight to the user's own account, but the app makes and sends it by itself after each workout. And **the maintainer has not decided it yet** (Q-014):
+
+| Question | Answer | Why |
+|---|---|---|
+| Does your app collect or share any of the required user data types? | **No** | The phone sends the backup straight to the server the user typed in, under that server's rules. We get nothing and can't get at it. |
+| Encrypted in transit? A way to ask for deletion? Which data types? | not asked after "No" | If asked all the same: always https; the user deletes the files in their own Nextcloud. |
+| Privacy policy | [`PRIVACY.md`](PRIVACY.md) | Needed in any case. |
+
+**The careful alternative,** if the maintainer would rather declare too much, or Google sees it differently:
+
+| Question | Answer |
+|---|---|
+| Does your app collect or share …? | Yes, collected, not shared: the user starts the transfer and it goes where they said |
+| Data types | "Health and fitness": fitness info (workouts) and health info (body weight, body fat, measurements). Google's page does not say where body measurements belong. "App activity", other user-generated content: plans, own exercises, notes |
+| Required or optional? | Optional: it is off until the user turns it on |
+| Purpose | App functionality |
+| Encrypted in transit? | Yes |
+| Can users ask for deletion? | They delete the files themselves in their Nextcloud; we have none |
+
+"No" is shown in the store as "No data collected" and "No data shared with third parties", which is true of us but could surprise somebody who sees the backup. The store text should therefore say that a backup goes into the user's own Nextcloud only if they set it up.
+
 ## What is where
 
 | What | Where |
@@ -52,7 +83,7 @@ The upload key only proves to Google that a bundle comes from us. Phones never s
 [`play.yml`](../.github/workflows/play.yml) runs only for commits on `main`, never for a pull request:
 
 1. **Build** makes the bundle (`.aab`) without any signature and without a secret. Version and version code are those of the test build (D-004, `tools/version-code.sh`).
-2. **Sign and upload** runs on another computer, builds nothing and runs no code of the app or its packages. `tools/ci-sign-play-bundle.sh` signs only with the key of the known fingerprint. `tools/check_play_bundle.py` then looks into the signed file: one signature, the right key, no debug key, the id, the name and the version, the permissions (no internet, no advertising id), no backup by Android, the licences.
+2. **Sign and upload** runs on another computer, builds nothing and runs no code of the app or its packages. `tools/ci-sign-play-bundle.sh` signs only with the key of the known fingerprint. `tools/check_play_bundle.py` then looks into the signed file: one signature, the right key, no debug key, the id, the name and the version, the permissions (only the listed ones, no advertising id), no unencrypted connections, no backup by Android, the licences.
 3. `tools/play_upload.py` puts it into the internal test through Google's own interface, without a third-party action. It repeats nothing that is there already and never replaces a newer version by an older one.
 
 The build adds the files that make error reports in the Play Console readable by itself. Uploads run one after the other. If several merges wait, only the newest is built; it holds the others.

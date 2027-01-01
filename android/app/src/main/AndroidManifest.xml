@@ -6,10 +6,15 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Started from the template of `flutter create` (The Flutter Authors, BSD-3-Clause).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- No internet: the app works without it and without an account.
-         tools/check_apk.py checks the finished release build. All of these
-         are for the signal at the end of a rest. The user is asked for the
-         first two, never before the first rest, and can say no. -->
+    <!-- tools/check_apk.py checks that the finished release build asks for
+         exactly these. The app works without the internet. It goes online only
+         for a backup into the user's own Nextcloud, after they typed its
+         address and tapped "Connect" (D-066). Android does not ask for that
+         itself. Whether there is a network shows only by trying. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- All of these are for the signal at the end of a rest. The user is
+         asked for the first two, never before the first rest, and can say
+         no. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -17,13 +22,17 @@ Started from the template of `flutter create` (The Flutter Authors, BSD-3-Clause
 
     <!-- allowBackup turns Android's own backup off (D-018). From Android 12 on
          some phones still copy app data to a new phone; the rules in
-         data_extraction_rules.xml stop that too. -->
+         data_extraction_rules.xml stop that too.
+         usesCleartextTraffic: nothing may go out unencrypted. Dart's own
+         connections do not ask Android about that, so the app itself refuses
+         every address without https as well (nextcloud_sign_in.dart). -->
     <application
         android:name="${applicationName}"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
-        android:label="Jolokilo">
+        android:label="Jolokilo"
+        android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"

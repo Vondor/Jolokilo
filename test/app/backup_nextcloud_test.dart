@@ -411,6 +411,218 @@ void main() {
     expect(inCloud(), hasLength(2));
   });
 
+  test('the folder is gone: a look at the page finds out, and stays quiet '
+      'without a network', () async {
+    await turnOn();
+    cloud.fault = away;
+    await job.countThem();
+    await settle();
+    expect((job.failure, job.count), (null, null));
+    cloud
+      ..fault = null
+      ..rename('Jolokilo', 'Old');
+    await job.countThem();
+    await settle();
+    expect(job.failure, BackupFailure.placeMissing);
+    // It is stored: also the next start says it.
+    expect((await runs()).last.failure, isNotNull);
+    await close();
+    await open();
+    expect(job.failure, BackupFailure.placeMissing);
+    // Looked at again, nothing new happens.
+    await settle();
+    final before = (await runs()).length;
+    await job.countThem();
+    await settle();
+    expect((await runs()).length, before);
+    expect(cloud.files, isNot(contains('Jolokilo')));
+    // It is back.
+    cloud.rename('Old', 'Jolokilo');
+    await job.countThem();
+    await settle();
+    expect(job.failure, isNull);
+    expect(inCloud(), hasLength(2));
+  });
+
+  group('backups that the user has collected by hand:', () {
+    late Map<String, CloudFile> collection;
+
+    /// Backups of this very app, each copied before the app deleted it.
+    Future<void> collect(String folder) async {
+      await turnOn();
+      collection = {};
+      if (!cloud.files.containsKey(folder)) cloud.makeFolder(folder);
+      for (var i = 0; i < 21; i++) {
+        for (final it in inCloud()) {
+          collection['$folder/$it'] ??= cloud.files['Jolokilo/$it']!;
+        }
+        if (collection.length < 21) await days(1);
+      }
+      expect(collection, hasLength(21));
+      cloud.files.addAll(collection);
+    }
+
+    void allStay() {
+      for (final MapEntry(:key, :value) in collection.entries) {
+        expect(cloud.files[key], same(value), reason: key);
+      }
+    }
+
+    List<String> others(String folder) => [
+      for (final it in cloud.files.keys)
+        if (it.startsWith('$folder/') &&
+            !cloud.files[it]!.isFolder &&
+            !collection.containsKey(it))
+          it,
+    ];
+
+    test(
+      'their folder typed: ours is a new one in it, also after a start',
+      () async {
+        await collect('Archive');
+        await job.useFolderThere('Archive/Jolokilo');
+        await settle();
+        expect((job.failure, job.folderThere), (null, 'Archive/Jolokilo'));
+        await days(6);
+        await close();
+        await open();
+        await days(6);
+        expect((job.failure, job.folderThere), (null, 'Archive/Jolokilo'));
+        allStay();
+        expect(others('Archive'), hasLength(10));
+        expect(
+          others('Archive').every((it) => it.startsWith('Archive/Jolokilo/')),
+          isTrue,
+        );
+      },
+    );
+
+    for (final restores in [true, false]) {
+      test('found there and ${restores ? 'got back' : 'only looked at'}, then '
+          'the backup is turned on: also in a new one in it', () async {
+        await collect('Archive');
+        await job.turnOff();
+        cloud.forgetSignIn();
+        expect(await job.signInToNextcloud(cloud.address), isNull);
+        await access.lookInto('Archive');
+        // The page says it before.
+        expect(access.placeFolder, 'Archive');
+        expect(job.folderThere, 'Archive/Jolokilo');
+        final backups = job.backups!;
+        final found = await backups.list(job.files);
+        expect(found, hasLength(21));
+        if (restores) {
+          final ready = await backups.prepare(job.files, found.first.name);
+          job.stop();
+          await backups.restore(ready);
+          await open(
+            isSameApp: true,
+            after: RestoreNote(
+              made: ready.made,
+              plans: ready.plans,
+              workouts: ready.workouts,
+              isFromFolder: true,
+              place: BackupPlaceKind.nextcloud,
+            ),
+          );
+          await settle();
+          expect(job.folderThere, 'Archive/Jolokilo');
+        }
+        await job.turnOnHere();
+        await settle();
+        expect((job.failure, job.folderThere), (null, 'Archive/Jolokilo'));
+        await days(13);
+        expect(job.failure, isNull);
+        allStay();
+        expect(others('Archive'), hasLength(10));
+        expect(
+          others('Archive').every((it) => it.startsWith('Archive/Jolokilo/')),
+          isTrue,
+        );
+      });
+    }
+
+    test('one got back from there while the backup goes on in our folder: it '
+        'stays in ours', () async {
+      await collect('Archive');
+      cloud.forgetSignIn();
+      expect(await job.signInToNextcloud(cloud.address), isNull);
+      await access.lookInto('Archive');
+      final backups = job.backups!;
+      final name = (await backups.list(access.place)).last.name;
+      final ready = await backups.prepare(access.place, name);
+      job.stop();
+      await backups.restore(ready);
+      await open(
+        isSameApp: true,
+        after: RestoreNote(
+          made: ready.made,
+          plans: ready.plans,
+          workouts: ready.workouts,
+          isFromFolder: true,
+          place: BackupPlaceKind.nextcloud,
+        ),
+      );
+      await settle();
+      if (!job.isOn) await job.turnOnHere();
+      await days(13);
+      expect((job.failure, job.folderThere), (null, 'Jolokilo'));
+      allStay();
+      expect(others('Archive'), isEmpty);
+    });
+
+    for (final isNewSignIn in [false, true]) {
+      test(
+        'copied into our own folder${isNewSignIn ? ', and signed in again' : ''}: '
+        'they stay, and of ours ten',
+        () async {
+          await collect('Jolokilo');
+          final mine = {...collection};
+          if (isNewSignIn) {
+            await job.turnOff();
+            cloud.forgetSignIn();
+            await turnOn();
+          }
+          await days(13);
+          expect(job.failure, isNull);
+          final now = inCloud();
+          final gone = mine.keys.where((it) => !cloud.files.containsKey(it));
+          if (isNewSignIn) {
+            expect(gone, isEmpty);
+            expect(now, hasLength(31));
+          } else {
+            // Ten of them were really still the app's own files.
+            expect(gone, hasLength(10));
+            expect(now, hasLength(21));
+          }
+        },
+      );
+    }
+  });
+
+  test('a file is where the folder should be: told apart, and it goes on when '
+      'the file is gone', () async {
+    await turnOn();
+    cloud.files['Notes'] = CloudFile([1], DateTime.now());
+    await job.useFolderThere('Notes/Jolokilo');
+    await settle();
+    expect(job.failure, BackupFailure.placeNoFolder);
+    final before = (await runs()).length;
+    await job.countThem();
+    await settle();
+    expect(job.failure, BackupFailure.placeNoFolder);
+    expect((await runs()).length, lessThanOrEqualTo(before + 1));
+    cloud.files.remove('Notes');
+    cloud.makeFolder('Notes');
+    await job.countThem();
+    await settle();
+    expect(job.failure, isNull);
+    expect(
+      cloud.files.keys.where((it) => it.startsWith('Notes/Jolokilo/')),
+      hasLength(1),
+    );
+  });
+
   test('"Allow filesystem access" is off: told apart', () async {
     await turnOn();
     cloud.fault = (request) async =>
@@ -521,6 +733,86 @@ void main() {
     await until(() => job.isOn, 'on');
     await settle();
     expect((job.failure, inCloud().length), (null, 1));
+  });
+
+  group('the network goes right after the yes, and the app ends: the password '
+      'is kept,', () {
+    int polls() => cloud.log.where((it) => it.endsWith('/poll')).length;
+
+    Future<void> agreedAndEnded() async {
+      cloud.fault = (request) async =>
+          request.uri.path.contains('/ocs/') && await away(request);
+      expect(
+        await job.signInToNextcloud(cloud.address, turnOn: true),
+        SignInProblem.offline,
+      );
+      expect(
+        secrets.file.readAsStringSync(),
+        contains('"app_password":"${FakeNextcloud.password}"'),
+      );
+      for (final file in folder.listSync(recursive: true).whereType<File>()) {
+        expect(
+          latin1.decode(file.readAsBytesSync()),
+          isNot(contains(FakeNextcloud.password)),
+        );
+      }
+      endsWithItsProcess();
+      await close();
+    }
+
+    test('and the next start goes on with it, also days later', () async {
+      await agreedAndEnded();
+      final asked = polls();
+      // Still no network.
+      await open();
+      await until(() => access.problem == SignInProblem.offline, 'offline');
+      expect((access.isWaiting, job.isOn), (true, false));
+      endsWithItsProcess();
+      await close();
+      cloud.fault = null;
+      clock = clock.add(const Duration(days: 2));
+      await open();
+      await until(() => job.isOn, 'on');
+      await settle();
+      expect((job.failure, inCloud().length), (null, 1));
+      expect((polls(), cloud.isPasswordValid), (asked, true));
+      expect((access.isWaiting, access.remains.length), (false, 0));
+      expect(secrets.file.readAsStringSync(), isNot(contains('"answer"')));
+    });
+
+    test('and given back if the user does not want it any more', () async {
+      await agreedAndEnded();
+      await open();
+      cloud.fault = null;
+      await access.cancel();
+      await until(() => !cloud.isPasswordValid, 'given back');
+      await until(() => !secrets.file.existsSync(), 'forgotten');
+      expect((job.isOn, access.isSignedIn), (false, false));
+      expect(access.remains, isEmpty);
+    });
+
+    test('and the server is named if it can not be given back', () async {
+      await agreedAndEnded();
+      await open();
+      await access.cancel();
+      await until(() => access.passwordMayRemain, 'it may remain');
+      expect(access.remains, ['localhost:${cloud.port}']);
+      expect(
+        secrets.file.readAsStringSync(),
+        isNot(contains(FakeNextcloud.password)),
+      );
+    });
+
+    test('and given back if the server does not say who it is', () async {
+      await agreedAndEnded();
+      cloud.fault = (request) async =>
+          request.uri.path.endsWith('/user') && await always(403)(request);
+      await open();
+      await until(() => access.problem == SignInProblem.failed, 'failed');
+      await until(() => !cloud.isPasswordValid, 'given back');
+      await until(() => !secrets.file.existsSync(), 'forgotten');
+      expect((access.isWaiting, access.remains.length), (false, 0));
+    });
   });
 
   test('moved while one is on its way: that one may end, and the new place '
@@ -646,6 +938,49 @@ void main() {
     await until(() => !cloud.isPasswordValid, 'given back');
     await until(() => !secrets.file.existsSync(), 'forgotten');
   });
+
+  for (final isInFolder in [false, true]) {
+    test('the phone could not store that the password has to go, and then the '
+        'user ${isInFolder ? 'picks a folder' : 'begins a new sign-in'}: the '
+        'next start does not undo that', () async {
+      await turnOn();
+      secrets.refuses = true;
+      cloud.fault = away;
+      await job.turnOff();
+      expect(await stored(BackupJob.setting), containsPair('leaves', true));
+      secrets.refuses = false;
+      cloud
+        ..fault = null
+        ..forgetSignIn();
+      if (isInFolder) {
+        expect(await job.choose(), FolderChoice.chosen);
+      } else {
+        browser.onOpen = (_) async => true;
+        job.signInToNextcloud(cloud.address, turnOn: true).ignore();
+        await until(() => browser.opened.length == 2, 'the browser');
+      }
+      for (var i = 0; await stored(BackupJob.setting) != null; i++) {
+        expect(i, lessThan(1000), reason: 'nothing is left to leave');
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+      }
+      endsWithItsProcess();
+      await close();
+      await open();
+      await settle();
+      if (isInFolder) {
+        expect(folders.picked, isNotNull);
+        expect(access.isSignedIn, isFalse);
+      } else {
+        expect(access.isWaiting, isTrue);
+        cloud.hasAgreed = true;
+        await until(() => job.isOn, 'on');
+        await settle();
+        expect((job.failure, cloud.isPasswordValid), (null, true));
+      }
+      // The old one could not be given back then.
+      expect(access.remains, ['localhost:${cloud.port}']);
+    });
+  }
 
   test('the app ends while it gives the password back: the next start does '
       'it', () async {

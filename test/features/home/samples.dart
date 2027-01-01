@@ -13,6 +13,7 @@ import 'package:jolokilo/domain/cardio/cardio_activity.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/platform/backup/backup_folder.dart';
+import 'package:jolokilo/platform/backup/nextcloud_access.dart';
 import 'package:jolokilo/platform/rest/rest_signal.dart';
 
 import '../../support/services.dart';
@@ -128,6 +129,7 @@ Future<(AppServices, Clock)> openSplit(
   String folder = 'Push Pull Legs',
   RestSignal? restSignal,
   BackupFolder? backupFolder,
+  NextcloudAccess? nextcloud,
 }) async {
   final clock = Clock(evening(29));
   Future<void> addPast(AppServices services) async {
@@ -162,6 +164,7 @@ Future<(AppServices, Clock)> openSplit(
       now: clock.call,
       restSignal: restSignal,
       backupFolder: backupFolder,
+      nextcloud: nextcloud,
     );
     await addPast(services);
     return (services, clock);
@@ -174,6 +177,7 @@ Future<(AppServices, Clock)> openSplit(
     }, now: clock.call),
     now: clock.call,
     backupFolder: backupFolder,
+    nextcloud: nextcloud,
   );
   return (services, clock);
 }

@@ -21,7 +21,7 @@ import '../../widgets/app_messages.dart';
 import '../../widgets/fit_text.dart';
 import '../../widgets/tap_guard.dart';
 import 'backup_texts.dart';
-import 'pick_folder.dart';
+import 'pick_place.dart';
 
 /// The box on the first page after a week without a backup (6.5), and at once
 /// if the database turned out to be damaged or a password has to be entered
@@ -95,9 +95,8 @@ class _BackupWarningState extends State<BackupWarning> {
     _tellHowItGoes();
   }
 
-  Future<void> _pick() async {
-    final isPicked = await pickBackupFolder(context, turnOn: true);
-    if (isPicked && mounted) _tellHowItGoes();
+  Future<void> _after(Future<bool> picking) async {
+    if (await picking && mounted) _tellHowItGoes();
   }
 
   /// Says how the backup that runs has ended. The box can't: it goes as soon as
@@ -144,7 +143,8 @@ class _BackupWarningState extends State<BackupWarning> {
     final days = widget.days;
     final isRunning = _backup.isRunning;
     // What does not help comes second, or not at all.
-    final isGone = _backup.failure == BackupFailure.placeGone;
+    final isGone =
+        _backup.needsFolderThere || _backup.failure == BackupFailure.placeGone;
     final again = isRunning ? texts.backupRunning : texts.backupTryAgain;
     return Semantics(
       container: true,
@@ -163,10 +163,10 @@ class _BackupWarningState extends State<BackupWarning> {
               texts.backupDaysWithout(days),
               onTap: () => AppRoute.backup.open<void>(context),
             ),
-          Text(
+          FitText(
             widget.needsPassword
                 ? texts.backupPasswordGone
-                : texts.whyNotBackedUp(_backup.failure, _backup.folderName),
+                : texts.whyNotBackedUp(_backup),
             style: context.text.body.copyWith(fontSize: 17),
           ),
           if (widget.needsPassword) ...[
@@ -177,14 +177,24 @@ class _BackupWarningState extends State<BackupWarning> {
             AppButton.quiet(texts.backupRemindLater, onPressed: _putOff),
           ] else if (days != null) ...[
             if (isGone) ...[
-              AppButton.primary(texts.backupPickAgain, onPressed: _pick),
+              AppButton.primary(
+                _backup.needsFolderThere
+                    ? texts.cloudFolderPick
+                    : _backup.place == BackupPlaceKind.nextcloud
+                    ? texts.cloudSignInAgain
+                    : texts.backupPickAgain,
+                onPressed: () => unawaited(_after(pickPlaceAgain(context))),
+              ),
               AppButton.secondary(
                 again,
                 onPressed: isRunning ? null : _tryAgain,
               ),
             ] else ...[
               AppButton.primary(again, onPressed: isRunning ? null : _tryAgain),
-              AppButton.secondary(texts.backupPickOther, onPressed: _pick),
+              AppButton.secondary(
+                texts.backupPickOther,
+                onPressed: () => unawaited(_after(moveBackup(context))),
+              ),
             ],
             AppButton.quiet(texts.backupRemindLater, onPressed: _putOff),
           ],

@@ -244,6 +244,26 @@ Future<void> expectReadable(WidgetTester tester) async {
   }
 }
 
+double _widestWord(RenderParagraph text) {
+  final shown = text.text.toPlainText();
+  if (!shown.contains('\u200b')) {
+    return text.getMinIntrinsicWidth(double.infinity);
+  }
+  // A line may break there, but Flutter does not count with it.
+  final painter = TextPainter(
+    text: TextSpan(
+      text: shown.replaceAll('\u200b', ' '),
+      style: text.text.style,
+    ),
+    textDirection: text.textDirection,
+    textScaler: text.textScaler,
+    locale: text.locale,
+  )..layout();
+  final width = painter.minIntrinsicWidth;
+  painter.dispose();
+  return width;
+}
+
 /// No text ends in the middle, breaks inside a word or leaves the screen.
 /// Content that does not fit its place already fails a test by itself.
 void expectNothingCutOff(WidgetTester tester) {
@@ -253,7 +273,7 @@ void expectNothingCutOff(WidgetTester tester) {
     final shown = text.text.toPlainText();
     expect(text.didExceedMaxLines, isFalse, reason: 'cut off: $shown');
     expect(
-      text.getMinIntrinsicWidth(double.infinity),
+      _widestWord(text),
       lessThanOrEqualTo(text.size.width + 0.5),
       reason: 'breaks inside a word (use FitText): $shown',
     );
