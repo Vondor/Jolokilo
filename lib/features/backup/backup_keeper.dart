@@ -7,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/backup_job.dart';
 import '../../app/services.dart';
+import '../../app/stored.dart';
 import '../../app/theme.dart';
+import '../../data/backup/backups.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_icon.dart';
@@ -71,6 +73,8 @@ class _BackupKeeperState extends State<BackupKeeper> {
         texts.backupKeepOn(texts.folderNamed(_backup.folderName)),
         style: context.text.body,
       ),
+      if (_backup.password == BackupPasswordState.on)
+        Text(texts.backupKeepPassword, style: context.text.body),
       AppButton.primary(
         texts.backupKeepOnYes,
         onPressed: () => Navigator.pop(context, true),
@@ -121,7 +125,17 @@ class _BackupKeeperState extends State<BackupKeeper> {
             ),
           if (mayTurnOn)
             ..._question(context)
-          else
+          else if (note.unusedKey != null) ...[
+            Text(texts.backupBackOpen, style: context.text.body),
+            AppButton.primary(
+              texts.backupBackLock,
+              onPressed: () => Navigator.pop(context, true),
+            ),
+            AppButton.quiet(
+              texts.backupBackStayOpen,
+              onPressed: () => Navigator.pop(context, false),
+            ),
+          ] else
             AppButton.primary(
               texts.commonDone,
               onPressed: () => Navigator.pop(context, false),
@@ -129,7 +143,24 @@ class _BackupKeeperState extends State<BackupKeeper> {
         ];
       },
     );
-    if (mayTurnOn) await _answer(turnOn);
+    if (mayTurnOn) return await _answer(turnOn);
+    if (note.unusedKey case final key? when turnOn ?? false) await _lock(key);
+  }
+
+  Future<void> _lock(BackupKey key) async {
+    var isDone = true;
+    try {
+      await _backup.usePassword(key);
+    } catch (error, trace) {
+      reportToConsole(error, trace);
+      isDone = false;
+    }
+    if (!mounted) return;
+    final texts = AppLocalizations.of(context);
+    showNotice(
+      context,
+      isDone ? texts.backupKeepPassword : texts.backupPasswordNotKept,
+    );
   }
 
   @override

@@ -10,6 +10,7 @@ import '../../domain/body/body_measure.dart';
 import '../../domain/model/moment.dart';
 import '../../domain/model/records.dart';
 import '../../platform/backup/backup_place.dart';
+import '../../platform/backup/key_store.dart';
 import '../columns.dart';
 import '../database.dart';
 import '../database_files.dart';
@@ -21,10 +22,14 @@ import '../new_id.dart';
 import '../patience.dart';
 import '../tables.dart';
 import 'backup_file.dart';
+import 'backup_lock.dart';
+import 'backup_password.dart';
 import 'content.dart';
 import 'rebuild.dart';
 
 export 'backup_file.dart' show BackupState;
+export 'backup_lock.dart' show BackupKey;
+export 'backup_password.dart' show BackupPassword, BackupPasswordState;
 export 'content.dart' show BackupContent;
 
 /// Why a backup failed, as stored in `backup_run`. A stored name never
@@ -42,6 +47,10 @@ enum BackupFailure {
 
   /// The app's own database can't be read completely.
   databaseDamaged('database_damaged'),
+
+  /// There is a password, but this phone can't use its key any more: the user
+  /// has to enter one again. Nothing is backed up without it meanwhile.
+  passwordGone('password_gone'),
   failed('failed');
 
   const BackupFailure(this.stored);
@@ -117,6 +126,13 @@ enum RestoreProblemKind {
   /// The app has to be updated first.
   newer,
 
+  /// It is locked, and this phone does not have its key.
+  passwordNeeded,
+
+  /// Or somebody changed the file on purpose: nobody can tell one from the
+  /// other.
+  passwordWrong,
+
   /// It would be lost: it has to be finished first.
   workoutRunning,
   phoneFull,
@@ -142,6 +158,7 @@ final class RestoreProblem implements Exception {
 final class ReadyRestore {
   const ReadyRestore._(
     this._folder, {
+    required this._key,
     required this.made,
     required this.plans,
     required this.workouts,
@@ -149,6 +166,9 @@ final class ReadyRestore {
   });
 
   final Directory _folder;
+
+  /// What opened it, if it was locked.
+  final BackupKey? _key;
   final Moment made;
 
   /// Counted in the data itself.
@@ -160,7 +180,8 @@ final class ReadyRestore {
 /// Makes backups at a [BackupPlace], looks at them and restores them.
 ///
 ///     final backups = Backups(factory: databaseFactory,
-///         folder: await getDatabasesPath(), database: services.database);
+///         folder: await getDatabasesPath(), database: services.database,
+///         password: const BackupPassword(store: PhoneKeyStore()));
 ///
 ///     // After a workout. Never throws, and the app goes on meanwhile.
 ///     final run = await backups.backUp(place, placeName: 'folder');
@@ -190,6 +211,7 @@ final class Backups {
     required this._factory,
     required String folder,
     required JolokiloDatabase? database,
+    required this._password,
     this._layout = jolokiloLayout,
     this._now = Moment.now,
     this._onProblem,
@@ -222,6 +244,13 @@ final class Backups {
   /// backups that were never read back.
   static const seriesSetting = 'backup_series';
 
+  /// True if the backups have a password. That a key is stored says the same;
+  /// this one is still there when the key is gone.
+  static const passwordSetting = 'backup_password';
+
+  /// The day on which the user last put off entering a lost password again.
+  static const passwordPutOffSetting = 'backup_password_put_off';
+
   /// Settings that say something about this phone, not about the training: a
   /// restored database keeps what they say here. The questions for permissions
   /// would otherwise never be asked on a new phone.
@@ -230,10 +259,13 @@ final class Backups {
     'asked_for_exact_rest',
     // Whether and where this phone makes backups, see `BackupJob`.
     'backup',
+    passwordSetting,
+    passwordPutOffSetting,
   ];
 
   final DatabaseFactory _factory;
   final JolokiloDatabase? _inUse;
+  final BackupPassword _password;
   final Layout _layout;
   final Moment Function() _now;
 
@@ -250,6 +282,107 @@ final class Backups {
   JolokiloDatabase get _database =>
       _inUse ?? (throw StateError('Without a database'));
 
+  // The password
+
+  /// The password as it counts, out of what was [typed]: see
+  /// [BackupPassword.prepare].
+  Future<String> preparePassword(String typed) => _password.prepare(typed);
+
+  // Two things say that there is a password: the key on the phone and
+  // [passwordSetting] in the database. They can't change in one step, so:
+  // - as long as one of them says so, no backup goes out without it;
+  // - the setting comes first and goes first. If the app is killed in between,
+  //   either the password is asked for again or it is still on;
+  // - if the second step fails, the first one is taken back.
+
+  /// Whether there is a password, and which key goes with it. With [repair] the
+  /// setting is written if only the key is there: after a kill in between, or
+  /// when an older copy of the database took over.
+  Future<PasswordInForce> passwordState({bool repair = false}) =>
+      _passwordInTurn(() async {
+        final BackupKey? key;
+        try {
+          key = await _keyNow();
+        } on BackupPasswordGone {
+          return (state: BackupPasswordState.gone, salt: null);
+        }
+        if (key == null) return (state: BackupPasswordState.off, salt: null);
+        if (repair && !await _isPasswordNoted()) await _notePassword(true);
+        return (state: BackupPasswordState.on, salt: key.recipe.salt);
+      });
+
+  /// All backups from now on get the password that [preparePassword] gave. One
+  /// that is being made keeps the one it began with, and those that exist stay
+  /// as they are. If it throws, everything is as it was, or, if not even that
+  /// could be stored, the password is [BackupPasswordState.gone].
+  Future<PasswordInForce> setPassword(String prepared) async =>
+      usePassword(await _password.make(prepared));
+
+  /// The same with the key of a backup that was opened, see [restore].
+  Future<PasswordInForce> usePassword(BackupKey key) =>
+      _passwordInTurn(() async {
+        final wasNoted = await _isPasswordNoted();
+        final before = await _password.stored();
+        await _notePassword(true);
+        try {
+          await _password.keep(key);
+        } catch (_) {
+          // Not if the key of before is lost now: then it has to be asked for.
+          if (!wasNoted && before.isSame(await _password.stored())) {
+            await _noteAgain(false);
+          }
+          rethrow;
+        }
+        return (state: BackupPasswordState.on, salt: key.recipe.salt);
+      });
+
+  /// All backups from now on have none. If it throws, it is still on.
+  Future<PasswordInForce> removePassword() => _passwordInTurn(() async {
+    final wasNoted = await _isPasswordNoted();
+    await _notePassword(false);
+    try {
+      await _password.remove();
+    } catch (_) {
+      if (wasNoted) await _noteAgain(true);
+      rethrow;
+    }
+    return (state: BackupPasswordState.off, salt: null);
+  });
+
+  Future<bool> _isPasswordNoted() async =>
+      await _inUse?.read.setting(passwordSetting) == true;
+
+  Future<void> _notePassword(bool isOn) => _database.write((writer) async {
+    await writer.setSetting(passwordSetting, isOn ? true : null);
+    // If it is ever lost again, that is said at once.
+    await writer.setSetting(passwordPutOffSetting, null);
+  });
+
+  /// After something failed already, and that is what the caller has to hear.
+  Future<void> _noteAgain(bool isOn) async {
+    try {
+      await _notePassword(isOn);
+    } catch (error, trace) {
+      _onProblem?.call(error, trace);
+    }
+  }
+
+  /// Not in the turn of the backups: nobody should wait for one that runs.
+  Future<R> _passwordInTurn<R>(Future<R> Function() action) =>
+      _inTurn(action, of: 'password');
+
+  /// Null without a password. Throws a [BackupPasswordGone] if there is one, but
+  /// not its key: never does a backup go out without it by itself.
+  Future<BackupKey?> _key() => _passwordInTurn(_keyNow);
+
+  Future<BackupKey?> _keyNow() async {
+    final key = await _password.key();
+    if (key == null && await _isPasswordNoted()) {
+      throw const BackupPasswordGone();
+    }
+    return key;
+  }
+
   // Making one
 
   // On Android a statement that meets a damaged page deletes the whole database,
@@ -265,15 +398,15 @@ final class Backups {
   /// then deletes good older ones beyond [kept]. Returns what is stored about
   /// it, also if it failed; never throws. In a damaged database nothing is
   /// stored any more. [placeName] is stored: a short name of the kind of
-  /// place, such as `folder`. [onGood] hears what a good one holds and its name
-  /// at the place.
+  /// place, such as `folder`. [onGood] hears what a good one holds, its name at
+  /// the place, and which key it needs, see [passwordState].
   ///
   /// It holds what was there when it began. The app can store something
   /// meanwhile and does not wait for it.
   Future<BackupRun> backUp(
     BackupPlace place, {
     required String placeName,
-    void Function(BackupContent content, String name)? onGood,
+    void Function(BackupContent content, String name, String? salt)? onGood,
   }) => _inTurn(() async {
     final answering = _AnsweringPlace(place, _answerWithin);
     BackupFailure? failure;
@@ -285,15 +418,16 @@ final class Backups {
     try {
       await _opener.check(_who);
       isWhole = true;
+      final key = await _key();
       await _makeEmpty(all);
       await folder.create();
       final when = _now();
       final copy = await _makeCopyBefore(folder);
-      final made = await _make(copy, when, folder, answering);
+      final made = await _make(copy, when, folder, answering, key);
       final name = await _put(made, folder, answering);
       checked = {name};
-      onGood?.call(copy.content, name);
-      checked.addAll(await _dropOlder(made.header, folder, answering));
+      onGood?.call(copy.content, name, key?.recipe.salt);
+      checked.addAll(await _dropOlder(made, folder, answering));
     } catch (error, trace) {
       _onProblem?.call(error, trace);
       failure = _failureOf(error);
@@ -385,6 +519,7 @@ final class Backups {
     },
     _NoAnswer() => BackupFailure.placeFailed,
     _NotAsWritten() => BackupFailure.notAsWritten,
+    BackupPasswordGone() => BackupFailure.passwordGone,
     DatabaseProblem(kind: DatabaseProblemKind.phoneFull) =>
       BackupFailure.phoneFull,
     DatabaseProblem(kind: DatabaseProblemKind.damaged) =>
@@ -496,6 +631,7 @@ final class Backups {
     Moment when,
     Directory folder,
     _AnsweringPlace place,
+    BackupKey? key,
   ) async {
     final there = await place.list();
     late _Numbers numbers;
@@ -511,14 +647,24 @@ final class Backups {
       number: numbers.last,
       plans: copy.counts.plans,
       workouts: copy.counts.workouts,
-      databaseBytes: await copy.file.length(),
+      databaseBytes:
+          await copy.file.length() + (key == null ? 0 : lockTagBytes),
+      lock: key == null
+          ? null
+          : (recipe: key.recipe, nonce: DatabaseLock.newNonce()),
     );
     final file = File('${folder.path}/backup');
-    await writeBackupFile(file, header, copy.file);
+    await writeBackupFile(file, header, copy.file, key: key);
     if (await file.length() > largestBackup) {
       throw StateError('Too big to be read again');
     }
-    return (header: header, file: file, unchecked: numbers.unchecked);
+    return (
+      header: header,
+      file: file,
+      unchecked: numbers.unchecked,
+      from: copy.file,
+      key: key,
+    );
   }
 
   /// How many rows each table has, as text to compare.
@@ -539,7 +685,7 @@ final class Backups {
     Directory folder,
     _AnsweringPlace place,
   ) async {
-    final (:header, :file, :unchecked) = made;
+    final (:header, :file, :unchecked, :from, :key) = made;
     final name = _nameOf(header.made, header.series, header.number);
     final back = File('${folder.path}/back');
     try {
@@ -552,8 +698,11 @@ final class Backups {
       rethrow;
     }
     final check = await checkBackupFile(back, newestLayout: _layout.version);
-    if (check.state != BackupState.good ||
-        !await DatabaseFiles.sameBytes(file, back)) {
+    // A locked one is opened once, so that nobody finds out only on a new phone
+    // that it does not open.
+    if (check.state != (key == null ? BackupState.good : BackupState.locked) ||
+        !await DatabaseFiles.sameBytes(file, back) ||
+        key != null && !await openLockedBackup(back, key, sameAs: from)) {
       try {
         await place.delete(name);
       } on PlaceException {
@@ -581,12 +730,19 @@ final class Backups {
   }
 
   /// A backup too many does no harm: nothing here makes the new one fail, and
-  /// whatever is not certain stays. Returns the names of those found good.
+  /// whatever is not certain stays. Returns the names of those found whole.
+  ///
+  /// One that is locked is whole if its checksum is right; to open all of them
+  /// each time would keep the phone busy. It counts as one of the ten if the
+  /// key of this phone fits: it was opened when it was made. One with another
+  /// password does not count, the user may have forgotten it. It goes only when
+  /// there are ten newer ones that count.
   Future<Set<String>> _dropOlder(
-    BackupHeader newest,
+    _Made made,
     Directory folder,
     _AnsweringPlace place,
   ) async {
+    final newest = made.header;
     final names = <String>{};
     try {
       final own = [
@@ -604,14 +760,16 @@ final class Backups {
         // the ten.
         final check = await _look(place, file.name, file.bytes, folder);
         if (check == null ||
-            check.state != BackupState.good ||
+            check.state != BackupState.good &&
+                check.state != BackupState.locked ||
             check.header!.series != newest.series ||
             check.header!.number != file.number) {
           continue;
         }
         names.add(file.name);
         if (good < kept) {
-          good++;
+          final lock = check.header!.lock;
+          if (lock == null || lock.recipe == made.key?.recipe) good++;
         } else {
           old.add(file.name);
         }
@@ -693,13 +851,15 @@ final class Backups {
       'WHERE body_part_id = ? AND deleted_utc_ms IS NULL';
 
   /// The backups at the place, the newest first, those without a time last. Each
-  /// file is read whole. Damaged ones are in the list too. Files without our
+  /// file is read whole. Damaged ones are in the list too. A locked one is
+  /// good if the key of this phone fits. Files without our
   /// ending are left out unread. Throws a [PlaceException] if the place itself
   /// is the problem.
   Future<List<FoundBackup>> list(BackupPlace at) => _inTurn(() async {
     final place = _AnsweringPlace(at, _answerWithin);
     final folder = Directory('${_work.path}/looking');
     try {
+      final own = await _ownKey();
       final found = <FoundBackup>[];
       for (final file in await place.list()) {
         if (!_isOurs(file.name)) continue;
@@ -714,7 +874,12 @@ final class Backups {
           FoundBackup(
             name: file.name,
             bytes: file.bytes,
-            state: check?.state,
+            state: switch (check) {
+              (state: BackupState.locked, header: BackupHeader(:final lock?))
+                  when lock.recipe == own?.recipe =>
+                BackupState.good,
+              _ => check?.state,
+            },
             made: check?.header?.made,
             plans: check?.header?.plans,
             workouts: check?.header?.workouts,
@@ -783,45 +948,92 @@ final class Backups {
   /// Gets the backup [name], checks all of it and builds a database from it
   /// beside the one in use, updated to the layout of this app. Nothing in use
   /// is touched. Throws a [RestoreProblem].
-  Future<ReadyRestore> prepare(BackupPlace from, String name) =>
-      _preparing((folder, received) async {
-        final place = _AnsweringPlace(from, _answerWithin);
-        final file = (await place.list())
-            .where((it) => it.name == name)
-            .firstOrNull;
-        if (file == null) {
-          throw const PlaceException(PlaceProblem.noSuchFile);
-        }
-        if (file.bytes > largestBackup) {
-          throw const RestoreProblem(RestoreProblemKind.damaged);
-        }
-        final whole = File('${folder.path}/backup');
-        await place.read(name, whole, file.bytes);
-        final (:state, :header) = await checkBackupFile(
-          whole,
-          newestLayout: _layout.version,
-          databaseInto: received,
-        );
-        await whole.delete();
-        if (state != BackupState.good) {
-          throw RestoreProblem(
-            state == BackupState.newer
-                ? RestoreProblemKind.newer
-                : RestoreProblemKind.damaged,
-          );
-        }
-        return header!.made;
-      });
+  ///
+  /// The key of this phone opens what it locked. Whoever holds the phone sees
+  /// the training anyway, and this way a forgotten password does no harm as
+  /// long as the phone is there. For all others the [password] is needed, as
+  /// [preparePassword] gave it.
+  Future<ReadyRestore> prepare(
+    BackupPlace from,
+    String name, {
+    String? password,
+  }) => _preparing((folder, received) async {
+    final place = _AnsweringPlace(from, _answerWithin);
+    final file = (await place.list())
+        .where((it) => it.name == name)
+        .firstOrNull;
+    if (file == null) {
+      throw const PlaceException(PlaceProblem.noSuchFile);
+    }
+    if (file.bytes > largestBackup) {
+      throw const RestoreProblem(RestoreProblemKind.damaged);
+    }
+    final whole = File('${folder.path}/backup');
+    await place.read(name, whole, file.bytes);
+    final (:state, :header) = await checkBackupFile(
+      whole,
+      newestLayout: _layout.version,
+      databaseInto: received,
+    );
+    BackupKey? key;
+    if (state == BackupState.locked) {
+      key = await _open(whole, header!.lock!.recipe, received, password);
+    }
+    await whole.delete();
+    if (state != BackupState.good && state != BackupState.locked) {
+      throw RestoreProblem(
+        state == BackupState.newer
+            ? RestoreProblemKind.newer
+            : RestoreProblemKind.damaged,
+      );
+    }
+    return (made: header!.made, key: key);
+  });
+
+  /// Opens the locked file [whole] into [into] and returns what opened it.
+  Future<BackupKey> _open(
+    File whole,
+    KeyRecipe recipe,
+    File into,
+    String? password,
+  ) async {
+    final own = await _ownKey();
+    if (own != null &&
+        own.recipe == recipe &&
+        await openLockedBackup(whole, own, into: into)) {
+      return own;
+    }
+    if (password == null) {
+      throw const RestoreProblem(RestoreProblemKind.passwordNeeded);
+    }
+    final key = await BackupKey.derive(password, recipe);
+    if (await openLockedBackup(whole, key, into: into)) return key;
+    throw const RestoreProblem(RestoreProblemKind.passwordWrong);
+  }
+
+  /// Null also if there is one that can't be used: then the password is asked
+  /// for.
+  Future<BackupKey?> _ownKey() async {
+    try {
+      return await _password.key();
+    } on BackupPasswordGone {
+      return null;
+    }
+  }
 
   /// The same for a copy from before an earlier restore: the way back.
   Future<ReadyRestore> prepareEarlier(EarlierState state) =>
       _preparing((folder, received) async {
         await state._file.copy(received.path);
-        return Moment.here(state.made);
+        return (made: Moment.here(state.made), key: null);
       });
 
   Future<ReadyRestore> _preparing(
-    Future<Moment> Function(Directory folder, File received) get,
+    Future<({Moment made, BackupKey? key})> Function(
+      Directory folder,
+      File received,
+    )
+    get,
   ) => _inTurn(() async {
     final all = Directory('${_work.path}/restoring');
     try {
@@ -831,7 +1043,7 @@ final class Backups {
       final received = Directory('${folder.path}/received');
       await received.create(recursive: true);
       final file = File('${received.path}/database');
-      final made = await get(received, file);
+      final (:made, :key) = await get(received, file);
       final ExportCounts counts;
       final int weights;
       try {
@@ -865,6 +1077,7 @@ final class Backups {
       await received.delete(recursive: true);
       return ReadyRestore._(
         folder,
+        key: key,
         made: made,
         plans: counts.plans,
         workouts: counts.workouts,
@@ -883,10 +1096,13 @@ final class Backups {
   /// It closes the database: after it, whether it worked or threw a
   /// [RestoreProblem], the app has to open it again as at its start. No page
   /// may use the old one meanwhile.
-  Future<void> restore(ReadyRestore ready) => _inTurn(() async {
+  ///
+  /// Returns the key of the backup if it was locked, but the next ones are not:
+  /// for [usePassword], if the user wants that.
+  Future<BackupKey?> restore(ReadyRestore ready) => _inTurn(() async {
     try {
       await _refuseRunningWorkout();
-      final file = await _finish(ready);
+      final (:file, :newKey, :unusedKey) = await _finish(ready);
       await _refuseRunningWorkout();
       await _inUse?.close();
       try {
@@ -900,11 +1116,21 @@ final class Backups {
         // or says that it can't.
         if (!_opener.files.isPuttingBack) rethrow;
       }
+      if (newKey != null) {
+        try {
+          await _password.keep(newKey);
+        } on KeyStoreProblem catch (error, trace) {
+          // The restored settings say that there is a password, so the app
+          // asks for it.
+          _onProblem?.call(error, trace);
+        }
+      }
       try {
         await _earlier.dropOldCopies();
       } on FileSystemException {
         // One copy too many does no harm.
       }
+      return unusedKey;
     } catch (error) {
       throw _problemOf(error);
     } finally {
@@ -931,7 +1157,14 @@ final class Backups {
   });
 
   /// What says something about this phone stays as it is here.
-  Future<File> _finish(ReadyRestore ready) async {
+  ///
+  /// Only the password can be new. If the phone has none, those who get a locked
+  /// backup back want the next ones locked too: so the password of the backup
+  /// becomes that of the phone, `newKey`. Not if they back up without one here:
+  /// that was their choice, and the backup's is the `unusedKey`.
+  Future<({File file, BackupKey? newKey, BackupKey? unusedKey})> _finish(
+    ReadyRestore ready,
+  ) async {
     if (!ready._folder.existsSync()) {
       throw StateError('Used already, or another one was prepared since');
     }
@@ -952,6 +1185,17 @@ final class Backups {
               },
             ),
           );
+    var (:state, salt: _) = await passwordState();
+    final newKey = switch (state) {
+      BackupPasswordState.on => null,
+      BackupPasswordState.off when _isTurnedOn(settings['backup']) => null,
+      _ => ready._key,
+    };
+    if (newKey != null) {
+      state = BackupPasswordState.on;
+      settings[passwordPutOffSetting] = null;
+    }
+    settings[passwordSetting] = state == BackupPasswordState.off ? null : true;
     final opener = DatabaseOpener(
       _factory,
       ready._folder.path,
@@ -973,8 +1217,16 @@ final class Backups {
       await database.close();
     }
     if (!opener.files.isInOnePiece) throw StateError('Not in one piece');
-    return opener.files.database;
+    return (
+      file: opener.files.database,
+      newKey: newKey,
+      unusedKey: state == BackupPasswordState.off ? ready._key : null,
+    );
   }
+
+  /// `BackupJob` writes it.
+  static bool _isTurnedOn(Object? setting) =>
+      setting is Map<String, Object?> && setting['on'] == true;
 
   /// Only while a workout runs can the buttons of a notification write beside
   /// the app; and nobody wants to lose the sets of today.
@@ -1070,26 +1322,39 @@ final class Backups {
     if (file.existsSync()) await file.delete();
   }
 
-  /// Also between several objects: they share the files.
-  Future<R> _inTurn<R>(Future<R> Function() action) async {
-    final before = _turns[_work.path];
+  /// Also between several objects: they share the files. Each kind [of] thing
+  /// has turns of its own.
+  Future<R> _inTurn<R>(Future<R> Function() action, {String of = ''}) async {
+    final what = '${_work.path}/$of';
+    final before = _turns[what];
     final mine = Completer<void>();
-    _turns[_work.path] = mine.future;
+    _turns[what] = mine.future;
     try {
       await before;
       return await action();
     } finally {
       mine.complete();
-      if (_turns[_work.path] == mine.future) _turns.remove(_work.path);
+      if (_turns[what] == mine.future) _turns.remove(what);
     }
   }
 
   static final _turns = <String, Future<void>>{};
 }
 
+/// `salt` is no secret and another one for each key; null without a key.
+typedef PasswordInForce = ({BackupPasswordState state, String? salt});
+
 typedef _Copy = ({File file, ExportCounts counts, BackupContent content});
 
-typedef _Made = ({BackupHeader header, File file, List<String> unchecked});
+typedef _Made = ({
+  BackupHeader header,
+  File file,
+  List<String> unchecked,
+
+  /// The database that is in it, and the key it is locked with.
+  File from,
+  BackupKey? key,
+});
 
 /// What [Backups.seriesSetting] holds.
 final class _Numbers {

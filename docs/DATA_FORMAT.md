@@ -266,11 +266,13 @@ A question the app asked, about an exercise or a muscle.
 
 `backup_series` is about the backups, see "[The backup file](#the-backup-file)": `series`, `last_number`, and `unchecked`, the names of backups that were not read back yet; it is missing if there are none.
 
+`backup_password` is `true` if the backups have a password; no row means none. Neither the password nor its key is in the database, see "[A backup with a password](#a-backup-with-a-password)".
+
 `bin_time` is the time things have been in the bin, see "[The bin](#the-bin)". It is there only while something is in the bin.
 
-`backup` says whether this phone backs up by itself, see [`backup_job.dart`](../lib/app/backup_job.dart): `on`; `covers`, what was in the last good backup: the ids of the newest finished workout and cardio entry, and a checksum (FNV-1a, 64 bits) over every row and column of the training, plans and body data in their order ([`content.dart`](../lib/data/backup/content.dart)). An update that adds a table changes it, so one more backup is made after it; `waiting_since_utc_ms`, since when something newer waits; `choosing`, only while Android's window for the folder is open; `ask`, after an older state took the place of a lost database, until the user has said whether the backup goes on. No row means off.
+`backup` says whether this phone backs up by itself, see [`backup_job.dart`](../lib/app/backup_job.dart): `on`; `covers`, what was in the last good backup: the ids of the newest finished workout and cardio entry, and a checksum (FNV-1a, 64 bits) over every row and column of the training, plans and body data in their order ([`content.dart`](../lib/data/backup/content.dart)). An update that adds a table changes it, so one more backup is made after it; `covers_salt`, the salt of the key it is locked with, missing without a password; `waiting_since_utc_ms`, since when something newer waits; `choosing`, only while Android's window for the folder is open; `ask`, after an older state took the place of a lost database, until the user has said whether the backup goes on. No row means off.
 
-`backup_reminder_put_off` is the day on which the user last put off "No backup for a week", such as `"2026-12-29"`. The reminder stays away for seven days from then (D-056).
+`backup_reminder_put_off` is the day on which the user last put off "No backup for a week", such as `"2026-12-29"`. The reminder stays away for seven days from then (D-056). `backup_password_put_off` is the same for "No backups without your password": a week of its own, and it goes whenever a password is set or removed.
 
 ### `backup_run`
 
@@ -324,17 +326,17 @@ A copy made before an update, in `copies-before-update/`, or `jolokilo.db.before
 | Part | Content |
 |---|---|
 | 1st line | `JOLOKILO-BACKUP 1`; the number is the version of this form |
-| 2nd line | JSON of at most 4 KB with the first line: `app` (`jolokilo`, the same in the test build), `layout` (`user_version` of the database), `made_utc_ms` and `made_offset_min`, `series`, `number`, `plans` and `workouts` (without the bin; cardio counts as a workout), `protection` (`none`), `database_bytes` |
+| 2nd line | JSON of at most 4 KB with the first line: `app` (`jolokilo`, the same in the test build), `layout` (`user_version` of the database), `made_utc_ms` and `made_offset_min`, `series`, `number`, `plans` and `workouts` (without the bin; cardio counts as a workout), `protection` (`none`, or see [below](#a-backup-with-a-password)), `database_bytes` |
 | Database | the SQLite file as it is, `database_bytes` long |
 | Last line | CRC-32 of everything before it, 8 signs `0-9a-f` |
 
-Lines end with one byte, 10. With a password later, `protection` gets another value and the database part is locked; an app that does not know the value says "newer" and changes nothing. The checksum finds damage. It can't show that somebody changed the file on purpose, so nothing is trusted because of it. Files over 500 MB are neither made nor read.
+Lines end with one byte, 10. An app that does not know the value of `protection` says "newer" and changes nothing. The checksum finds damage. It can't show that somebody changed the file on purpose, so nothing is trusted because of it. Files over 500 MB are neither made nor read.
 
 **Making.** First all pages of the database are read and a checked copy is put beside it, `jolokilo.db.before-backup`. This happens without a statement on the connection in use, because Android deletes the whole database when such a statement meets a damaged page. If the database is damaged, nothing more is done and nothing is written, not even to `backup_run`. The copy goes when the backup is done and all pages could be read again. If it is still there and the database is gone, the next start offers it like a copy from before an update.
 
 That copy is also what goes into the backup. Nobody is locked out while it is made: the database and what SQLite keeps beside it are copied and then compared with the original, byte for byte, and if something was stored meanwhile, it is copied again. Only after five times without success nobody can write during the next one (no other connection may even read then: on Android every transaction locks readers out). So a backup holds what was there when it began. The file goes to the place, is read back and compared byte by byte. If anything is wrong, no older good backup is touched. A backup that could not be read back stays, because it may be good, but only the last 3 of those do. A place that does not answer within 2 minutes, and 10 seconds more for each MB, has failed.
 
-**Which ones go.** Not by the clock. The setting `backup_series` holds a random `series` and the last number. After a good backup, the ten newest good ones of the same series stay, by number, and older good ones are deleted. Each is read whole before that. Damaged files, other series and everything else stay, whatever they are called. A new database starts a new series, and so does every older state that takes over: a restored backup, a copy from before a restore, and a copy that replaces a damaged or missing database. So an app that lost its data can't push out the backups of it, and two phones can use one place. The price: after a restore, up to ten older backups stay until the user deletes them.
+**Which ones go.** Not by the clock. The setting `backup_series` holds a random `series` and the last number. After a good backup, the ten newest good ones of the same series stay, by number, and older good ones are deleted. Each is read whole before that; what that means with a password stands [below](#a-backup-with-a-password). Damaged files, other series and everything else stay, whatever they are called. A new database starts a new series, and so does every older state that takes over: a restored backup, a copy from before a restore, and a copy that replaces a damaged or missing database. So an app that lost its data can't push out the backups of it, and two phones can use one place. The price: after a restore, up to ten older backups stay until the user deletes them.
 
 **Restoring.** First everything is prepared beside the database in use, in the folder `backup/`:
 
@@ -344,11 +346,50 @@ That copy is also what goes into the backup. Nobody is locked out while it is ma
 
 Then, after the user's yes, the database is closed and copied to `copies-before-restore/`, and the new one takes its place with a rename. If the app is killed before that rename, the old one is there, after it the new one. The last 12 copies stay, so all ten backups can be tried and the way back still exists. Restoring is refused while a workout runs.
 
-These stay as they are on the phone: `backup_run`, and the settings `asked_for_rest_signal`, `asked_for_exact_rest` and `backup`, since a new phone has to be asked again and has no right to the folder.
+These stay as they are on the phone: `backup_run`, and the settings `asked_for_rest_signal`, `asked_for_exact_rest`, `backup`, `backup_password` and `backup_password_put_off`, since a new phone has to be asked again and has no right to the folder.
 
 **Without a database.** If the database can't be opened, a backup or the newest good copy can still take its place. The old file is not deleted: the empty file `jolokilo.db.keep-old` says so during the exchange, and the old one goes to `damaged/` with what SQLite kept beside it. The last three stay there, and nothing in the app reads them. What takes the place loses `backup_series`, and its `backup` becomes `ask`. If the app is killed on the way, the next start finishes the exchange.
 
 A file in the folder whose name ends in `.part` is not finished yet and is never offered.
+
+### A backup with a password
+
+Off until the user sets one. Then the database part is locked. Everything else is as above, also the checksum, which is over the file as it lies there. Nothing here is made up by us, so other programs can open such a file: [`tools/open_backup.py`](../tools/open_backup.py) does it with a few lines and another library, and CI runs it on files the app made.
+
+The second line then has these fields, too, before `database_bytes`:
+
+| Field | Content |
+|---|---|
+| `protection` | `argon2id-chacha20-poly1305` |
+| `salt` | 16 random bytes as `0-9a-f`, new each time a password is set |
+| `memory_kib`, `passes`, `lanes` | 65536, 3 and 1: the cost of Argon2id |
+| `nonce` | 12 random bytes as `0-9a-f`, new for each file |
+
+`database_bytes` counts the bytes in the file: 16 more than the database has.
+
+To open it:
+
+1. The password: every kind of space (Unicode category Zs) becomes a usual one, then the Unicode form NFC, then the spaces at both ends go. So the same signs are the same password on every keyboard. In UTF-8.
+2. The key, 32 bytes: Argon2id version 1.3 ([RFC 9106](https://www.rfc-editor.org/rfc/rfc9106)) from the password, `salt` and the cost, without secret and associated data.
+3. The database: ChaCha20-Poly1305 ([RFC 8439](https://www.rfc-editor.org/rfc/rfc8439)) with the key and `nonce`. The database part is the locked database and then the tag of 16 bytes. The associated data is everything before it: the first two lines with their ends, byte for byte. So neither those lines nor the database can be changed without it being noticed.
+
+The two lines stay readable without the password: when the backup was made and how many plans and workouts it has. The list needs them.
+
+**What a file may ask for.** Before the password is known, nothing of the file is certain. The app takes one lane, at most 128 MiB and at most four times the usual work (`memory_kib` × `passes`); for more it says "newer". The key is made only if the checksum is right.
+
+**Right, wrong or damaged.** A wrong checksum means damaged, and no password is asked for. If the checksum is right and the file does not open, the password is wrong, or somebody changed the file and made a new checksum: nobody can tell one from the other, and the app says both. What was opened is used only after the tag was right; until then it lies in the app's own storage, and it is deleted if not. Then the rules for restoring above count for it as for any other file.
+
+**The key on the phone.** The password is never stored. The key, its salt and cost are, because backups are made without asking: locked with AES-256-GCM by a key that Android's Keystore makes and never gives away, in the app's preferences `backup_key` ([`BackupKeyStore.kt`](../android/app/src/main/kotlin/io/github/vondor/jolokilo/BackupKeyStore.kt)). Android neither backs these up nor copies them to another phone. All backups with one key have the same `salt`.
+
+**Setting and removing.** The key and `backup_password` can't change in one step, so the row comes first and goes first. If the second step fails, the first one is taken back, and the app reports a failure; whether the key is stored is judged by reading it back. If the app is killed in between, setting ends in the state below, in which the app asks, and removing leaves the password on. If only the key is there at a start, the row is written again.
+
+**If the phone loses it.** A password is on if there is a key or if `backup_password` says so. If it is on and the key can't be read, no backup is made, `backup_run` gets `password_gone`, and the app asks for the password: never does it go on without one by itself. A password entered then makes a new key. The files from before open with what was typed at their time.
+
+**Making.** A locked file is read back like any other and then opened once and compared with the database, so that a file that does not open is found at once and not on the next phone. Locking and opening go piece by piece in a thread of their own: a big file needs no more memory than a small one, about 64 MB for making the key and less than 1 MB after that. Measured on a computer: 0.7 seconds for the key, once for each password; 0.6 seconds to lock 10 MB and as much to open them; 26 and 28 seconds for 450 MB. A phone is slower, perhaps several times; the app can be used meanwhile.
+
+**Changing and removing** count for the backups from then on, and one is made at once. The files that are there keep what they were made with. **Which ones go:** a locked file is whole if its checksum is right; to open all ten after each workout would keep the phone busy. It counts as one of the ten good ones if its salt and cost are those of the key on this phone, since it was opened when it was made. One with another password does not count, because the user may have forgotten it; it is deleted only when there are ten newer ones that count. Files without a password count as before.
+
+**Restoring.** The key on the phone opens its own files, so nobody is asked on the phone that made them. For others the app asks; a wrong password changes nothing. A phone that has no password yet and does not back up takes over the password of the backup it restored: its key is stored after the exchange. A phone that has a password, or backs up without one, keeps it so. In the second case the app says after the exchange that new backups have none, and offers the password of the backup.
 
 ## Versions of the layout
 

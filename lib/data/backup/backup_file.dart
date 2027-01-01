@@ -3,9 +3,11 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import '../../domain/model/moment.dart';
+import 'backup_lock.dart';
 
 /// The form of a backup file: one line that says what it is, one line of JSON,
 /// the database as it is, and a checksum over all of it. Written down in
@@ -30,8 +32,9 @@ final class BackupHeader {
     required this.plans,
     required this.workouts,
     required this.databaseBytes,
-    this.protection = none,
-  });
+    String? protection,
+    this.lock,
+  }) : protection = protection ?? (lock == null ? none : passwordProtection);
 
   static const none = 'none';
   static const _app = 'jolokilo';
@@ -50,13 +53,30 @@ final class BackupHeader {
   final int plans;
   final int workouts;
 
+  /// As it is in the file, so with [lockTagBytes] if it is locked.
   final int databaseBytes;
 
-  /// How the database in the file is locked: so far only [none].
+  /// How the database in the file is locked: [none], [passwordProtection], or
+  /// something only a newer version knows.
   final String protection;
 
+  /// What is needed beside the password to open it. Null without a password.
+  final BackupLock? lock;
+
   List<int> get _bytes => utf8.encode(
-    '$_magic$backupFormat\n${jsonEncode({'app': _app, 'layout': layout, 'made_utc_ms': made.utc.millisecondsSinceEpoch, 'made_offset_min': made.offsetMinutes, 'series': series, 'number': number, 'plans': plans, 'workouts': workouts, 'protection': protection, 'database_bytes': databaseBytes})}\n',
+    '$_magic$backupFormat\n${jsonEncode({
+      'app': _app,
+      'layout': layout,
+      'made_utc_ms': made.utc.millisecondsSinceEpoch,
+      'made_offset_min': made.offsetMinutes,
+      'series': series,
+      'number': number,
+      'plans': plans,
+      'workouts': workouts,
+      'protection': protection,
+      if (lock case (:final recipe, :final nonce)) ...{...recipe.toJson(), 'nonce': nonce},
+      'database_bytes': databaseBytes,
+    })}\n',
   );
 
   static BackupHeader _parse(String line) {
@@ -70,6 +90,13 @@ final class BackupHeader {
     if (json['app'] != _app) throw const FormatException('app');
     final series = json['series'] as String;
     if (!isSeries(series)) throw const FormatException('series');
+    final protection = json['protection'] as String;
+    BackupLock? lock;
+    if (protection == passwordProtection) {
+      final nonce = json['nonce'] as String;
+      if (!DatabaseLock.isNonce(nonce)) throw const FormatException('nonce');
+      lock = (recipe: KeyRecipe.parse(json), nonce: nonce);
+    }
     return BackupHeader(
       layout: whole('layout', atLeast: 1),
       made: Moment(
@@ -84,17 +111,28 @@ final class BackupHeader {
       number: whole('number', atLeast: 1),
       plans: whole('plans'),
       workouts: whole('workouts'),
-      databaseBytes: whole('database_bytes', atLeast: 1),
-      protection: json['protection'] as String,
+      databaseBytes: whole(
+        'database_bytes',
+        atLeast: lock == null ? 1 : lockTagBytes + 1,
+      ),
+      protection: protection,
+      lock: lock,
     );
   }
 
   static bool isSeries(String text) => RegExp(r'^[0-9a-f]{32}$').hasMatch(text);
 }
 
+/// What a locked file says about how to open it.
+typedef BackupLock = ({KeyRecipe recipe, String nonce});
+
 enum BackupState {
   /// Whole, and this app can read it.
   good,
+
+  /// Whole as far as the checksum tells, and it needs a password that is not
+  /// known here.
+  locked,
 
   /// Made by a newer version of the app, or locked in a way this one does not
   /// know.
@@ -114,8 +152,30 @@ const _checksumBytes = 9;
 const _longestHeader = 4096;
 const _partSize = 1 << 18;
 
-/// Writes the closed database [from] with its [header] into [to].
-Future<void> writeBackupFile(File to, BackupHeader header, File from) async {
+/// Writes the closed database [from] with its [header] into [to]. With the
+/// lock in the header it needs the [key] that belongs to it, and works in a
+/// thread of its own.
+Future<void> writeBackupFile(
+  File to,
+  BackupHeader header,
+  File from, {
+  BackupKey? key,
+}) {
+  if (header.lock?.recipe != key?.recipe) throw ArgumentError('Another key');
+  if (key == null) return _write(to, header, from, null);
+  final (toPath, fromPath) = (to.path, from.path);
+  return Isolate.run(
+    () => _write(File(toPath), header, File(fromPath), key),
+    debugName: 'lock backup',
+  );
+}
+
+Future<void> _write(
+  File to,
+  BackupHeader header,
+  File from,
+  BackupKey? key,
+) async {
   final source = await from.open();
   try {
     final target = await to.open(mode: FileMode.write);
@@ -125,13 +185,22 @@ Future<void> writeBackupFile(File to, BackupHeader header, File from) async {
       if (head.length > _longestHeader) throw StateError('Header too long');
       sum.add(head);
       await target.writeFrom(head);
+      final lock = key == null
+          ? null
+          : DatabaseLock.closing(key, header.lock!.nonce, head);
       var bytes = 0;
       while (true) {
         final part = await source.read(_partSize);
         if (part.isEmpty) break;
         bytes += part.length;
+        lock?.add(part);
         sum.add(part);
         await target.writeFrom(part);
+      }
+      if (lock?.tag() case final tag?) {
+        bytes += tag.length;
+        sum.add(tag);
+        await target.writeFrom(tag);
       }
       if (bytes != header.databaseBytes) {
         throw FileSystemException('Changed while reading', from.path);
@@ -148,7 +217,8 @@ Future<void> writeBackupFile(File to, BackupHeader header, File from) async {
 
 /// Reads all of [file] and says what it is, whatever it holds. Throws only if
 /// the phone can't read the file or has no room for [databaseInto], which gets
-/// the database; it is worth something only if the file is good.
+/// the database as it is in the file; it is worth something only if the file is
+/// good. One that is locked is opened with [openLockedBackup].
 Future<BackupCheck> checkBackupFile(
   File file, {
   required int newestLayout,
@@ -205,15 +275,99 @@ Future<BackupCheck> checkBackupFile(
       return broken;
     }
     return (
-      state:
-          header.layout > newestLayout || header.protection != BackupHeader.none
+      state: header.layout > newestLayout
           ? BackupState.newer
-          : BackupState.good,
+          : switch (header) {
+              BackupHeader(protection: BackupHeader.none) => BackupState.good,
+              BackupHeader(:final lock?) when lock.recipe.isBearable =>
+                BackupState.locked,
+              _ => BackupState.newer,
+            },
       header: header,
     );
   } finally {
     await source.close();
   }
+}
+
+/// Opens [file], which [checkBackupFile] called locked, in a thread of its own.
+///
+/// False if the [key] is not the right one or somebody changed the file on
+/// purpose and made a new checksum: nobody can tell one from the other. Then
+/// nothing of it is left in [into]. Also false if it does not hold what is in
+/// [sameAs].
+Future<bool> openLockedBackup(
+  File file,
+  BackupKey key, {
+  File? into,
+  File? sameAs,
+}) {
+  final (path, intoPath, samePath) = (file.path, into?.path, sameAs?.path);
+  return Isolate.run(
+    () => _open(
+      File(path),
+      key,
+      into: intoPath == null ? null : File(intoPath),
+      sameAs: samePath == null ? null : File(samePath),
+    ),
+    debugName: 'open backup',
+  );
+}
+
+Future<bool> _open(
+  File file,
+  BackupKey key, {
+  required File? into,
+  required File? sameAs,
+}) async {
+  var isGenuine = false;
+  final source = await file.open();
+  final target = await into?.open(mode: FileMode.write);
+  final original = await sameAs?.open();
+  try {
+    final start = await _read(source, _longestHeader);
+    final first = start.indexOf(_newline);
+    final end = start.indexOf(_newline, first + 1) + 1;
+    final head = start.sublist(0, end);
+    final header = BackupHeader._parse(
+      utf8.decode(head.sublist(first + 1, end - 1)),
+    );
+    if (header.lock!.recipe != key.recipe) return false;
+    final lock = DatabaseLock.opening(key, header.lock!.nonce, head);
+    await source.setPosition(end);
+    var isSame = true;
+    var missing = header.databaseBytes - lockTagBytes;
+    if (original != null) isSame = await original.length() == missing;
+    while (missing > 0) {
+      final part = await _read(
+        source,
+        missing < _partSize ? missing : _partSize,
+      );
+      if (part.isEmpty) return false;
+      missing -= part.length;
+      lock.add(part);
+      if (original != null && isSame) {
+        isSame = _areSame(part, await _read(original, part.length));
+      }
+      await target?.writeFrom(part);
+    }
+    await target?.flush();
+    final tag = await _read(source, lockTagBytes);
+    return isGenuine = lock.isGenuine(tag) && isSame;
+  } finally {
+    await source.close();
+    await original?.close();
+    await target?.close();
+    if (!isGenuine) await into?.delete();
+  }
+}
+
+bool _areSame(List<int> one, List<int> other) {
+  if (one.length != other.length) return false;
+  for (var i = 0; i < one.length; i++) {
+    if (one[i] != other[i]) return false;
+  }
+  return true;
 }
 
 const _newline = 10;

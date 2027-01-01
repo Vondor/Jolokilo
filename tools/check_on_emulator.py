@@ -42,16 +42,23 @@ def install(*arguments, run=adb):
     """Puts an app on the emulator, with one more try only if adb hangs.
 
     adb sometimes never comes back from an install, although Android is fine
-    (Android 7, 2026-12-29). An app that Android refuses still fails at once.
+    (Android 7, 2026-12-29), and the second try hung as well (2026-12-31). So
+    the file is copied to the phone first, instead of being sent into the
+    install while that runs. An app that Android refuses still fails at once.
     """
     try:
-        run("install", *arguments, timeout=150)
+        run("install", "--no-streaming", *arguments, timeout=150)
     except subprocess.TimeoutExpired:
         print("the install hung for 150 s; adb starts again and tries once more")
         run("kill-server")
         run("wait-for-device")
         # -r, because the first try may have got through after all.
-        run("install", "-r", *(a for a in arguments if a != "-r"), timeout=300)
+        again = [a for a in arguments if a != "-r"]
+        try:
+            run("install", "--no-streaming", "-r", *again, timeout=300)
+        except subprocess.TimeoutExpired:
+            print(run("shell", "logcat -d -t 200"))
+            raise
 
 
 def shell(command, **options):

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/about/about_page.dart';
 import '../features/ai/ai_page.dart';
 import '../features/backup/backup_page.dart';
+import '../features/backup/backup_password_page.dart';
 import '../features/backup/restore_page.dart';
 import '../features/bin/bin_page.dart';
 import '../features/body/body_entry_page.dart';
@@ -93,6 +94,7 @@ enum AppRoute {
   look(LookPage.new),
   bin(BinPage.new),
   backup(BackupPage.new),
+  backupPassword(BackupPasswordPage.new),
   restore(RestorePage.new),
   limits(LimitsPage.new),
 

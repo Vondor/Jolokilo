@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Jolokilo contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A folder on the phone for backups, on a running emulator.
+"""A folder on the phone for backups, and the key for them, on a running emulator.
 
     python3 tools/check_backup_folder.py app-release.apk screenshots/
 
@@ -9,9 +9,11 @@ The APK holds the app's real Android part and test/platform/backup/
 app_on_a_phone.dart instead of the pages. Android's own window for folders is
 used as a person would, by looking for words on the screen. Everything after
 that is asked for through files in the app's cache, and looked at in the folder
-with adb. Restarts the phone twice. Needs an emulator that allows `adb root`.
+with adb. The key is in Android's Keystore, which only a real Android has.
+Restarts the phone twice. Needs an emulator that allows `adb root`.
 """
 
+import base64
 import json
 import os
 import re
@@ -143,7 +145,8 @@ class FolderCheck:
             time.sleep(0.5)
         shell(f"printf %s {shlex.quote(text)} > {temporary}")
         self.hand_over(temporary)
-        shell(f"mv {temporary} {self.cache}/question.json")
+        # adb can break off after the file was moved, and is then asked again.
+        shell(f"[ ! -e {temporary} ] || mv {temporary} {self.cache}/question.json")
         return number
 
     def hand_over(self, path):
@@ -378,6 +381,7 @@ class FolderCheck:
 
     def run(self):
         self.start()
+        self.key()
         self.window()
         self.files_in_the_folder()
         self.big_file()
@@ -385,12 +389,69 @@ class FolderCheck:
         self.no_room()
         self.folder_gone()
         self.card()
+        self.expect_value("a key for after the restart", None, "write key", name="lasts")
         self.restart_phone()
+        self.expect_value("the key after a restart of the phone", "lasts", "read key")
         self.expect_value("chosen after a restart of the phone", FOLDER, "name")
         self.write_and_look("after the restart.zip")
         self.another_folder()
         self.right_taken_away()
         self.expect_no_crash()
+
+    def key(self):
+        """What the app stores for the backups with a password."""
+        # Letters and signs whose two forms are different.
+        self.expect_value(
+            "signs of two parts become one",
+            [ord(it) for it in "üżÅ가 ﬁ"], "composed", name="u\u0308z\u0307A\u030a\u1100\u1161 ﬁ",
+        )
+        self.expect_value("no key at first", None, "read key")
+        self.expect_value("nothing to clear", None, "clear key")
+        secret = "a secret of the check"
+        self.expect_value("key stored", None, "write key", name=secret)
+        self.expect_value("read", secret, "read key")
+        self.restart()
+        self.expect_value("read after the app was ended", secret, "read key")
+
+        store = f"/data/data/{self.app_id}/shared_prefs/backup_key.xml"
+        text = shell(f"cat {store}")
+        for form in (secret, secret.encode().hex(), base64.b64encode(secret.encode()).decode()):
+            expect("nobody can read it in the file", form[:20] in text, False)
+
+        self.expect_value("another one", None, "write key", name="x" * 5000)
+        self.expect_value("read", "x" * 5000, "read key")
+        self.expect_value("two at once", None, "write two keys", name="second")
+        self.expect_value("the last one counts", "second", "read key")
+
+        # As if the phone had lost its own key, or the file is no longer whole.
+        good = shell(f"cat {store}")
+        for what, old, new in [
+            ("the phone's key is gone", r"backup-\w", "backup-lost"),
+            ("the stored one was changed", r'("locked">.)..', r"\1AA"),
+            ("a part of it is missing", r'<string name="nonce">[^<]*</string>', ""),
+        ]:
+            changed = re.sub(old, new, good, count=1)
+            if changed == good:
+                fail(f"nothing to change: {good}")
+            self.replace_store(store, changed)
+            self.expect_problem(what, "key store", "read key")
+            self.expect_problem("and still so", "key store", "read key")
+        self.replace_store(store, good)
+        self.expect_value("nothing was deleted", "second", "read key")
+        self.replace_store(store, re.sub(r"backup-\w", "backup-lost", good, count=1))
+        self.expect_value("a new one helps", None, "write key", name="new")
+        self.expect_value("read", "new", "read key")
+        self.expect_value("cleared", None, "clear key")
+        self.expect_value("no key", None, "read key")
+
+    def replace_store(self, store, text):
+        """Android keeps what is in the file, so the app is ended first."""
+        shell(f"am force-stop {self.app_id}")
+        self.local.write_text(text)
+        adb("push", str(self.local), "/data/local/tmp/store")
+        # Into the file that is there: it keeps its owner.
+        shell(f"cat /data/local/tmp/store > {store}")
+        self.start()
 
     def window(self):
         self.expect_value("no folder at first", None, "name")

@@ -55,13 +55,13 @@ class InstallTest(unittest.TestCase):
     def test_once_when_it_works(self):
         calls, run = self.tries(None)
         install("app.apk", run=run)
-        self.assertEqual(calls, [("install", "app.apk")])
+        self.assertEqual(calls, [("install", "--no-streaming", "app.apk")])
 
     def test_again_after_a_hang(self):
         calls, run = self.tries(subprocess.TimeoutExpired("adb", 150))
         install("-r", "app.apk", run=run)
-        self.assertEqual(calls[-1], ("install", "-r", "app.apk"))
-        self.assertEqual(calls.count(("install", "-r", "app.apk")), 2)
+        self.assertEqual(calls[-1], ("install", "--no-streaming", "-r", "app.apk"))
+        self.assertEqual(calls.count(("install", "--no-streaming", "-r", "app.apk")), 2)
 
     def test_not_again_when_android_refuses(self):
         calls, run = self.tries(subprocess.CalledProcessError(1, "adb"))

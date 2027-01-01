@@ -26,7 +26,7 @@ import 'package:jolokilo/widgets/app_radio_row.dart';
 import 'package:jolokilo/widgets/tap_guard.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/backup/support.dart' show finishWorkout, training;
+import '../../data/backup/support.dart';
 import '../../data/support.dart';
 import '../../support/backup.dart';
 import '../../support/looks.dart';
@@ -120,10 +120,7 @@ void main() {
           phone,
           factory: android,
         ).takeNewestCopy(insteadOfDamaged: insteadOfDamaged),
-        rescue: () async => (
-          Backups(factory: android, folder: phone.path, database: null),
-          folders,
-        ),
+        rescue: () async => (backupsOf(phone, null, factory: android), folders),
         app: (services, settings) =>
             JolokiloApp(services: services, settings: settings),
       ),
@@ -201,6 +198,318 @@ void main() {
     await quiet(tester);
     expect(services!.backup.isOn, isTrue);
     expect(services!.backup.failure, isNull);
+    await end(tester);
+  });
+
+  Future<void> type(WidgetTester tester, List<String> texts) async {
+    for (final (index, text) in texts.indexed) {
+      final field = find.byType(TextField).at(index);
+      await tester.ensureVisible(field);
+      await tester.enterText(field, text);
+    }
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a password: set, asked for on a new phone, and kept there', (
+    tester,
+  ) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    final before = await stored(tester);
+    expect(find.text('Off'), findsOneWidget);
+    await tap(tester, 'Password for the backup');
+    expect(find.text('Forgotten means gone'), findsOneWidget);
+    await type(tester, ['three green lamps', 'three green lamp']);
+    await tap(tester, 'Set password');
+    await waitForText(
+      tester,
+      'This is not the same as above. Turn on “Show password” to compare.',
+    );
+    expect(services!.backup.password, BackupPasswordState.off);
+    // Both are hidden until the user wants to see them.
+    bool hidden() =>
+        tester.widget<TextField>(find.byType(TextField).first).obscureText;
+    expect(hidden(), isTrue);
+    await tap(tester, 'Show password');
+    expect(hidden(), isFalse);
+    await type(tester, ['three green lamps', ' three green lamps']);
+    await tap(tester, 'Set password');
+    // Back on the page of the backup.
+    await waitForText(tester, 'On');
+    await waitUntil(tester, () => folders.first.files.length == 2);
+    await quiet(tester);
+    expect(find.text('Backed up'), findsOneWidget);
+    expect(find.textContaining('have no password'), findsNothing);
+    await end(tester);
+
+    phone = newPhone();
+    folders.picked = null;
+    await start(tester);
+    await tap(tester, 'I have a backup');
+    await waitForText(tester, 'Where are your backups?');
+    await tap(tester, 'Pick the folder');
+    await waitForText(tester, 'Use this backup');
+    expect(find.textContaining('Needs its password'), findsOneWidget);
+    await tap(tester, 'Use this backup');
+    await waitForText(tester, 'This backup has a password');
+    await type(tester, ['three red lamps']);
+    await tap(tester, 'Open');
+    await waitUntil(
+      tester,
+      () => find.textContaining('It doesn’t open').evaluate().isNotEmpty,
+    );
+    await type(tester, ['three green lamps']);
+    expect(find.textContaining('It doesn’t open'), findsNothing);
+    await tap(tester, 'Open');
+    await waitForText(tester, 'Everything is back');
+    expect(
+      find.textContaining('New backups get your password'),
+      findsOneWidget,
+    );
+    expect(await stored(tester), before);
+    await tap(tester, 'Yes, turn backup on');
+    await waitUntil(tester, () => folders.first.files.length == 3);
+    await quiet(tester);
+    expect(services!.backup.password, BackupPasswordState.on);
+    final newest = folders.first.files.values.last;
+    expect(String.fromCharCodes(newest.take(600)), contains('"salt"'));
+    await end(tester);
+  });
+
+  /// The size of the smallest phones, with the keyboard open.
+  void small(WidgetTester tester, {required double textScale}) {
+    final ratio = tester.view.devicePixelRatio;
+    tester.view.physicalSize = const Size(320, 568) * ratio;
+    tester.view.viewInsets = FakeViewPadding(bottom: 280 * ratio);
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(() {
+      tester.view.reset();
+      tester.platformDispatcher.clearAllTestValues();
+    });
+  }
+
+  testWidgets('a phone that backs up without a password gets a locked one '
+      'back: it says so and offers the password', (tester) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    await beside(
+      tester,
+      () => services!.backup.setPassword('three green lamps'),
+    );
+    await waitUntil(tester, () => folders.first.files.length == 2);
+    await quiet(tester);
+    await end(tester);
+
+    bool isNewestLocked() =>
+        String.fromCharCodes(folders.first.files.values.last.take(600))
+            .contains('"salt"');
+
+    Future<void> getBack() async {
+      await openList(tester);
+      final row = find.textContaining('Needs its password');
+      await tester.ensureVisible(row.first);
+      await lookAt(tester);
+      await tester.tap(row.first);
+      await tester.pumpAndSettle();
+      await tap(tester, 'Use this backup');
+      await waitForText(tester, 'This backup has a password');
+      await type(tester, ['three green lamps']);
+      await tap(tester, 'Open');
+      await tap(tester, 'Yes, replace everything');
+      await waitForText(tester, 'Everything is back');
+      expect(
+        find.textContaining('new backups on this phone have none'),
+        findsOneWidget,
+      );
+    }
+
+    phone = newPhone();
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    await getBack();
+    await tap(tester, 'Go on without a password');
+    await quiet(tester);
+    await beside(tester, () => services!.backup.backUp());
+    await quiet(tester);
+    expect(services!.backup.password, BackupPasswordState.off);
+    expect(isNewestLocked(), isFalse);
+
+    await openBackup(tester);
+    await getBack();
+    final files = folders.first.files.length;
+    await tap(tester, 'Use its password from now on');
+    await waitForText(
+      tester,
+      'New backups get your password. You can change it on the “Backup” page.',
+    );
+    await waitUntil(tester, () => folders.first.files.length == files + 1);
+    await quiet(tester);
+    expect(services!.backup.password, BackupPasswordState.on);
+    expect(isNewestLocked(), isTrue);
+    await end(tester);
+  });
+
+  testWidgets('back while the password is being set: not before it is clear '
+      'how that went', (tester) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    await tap(tester, 'Password for the backup');
+    await type(tester, ['three green lamps', 'three green lamps']);
+    await lookAt(tester);
+    await tester.tap(find.text('Set password'));
+    await tester.pump();
+    expect(find.text('One moment …'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Forgotten means gone'), findsOneWidget);
+    await waitForText(tester, 'On');
+    await waitUntil(tester, () => folders.first.files.length == 2);
+    await quiet(tester);
+    await end(tester);
+  });
+
+  testWidgets('with files of both kinds, the page says so', (tester) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    await beside(
+      tester,
+      () => services!.backup.setPassword('three green lamps'),
+    );
+    await waitUntil(tester, () => folders.first.files.length == 2);
+    await quiet(tester);
+    await tap(tester, 'Password for the backup');
+    expect(find.textContaining('or without one'), findsOneWidget);
+    await tap(tester, 'Remove password');
+    expect(find.textContaining('or without one'), findsNWidgets(2));
+
+    // Removed: one of the files is still locked, and no page may deny it.
+    await tap(tester, 'Remove password');
+    await waitForText(tester, 'Off');
+    await waitUntil(tester, () => folders.first.files.length == 3);
+    await quiet(tester);
+    expect(find.textContaining('New backups have no password'), findsOneWidget);
+    await tap(tester, 'Password for the backup');
+    expect(
+      find.textContaining('Those you have stay as they are.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('without a password'), findsOneWidget);
+    await end(tester);
+  });
+
+  for (final textScale in [1.0, 2.0]) {
+    testWidgets('the keyboard leaves the password of a backup in sight, text '
+        'at $textScale', (tester) async {
+      await train(tester);
+      await start(tester);
+      await turnOn(tester);
+      await beside(
+        tester,
+        () => services!.backup.setPassword('three green lamps'),
+      );
+      await waitUntil(tester, () => folders.first.files.length == 2);
+      await quiet(tester);
+      await end(tester);
+      phone = newPhone();
+      await start(tester);
+      await tap(tester, 'I have a backup');
+      await tap(tester, 'Use this backup');
+      await waitForText(tester, 'This backup has a password');
+      small(tester, textScale: textScale);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'three red lamps');
+      await tester.pumpAndSettle();
+      final field = tester.getRect(find.byType(EditableText));
+      expect(field.top, greaterThanOrEqualTo(0));
+      expect(field.bottom, lessThanOrEqualTo(568 - 280));
+      // And the button can be reached.
+      await tester.ensureVisible(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.text('Open')).bottom,
+        lessThanOrEqualTo(568 - 280),
+      );
+      await end(tester);
+    });
+  }
+
+  testWidgets('giving up on the password changes nothing', (tester) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    await beside(
+      tester,
+      () => services!.backup.setPassword('three green lamps'),
+    );
+    await waitUntil(tester, () => folders.first.files.length == 2);
+    await quiet(tester);
+    await end(tester);
+
+    phone = newPhone();
+    await start(tester);
+    await tap(tester, 'I have a backup');
+    await tap(tester, 'Use this backup');
+    await waitForText(tester, 'This backup has a password');
+    await tap(tester, 'Cancel');
+    await waitForText(tester, 'Use this backup');
+    expect(find.byType(RestorePage), findsOneWidget);
+    // Even while it is being checked.
+    await tap(tester, 'Use this backup');
+    await waitForText(tester, 'This backup has a password');
+    await type(tester, ['three green lamps']);
+    await lookAt(tester);
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    await rest(tester);
+    await waitForText(tester, 'Use this backup');
+    expect(find.text('Everything is back'), findsNothing);
+    final work = Directory('${phone.path}/backup');
+    await waitUntil(
+      tester,
+      () => !work.existsSync() || work.listSync().isEmpty,
+      reason: 'the opened database is deleted',
+    );
+    await end(tester);
+  });
+
+  testWidgets('the key is gone: the first page says so at once, and entering '
+      'the password helps', (tester) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    await beside(
+      tester,
+      () => services!.backup.setPassword('three green lamps'),
+    );
+    await waitUntil(tester, () => folders.first.files.length == 2);
+    await quiet(tester);
+    await end(tester);
+
+    FolderKeyStore(phone).lose();
+    await start(tester);
+    await waitForText(tester, 'No backups without your password');
+    expect(folders.first.files, hasLength(2));
+    await tap(tester, 'Enter password again');
+    await type(tester, ['three green lamps', 'three green lamps']);
+    await tap(tester, 'Set password');
+    await waitUntil(tester, () => folders.first.files.length == 3);
+    await quiet(tester);
+    await tester.pumpAndSettle();
+    expect(find.byType(TabsPage), findsOneWidget);
+    expect(find.text('No backups without your password'), findsNothing);
+    // And the one from before still opens, with what was typed then.
+    await openBackup(tester);
+    await openList(tester);
+    expect(find.textContaining('Needs its password'), findsOneWidget);
     await end(tester);
   });
 

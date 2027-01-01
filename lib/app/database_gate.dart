@@ -161,8 +161,9 @@ class _DatabaseGateState extends State<DatabaseGate> {
     // Until no page is left that could use the old database.
     await WidgetsBinding.instance.endOfFrame;
     RestoreProblemKind? problem;
+    BackupKey? unusedKey;
     try {
-      await backups.restore(ready);
+      unusedKey = await backups.restore(ready);
     } on RestoreProblem catch (error, trace) {
       reportToConsole(error, trace);
       problem = error.kind;
@@ -174,6 +175,7 @@ class _DatabaseGateState extends State<DatabaseGate> {
       weights: ready.weights,
       isFromFolder: isFromFolder,
       problem: problem,
+      unusedKey: unusedKey,
     );
     await _open();
   }

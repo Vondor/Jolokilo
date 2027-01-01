@@ -19,6 +19,7 @@ import 'package:jolokilo/domain/model/choices.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/platform/backup/backup_place.dart';
+import 'package:jolokilo/platform/backup/key_store.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../support.dart';
@@ -104,21 +105,85 @@ final class FolderPlace implements BackupPlace {
   Future<void> delete(String name) => _file(name).delete();
 }
 
+/// Android's Keystore, without Android: a file in the folder of the app, so that
+/// it is still there after the next start, also for the child that gets killed.
+final class FolderKeyStore implements KeyStore {
+  FolderKeyStore(Directory folder) : file = File('${folder.path}/its-key');
+  final File file;
+
+  var refuses = false;
+
+  /// Run before and after `write` and `clear`; can throw.
+  Future<void> Function(String step)? before;
+  Future<void> Function(String step)? after;
+
+  /// Changes what is stored.
+  Uint8List Function(Uint8List key)? spoil;
+
+  void _refuse() {
+    if (refuses) throw const KeyStoreProblem('test');
+  }
+
+  @override
+  Future<Uint8List?> read() async {
+    _refuse();
+    if (!file.existsSync()) return null;
+    final bytes = file.readAsBytesSync();
+    if (bytes.isEmpty) throw const KeyStoreProblem('unreadable');
+    return bytes;
+  }
+
+  @override
+  Future<void> write(Uint8List key) async {
+    _refuse();
+    await before?.call('write');
+    file.writeAsBytesSync(spoil?.call(key) ?? key);
+    await after?.call('write');
+  }
+
+  @override
+  Future<void> clear() async {
+    _refuse();
+    await before?.call('clear');
+    if (file.existsSync()) file.deleteSync();
+    await after?.call('clear');
+  }
+
+  /// As after the phone lost what opens it.
+  void lose() => file.writeAsBytesSync(const []);
+
+  /// Only for the letters of the tests; `tools/check_backup_folder.py` asks
+  /// a real Android.
+  @override
+  Future<String> composed(String text) async {
+    _refuse();
+    return text.replaceAll('u\u0308', 'ü').replaceAll('z\u0307', 'ż');
+  }
+}
+
+/// A test has to wait for each key.
+const cheap = (memoryKib: 8, passes: 1);
+
+BackupPassword passwordIn(Directory folder, {KeyStore? keys}) =>
+    BackupPassword(store: keys ?? FolderKeyStore(folder), cost: cheap);
+
 /// What went wrong in the backups of this test, for a look when it fails.
 final problems = <String>[];
 
 Backups backupsOf(
   Directory folder,
-  JolokiloDatabase database, {
+  JolokiloDatabase? database, {
   Layout layout = jolokiloLayout,
   DatabaseFactory? factory,
   Moment Function() now = Moment.now,
   void Function(Object error, StackTrace trace)? onProblem,
   Duration answerWithin = const Duration(minutes: 2),
+  KeyStore? keys,
 }) => Backups(
   factory: factory ?? databaseFactoryFfi,
   folder: folder.path,
   database: database,
+  password: passwordIn(folder, keys: keys),
   layout: layout,
   now: now,
   answerWithin: answerWithin,

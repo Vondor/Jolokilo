@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/app/services.dart';
+import 'package:jolokilo/data/backup/backups.dart';
 import 'package:jolokilo/data/home/home_queries.dart';
 import 'package:jolokilo/data/tables.dart';
 import 'package:jolokilo/domain/model/moment.dart';
@@ -124,6 +125,47 @@ void main() {
     await tester.pump();
     expect(find.text('No backup for 16 days'), findsOneWidget);
     await rest(tester);
+  });
+
+  testWidgets('a password that is lost is said although "No backup" was put '
+      'off, and has a week of its own', (tester) async {
+    setPhone(tester);
+    folders.isThere = true;
+    services = await openWithBackup(
+      tester,
+      folders,
+      runs: [(at(28, 18, 42), null)],
+      password: BackupPasswordState.gone,
+      clock: (it) => clock = it,
+    );
+    await services.database.write(
+      (writer) => writer.setSetting(backupReminderSetting, '2026-12-28'),
+    );
+    await start(tester);
+    expect(find.text('No backups without your password'), findsOneWidget);
+    await tap(tester, _later);
+    expect(box(), findsNothing);
+    clock.now = Moment(DateTime.utc(2027, 1, 4, 22, 59), offsetMinutes: 60);
+    await start(tester);
+    expect(box(), findsNothing);
+    clock.now = Moment(DateTime.utc(2027, 1, 4, 23, 1), offsetMinutes: 60);
+    await tester.pump(const Duration(minutes: 2));
+    await tester.pump();
+    expect(find.text('No backups without your password'), findsOneWidget);
+    await rest(tester);
+    await tap(tester, _later);
+    expect(box(), findsNothing);
+
+    // Entered again, and lost again the next day: that is new.
+    await beside(tester, services.backup.setPassword('three green lamps'));
+    await rest(tester);
+    expect(
+      await beside(
+        tester,
+        services.database.read.setting(Backups.passwordPutOffSetting),
+      ),
+      isNull,
+    );
   });
 
   testWidgets('a quick second tap on it starts no workout', (tester) async {

@@ -58,6 +58,7 @@ extension BackupTexts on AppLocalizations {
         BackupFailure.notAsWritten => backupPlaceFailed,
         BackupFailure.phoneFull => backupPhoneFull,
         BackupFailure.databaseDamaged => backupDamagedHere,
+        BackupFailure.passwordGone => backupPasswordGone,
         BackupFailure.failed => backupFailed,
       };
 
@@ -75,6 +76,9 @@ extension BackupTexts on AppLocalizations {
     RestoreProblemKind.noSuchBackup => backupIsGone,
     RestoreProblemKind.damaged => backupIsDamaged,
     RestoreProblemKind.newer => backupIsNewer,
+    // Both are asked for on the page.
+    RestoreProblemKind.passwordNeeded => backupPasswordAsk,
+    RestoreProblemKind.passwordWrong => backupPasswordWrong,
     RestoreProblemKind.workoutRunning => backupWorkoutRuns,
     RestoreProblemKind.phoneFull => backupPhoneFull,
     RestoreProblemKind.failed => backupFailed,
