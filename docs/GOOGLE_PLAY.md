@@ -38,9 +38,9 @@ In the Play Console under **App content → Data safety**. The backup into the u
 
 - Section "Data collection": data is collected when the app sends it off the phone. Two things don't count: what stays on the phone, and what is encrypted from end to end so that nobody in between can read it.
 - Section "Data sharing": data is shared when it goes to a third party. It need not be declared as shared if the user starts it and can expect it.
-- Section "Frequently asked questions", "Completing the Data safety form": one question there is nearly our case, an app that lets users upload their data to Google Drive or Dropbox. It depends on how the app is built. Nothing has to be declared if the user uploads straight to their own account, under that provider's rules, and the developer never collects the data or gets at it.
+- Section "Frequently asked questions", "Completing the Data safety form": one question there is nearly our case, an app that lets users upload their data to Google Drive or Dropbox. It depends on how the app is built. Nothing has to be declared as collected if the user uploads straight to their own account, under that provider's terms and privacy policy, and the app never collects the data or gets at it. Google writes "the app", not "the developer", and doesn't mention a server people run themselves or an upload that runs by itself.
 
-**Recommended answers.** This is our reading and no legal advice, and **the maintainer has not decided it yet** (Q-014):
+**Recommended answers.** This is our reading, not a certain one, and no legal advice: the backup goes straight to the user's own account, but the app makes and sends it by itself after each workout. And **the maintainer has not decided it yet** (Q-014):
 
 | Question | Answer | Why |
 |---|---|---|
