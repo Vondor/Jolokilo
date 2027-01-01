@@ -25,7 +25,8 @@ import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Keeps the key of the backups so that backups can be made without asking for
- * the password. The other half is `lib/platform/backup/phone_key_store.dart`.
+ * the password, and in a store of its own the sign-in to a Nextcloud. The other
+ * half is `lib/platform/backup/phone_key_store.dart`.
  *
  * What is stored is locked with AES-256-GCM by a key that Android's Keystore
  * makes and never gives away. It lies in this app's own preferences, which
@@ -35,12 +36,18 @@ import javax.crypto.spec.GCMParameterSpec
  * If it can't be opened, nothing is deleted and nothing is replaced: that is
  * an error, never "there is none".
  */
-internal class BackupKeyStore(private val app: Context) {
-    private val store by lazy { app.getSharedPreferences("backup_key", Context.MODE_PRIVATE) }
+internal class BackupKeyStore private constructor(
+    private val app: Context,
+    /** The name of the file and of the channel. */
+    private val what: String,
+    /** How its keys in the Keystore begin: no store touches those of another. */
+    private val prefix: String,
+) {
+    private val store by lazy { app.getSharedPreferences(what, Context.MODE_PRIVATE) }
     private val keys by lazy { KeyStore.getInstance(PROVIDER).apply { load(null) } }
 
     fun listenTo(messenger: BinaryMessenger) {
-        MethodChannel(messenger, "jolokilo/backup_key").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "jolokilo/$what").setMethodCallHandler { call, result ->
             when (call.method) {
                 "read" -> work(result) { read() }
                 "write" -> work(result) { write(call.argument<ByteArray>("key")!!) }
@@ -88,7 +95,7 @@ internal class BackupKeyStore(private val app: Context) {
      * not work, and is needed until the new one is stored.
      */
     private fun write(content: ByteArray): Any? {
-        val name = PREFIX + UUID.randomUUID()
+        val name = prefix + UUID.randomUUID()
         try {
             val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, PROVIDER)
             generator.init(
@@ -140,7 +147,7 @@ internal class BackupKeyStore(private val app: Context) {
     private fun deleteKeys(which: (String) -> Boolean) {
         try {
             keys.aliases().toList()
-                .filter { it.startsWith(PREFIX) && which(it) }
+                .filter { it.startsWith(prefix) && which(it) }
                 .forEach { keys.deleteEntry(it) }
         } catch (_: Exception) {
             // See above.
@@ -151,16 +158,19 @@ internal class BackupKeyStore(private val app: Context) {
 
     private fun bytes(text: String) = Base64.decode(text, Base64.NO_WRAP)
 
-    private companion object {
-        const val PROVIDER = "AndroidKeyStore"
-        const val PREFIX = "backup-"
-        const val CIPHER = "AES/GCM/NoPadding"
-        const val TAG_BITS = 128
-        const val NAME = "name"
-        const val NONCE = "nonce"
-        const val LOCKED = "locked"
+    companion object {
+        fun ofBackups(app: Context) = BackupKeyStore(app, "backup_key", "backup-")
+
+        fun ofNextcloud(app: Context) = BackupKeyStore(app, "nextcloud_sign_in", "nextcloud-")
+
+        private const val PROVIDER = "AndroidKeyStore"
+        private const val CIPHER = "AES/GCM/NoPadding"
+        private const val TAG_BITS = 128
+        private const val NAME = "name"
+        private const val NONCE = "nonce"
+        private const val LOCKED = "locked"
 
         /** One after the other, also if Android makes the page anew. */
-        val QUEUE = Executors.newSingleThreadExecutor()
+        private val QUEUE = Executors.newSingleThreadExecutor()
     }
 }

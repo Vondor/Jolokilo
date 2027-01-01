@@ -64,10 +64,11 @@ void main() {
       expect(await folder.choose(), choice);
     }
     for (final problem in PlaceProblem.values) {
-      // A folder on the phone needs no network.
+      // A folder on the phone needs no network, and either the app has the
+      // right to it or not.
       expect(
         kotlin.contains('"${problem.name}"'),
-        problem != PlaceProblem.offline,
+        problem != PlaceProblem.offline && problem != PlaceProblem.refused,
         reason: problem.name,
       );
     }

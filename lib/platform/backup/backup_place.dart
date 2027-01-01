@@ -19,6 +19,11 @@ enum PlaceProblem {
   /// wrong with it as far as anybody knows.
   offline,
 
+  /// The place does not let the app at its files, though it knows it. Trying
+  /// again does not help, and neither does choosing it again: the user has to
+  /// allow it there.
+  refused,
+
   /// The file asked for is not there.
   noSuchFile,
 
@@ -57,4 +62,12 @@ abstract interface class BackupPlace {
   Future<void> read(String name, File to);
 
   Future<void> delete(String name);
+}
+
+/// A place on the other side of a network. It can be away at any time, every
+/// byte costs, and it gives up by itself on what takes too long.
+abstract interface class DistantPlace implements BackupPlace {
+  /// More than any step with a file of so many [bytes] can take until the place
+  /// itself has given up. Whoever waits longer than that waits for nothing.
+  Duration longest(int bytes);
 }

@@ -17,6 +17,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jolokilo/platform/backup/backup_folder.dart';
 import 'package:jolokilo/platform/backup/backup_place.dart';
 import 'package:jolokilo/platform/backup/key_store.dart';
+import 'package:jolokilo/platform/backup/phone_browser.dart';
 import 'package:jolokilo/platform/backup/phone_key_store.dart';
 import 'package:jolokilo/platform/files/save_window.dart';
 
@@ -38,6 +39,7 @@ Future<void> main() async {
 Future<void> _answer(Directory cache, Map<String, Object?> asked) async {
   const folder = BackupFolder();
   const keys = PhoneKeyStore();
+  const signIn = PhoneKeyStore.nextcloud();
   final name = asked['name'] as String? ?? '';
   final file = File(asked['path'] as String? ?? '');
 
@@ -87,6 +89,15 @@ Future<void> _answer(Directory cache, Map<String, Object?> asked) async {
         ]);
       case 'clear key':
         await keys.clear();
+      case 'read sign-in':
+        final stored = await signIn.read();
+        value = stored == null ? null : utf8.decode(stored);
+      case 'write sign-in':
+        await signIn.write(utf8.encode(name));
+      case 'clear sign-in':
+        await signIn.clear();
+      case 'open page':
+        value = await const PhoneBrowser().open(Uri.parse(name));
       case 'composed':
         value = (await keys.composed(name)).runes.toList();
       default:

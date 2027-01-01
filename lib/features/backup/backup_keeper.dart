@@ -36,8 +36,11 @@ class _BackupKeeperState extends State<BackupKeeper> {
   @override
   void initState() {
     super.initState();
-    // Android can keep the app for days, and the memory card may be back.
-    _phone = AppLifecycleListener(onResume: () => unawaited(_backup.look()));
+    // Android can keep the app for days, and the memory card or the network may
+    // be back.
+    _phone = AppLifecycleListener(
+      onResume: () => unawaited(_backup.comeBack()),
+    );
     unawaited(_start());
   }
 

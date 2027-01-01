@@ -55,6 +55,9 @@ extension BackupTexts on AppLocalizations {
         BackupFailure.placeFull => backupPlaceFull,
         BackupFailure.placeGone => backupPlaceGone(folderNamed(folder)),
         BackupFailure.placeFailed ||
+        // Both only with Nextcloud, whose pages come with M3.4b.
+        BackupFailure.placeOffline ||
+        BackupFailure.placeRefused ||
         BackupFailure.notAsWritten => backupPlaceFailed,
         BackupFailure.phoneFull => backupPhoneFull,
         BackupFailure.databaseDamaged => backupDamagedHere,
@@ -67,6 +70,7 @@ extension BackupTexts on AppLocalizations {
     PlaceProblem.gone => backupPlaceGone(folderNamed(folder)),
     PlaceProblem.full => backupPhoneFull,
     PlaceProblem.offline ||
+    PlaceProblem.refused ||
     PlaceProblem.noSuchFile ||
     PlaceProblem.failed => backupNoList,
   };
@@ -74,7 +78,9 @@ extension BackupTexts on AppLocalizations {
   /// Why a backup was not taken. Nothing on the phone was changed.
   String whyNotBack(RestoreProblemKind problem) => switch (problem) {
     RestoreProblemKind.placeGone => backupPlaceGone(backupFolder),
-    RestoreProblemKind.placeFailed => backupNoList,
+    RestoreProblemKind.placeFailed ||
+    RestoreProblemKind.placeOffline ||
+    RestoreProblemKind.placeRefused => backupNoList,
     RestoreProblemKind.noSuchBackup => backupIsGone,
     RestoreProblemKind.damaged => backupIsDamaged,
     RestoreProblemKind.newer => backupIsNewer,

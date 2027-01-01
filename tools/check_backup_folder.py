@@ -441,8 +441,22 @@ class FolderCheck:
         self.replace_store(store, re.sub(r"backup-\w", "backup-lost", good, count=1))
         self.expect_value("a new one helps", None, "write key", name="new")
         self.expect_value("read", "new", "read key")
-        self.expect_value("cleared", None, "clear key")
+
+        # The sign-in to a Nextcloud lies beside it, and neither touches the other.
+        self.expect_value("no sign-in at first", None, "read sign-in")
+        self.expect_value("sign-in stored", None, "write sign-in", name=secret)
+        self.expect_value("the key is still there", "new", "read key")
+        self.expect_value("another key", None, "write key", name="newer")
+        self.expect_value("the sign-in is still there", secret, "read sign-in")
+        text = shell(f"cat {store.replace('backup_key', 'nextcloud_sign_in')}")
+        for form in (secret, base64.b64encode(secret.encode()).decode()):
+            expect("nobody can read it in the file", form[:20] in text, False)
+        self.expect_value("the key is cleared", None, "clear key")
         self.expect_value("no key", None, "read key")
+        self.expect_value("the sign-in stays", secret, "read sign-in")
+        self.expect_value("sign-in cleared", None, "clear sign-in")
+        self.expect_value("no sign-in", None, "read sign-in")
+        self.expect_value("only https is opened", False, "open page", name="http://localhost")
 
     def replace_store(self, store, text):
         """Android keeps what is in the file, so the app is ended first."""

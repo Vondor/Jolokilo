@@ -102,12 +102,17 @@ The app works fully without a network. Only the backup and the AI access may use
 
 ### Nextcloud
 
-In `lib/platform/backup/nextcloud*.dart` (D-064). No page uses it yet, and the app has no internet permission.
+In `lib/platform/backup/nextcloud*.dart` (D-064), used by `BackupJob` (D-065). No page leads to it yet, and the app has no internet permission.
+
+- `BackupJob` is what pages use: `signInToNextcloud(typed, turnOn: …)`, `turnOff`, `place`, `files`, `isOffline`. Each backup goes to one place, and it alone moves from one to the other.
+- `NextcloudAccess` is the one sign-in of the app (`BackupJob.nextcloud`): it keeps the account in the phone's secret storage, goes on with a sign-in after Android had ended the app, and gives the password back. It needs no database, so it also works on the page that says that the database can't be opened. Its `place` is the folder there, whoever is signed in.
+- `PhoneBrowser` opens the page to sign in, only https. Starting a browser needs no `queries` entry in the manifest.
+- `DistantPlace` is a `BackupPlace` behind a network. `Backups` asks it for its list before it does any work, reads each file there only once, and waits as long as the place says.
 
 - `NextcloudSignIn`: `start(typed)` asks the server and gives a `PendingSignIn`; open its `login` in the browser; `finish(pending)` waits for the user's yes and gives the `NextcloudAccount`. Keep the pending value: with it `finish` goes on after the app was in the background. `cancel()` ends it, `signOut(account)` takes the app's password back.
 - `NextcloudAccount.toJson` is for the phone's secret storage and for nothing else. `userId`, not `loginName`, is the name of the user's folder.
-- `NextcloudFolder(account)` is a `BackupPlace` like the folder on the phone, so `Backups` needs nothing new.
+- `NextcloudFolder(account)` is the `DistantPlace` with the files.
 - `NextcloudConnection` is the only code that talks to the internet. It sends the password only to the account's own server.
-- The tests run against `FakeNextcloud`, a server on the computer that answers as Nextcloud's documentation says and packs its answers like a real one. On 2027-01-01 the start of a sign-in, storing, a full quota and maintenance were also tried against a real Nextcloud 32.0.3, with a one-line fix that is now part of the code.
+- The tests run against `FakeNextcloud`, a server on the computer that answers as Nextcloud's documentation says and packs its answers like a real one. On 2027-01-01 the whole way was also tried against a real Nextcloud 32.0.3 and worked: the sign-in, twelve backups of which ten stayed, getting one back, and signing out; a full quota and maintenance, too. `BackupJob` has not been tried against a real one yet.
 
 **AI:** show anything that mentions it only while `context.settings.aiOn`, and use only what `aiSees` allows. `test/features/ai/hidden_test.dart` opens every page with AI off and lists the files that may mention it (D-055).

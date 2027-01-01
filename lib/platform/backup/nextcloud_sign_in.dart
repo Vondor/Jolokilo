@@ -5,8 +5,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
-
 import 'nextcloud_address.dart';
 import 'nextcloud_connection.dart';
 
@@ -45,6 +43,13 @@ enum SignInProblem {
 
   /// [NextcloudSignIn.cancel] was called.
   cancelled,
+
+  /// No app on the phone opens the page to sign in, see `NextcloudAccess`.
+  noBrowser,
+
+  /// The phone could not keep the sign-in in its secret storage, see
+  /// `NextcloudAccess`. Starting again can help.
+  notKept,
 
   /// Anything else. Starting again can help.
   failed,
@@ -142,8 +147,50 @@ final class PendingSignIn {
   final String token;
   final DateTime started;
 
+  /// Throws a [FormatException] that says nothing about the content.
+  factory PendingSignIn.fromJson(Object? json) {
+    if (json
+        case {
+          'server': final String server,
+          'login': final String login,
+          'poll': final String poll,
+          'token': final String token,
+          'started_utc_ms': final int started,
+        }
+        when _isPlain(token) && started.abs() < 1 << 48) {
+      try {
+        final at = nextcloudAddress(server);
+        final loginAt = Uri.parse(login);
+        final pollAt = Uri.parse(poll);
+        if (isSameServer(loginAt, at) && isSameServer(pollAt, at)) {
+          return PendingSignIn(
+            server: at,
+            login: loginAt,
+            poll: pollAt,
+            token: token,
+            started: DateTime.fromMillisecondsSinceEpoch(started, isUtc: true),
+          );
+        }
+      } on AddressException {
+        // Below.
+      } on FormatException {
+        // It would name the address.
+      }
+    }
+    throw const FormatException('No sign-in');
+  }
+
   /// The server forgets it after this time.
   static const validFor = Duration(minutes: 20);
+
+  /// For the secret storage.
+  Map<String, Object> toJson() => {
+    'server': '$server',
+    'login': '$login',
+    'poll': '$poll',
+    'token': token,
+    'started_utc_ms': started.millisecondsSinceEpoch,
+  };
 
   @override
   String toString() => 'PendingSignIn';
@@ -163,7 +210,7 @@ typedef _Received = ({
 /// [start], then open [PendingSignIn.login] in the browser, then [finish].
 final class NextcloudSignIn {
   NextcloudSignIn({
-    @visibleForTesting this._newClient,
+    this._newClient,
     this._limits = const NetLimits(
       silence: Duration(seconds: 20),
       answer: Duration(seconds: 30),
@@ -173,6 +220,7 @@ final class NextcloudSignIn {
     this._now = DateTime.now,
   });
 
+  /// Only tests have their own.
   final HttpClient Function()? _newClient;
   final NetLimits _limits;
   final Duration _askEvery;

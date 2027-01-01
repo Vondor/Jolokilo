@@ -41,6 +41,14 @@ enum BackupFailure {
   placeGone('place_gone'),
   placeFailed('place_failed'),
 
+  /// It can't be reached now, which is normal for one in the internet. Nobody
+  /// has to do anything.
+  placeOffline('place_offline'),
+
+  /// The user has to allow the app at its files there, see
+  /// [PlaceProblem.refused].
+  placeRefused('place_refused'),
+
   /// What came back from the place is not what was written.
   notAsWritten('not_as_written'),
   phoneFull('phone_full'),
@@ -118,6 +126,12 @@ enum RestoreProblemKind {
   /// The user has to choose the place again.
   placeGone,
   placeFailed,
+
+  /// It can't be reached now.
+  placeOffline,
+
+  /// See [PlaceProblem.refused].
+  placeRefused,
   noSuchBackup,
 
   /// Cut off, changed, or no backup at all.
@@ -273,7 +287,8 @@ final class Backups {
   /// the console only, since it can name what the user stored.
   final void Function(Object error, StackTrace trace)? _onProblem;
 
-  /// How long a place may take for each step, and more for a big file.
+  /// How long a place on the phone may take for each step, and more for a big
+  /// file. A [DistantPlace] says it itself.
   final Duration _answerWithin;
   final DatabaseOpener _opener;
   final Directory _work;
@@ -403,6 +418,9 @@ final class Backups {
   ///
   /// It holds what was there when it began. The app can store something
   /// meanwhile and does not wait for it.
+  ///
+  /// A [DistantPlace] that can't be reached is normal: that shows before the
+  /// work begins, and several times in a row are stored as one.
   Future<BackupRun> backUp(
     BackupPlace place, {
     required String placeName,
@@ -415,19 +433,31 @@ final class Backups {
     final folder = Directory('${all.path}/${newId()}');
     var isWhole = false;
     var checked = <String>{};
+    Map<String, _Seen>? seen;
     try {
       await _opener.check(_who);
       isWhole = true;
       final key = await _key();
+      final there = place is DistantPlace ? await answering.list() : null;
       await _makeEmpty(all);
       await folder.create();
       final when = _now();
       final copy = await _makeCopyBefore(folder);
-      final made = await _make(copy, when, folder, answering, key);
+      final made = await _make(copy, when, folder, answering, key, there);
       final name = await _put(made, folder, answering);
       checked = {name};
       onGood?.call(copy.content, name, key?.recipe.salt);
-      checked.addAll(await _dropOlder(made, folder, answering));
+      if (place is DistantPlace) {
+        seen = {
+          ...made.seen,
+          name: (
+            bytes: await made.file.length(),
+            isGood: true,
+            lock: _idOf(key?.recipe),
+          ),
+        };
+      }
+      checked.addAll(await _dropOlder(made, folder, answering, seen));
     } catch (error, trace) {
       _onProblem?.call(error, trace);
       failure = _failureOf(error);
@@ -443,6 +473,10 @@ final class Backups {
     final result = run();
     if (!isWhole) return result;
     try {
+      if (failure == BackupFailure.placeOffline &&
+          (await lastRun(place: placeName))?.failure == failure!.stored) {
+        return result;
+      }
       if (failure == BackupFailure.databaseDamaged) {
         await _opener.check(_who);
       }
@@ -452,7 +486,7 @@ final class Backups {
         final numbers = _Numbers.of(await writer.setting(seriesSetting));
         await writer.setSetting(
           seriesSetting,
-          numbers.without(checked).toJson(),
+          numbers.without(checked, seen).toJson(),
         );
       });
     } catch (_) {
@@ -515,7 +549,9 @@ final class Backups {
       PlaceProblem.full => BackupFailure.placeFull,
       PlaceProblem.gone => BackupFailure.placeGone,
       PlaceProblem.noSuchFile => BackupFailure.notAsWritten,
-      PlaceProblem.offline || PlaceProblem.failed => BackupFailure.placeFailed,
+      PlaceProblem.offline => BackupFailure.placeOffline,
+      PlaceProblem.refused => BackupFailure.placeRefused,
+      PlaceProblem.failed => BackupFailure.placeFailed,
     },
     _NoAnswer() => BackupFailure.placeFailed,
     _NotAsWritten() => BackupFailure.notAsWritten,
@@ -632,8 +668,9 @@ final class Backups {
     Directory folder,
     _AnsweringPlace place,
     BackupKey? key,
+    List<PlacedFile>? listed,
   ) async {
-    final there = await place.list();
+    final there = listed ?? await place.list();
     late _Numbers numbers;
     await _database.write((writer) async {
       numbers = _Numbers.of(await writer.setting(seriesSetting))
@@ -662,6 +699,7 @@ final class Backups {
       header: header,
       file: file,
       unchecked: numbers.unchecked,
+      seen: numbers.seen,
       from: copy.file,
       key: key,
     );
@@ -685,7 +723,7 @@ final class Backups {
     Directory folder,
     _AnsweringPlace place,
   ) async {
-    final (:header, :file, :unchecked, :from, :key) = made;
+    final (:header, :file, :unchecked, seen: _, :from, :key) = made;
     final name = _nameOf(header.made, header.series, header.number);
     final back = File('${folder.path}/back');
     try {
@@ -737,10 +775,19 @@ final class Backups {
   /// key of this phone fits: it was opened when it was made. One with another
   /// password does not count, the user may have forgotten it. It goes only when
   /// there are ten newer ones that count.
+  ///
+  /// With [seen], for a [DistantPlace], a file is read only once: what was
+  /// found then counts as long as the list has the file with that name and
+  /// size. That does not make a good backup go for a bad one: the newest was
+  /// read back whole a moment ago, and each of the others when it was made. A
+  /// server could spoil one since without changing its size, but then it could
+  /// also answer well today and spoil it tomorrow. [seen] is brought up to
+  /// date here.
   Future<Set<String>> _dropOlder(
     _Made made,
     Directory folder,
     _AnsweringPlace place,
+    Map<String, _Seen>? seen,
   ) async {
     final newest = made.header;
     final names = <String>{};
@@ -758,18 +805,31 @@ final class Backups {
       for (final file in own) {
         // The name says nothing for sure, and a damaged file is not one of
         // the ten.
-        final check = await _look(place, file.name, file.bytes, folder);
-        if (check == null ||
-            check.state != BackupState.good &&
-                check.state != BackupState.locked ||
-            check.header!.series != newest.series ||
-            check.header!.number != file.number) {
-          continue;
+        final _Seen found;
+        if (seen?[file.name] case final before?
+            when before.bytes == file.bytes) {
+          found = before;
+        } else {
+          final check = await _look(place, file.name, file.bytes, folder);
+          if (check == null) continue;
+          final header = check.header;
+          found = (
+            bytes: file.bytes,
+            isGood:
+                (check.state == BackupState.good ||
+                    check.state == BackupState.locked) &&
+                header!.series == newest.series &&
+                header.number == file.number,
+            lock: _idOf(header?.lock?.recipe),
+          );
+          seen?[file.name] = found;
         }
+        if (!found.isGood) continue;
         names.add(file.name);
         if (good < kept) {
-          final lock = check.header!.lock;
-          if (lock == null || lock.recipe == made.key?.recipe) good++;
+          if (found.lock == null || found.lock == _idOf(made.key?.recipe)) {
+            good++;
+          }
         } else {
           old.add(file.name);
         }
@@ -777,6 +837,7 @@ final class Backups {
       // The oldest first, in case this is cut off.
       for (final name in old.reversed) {
         await place.delete(name);
+        seen?.remove(name);
       }
     } catch (error, trace) {
       // The next backup tries again.
@@ -902,7 +963,11 @@ final class Backups {
     }
   });
 
-  /// Null if the place does not give the file.
+  /// The same for the same key, and for no other one.
+  static String? _idOf(KeyRecipe? it) =>
+      it == null ? null : '${it.salt} ${it.memoryKib} ${it.passes} ${it.lanes}';
+
+  /// Null if the place does not give the file. Throws if it gives none at all.
   Future<BackupCheck?> _look(
     _AnsweringPlace place,
     String name,
@@ -917,8 +982,12 @@ final class Backups {
       await place.read(name, file, bytes);
       return await checkBackupFile(file, newestLayout: _layout.version);
     } on PlaceException catch (error) {
-      if (error.problem == PlaceProblem.gone) rethrow;
-      return null;
+      return switch (error.problem) {
+        PlaceProblem.gone ||
+        PlaceProblem.offline ||
+        PlaceProblem.refused => throw error,
+        _ => null,
+      };
     } finally {
       await _delete(file);
     }
@@ -1245,7 +1314,8 @@ final class Backups {
     PlaceException(:final problem) => RestoreProblem(switch (problem) {
       PlaceProblem.gone => RestoreProblemKind.placeGone,
       PlaceProblem.noSuchFile => RestoreProblemKind.noSuchBackup,
-      PlaceProblem.offline ||
+      PlaceProblem.offline => RestoreProblemKind.placeOffline,
+      PlaceProblem.refused => RestoreProblemKind.placeRefused,
       PlaceProblem.failed => RestoreProblemKind.placeFailed,
       // While reading, only the phone can be full.
       PlaceProblem.full => RestoreProblemKind.phoneFull,
@@ -1351,15 +1421,25 @@ typedef _Made = ({
   BackupHeader header,
   File file,
   List<String> unchecked,
+  Map<String, _Seen> seen,
 
   /// The database that is in it, and the key it is locked with.
   File from,
   BackupKey? key,
 });
 
+/// What was found in a file at a [DistantPlace] when it was read whole. [lock]
+/// says which key it needs.
+typedef _Seen = ({int bytes, bool isGood, String? lock});
+
 /// What [Backups.seriesSetting] holds.
 final class _Numbers {
-  const _Numbers(this.series, this.last, this.unchecked);
+  const _Numbers(
+    this.series,
+    this.last,
+    this.unchecked, [
+    this.seen = const {},
+  ]);
 
   /// Whatever can't be read starts a new series.
   factory _Numbers.of(Object? stored) => switch (stored) {
@@ -1371,7 +1451,7 @@ final class _Numbers {
             if (name is String &&
                 series.startsWith(Backups._parseName(name)?.series ?? '-'))
               name,
-      ]),
+      ], _seenOf(stored['seen'])),
     _ => _Numbers(newId(), 0, const []),
   };
 
@@ -1381,6 +1461,21 @@ final class _Numbers {
   /// Backups that were never read back, the oldest first. A new one is in here
   /// from before it is written, in case the app is killed.
   final List<String> unchecked;
+
+  /// By the name of the file, see [Backups._dropOlder]. Empty for a place on the
+  /// phone, where reading costs nothing.
+  final Map<String, _Seen> seen;
+
+  /// Whatever can't be read is not in it: then the file is read again.
+  static Map<String, _Seen> _seenOf(Object? stored) => {
+    if (stored is Map<String, Object?>)
+      for (final MapEntry(key: name, :value) in stored.entries)
+        if (value case {'bytes': final int bytes})
+          if (value case {'bad': true})
+            name: (bytes: bytes, isGood: false, lock: null)
+          else if (value['lock'] case final String? lock)
+            name: (bytes: bytes, isGood: true, lock: lock),
+  };
 
   /// Every number is used once, also when a backup fails or an older copy of
   /// the database took the place of the last one.
@@ -1394,26 +1489,46 @@ final class _Numbers {
     }
     number++;
     final names = {for (final it in there) it.name};
-    return _Numbers(series, number, [
-      ...unchecked.where(names.contains),
-      Backups._nameOf(made, series, number),
-    ]);
+    return _Numbers(
+      series,
+      number,
+      [
+        ...unchecked.where(names.contains),
+        Backups._nameOf(made, series, number),
+      ],
+      {
+        // In another place nothing is known yet.
+        for (final MapEntry(:key, :value) in seen.entries)
+          if (names.contains(key)) key: value,
+      },
+    );
   }
 
-  _Numbers without(Set<String> checked) => _Numbers(series, last, [
-    for (final it in unchecked)
-      if (!checked.contains(it)) it,
-  ]);
+  _Numbers without(Set<String> checked, Map<String, _Seen>? seen) =>
+      _Numbers(series, last, [
+        for (final it in unchecked)
+          if (!checked.contains(it)) it,
+      ], seen ?? const {});
 
   Object toJson() => {
     'series': series,
     'last_number': last,
     if (unchecked.isNotEmpty) 'unchecked': unchecked,
+    if (seen.isNotEmpty)
+      'seen': {
+        for (final MapEntry(key: name, value: it) in seen.entries)
+          name: {
+            'bytes': it.bytes,
+            'lock': ?it.lock,
+            if (!it.isGood) 'bad': true,
+          },
+      },
   };
 }
 
 /// Gives up on a place that does not answer: everything else waits for its
-/// turn behind it. What the place does later finds its files gone.
+/// turn behind it. What the place does later finds its files gone. A
+/// [DistantPlace] knows better how long it needs, and that it is offline.
 final class _AnsweringPlace {
   const _AnsweringPlace(this._place, this._within);
 
@@ -1423,10 +1538,13 @@ final class _AnsweringPlace {
   /// About 100 KB in a second, which is slow for any place.
   static const _perMegabyte = Duration(seconds: 10);
 
-  Future<R> _wait<R>(Future<R> answer, [int bytes = 0]) => answer.timeout(
-    _within + _perMegabyte * (bytes / (1 << 20)),
-    onTimeout: () => throw const _NoAnswer(),
-  );
+  Duration _for(int bytes) => switch (_place) {
+    final DistantPlace place => place.longest(bytes),
+    _ => _within + _perMegabyte * (bytes / (1 << 20)),
+  };
+
+  Future<R> _wait<R>(Future<R> answer, [int bytes = 0]) =>
+      answer.timeout(_for(bytes), onTimeout: () => throw const _NoAnswer());
 
   Future<List<PlacedFile>> list() => _wait(_place.list());
   Future<void> write(String name, File from) async {

@@ -264,13 +264,13 @@ A question the app asked, about an exercise or a muscle.
 
 `exercise_list_version` is not a setting of the user either; it says which exercise list was stored last.
 
-`backup_series` is about the backups, see "[The backup file](#the-backup-file)": `series`, `last_number`, and `unchecked`, the names of backups that were not read back yet; it is missing if there are none.
+`backup_series` is about the backups, see "[The backup file](#the-backup-file)": `series`, `last_number`, and `unchecked`, the names of backups that were not read back yet; it is missing if there are none. Only while the backups go to a Nextcloud, `seen` says what was found in each of them when it was read whole, by its name: `bytes`, `lock` (salt and cost of the key it needs; missing without a password), and `bad` if it is not one of the good ones.
 
 `backup_password` is `true` if the backups have a password; no row means none. Neither the password nor its key is in the database, see "[A backup with a password](#a-backup-with-a-password)".
 
 `bin_time` is the time things have been in the bin, see "[The bin](#the-bin)". It is there only while something is in the bin.
 
-`backup` says whether this phone backs up by itself, see [`backup_job.dart`](../lib/app/backup_job.dart): `on`; `covers`, what was in the last good backup: the ids of the newest finished workout and cardio entry, and a checksum (FNV-1a, 64 bits) over every row and column of the training, plans and body data in their order ([`content.dart`](../lib/data/backup/content.dart)). An update that adds a table changes it, so one more backup is made after it; `covers_salt`, the salt of the key it is locked with, missing without a password; `waiting_since_utc_ms`, since when something newer waits; `choosing`, only while Android's window for the folder is open; `ask`, after an older state took the place of a lost database, until the user has said whether the backup goes on. No row means off.
+`backup` says whether this phone backs up by itself, see [`backup_job.dart`](../lib/app/backup_job.dart): `on`; `place`, `nextcloud` if the backups go to the user's own Nextcloud, missing for the folder on the phone (which Nextcloud and the sign-in are not in the database, see "[The sign-in to a Nextcloud](#the-sign-in-to-a-nextcloud)"); `covers`, what was in the last good backup: the ids of the newest finished workout and cardio entry, and a checksum (FNV-1a, 64 bits) over every row and column of the training, plans and body data in their order ([`content.dart`](../lib/data/backup/content.dart)). An update that adds a table changes it, so one more backup is made after it; `covers_salt`, the salt of the key it is locked with, missing without a password; `waiting_since_utc_ms`, since when something newer waits; `choosing`, only while Android's window for the folder is open; `ask`, after an older state took the place of a lost database, until the user has said whether the backup goes on. No row means off.
 
 `backup_reminder_put_off` is the day on which the user last put off "No backup for a week", such as `"2026-12-29"`. The reminder stays away for seven days from then (D-056). `backup_password_put_off` is the same for "No backups without your password": a week of its own, and it goes whenever a password is set or removed.
 
@@ -279,9 +279,9 @@ A question the app asked, about an exercise or a muscle.
 | Column | Meaning |
 |---|---|
 | `id` | |
-| `place` | where to |
+| `place` | where to: `folder` on the phone, or `nextcloud` |
 | `finished_*` | moment |
-| `failure` | short name of the reason; empty if it worked. `place_full`, `place_gone` (choose it again), `place_failed`, `not_as_written` (reading it back gave something else), `phone_full`, `database_damaged`, `failed` |
+| `failure` | short name of the reason; empty if it worked. `place_full`, `place_gone` (choose it again), `place_failed`, `place_offline` (could not be reached; several in a row are stored as one), `place_refused` (the app may not use the files there), `not_as_written` (reading it back gave something else), `phone_full`, `database_damaged`, `failed` |
 
 ## The bin
 
@@ -334,9 +334,9 @@ Lines end with one byte, 10. An app that does not know the value of `protection`
 
 **Making.** First all pages of the database are read and a checked copy is put beside it, `jolokilo.db.before-backup`. This happens without a statement on the connection in use, because Android deletes the whole database when such a statement meets a damaged page. If the database is damaged, nothing more is done and nothing is written, not even to `backup_run`. The copy goes when the backup is done and all pages could be read again. If it is still there and the database is gone, the next start offers it like a copy from before an update.
 
-That copy is also what goes into the backup. Nobody is locked out while it is made: the database and what SQLite keeps beside it are copied and then compared with the original, byte for byte, and if something was stored meanwhile, it is copied again. Only after five times without success nobody can write during the next one (no other connection may even read then: on Android every transaction locks readers out). So a backup holds what was there when it began. The file goes to the place, is read back and compared byte by byte. If anything is wrong, no older good backup is touched. A backup that could not be read back stays, because it may be good, but only the last 3 of those do. A place that does not answer within 2 minutes, and 10 seconds more for each MB, has failed.
+That copy is also what goes into the backup. Nobody is locked out while it is made: the database and what SQLite keeps beside it are copied and then compared with the original, byte for byte, and if something was stored meanwhile, it is copied again. Only after five times without success nobody can write during the next one (no other connection may even read then: on Android every transaction locks readers out). So a backup holds what was there when it began. The file goes to the place, is read back and compared byte by byte. If anything is wrong, no older good backup is touched. A backup that could not be read back stays, because it may be good, but only the last 3 of those do. A place that does not answer within 2 minutes, and 10 seconds more for each MB, has failed. A Nextcloud gets more: it gives up by itself (90 seconds for each question, 40 seconds more for each MB), and the time around that is longer than all it can try in one step.
 
-**Which ones go.** Not by the clock. The setting `backup_series` holds a random `series` and the last number. After a good backup, the ten newest good ones of the same series stay, by number, and older good ones are deleted. Each is read whole before that; what that means with a password stands [below](#a-backup-with-a-password). Damaged files, other series and everything else stay, whatever they are called. A new database starts a new series, and so does every older state that takes over: a restored backup, a copy from before a restore, and a copy that replaces a damaged or missing database. So an app that lost its data can't push out the backups of it, and two phones can use one place. The price: after a restore, up to ten older backups stay until the user deletes them.
+**Which ones go.** Not by the clock. The setting `backup_series` holds a random `series` and the last number. After a good backup, the ten newest good ones of the same series stay, by number, and older good ones are deleted. Each is read whole before that, in a Nextcloud only if that was not done before with this name and size (`seen`, D-065); what that means with a password stands [below](#a-backup-with-a-password). Damaged files, other series and everything else stay, whatever they are called. A new database starts a new series, and so does every older state that takes over: a restored backup, a copy from before a restore, and a copy that replaces a damaged or missing database. So an app that lost its data can't push out the backups of it, and two phones can use one place. The price: after a restore, up to ten older backups stay until the user deletes them.
 
 **Restoring.** First everything is prepared beside the database in use, in the folder `backup/`:
 
@@ -351,6 +351,10 @@ These stay as they are on the phone: `backup_run`, and the settings `asked_for_r
 **Without a database.** If the database can't be opened, a backup or the newest good copy can still take its place. The old file is not deleted: the empty file `jolokilo.db.keep-old` says so during the exchange, and the old one goes to `damaged/` with what SQLite kept beside it. The last three stay there, and nothing in the app reads them. What takes the place loses `backup_series`, and its `backup` becomes `ask`. If the app is killed on the way, the next start finishes the exchange.
 
 A file in the folder whose name ends in `.part` is not finished yet and is never offered.
+
+### The sign-in to a Nextcloud
+
+Not in the database, not in a backup, not in "Save as a file". It lies as JSON in the app's preferences `nextcloud_sign_in`, locked like [the key for the backups](#a-backup-with-a-password) but with a key of its own ([`nextcloud_access.dart`](../lib/platform/backup/nextcloud_access.dart)): `account` (`server`, `login_name`, `user_id`, `app_password`); `pending`, a sign-in that waits for the user's yes in the browser, for 20 minutes (`server`, `login`, `poll`, `token`, `started_utc_ms`); `turns_on`, whether the backup is to go there after it; `leaving`, sign-ins whose password still has to be taken back on the server. If nothing of this is there, nothing is stored. If it can't be opened, the app is not signed in, and the backup says so.
 
 ### A backup with a password
 

@@ -8,9 +8,14 @@ import 'key_store.dart';
 /// Android's Keystore locks what is stored with a key it never gives away, not
 /// even to this app. The other half is `BackupKeyStore.kt`.
 class PhoneKeyStore implements KeyStore {
-  const PhoneKeyStore();
+  /// For the key of the backups.
+  const PhoneKeyStore() : _channel = const MethodChannel('jolokilo/backup_key');
 
-  static const _channel = MethodChannel('jolokilo/backup_key');
+  /// For the sign-in to a Nextcloud. What is done here leaves the other alone.
+  const PhoneKeyStore.nextcloud()
+    : _channel = const MethodChannel('jolokilo/nextcloud_sign_in');
+
+  final MethodChannel _channel;
 
   @override
   Future<Uint8List?> read() =>

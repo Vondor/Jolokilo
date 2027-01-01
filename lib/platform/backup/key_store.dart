@@ -15,8 +15,8 @@ final class KeyStoreProblem implements Exception {
   String toString() => 'KeyStoreProblem: ${detail ?? ''}';
 }
 
-/// Keeps the key of the backups on this phone, where no other app and no copy
-/// of the phone's files gives it away.
+/// Keeps one secret on this phone, such as the key of the backups, where no
+/// other app and no copy of the phone's files gives it away.
 ///
 /// Every method throws a [KeyStoreProblem] and nothing else if it fails.
 abstract interface class KeyStore {
@@ -32,4 +32,20 @@ abstract interface class KeyStore {
   /// The Unicode form NFC of [text], which Dart has no way to make. One keyboard
   /// gives "ü" as one sign and another one as "u" with two dots.
   Future<String> composed(String text);
+}
+
+/// Where there is none: nothing is stored, and nothing can be.
+final class NoKeyStore implements KeyStore {
+  const NoKeyStore();
+
+  @override
+  Future<Uint8List?> read() async => null;
+  @override
+  Future<void> write(Uint8List key) async =>
+      throw const KeyStoreProblem('None here');
+  @override
+  Future<void> clear() async {}
+  @override
+  Future<String> composed(String text) async =>
+      throw const KeyStoreProblem('None here');
 }

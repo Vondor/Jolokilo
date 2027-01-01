@@ -31,7 +31,9 @@ class MainActivity : FlutterActivity() {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         saveWindow.listenTo(messenger)
         backupFolder.listenTo(messenger)
-        BackupKeyStore(applicationContext).listenTo(messenger)
+        BackupKeyStore.ofBackups(applicationContext).listenTo(messenger)
+        BackupKeyStore.ofNextcloud(applicationContext).listenTo(messenger)
+        PhoneBrowser(this).listenTo(messenger)
         restQuestions.listenTo(messenger)
         sharedFiles.listenTo(messenger)
         AppVersion(this).listenTo(messenger)

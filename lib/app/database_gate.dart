@@ -51,10 +51,12 @@ class DatabaseGate extends StatefulWidget {
     Backups backups,
     ReadyRestore ready, {
     required bool isFromFolder,
+    BackupPlaceKind place = BackupPlaceKind.folder,
   }) => context.findAncestorStateOfType<_DatabaseGateState>()!._restore(
     backups,
     ready,
     isFromFolder: isFromFolder,
+    place: place,
   );
 
   /// Throws a [DatabaseProblem] when it can't.
@@ -147,6 +149,7 @@ class _DatabaseGateState extends State<DatabaseGate> {
     Backups backups,
     ReadyRestore ready, {
     required bool isFromFolder,
+    required BackupPlaceKind place,
   }) async {
     if (_isRestoring) return;
     setState(() {
@@ -174,6 +177,7 @@ class _DatabaseGateState extends State<DatabaseGate> {
       workouts: ready.workouts,
       weights: ready.weights,
       isFromFolder: isFromFolder,
+      place: place,
       problem: problem,
       unusedKey: unusedKey,
     );
