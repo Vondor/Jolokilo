@@ -537,8 +537,9 @@ void main() {
     });
 
     test('with a certificate that nobody signed, as the app is made', () async {
+      // Most likely a Wi-Fi with a page of its own: the sign-in was trusted.
       place = NextcloudFolder(account());
-      await allFail(PlaceProblem.failed);
+      await allFail(PlaceProblem.offline);
       expect(cloud.log, isEmpty);
     });
 

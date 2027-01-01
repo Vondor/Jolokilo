@@ -70,4 +70,9 @@ abstract interface class DistantPlace implements BackupPlace {
   /// More than any step with a file of so many [bytes] can take until the place
   /// itself has given up. Whoever waits longer than that waits for nothing.
   Duration longest(int bytes);
+
+  /// Another one for each server, user and sign-in. What was found in a file at
+  /// one place says nothing about a file with the same name at another. It names
+  /// nobody, so it may be stored anywhere. Empty: nothing may be remembered.
+  String get mark;
 }
