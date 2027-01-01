@@ -220,6 +220,7 @@ void main() {
     await connect(tester);
     await waitForText(tester, 'Backed up');
     await quiet(tester);
+    await tester.pumpAndSettle(); // the page may still be sliding out
     expect(find.byType(NextcloudPage), findsNothing);
     expect(find.text('Nextcloud, cloud.example.org'), findsOneWidget);
     expect(find.textContaining('sam@example.org'), findsOneWidget);
@@ -667,7 +668,7 @@ void main() {
     await quiet(tester);
     await waitForText(tester, 'Remove the old sign-in');
     expect(find.text('Remove Jolokilo from your Nextcloud'), findsNothing);
-    expect(find.textContaining('If it is there once, keep it'), findsOneWidget);
+    expect(find.textContaining('Is there one too many?'), findsOneWidget);
     await tap(tester, 'Done');
     await waitUntil(
       tester,
@@ -760,6 +761,7 @@ void main() {
     await waitForText(tester, 'Use this backup?');
     await tap(tester, 'Use this backup');
     await waitForText(tester, 'Everything is back');
+    await tester.pumpAndSettle(); // the page may still be sliding out
     expect(find.byType(RestorePage), findsNothing);
     expect(await stored(tester), before);
     await tap(tester, 'Not now');

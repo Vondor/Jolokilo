@@ -732,7 +732,7 @@
   "cloudRemainsTitle": "Usuń Jolokilo z Nextclouda",
   "cloudRemainsText": "Ten Nextcloud nie potwierdził, że Jolokilo jest wylogowane. Otwórz go w przeglądarce, wejdź w Ustawienia, Bezpieczeństwo, „Urządzenia i sesje” i cofnij „Jolokilo”. Twoje kopie tam zostaną.",
   "cloudRemainsInUseTitle": "Usuń stare logowanie",
-  "cloudRemainsInUse": "Ten Nextcloud nie potwierdził, że wcześniejsze logowanie Jolokilo się skończyło. Otwórz go w przeglądarce i wejdź w Ustawienia, Bezpieczeństwo, „Urządzenia i sesje”. Czy „Jolokilo” jest tam dwa razy? Cofnij tylko wpis, który najdłużej nie był używany. Jeśli jest tam raz, zostaw go: aplikacja go potrzebuje. Inny telefon z Jolokilo też ma tam swój wpis.",
+  "cloudRemainsInUse": "Ten Nextcloud nie potwierdził, że wcześniejsze logowanie Jolokilo się skończyło. Otwórz go w przeglądarce i wejdź w Ustawienia, Bezpieczeństwo, „Urządzenia i sesje”. Każdy telefon z Jolokilo ma tam jeden wpis „Jolokilo”. Czy jest o jeden za dużo? Cofnij tylko ten, który najdłużej nie był używany. Jeśli nie, zostaw je: aplikacja ich potrzebuje.",
   "cloudRemainsSomewhere": "Używany wcześniej",
   "cloudNoListTitle": "Nie można zajrzeć do Nextclouda",
   "cloudEmptyTitle": "W tym Nextcloudzie nie ma kopii",

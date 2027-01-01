@@ -1002,7 +1002,7 @@
   "cloudRemainsTitle": "Remove Jolokilo from your Nextcloud",
   "cloudRemainsText": "This Nextcloud didn’t confirm that Jolokilo is signed out. Open it in the browser, go to Settings, Security, “Devices & sessions”, and revoke “Jolokilo”. Your backups stay there.",
   "cloudRemainsInUseTitle": "Remove the old sign-in",
-  "cloudRemainsInUse": "This Nextcloud didn’t confirm that an earlier sign-in of Jolokilo has ended. Open it in the browser and go to Settings, Security, “Devices & sessions”. Is “Jolokilo” there twice? Then revoke only the one that was used longest ago. If it is there once, keep it: the app needs it. Another phone with Jolokilo has an entry there, too.",
+  "cloudRemainsInUse": "This Nextcloud didn’t confirm that an earlier sign-in of Jolokilo has ended. Open it in the browser and go to Settings, Security, “Devices & sessions”. Every phone with Jolokilo has one entry “Jolokilo” there. Is there one too many? Then revoke only the one that was used longest ago. If not, keep them: the app needs them.",
   "cloudRemainsSomewhere": "One you used before",
   "cloudNoListTitle": "Can’t look into your Nextcloud",
   "cloudEmptyTitle": "No backup in this Nextcloud",
