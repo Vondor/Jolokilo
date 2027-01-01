@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Jolokilo contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+import re
 import subprocess
 import tempfile
 import unittest
@@ -83,6 +84,21 @@ class FolderTest(unittest.TestCase):
                 "tools/test_convert_pictures.py",
             )
         )
+
+    def test_a_document_that_tests_read_runs_the_tests(self):
+        root = SCRIPT.parent.parent
+        read = set()
+        for folder, pattern in (("test", "*.dart"), ("tools", "*.py")):
+            for file in (root / folder).rglob(pattern):
+                read |= set(
+                    re.findall(r"""(?:File\(|/ )['"](docs/\w+\.md)['"]\)""", file.read_text("utf-8"))
+                )
+        self.assertIn("docs/DATA_FORMAT.md", read)
+        self.assertIn("docs/THIRD_PARTY.md", read)
+        for name in sorted(read):
+            with self.subTest(name):
+                self.assertTrue(self.folder(name, part="app"))
+        self.assertFalse(self.folder("docs/ROADMAP.md", "README.md", part="app"))
 
     def test_the_bundle_is_tried_only_if_its_making_changes(self):
         for file in [

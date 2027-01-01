@@ -1,14 +1,10 @@
 # Makes the app for a phone, signed with the test key (docs/TEST_BUILD.md,
-# D-037). Runs only for what is on main: after a merge that changes the app, and
-# by hand ("Run workflow", branch main). Never for a pull request, so the key
-# never meets code that is not merged. Only the job "Sign" gets the key; it
+# D-037). Runs only by hand ("Run workflow", branch main), since testers get the
+# app from Google Play. Only for what is on main, never for a pull request, so
+# the key never meets code that is not merged. Only the job "Sign" gets the key; it
 # builds nothing and runs no code of the app or its packages.
 name: Test build
 on:
-  push:
-    branches: [main]
-    # The files that can't change the app; compare tools/ci-app-changed.sh.
-    paths-ignore: ["docs/**", "**.md", ".github/ISSUE_TEMPLATE/**", "CODEOWNERS"]
   workflow_dispatch:
 permissions:
   contents: read
