@@ -444,6 +444,104 @@ void main() {
     expect(inCloud(), hasLength(2));
   });
 
+  group('uploads that arrived, but the app never heard of it:', () {
+    /// One backup whose file is there. Then [isKilled], or else the connection
+    /// is lost.
+    Future<void> arrives({required bool isKilled}) async {
+      final hasArrived = Completer<void>();
+      final goOn = Completer<void>();
+      // The app reads it back.
+      cloud.fault = (request) async {
+        if (request.method != 'GET' || hasArrived.isCompleted) return false;
+        hasArrived.complete();
+        if (isKilled) await goOn.future;
+        await cutOff(request);
+        return true;
+      };
+      clock = clock.add(const Duration(days: 1));
+      final before = inCloud().toSet();
+      await workout();
+      await until(() => hasArrived.isCompleted, 'the upload');
+      expect(inCloud().toSet().difference(before), hasLength(1));
+      if (isKilled) {
+        await close();
+        endsWithItsProcess();
+        goOn.complete();
+        cloud.fault = null;
+        await open();
+      } else {
+        await settle();
+        expect(job.failure, isNotNull);
+        cloud.fault = null;
+      }
+      await settle();
+    }
+
+    for (final isKilled in [true, false]) {
+      test(
+        '${isKilled ? 'the app was ended' : 'the connection was lost'}: '
+        'they go as the others do, and what was copied by hand stays',
+        () async {
+          await turnOn();
+          // Of this app, but from before this sign-in.
+          await days(3);
+          final copies = {
+            for (final it in cloud.files.entries)
+              if (!it.value.isFolder) it.key: it.value,
+          };
+          await job.turnOff();
+          cloud.forgetSignIn();
+          await turnOn();
+          for (var i = 0; i < 14; i++) {
+            await arrives(isKilled: isKilled);
+            if (!isKilled) await days(1);
+          }
+          await days(2);
+          expect(job.failure, isNull);
+          for (final MapEntry(:key, :value) in copies.entries) {
+            expect(cloud.files[key], same(value), reason: key);
+          }
+          expect(inCloud(), hasLength(copies.length + 10));
+        },
+      );
+    }
+
+    for (final isElsewhere in [true, false]) {
+      test(
+        'not any more after ${isElsewhere ? 'another folder' : 'a new '
+                  'sign-in'}',
+        () async {
+          await turnOn();
+          // Only this one is not noted, and it is the last there.
+          await arrives(isKilled: false);
+          final first = inCloud();
+          expect(first, hasLength(2));
+          if (isElsewhere) {
+            await job.useFolderThere('Other/Jolokilo');
+            await settle();
+            await days(1);
+            // The user copies all of them there, and comes back later.
+            for (final it in first) {
+              cloud.files['Other/Jolokilo/$it'] = cloud.files['Jolokilo/$it']!;
+            }
+            await days(12);
+            expect(cloud.files, contains('Other/Jolokilo/${first.last}'));
+            await job.useFolderThere('Jolokilo');
+          } else {
+            await job.turnOff();
+            cloud.forgetSignIn();
+            await turnOn();
+          }
+          await settle();
+          await days(13);
+          expect(job.failure, isNull);
+          expect(inCloud(), containsAll(first));
+          expect(inCloud(), hasLength(12));
+        },
+      );
+    }
+  });
+
   group('backups that the user has collected by hand:', () {
     late Map<String, CloudFile> collection;
 
@@ -608,10 +706,13 @@ void main() {
     await settle();
     expect(job.failure, BackupFailure.placeNoFolder);
     final before = (await runs()).length;
-    await job.countThem();
-    await settle();
+    // Each visit of the page looks, and nothing has changed.
+    for (var i = 0; i < 3; i++) {
+      await job.countThem();
+      await settle();
+    }
     expect(job.failure, BackupFailure.placeNoFolder);
-    expect((await runs()).length, lessThanOrEqualTo(before + 1));
+    expect((await runs()).length, before);
     cloud.files.remove('Notes');
     cloud.makeFolder('Notes');
     await job.countThem();

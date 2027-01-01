@@ -277,8 +277,28 @@ final class NextcloudAccess extends ChangeNotifier {
     if (!_isRead || _isLost) await read();
     final seat = _newest;
     if (seat == null) throw _gone;
-    return findNextcloudFolders(seat.account, newClient: _newClient);
+    try {
+      final found = await findNextcloudFolders(
+        seat.account,
+        newClient: _newClient,
+      );
+      _notSearchable = null;
+      return found;
+    } on PlaceException catch (error) {
+      // Without a network that says nothing about the server.
+      if (error.problem != PlaceProblem.offline) _notSearchable = seat.account;
+      rethrow;
+    }
   }
+
+  NextcloudAccount? _notSearchable;
+
+  /// Whether the last [findFolders] with the sign-in of [place] failed. Known
+  /// only until the app ends.
+  bool get hasSearchFailed => switch ((_notSearchable, _newest)) {
+    (final account?, final seat?) => seat.sharesPasswordWith(account),
+    _ => false,
+  };
 
   SignInProblem _ends(SignInProblem problem) {
     _problem = problem;

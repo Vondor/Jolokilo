@@ -21,6 +21,7 @@ import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/domain/model/records.dart';
 import 'package:jolokilo/features/backup/nextcloud_page.dart';
 import 'package:jolokilo/features/backup/restore_page.dart';
+import 'package:jolokilo/widgets/app_button.dart';
 import 'package:jolokilo/widgets/app_radio_row.dart';
 import 'package:jolokilo/widgets/app_row.dart';
 import 'package:material_ui/material_ui.dart';
@@ -602,6 +603,52 @@ void main() {
     await tap(tester, 'Cancel');
     await tap(tester, 'I have a backup');
     await waitForText(tester, 'Use this backup');
+    expect(find.textContaining('only the backups in this folder'), findsOne);
+    expect(find.text('Another folder'), findsOneWidget);
+    // By now it can: the app finds out as soon as somebody asks.
+    cloud.server.canSearch = true;
+    await tap(tester, 'Another folder');
+    await waitForText(tester, 'Which folder?');
+    await tap(tester, 'Jolokilo');
+    await waitForText(tester, 'Use this backup');
+    expect(
+      find.textContaining('only the backups in this folder'),
+      findsNothing,
+    );
+    await end(tester);
+  });
+
+  testWidgets('"Another folder", and the only one there is stays the only one: '
+      'typed or not, and the page opens once', (tester) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    Future<void> tapTwice() async {
+      final button = tester.widget<AppButton>(
+        find.widgetWithText(AppButton, 'Another folder'),
+      );
+      button.onPressed!();
+      button.onPressed!();
+      await waitForText(tester, 'Which folder in your Nextcloud?');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Which folder in your Nextcloud?', skipOffstage: false),
+        findsOneWidget,
+      );
+      await lookAt(tester);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await waitForText(tester, 'Use this backup');
+    }
+
+    await tap(tester, 'Get a backup back');
+    await waitForText(tester, 'Use this backup');
+    await tapTwice();
+    expect(find.text('Another folder'), findsOneWidget);
+    cloud.server.canSearch = false;
+    await tapTwice();
+    // The page knows by now that it can't search.
+    await tapTwice();
     expect(find.text('Another folder'), findsOneWidget);
     await end(tester);
   });
