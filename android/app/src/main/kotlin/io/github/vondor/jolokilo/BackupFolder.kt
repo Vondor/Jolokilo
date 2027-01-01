@@ -43,10 +43,21 @@ import java.util.concurrent.atomic.AtomicReference
  * Android's answers about documents differ between versions: up to Android 7
  * most failures are only null or false, later they are exceptions. So this
  * looks at the folder again instead of trusting an answer.
+ *
+ * It can hold two folders: the one of the backups, and one the user only looks
+ * into to get a backup back, so that looking never moves the backups.
  */
 internal class BackupFolder(private val activity: Activity) {
     /** `word` is a name of `PlaceProblem` in backup_place.dart. */
     private class Problem(val word: String, detail: String) : Exception(detail)
+
+    private enum class Slot(val tree: String, val folderName: String, val requestCode: Int) {
+        BACKUP("tree", "name", 2514),
+        LOOK("look_tree", "look_name", 2521);
+
+        /** Chosen, but its turn to be stored has not come yet. */
+        val newest = AtomicReference<Uri?>()
+    }
 
     private class Entry(val uri: Uri, val name: String, val size: Long?)
 
@@ -56,6 +67,7 @@ internal class BackupFolder(private val activity: Activity) {
 
     /** Set while the window is open, unless Android ended the app meanwhile. */
     private var request: MethodChannel.Result? = null
+    private var asked = Slot.BACKUP
 
     /**
      * Android quietly ignores a window opened while the app is in the
@@ -75,22 +87,23 @@ internal class BackupFolder(private val activity: Activity) {
 
     fun listenTo(messenger: BinaryMessenger) {
         MethodChannel(messenger, "jolokilo/backup_folder").setMethodCallHandler { call, result ->
+            val slot = if (call.argument<Boolean>("looks") == true) Slot.LOOK else Slot.BACKUP
             when (call.method) {
-                "choose" -> choose(result)
+                "choose" -> choose(slot, result)
                 // In its turn too: before that, a folder may just be chosen or
                 // forgotten, and the answer would be the one before.
-                "name" -> FILES.execute { answer(result) { store.getString(NAME, null) } }
-                "forget" -> FILES.execute { answer(result) { change(null) } }
-                "list" -> work(result) { tree ->
+                "name" -> FILES.execute { answer(result, slot) { store.getString(slot.folderName, null) } }
+                "forget" -> FILES.execute { answer(result, slot) { change(slot, null) } }
+                "list" -> work(slot, result) { tree ->
                     files(tree).map { mapOf("name" to it.name, "bytes" to (it.size ?: 0L)) }
                 }
-                "write" -> work(result, isWriting = true) { tree ->
+                "write" -> work(slot, result, isWriting = true) { tree ->
                     write(tree, call.text("name"), File(call.text("path")))
                 }
-                "read" -> work(result) { tree ->
+                "read" -> work(slot, result) { tree ->
                     read(tree, call.text("name"), File(call.text("path")))
                 }
-                "delete" -> work(result) { tree -> delete(tree, call.text("name")) }
+                "delete" -> work(slot, result) { tree -> delete(tree, call.text("name")) }
                 else -> result.notImplemented()
             }
         }
@@ -100,12 +113,13 @@ internal class BackupFolder(private val activity: Activity) {
 
     // The window.
 
-    private fun choose(result: MethodChannel.Result) {
+    private fun choose(slot: Slot, result: MethodChannel.Result) {
         if (request != null) {
             result.error("failed", "The window is already open", null)
             return
         }
         request = result
+        asked = slot
         if (isInFront) open() else isToOpen = true
     }
 
@@ -122,7 +136,7 @@ internal class BackupFolder(private val activity: Activity) {
             .putExtra("android.content.extra.SHOW_ADVANCED", true)
             .putExtra("android.provider.extra.SHOW_ADVANCED", true)
         try {
-            activity.startActivityForResult(intent, REQUEST_CODE)
+            activity.startActivityForResult(intent, asked.requestCode)
         } catch (_: ActivityNotFoundException) {
             answerChoice("noWindow")
         } catch (_: SecurityException) {
@@ -132,7 +146,8 @@ internal class BackupFolder(private val activity: Activity) {
 
     /** Returns false if the answer is not for this class. */
     fun onAnswer(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
-        if (requestCode != REQUEST_CODE) return false
+        // Not `asked`: Android may have ended the app behind the window.
+        val slot = Slot.entries.find { it.requestCode == requestCode } ?: return false
         val tree = data?.data?.takeIf { resultCode == Activity.RESULT_OK }
         if (tree == null) {
             answerChoice("cancelled")
@@ -140,12 +155,12 @@ internal class BackupFolder(private val activity: Activity) {
         }
         // Before the right is taken: a "forget" that waits behind a long copy
         // must not give it back.
-        NEWEST.set(tree)
+        slot.newest.set(tree)
         try {
             // At once: the first right ends with this activity.
             resolver.takePersistableUriPermission(tree, READ_AND_WRITE)
         } catch (_: SecurityException) {
-            NEWEST.set(null)
+            slot.newest.set(null)
             answerChoice("failed")
             return true
         }
@@ -153,37 +168,42 @@ internal class BackupFolder(private val activity: Activity) {
         // chosen this folder.
         FILES.execute {
             val word = try {
-                change(tree)
+                change(slot, tree)
                 "chosen"
             } catch (_: Exception) {
                 "failed"
             }
             // Not if yet another one was chosen meanwhile.
-            NEWEST.compareAndSet(tree, null)
+            slot.newest.compareAndSet(tree, null)
             onMainThread { answerChoice(word) }
         }
         return true
     }
 
     private fun answerChoice(word: String) {
-        val asked = request
+        val waiting = request
         request = null
-        asked?.success(word)
+        waiting?.success(word)
     }
 
     // Which folder.
 
-    private fun chosen(): Uri? = store.getString(TREE, null)?.let(Uri::parse)
+    private fun chosen(slot: Slot): Uri? = store.getString(slot.tree, null)?.let(Uri::parse)
 
-    /** Stores the folder, or none, and gives back the right to any other one. */
-    private fun change(tree: Uri?) {
-        val before = chosen()
-        if (before != null) removeUnfinished(before)
-        val edit = store.edit().clear()
-        if (tree != null) edit.putString(TREE, tree.toString()).putString(NAME, nameOf(tree))
+    /** Stores the folder, or none, and gives back every right nobody needs now. */
+    private fun change(slot: Slot, tree: Uri?) {
+        val edit = store.edit().remove(slot.tree).remove(slot.folderName)
+        if (slot == Slot.BACKUP) {
+            chosen(slot)?.let(::removeUnfinished)
+            edit.remove(UNFINISHED)
+        }
+        if (tree != null) {
+            edit.putString(slot.tree, tree.toString()).putString(slot.folderName, nameOf(tree))
+        }
         if (!edit.commit()) throw IOException("The choice can't be stored")
+        val needed = Slot.entries.flatMap { listOf(chosen(it), it.newest.get()) }
         for (right in resolver.persistedUriPermissions) {
-            if (right.uri == tree || right.uri == NEWEST.get()) continue
+            if (right.uri in needed) continue
             try {
                 resolver.releasePersistableUriPermission(right.uri, READ_AND_WRITE)
             } catch (_: SecurityException) {
@@ -406,19 +426,22 @@ internal class BackupFolder(private val activity: Activity) {
 
     /** Away from the screen, and one after the other. */
     private fun work(
+        slot: Slot,
         result: MethodChannel.Result,
         isWriting: Boolean = false,
         task: (Uri) -> Any?,
     ) = FILES.execute {
-        answer(result, isWriting) {
-            val tree = chosen() ?: throw Problem("gone", "No folder is chosen")
-            removeUnfinished(tree)
+        answer(result, slot, isWriting) {
+            val tree = chosen(slot) ?: throw Problem("gone", "No folder is chosen")
+            // Where the user only looks, the app never wrote anything.
+            if (slot == Slot.BACKUP) removeUnfinished(tree)
             task(tree)
         }
     }
 
     private fun answer(
         result: MethodChannel.Result,
+        slot: Slot = Slot.BACKUP,
         isWriting: Boolean = false,
         task: () -> Any?,
     ) {
@@ -428,16 +451,16 @@ internal class BackupFolder(private val activity: Activity) {
         } catch (error: Exception) {
             // Not only IOException: the folder belongs to another app, and what
             // goes wrong there can arrive here as anything.
-            val word = whyNot(error, isWriting)
+            val word = whyNot(error, slot, isWriting)
             onMainThread { result.error(word, error.toString(), null) }
         }
     }
 
-    private fun whyNot(error: Exception, isWriting: Boolean): String {
+    private fun whyNot(error: Exception, slot: Slot, isWriting: Boolean): String {
         if (error is Problem) return error.word
         // While reading, it is the app's own storage that is full.
         if (isWriting && isFull(error)) return "full"
-        val tree = chosen() ?: return "failed"
+        val tree = chosen(slot) ?: return "failed"
         val hasRight = resolver.persistedUriPermissions.any {
             it.uri == tree && it.isReadPermission && it.isWritePermission
         }
@@ -459,17 +482,11 @@ internal class BackupFolder(private val activity: Activity) {
     }
 
     private companion object {
-        const val REQUEST_CODE = 2514
         const val READ_AND_WRITE =
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         const val PHONE_AND_CARDS = "com.android.externalstorage.documents"
-        const val TREE = "tree"
-        const val NAME = "name"
         const val UNFINISHED = "unfinished"
         const val BUFFER = 64 * 1024
-
-        /** Chosen, but its turn to be stored has not come yet. */
-        val NEWEST = AtomicReference<Uri?>()
 
         /** One for the whole app, also if Android makes a new activity. */
         val FILES = Executors.newSingleThreadExecutor { Thread(it, "backup folder") }

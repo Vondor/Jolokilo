@@ -5,8 +5,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
-
 import 'nextcloud_address.dart';
 import 'nextcloud_connection.dart';
 
@@ -45,6 +43,13 @@ enum SignInProblem {
 
   /// [NextcloudSignIn.cancel] was called.
   cancelled,
+
+  /// No app on the phone opens the page to sign in, see `NextcloudAccess`.
+  noBrowser,
+
+  /// The phone could not keep the sign-in in its secret storage, see
+  /// `NextcloudAccess`. Starting again can help.
+  notKept,
 
   /// Anything else. Starting again can help.
   failed,
@@ -142,8 +147,50 @@ final class PendingSignIn {
   final String token;
   final DateTime started;
 
+  /// Throws a [FormatException] that says nothing about the content.
+  factory PendingSignIn.fromJson(Object? json) {
+    if (json
+        case {
+          'server': final String server,
+          'login': final String login,
+          'poll': final String poll,
+          'token': final String token,
+          'started_utc_ms': final int started,
+        }
+        when _isPlain(token) && started.abs() < 1 << 48) {
+      try {
+        final at = nextcloudAddress(server);
+        final loginAt = Uri.parse(login);
+        final pollAt = Uri.parse(poll);
+        if (isSameServer(loginAt, at) && isSameServer(pollAt, at)) {
+          return PendingSignIn(
+            server: at,
+            login: loginAt,
+            poll: pollAt,
+            token: token,
+            started: DateTime.fromMillisecondsSinceEpoch(started, isUtc: true),
+          );
+        }
+      } on AddressException {
+        // Below.
+      } on FormatException {
+        // It would name the address.
+      }
+    }
+    throw const FormatException('No sign-in');
+  }
+
   /// The server forgets it after this time.
   static const validFor = Duration(minutes: 20);
+
+  /// For the secret storage.
+  Map<String, Object> toJson() => {
+    'server': '$server',
+    'login': '$login',
+    'poll': '$poll',
+    'token': token,
+    'started_utc_ms': started.millisecondsSinceEpoch,
+  };
 
   @override
   String toString() => 'PendingSignIn';
@@ -163,7 +210,7 @@ typedef _Received = ({
 /// [start], then open [PendingSignIn.login] in the browser, then [finish].
 final class NextcloudSignIn {
   NextcloudSignIn({
-    @visibleForTesting this._newClient,
+    this._newClient,
     this._limits = const NetLimits(
       silence: Duration(seconds: 20),
       answer: Duration(seconds: 30),
@@ -173,6 +220,7 @@ final class NextcloudSignIn {
     this._now = DateTime.now,
   });
 
+  /// Only tests have their own.
   final HttpClient Function()? _newClient;
   final NetLimits _limits;
   final Duration _askEvery;
@@ -310,6 +358,7 @@ final class NextcloudSignIn {
   /// If that answer is on its way just then, or the network is gone, the
   /// password stays valid on the server though nobody has it any more. The
   /// user can remove "Jolokilo" in the security settings of their Nextcloud.
+  /// [onLeftBehind] hears of it in the second case.
   void cancel() {
     _waiting?.end();
     _waiting = null;
@@ -319,11 +368,16 @@ final class NextcloudSignIn {
     }
   }
 
+  /// Hears the address of a server that gave the app a password which nobody
+  /// keeps and which could not be given back. Not about [signOut], which says
+  /// it itself.
+  void Function(Uri server)? onLeftBehind;
+
   /// Takes the app's password for [account] back on the server. It returns
-  /// whether the server said that it did so, and never throws: the app forgets
-  /// the account in any case. If it is false, the password may still work, and
-  /// the user can look for "Jolokilo" in the security settings of their
-  /// Nextcloud.
+  /// whether the password is known to work no more, also if somebody had taken
+  /// it back before, and never throws: the app forgets the account in any case.
+  /// If it is false, the password may still work, and the user can look for
+  /// "Jolokilo" in the security settings of their Nextcloud.
   Future<bool> signOut(NextcloudAccount account) =>
       _withdraw(account.server, account.loginName, account.appPassword);
 
@@ -408,7 +462,10 @@ final class NextcloudSignIn {
     } on NetProblem catch (error) {
       // The password was in there, and it does not come twice.
       final isLost = error.status == HttpStatus.ok && password == null;
-      if (isLost) _used.add(waiting.pending.token);
+      if (isLost) {
+        _used.add(waiting.pending.token);
+        onLeftBehind?.call(server);
+      }
       if (waiting.isOver) {
         throw const SignInException(SignInProblem.cancelled);
       }
@@ -457,11 +514,20 @@ final class NextcloudSignIn {
         appPassword: appPassword,
       );
       if (at == null || !isSameServer(at, pending.server)) {
-        unawaited(_withdraw(pending.server, loginName, appPassword));
+        unawaited(
+          _forget((
+            pending: pending,
+            server: pending.server,
+            loginName: loginName,
+            appPassword: appPassword,
+          )),
+        );
         throw const SignInException(SignInProblem.wrongSetUp, 'answer');
       }
       return received;
     }
+    // A password may have been in there.
+    onLeftBehind?.call(pending.server);
     throw const SignInException(SignInProblem.failed, 'answer');
   }
 
@@ -502,8 +568,12 @@ final class NextcloudSignIn {
     }
   }
 
-  Future<bool> _forget(_Received received) =>
-      _withdraw(received.server, received.loginName, received.appPassword);
+  Future<void> _forget(_Received received) async {
+    final (:server, :loginName, :appPassword, pending: _) = received;
+    if (!await _withdraw(server, loginName, appPassword)) {
+      onLeftBehind?.call(server);
+    }
+  }
 
   Future<bool> _withdraw(Uri server, String loginName, String password) async {
     final connection = _connect(server, loginName, password);
@@ -513,6 +583,9 @@ final class NextcloudSignIn {
         addressOf(server, ['ocs', 'v2.php', 'core', 'apppassword']),
         headers: _ocs,
       );
+      // The server does not know the password any more, for example because the
+      // user has revoked it there.
+      if (answer.status == HttpStatus.unauthorized) return true;
       if (answer.status != HttpStatus.ok) return false;
       return switch (_json(answer.body)) {
         {'ocs': {'meta': {'statuscode': 100 || 200}}} => true,

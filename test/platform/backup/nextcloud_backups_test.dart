@@ -86,6 +86,6 @@ void main() {
     expect(gone.failure, BackupFailure.placeGone.stored);
     await cloud.close();
     final offline = await backups.backUp(place, placeName: 'cloud');
-    expect(offline.failure, BackupFailure.placeFailed.stored);
+    expect(offline.failure, BackupFailure.placeOffline.stored);
   });
 }

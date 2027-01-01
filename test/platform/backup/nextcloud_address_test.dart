@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jolokilo/platform/backup/nextcloud_address.dart';
 
 void main() {
-  const good = {
+  final good = {
     'cloud.example.org': 'https://cloud.example.org',
     '  Cloud.Example.org \n': 'https://cloud.example.org',
     'https://cloud.example.org/': 'https://cloud.example.org',
@@ -33,6 +33,7 @@ void main() {
         'https://xn--bcher-kva.xn--strae-oqa.example:8443/%C3%BC',
     'łódź.example': 'https://xn--d-uga0v4h.example',
     'åäöåäö-x.example': 'https://xn---x-uiaadb2jc.example',
+    '${'a' * 63}.example': 'https://${'a' * 63}.example',
   };
   for (final MapEntry(key: typed, :value) in good.entries) {
     test('"${typed.trim()}" is $value', () {
@@ -82,6 +83,12 @@ void main() {
     'cloud.example.org\u0000',
     'https://https://cloud.example.org',
     '${'a' * 2000}.example',
+    '${'a' * 64}.example',
+    // 60 letters, but more in the form of the internet.
+    '${'ü' * 60}.example',
+    'cloud-.example.org',
+    '-ü.example',
+    'ü-.example',
   ]) {
     test('"${typed.length > 50 ? 'a long one' : typed}" is no address', () {
       expect(
@@ -97,7 +104,13 @@ void main() {
     });
   }
 
-  for (final typed in ['мой.example', 'u\u0308.example', '例え.example']) {
+  for (final typed in [
+    'мой.example',
+    'u\u0308.example',
+    '例え.example',
+    // Its small letter is an i with a second dot, not the i of "istanbul".
+    'İstanbul.example',
+  ]) {
     test('"$typed" is told apart from nonsense', () {
       expect(
         () => nextcloudAddress(typed),

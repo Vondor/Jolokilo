@@ -96,7 +96,8 @@ class _BackupWarningState extends State<BackupWarning> {
   }
 
   Future<void> _pick() async {
-    if (await pickBackupFolder(context) && mounted) _tellHowItGoes();
+    final isPicked = await pickBackupFolder(context, turnOn: true);
+    if (isPicked && mounted) _tellHowItGoes();
   }
 
   /// Says how the backup that runs has ended. The box can't: it goes as soon as

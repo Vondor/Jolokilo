@@ -6,8 +6,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
-
 import 'backup_place.dart';
 import 'nextcloud_address.dart';
 import 'nextcloud_connection.dart';
@@ -19,21 +17,28 @@ import 'nextcloud_xml.dart';
 /// their files, but nothing here ever leaves this folder.
 ///
 /// [PlaceProblem.gone] means that the app's password does not work any more:
-/// the user has to sign in again.
+/// the user has to sign in again. [PlaceProblem.refused] means that it works,
+/// but "Allow filesystem access" is switched off for it in their Nextcloud.
 ///
 /// While a file is written it is called `jolokilo-unfinished-….tmp`. Not
 /// `.part` as in a folder on the phone: Nextcloud uses that name itself and
 /// refuses it. If the app is stopped then, the file stays until something is
 /// written at least a day later; before that it may belong to another phone
 /// that is still writing.
-final class NextcloudFolder implements BackupPlace {
+final class NextcloudFolder implements DistantPlace {
   NextcloudFolder(
     this._account, {
-    @visibleForTesting this._newClient,
+    this.mark = '',
+    this._newClient,
     this._limits = const NetLimits(),
   });
 
   final NextcloudAccount _account;
+
+  @override
+  final String mark;
+
+  /// Only tests have their own.
   final HttpClient Function()? _newClient;
   final NetLimits _limits;
 
@@ -58,6 +63,27 @@ final class NextcloudFolder implements BackupPlace {
   ];
 
   Uri _at([String? file]) => addressOf(_account.server, [..._path, ?file]);
+
+  /// How many broken uploads are removed at most before one file is written.
+  static const _mostDropped = 5;
+  static const _dropLimits = NetLimits(
+    silence: Duration(seconds: 10),
+    answer: Duration(seconds: 10),
+  );
+
+  /// Writing takes the most: three questions for the folder, the file, its
+  /// size, its name, and if the answer to that was lost, three again.
+  @override
+  Duration longest(int bytes) => longestWith(bytes, _limits);
+
+  /// The same without an account.
+  static Duration longestWith(
+    int bytes, [
+    NetLimits limits = const NetLimits(),
+  ]) =>
+      limits.answer * 9 +
+      limits.perMegabyte * (bytes / (1 << 20)) +
+      _dropLimits.answer * (_mostDropped + 1);
 
   @override
   Future<List<PlacedFile>> list() => _with((connection) async {
@@ -216,17 +242,12 @@ final class NextcloudFolder implements BackupPlace {
       if (changed == null || now.difference(changed).inHours < 24) continue;
       old.add(file.name);
     }
-    if (old.isNotEmpty) await _dropQuietly(old);
+    if (old.isNotEmpty) await _dropQuietly([...old.take(_mostDropped)]);
   }
 
   /// Tries it only once: the next backup tries again.
   Future<void> _dropQuietly(List<String> names) async {
-    final connection = _connect(
-      const NetLimits(
-        silence: Duration(seconds: 10),
-        answer: Duration(seconds: 10),
-      ),
-    );
+    final connection = _connect(_dropLimits);
     try {
       for (final name in names) {
         await connection.ask('DELETE', _at(name));
@@ -338,6 +359,9 @@ final class NextcloudFolder implements BackupPlace {
     if (good.contains(status)) return;
     throw PlaceException(switch (status) {
       HttpStatus.unauthorized => PlaceProblem.gone,
+      // Before anything was done with a file, so it is about all of them.
+      HttpStatus.forbidden when step == 'PROPFIND' || step == 'MKCOL' =>
+        PlaceProblem.refused,
       HttpStatus.notFound when isFile => PlaceProblem.noSuchFile,
       HttpStatus.insufficientStorage => PlaceProblem.full,
       _ => PlaceProblem.failed,
@@ -380,12 +404,14 @@ final class NextcloudFolder implements BackupPlace {
     } on PlaceException {
       rethrow;
     } on NetProblem catch (error) {
-      throw PlaceException(
-        error.trouble == NetTrouble.offline
-            ? PlaceProblem.offline
-            : PlaceProblem.failed,
-        error.trouble.name,
-      );
+      throw PlaceException(switch (error.trouble) {
+        // The sign-in came from there over a connection that could be trusted.
+        // So this is most likely not the server but the Wi-Fi of a hotel or a
+        // gym that wants a sign-in of its own first: nothing was sent, and it
+        // is over when the phone is somewhere else.
+        NetTrouble.offline || NetTrouble.untrusted => PlaceProblem.offline,
+        NetTrouble.moved || NetTrouble.strange => PlaceProblem.failed,
+      }, error.trouble.name);
     } on FileSystemException catch (error) {
       // 28 and 122 are Linux's numbers for "no room left".
       final code = error.osError?.errorCode;

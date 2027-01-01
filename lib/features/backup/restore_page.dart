@@ -63,7 +63,12 @@ class _RestorePageState extends State<RestorePage> {
       ? context.services
       : null;
   late final Backups? _backups = widget._backups ?? _services!.backup.backups;
-  late final BackupFolder _folder = widget._folder ?? _services!.backup.folder;
+
+  /// The user picked another folder here, only to look.
+  var _hasPicked = false;
+  BackupFolder get _folder =>
+      widget._folder ??
+      (_hasPicked ? _services!.backup.folderToLook : _services!.backup.folder);
 
   bool get _isRescue => _services == null;
 
@@ -95,6 +100,12 @@ class _RestorePageState extends State<RestorePage> {
   void initState() {
     super.initState();
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    if (_hasPicked) unawaited(_services!.backup.endVisit());
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -169,8 +180,10 @@ class _RestorePageState extends State<RestorePage> {
 
   Future<void> _pick() async {
     if (_services != null) {
-      if (await pickBackupFolder(context) && mounted) await _load();
-      return;
+      final isPicked = await pickBackupFolder(context);
+      if (!isPicked || !mounted) return;
+      _hasPicked = true;
+      return await _load();
     }
     FolderChoice choice;
     try {
@@ -217,6 +230,7 @@ class _RestorePageState extends State<RestorePage> {
         backups,
         ready,
         isFromFolder: choice.backup != null,
+        isVisit: _hasPicked && !_isRescue && _services!.backup.isOn,
       );
     } finally {
       if (mounted) setState(() => _isChecking = false);
@@ -323,7 +337,6 @@ class _RestorePageState extends State<RestorePage> {
       );
     }
     final problem = _problem;
-    final isOn = _services?.backup.isOn ?? false;
     final chosen = _chosen;
     return AppPage(
       title: texts.backupGetBack,
@@ -391,9 +404,8 @@ class _RestorePageState extends State<RestorePage> {
           FitText(texts.folderNamed(name), style: context.text.bodyMuted),
           _list(context, texts),
         ],
-        // A folder picked only for this can be the wrong one. While the backup
-        // is on, picking another one would move it.
-        if (chosen != null && !isOn)
+        // A folder picked only for this can be the wrong one.
+        if (chosen != null)
           AppButton.quiet(
             name == null ? texts.backupPick : texts.backupPickOther,
             accent: true,

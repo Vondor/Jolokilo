@@ -10,6 +10,7 @@ import '../data/workouts/workout_service.dart';
 import '../domain/model/moment.dart';
 import '../domain/model/records.dart';
 import '../platform/backup/backup_folder.dart';
+import '../platform/backup/nextcloud_access.dart';
 import '../platform/files/save_window.dart';
 import '../platform/rest/rest_signal.dart';
 import '../platform/share/shared_files.dart';
@@ -34,6 +35,7 @@ class AppServices {
     this.now = Moment.now,
     this._backups,
     this._backupFolder = const BackupFolder(),
+    this._nextcloud,
   });
 
   final JolokiloDatabase database;
@@ -41,6 +43,7 @@ class AppServices {
   final SaveWindow _saveWindow;
   final Backups? _backups;
   final BackupFolder _backupFolder;
+  final NextcloudAccess? _nextcloud;
 
   /// Null in tests without Android: then there is no signal and no question.
   final RestSignal? restSignal;
@@ -74,6 +77,7 @@ class AppServices {
     now: now,
     backups: _backups,
     folder: _backupFolder,
+    nextcloud: _nextcloud,
   );
 
   /// Set if this database was opened after getting a backup back, until the

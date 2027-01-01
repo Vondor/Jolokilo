@@ -72,7 +72,19 @@ Uri nextcloudAddress(String typed) {
   final server = _authority.firstMatch(end < 0 ? text : text.substring(0, end));
   // Also never a password that somebody typed into the address.
   if (server == null || server[1]!.contains('@')) throw wrong;
-  final host = _asciiHost(server[1]!.toLowerCase());
+  // Its small letter would be an ordinary i, and that is another name.
+  if (server[1]!.contains('\u0130')) {
+    throw const AddressException(AddressProblem.otherLetters);
+  }
+  final small = server[1]!.toLowerCase();
+  // Looked at before its other form, which hides them.
+  if (small.split('.').any((it) => it.startsWith('-') || it.endsWith('-'))) {
+    throw wrong;
+  }
+  final host = _asciiHost(small);
+  if (!host.startsWith('[') && host.split('.').any((it) => it.length > 63)) {
+    throw wrong;
+  }
   final port = int.tryParse(server[2] ?? '');
   if (!_host.hasMatch(host) || port != null && (port < 1 || port > 65535)) {
     throw wrong;

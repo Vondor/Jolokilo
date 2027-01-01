@@ -11,7 +11,16 @@ import '../data/backup/support.dart';
 
 /// Android's folders and its window to pick one, without Android.
 final class FoldersOfTest implements BackupFolder {
-  final folders = <String, MemoryPlace>{'Gym copies': MemoryPlace()};
+  FoldersOfTest() : folders = {'Gym copies': MemoryPlace()}, _user = null;
+  FoldersOfTest._(FoldersOfTest this._user) : folders = _user.folders;
+
+  /// Whoever picks for a [visit] is the same user.
+  final FoldersOfTest? _user;
+
+  final Map<String, MemoryPlace> folders;
+
+  @override
+  late final FoldersOfTest visit = FoldersOfTest._(this);
 
   /// The one the app has the right to use.
   String? picked;
@@ -38,11 +47,12 @@ final class FoldersOfTest implements BackupFolder {
 
   @override
   Future<FolderChoice> choose() async {
-    choices++;
-    await whileOpen?.call();
-    if (answer case final answer?) return answer;
-    if (next == null) return FolderChoice.cancelled;
-    picked = next;
+    final user = _user ?? this;
+    user.choices++;
+    await user.whileOpen?.call();
+    if (user.answer case final answer?) return answer;
+    if (user.next == null) return FolderChoice.cancelled;
+    picked = user.next;
     isThere = true;
     return FolderChoice.chosen;
   }

@@ -394,6 +394,7 @@ class FolderCheck:
         self.expect_value("the key after a restart of the phone", "lasts", "read key")
         self.expect_value("chosen after a restart of the phone", FOLDER, "name")
         self.write_and_look("after the restart.zip")
+        self.folder_to_look_into()
         self.another_folder()
         self.right_taken_away()
         self.expect_no_crash()
@@ -441,8 +442,22 @@ class FolderCheck:
         self.replace_store(store, re.sub(r"backup-\w", "backup-lost", good, count=1))
         self.expect_value("a new one helps", None, "write key", name="new")
         self.expect_value("read", "new", "read key")
-        self.expect_value("cleared", None, "clear key")
+
+        # The sign-in to a Nextcloud lies beside it, and neither touches the other.
+        self.expect_value("no sign-in at first", None, "read sign-in")
+        self.expect_value("sign-in stored", None, "write sign-in", name=secret)
+        self.expect_value("the key is still there", "new", "read key")
+        self.expect_value("another key", None, "write key", name="newer")
+        self.expect_value("the sign-in is still there", secret, "read sign-in")
+        text = shell(f"cat {store.replace('backup_key', 'nextcloud_sign_in')}")
+        for form in (secret, base64.b64encode(secret.encode()).decode()):
+            expect("nobody can read it in the file", form[:20] in text, False)
+        self.expect_value("the key is cleared", None, "clear key")
         self.expect_value("no key", None, "read key")
+        self.expect_value("the sign-in stays", secret, "read sign-in")
+        self.expect_value("sign-in cleared", None, "clear sign-in")
+        self.expect_value("no sign-in", None, "read sign-in")
+        self.expect_value("only https is opened", False, "open page", name="http://localhost")
 
     def replace_store(self, store, text):
         """Android keeps what is in the file, so the app is ended first."""
@@ -680,6 +695,23 @@ class FolderCheck:
         self.pick(self.way_to(FOLDER))
         expect("the first folder again", self.answer(number)["value"], "chosen")
         self.expect_value("its name", FOLDER, "name")
+
+    def folder_to_look_into(self):
+        """A second one, only to get a backup back: the first stays."""
+        self.make(f"{SHOWN}/Looked/Older")
+        self.make(f"{SHOWN}/Looked/there.txt", "1234567")
+        number = self.send("choose", looks=True)
+        self.pick(self.way_to("Looked"))
+        expect("a folder to look into", self.answer(number)["value"], "chosen")
+        self.expect_value("its name", "Looked", "name", looks=True)
+        self.expect_value("what is there", {"there.txt": 7}, "list", looks=True)
+        self.expect_value("the backups stay", FOLDER, "name")
+        self.write_and_look("while looking elsewhere.zip")
+        expect("a right for each", len(self.rights()), 2)
+        self.expect_value("looked enough", None, "forget", looks=True)
+        expect("only the first right is left", len(self.rights()), 1)
+        self.expect_value("nothing to look into", None, "name", looks=True)
+        self.write_and_look("after looking elsewhere.zip")
 
     def another_folder(self):
         self.make(f"{SHOWN}/Second/Older")

@@ -64,13 +64,59 @@ void main() {
       expect(await folder.choose(), choice);
     }
     for (final problem in PlaceProblem.values) {
-      // A folder on the phone needs no network.
+      // A folder on the phone needs no network, and either the app has the
+      // right to it or not.
       expect(
         kotlin.contains('"${problem.name}"'),
-        problem != PlaceProblem.offline,
+        problem != PlaceProblem.offline && problem != PlaceProblem.refused,
         reason: problem.name,
       );
     }
+  });
+
+  test('no answer of Android goes to two parts of the app', () {
+    // `MainActivity` asks one part after the other whose number it is.
+    final codes = [
+      for (final it in Directory(
+        'android/app/src/main/kotlin',
+      ).listSync(recursive: true).whereType<File>())
+        for (final found in RegExp(
+          r'(?:const val \w+ = |", )(\d{4})\b',
+        ).allMatches(it.readAsStringSync()))
+          found[1],
+    ];
+    expect(
+      codes,
+      containsAll(['2311', '2312', '2513', '2514', '2515', '2521']),
+    );
+    expect(codes.toSet(), hasLength(codes.length), reason: '$codes');
+  });
+
+  test('the folder to look into is another one for Android, too', () async {
+    final visit = folder.visit;
+    expect(kotlin, contains('call.argument<Boolean>("looks")'));
+    answer((call) async => call.method == 'list' ? <Object?>[] : null);
+    await visit.name();
+    await visit.list();
+    await visit.read('a', File('/b'));
+    await visit.forget();
+    expect(asked.map((it) => (it.arguments as Map)['looks']), [
+      for (var i = 0; i < 4; i++) true,
+    ]);
+    expect((asked[2].arguments as Map)['name'], 'a');
+    await folder.read('a', File('/b'));
+    expect(asked.last.arguments, {'name': 'a', 'path': '/b'});
+
+    // One of them waiting for its window is no answer for the other.
+    final window = Completer<String>();
+    answer((_) => window.future);
+    final both = [folder.choose(), visit.choose()];
+    window.complete('chosen');
+    await Future.wait(both);
+    expect(asked.map((it) => it.arguments), [
+      null,
+      {'looks': true},
+    ]);
   });
 
   test('gives the names, sizes and paths on', () async {

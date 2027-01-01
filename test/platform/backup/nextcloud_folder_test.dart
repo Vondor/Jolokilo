@@ -359,6 +359,16 @@ void main() {
     }
   });
 
+  test('whoever waits for it waits longer than it tries', () {
+    const limits = NetLimits();
+    const mb = 1 << 20;
+    for (final bytes in [0, mb, 200 * mb]) {
+      // The file itself and the eight short questions around it.
+      final itself = limits.answer * 9 + limits.perMegabyte * (bytes / mb);
+      expect(place.longest(bytes), greaterThan(itself));
+    }
+  });
+
   test('a slow way out is no silence', () async {
     final big = File('${folder.path}/slow')
       ..writeAsBytesSync(Uint8List(3000000));
@@ -495,6 +505,16 @@ void main() {
       expect(cloud.log.where((it) => !it.startsWith('PROPFIND')), isEmpty);
     });
 
+    test('if the password is not allowed at the files', () async {
+      cloud.fault = always(403);
+      await expectLater(place.list(), fails(PlaceProblem.refused));
+      await expectLater(place.write(name, from), fails(PlaceProblem.refused));
+      // Also if only the folder can't be made.
+      cloud.fault = (request) async =>
+          request.method == 'MKCOL' && await always(403)(request);
+      await expectLater(place.list(), fails(PlaceProblem.refused));
+    });
+
     test('with a redirect, and the password goes nowhere else', () async {
       final other = await FakeNextcloud.start(certificate, root: '/nextcloud');
       addTearDown(other.close);
@@ -517,8 +537,9 @@ void main() {
     });
 
     test('with a certificate that nobody signed, as the app is made', () async {
+      // Most likely a Wi-Fi with a page of its own: the sign-in was trusted.
       place = NextcloudFolder(account());
-      await allFail(PlaceProblem.failed);
+      await allFail(PlaceProblem.offline);
       expect(cloud.log, isEmpty);
     });
 

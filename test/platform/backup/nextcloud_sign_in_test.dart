@@ -41,9 +41,12 @@ void main() {
     now: now,
   );
 
+  final leftBehind = <String>[];
+
   setUp(() async {
     cloud = await FakeNextcloud.start(certificate);
-    signIn = make();
+    leftBehind.clear();
+    signIn = make()..onLeftBehind = (server) => leftBehind.add('$server');
   });
   tearDown(() async {
     signIn.cancel();
@@ -494,6 +497,47 @@ void main() {
       await until(() => cloud.log.last.endsWith('/user'));
       signIn.cancel();
       await until(isForgotten);
+      expect(leftBehind, isEmpty);
+    });
+
+    test('says at which server it could not be given back', () async {
+      // Cancelled, a useless answer instead of the user, and an answer with the
+      // password that is cut off.
+      for (final how in ['cancel', 'user', 'poll']) {
+        final other = await FakeNextcloud.start(certificate);
+        addTearDown(other.close);
+        other
+          ..hasAgreed = true
+          ..fault = (request) async {
+            final path = request.uri.path;
+            if (path.endsWith('/apppassword')) return always(503)(request);
+            if (how == 'poll' && path.endsWith('/poll')) {
+              return always(200, body: '{"server":')(request);
+            }
+            if (!path.endsWith('/user')) return false;
+            return how == 'cancel'
+                ? always(503)(request)
+                : always(200, body: ' ' * 1000000)(request);
+          };
+        final mine = make();
+        mine.onLeftBehind = (server) => leftBehind.add('$server');
+        final account = mine.finish(await mine.start(other.address));
+        unawaited(
+          expectLater(
+            account,
+            fails(
+              how == 'cancel' ? SignInProblem.cancelled : SignInProblem.failed,
+            ),
+          ),
+        );
+        if (how == 'cancel') {
+          await until(() => other.log.any((it) => it.endsWith('/user')));
+          mine.cancel();
+        }
+        await until(() => leftBehind.isNotEmpty);
+        expect(leftBehind, [other.address], reason: how);
+        leftBehind.clear();
+      }
     });
 
     test('takes no name of a user that leads elsewhere', () async {
@@ -526,8 +570,8 @@ void main() {
       expect(await signIn.signOut(account), isTrue);
       expect(cloud.log, ['DELETE /ocs/v2.php/core/apppassword']);
       expect(isForgotten(), isTrue);
-      // Nobody can say why it is refused now.
-      expect(await signIn.signOut(account), isFalse);
+      // As after the user has revoked it there: it works no more.
+      expect(await signIn.signOut(account), isTrue);
     });
 
     test('says so if it did not work, and never throws', () async {
@@ -535,6 +579,8 @@ void main() {
         cloud.fault = always(200, body: body);
         expect(await signIn.signOut(account), isFalse);
       }
+      cloud.fault = always(503);
+      expect(await signIn.signOut(account), isFalse);
       cloud.fault = always(403);
       expect(await signIn.signOut(account), isFalse);
       cloud.fault = always(302, headers: {'location': 'https://evil.example'});

@@ -11,6 +11,7 @@ import 'package:jolokilo/data/exercises/exercise_list.dart';
 import 'package:jolokilo/data/exercises/exercise_store.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/platform/backup/backup_folder.dart';
+import 'package:jolokilo/platform/backup/nextcloud_access.dart';
 import 'package:jolokilo/platform/files/save_window.dart';
 import 'package:jolokilo/platform/rest/rest_signal.dart';
 import 'package:jolokilo/platform/share/shared_files.dart';
@@ -33,6 +34,7 @@ Future<AppServices> servicesIn(
   RestSignal? restSignal,
   Moment Function() now = Moment.now,
   BackupFolder? backupFolder,
+  NextcloudAccess? nextcloud,
   SharedFiles sharedFiles = const NoSharedFiles(),
 }) async {
   Future<String> loadList() async =>
@@ -48,6 +50,7 @@ Future<AppServices> servicesIn(
         ? null
         : backupsOf(folder, database, factory: factory, now: now),
     backupFolder: backupFolder ?? const BackupFolder(),
+    nextcloud: nextcloud,
     loadExerciseList: loadList,
     saveWindow: saveWindow,
     restSignal: restSignal,

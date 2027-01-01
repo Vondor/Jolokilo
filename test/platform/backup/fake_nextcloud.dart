@@ -94,6 +94,21 @@ final class FakeNextcloud {
   var _passwordGiven = false;
   var isPasswordValid = true;
 
+  /// How many bytes of files the app has fetched.
+  var bytesFetched = 0;
+
+  /// A real one never gives the same token or password twice.
+  var _round = 0;
+  String _ofRound(String text) => _round == 0 ? text : '$text-$_round';
+
+  /// Nobody is signed in any more, and the next sign-in waits for its yes.
+  void forgetSignIn() {
+    _round++;
+    hasAgreed = false;
+    _passwordGiven = false;
+    isPasswordValid = true;
+  }
+
   /// What is in the user's files, by path.
   final files = <String, CloudFile>{};
 
@@ -154,12 +169,15 @@ final class FakeNextcloud {
     switch ('$method ${path.substring(root.length)}') {
       case 'POST /index.php/login/v2':
         _json(out, {
-          'poll': {'token': token, 'endpoint': '$ownAddress/login/v2/poll'},
+          'poll': {
+            'token': _ofRound(token),
+            'endpoint': '$ownAddress/login/v2/poll',
+          },
           'login': '$ownAddress/login/v2/flow/abc',
         });
         return 200;
       case 'POST /login/v2/poll':
-        if (Uri.splitQueryString(body!)['token'] != token ||
+        if (Uri.splitQueryString(body!)['token'] != _ofRound(token) ||
             !hasAgreed ||
             _passwordGiven) {
           _json(out, const <Object>[]);
@@ -169,11 +187,13 @@ final class FakeNextcloud {
         _json(out, {
           'server': ownAddress,
           'loginName': loginName,
-          'appPassword': password,
+          'appPassword': _ofRound(password),
         });
         return 200;
     }
-    final right = base64.encode(utf8.encode('$loginName:$password'));
+    final right = base64.encode(
+      utf8.encode('$loginName:${_ofRound(password)}'),
+    );
     if (!isPasswordValid ||
         request.headers.value('authorization') != 'Basic $right') {
       request.response.headers.set(
@@ -270,6 +290,7 @@ final class FakeNextcloud {
         if (there == null) return 404;
         if (there.isFolder) return 501;
         out.addAll(there.bytes!);
+        bytesFetched += there.bytes!.length;
         return 200;
       case 'DELETE':
         if (there == null) return 404;

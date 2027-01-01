@@ -16,6 +16,7 @@ import 'data/database_opener.dart';
 import 'data/exercises/exercise_list.dart';
 import 'data/exercises/exercise_store.dart';
 import 'platform/backup/backup_folder.dart';
+import 'platform/backup/nextcloud_access.dart';
 import 'platform/backup/phone_key_store.dart';
 
 void main() {
@@ -35,6 +36,9 @@ void main() {
     ),
   );
 }
+
+/// It stays the same when the database is opened anew, so a sign-in goes on.
+final _nextcloud = NextcloudAccess(store: const PhoneKeyStore.nextcloud());
 
 Future<DatabaseOpener> _opener() async =>
     DatabaseOpener(databaseFactory, await getDatabasesPath());
@@ -62,5 +66,6 @@ Future<AppServices> _openServices() async {
     database: database,
     loadExerciseList: loadList,
     backups: await _backups(database),
+    nextcloud: _nextcloud,
   );
 }
