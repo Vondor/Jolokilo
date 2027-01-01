@@ -8,7 +8,7 @@ Release stage: **Alpha**. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Install
 
-There is no release yet. [`docs/TEST_BUILD.md`](docs/TEST_BUILD.md) says how testers get the newest test build onto a phone; [`docs/SCOPE.md`](docs/SCOPE.md) describes what the finished app will do.
+There is no release yet. Testers get the app from Google Play's internal test ([`docs/GOOGLE_PLAY.md`](docs/GOOGLE_PLAY.md)); [`docs/TEST_BUILD.md`](docs/TEST_BUILD.md) is the way without Google Play. [`docs/SCOPE.md`](docs/SCOPE.md) describes what the finished app will do.
 
 ## Build and test
 

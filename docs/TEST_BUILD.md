@@ -42,7 +42,7 @@ You can switch "USB debugging" off again afterwards. Which build you have is wri
 
 | What you see | What to do |
 |---|---|
-| `no artifact matches any of the names` or `no valid artifacts found` | The newest build is older than 14 days. Make a new one: `gh workflow run test-build.yml -R Vondor/Jolokilo --ref main`, and try again after about 15 minutes. |
+| `no artifact matches any of the names` or `no valid artifacts found` | The newest build is older than 14 days. Make a new one: `gh workflow run test-build.yml -R Vondor/Jolokilo --ref main`, and try again after about 10 minutes. |
 | `file exists` | You already have the newest build on the computer. Go on with the third command. |
 | `no devices/emulators found` or `unauthorized` | Look at the phone: it waits for your OK. Otherwise unplug the cable and plug it in again. |
 | The phone says the app was not installed | The app on the phone was signed with another key, or it is newer. **Don't remove it before the app says "Backed up"** (More → Backup). |
