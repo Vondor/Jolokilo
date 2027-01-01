@@ -17,7 +17,8 @@ Needs [Flutter](https://docs.flutter.dev/install) **3.50.4** (exactly this versi
 ```sh
 flutter pub get --enforce-lockfile
 
-# Before every push; CI runs the same:
+# Before a push, with only the tests of what you touched (AGENTS.md, section 7).
+# CI runs all of it before a merge:
 dart format .
 flutter analyze --fatal-infos --fatal-warnings
 flutter test

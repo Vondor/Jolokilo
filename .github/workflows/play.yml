@@ -9,7 +9,7 @@ name: Google Play
 on:
   push:
     branches: [main]
-    # The files that can't change the app; the same as in test-build.yml.
+    # The files that can't change the app; compare tools/ci-app-changed.sh.
     paths-ignore: ["docs/**", "**.md", ".github/ISSUE_TEMPLATE/**", "CODEOWNERS"]
   workflow_dispatch:
     inputs:

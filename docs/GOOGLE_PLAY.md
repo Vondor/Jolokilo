@@ -57,6 +57,6 @@ The upload key only proves to Google that a bundle comes from us. Phones never s
 
 The build adds the files that make error reports in the Play Console readable by itself. Uploads run one after the other. If several merges wait, only the newest is built; it holds the others.
 
-This does not wait for the check of `test-build.yml` that a new version keeps the data of the one before; it runs beside it for the same commit. Look at both before a version goes further than the internal test.
+Nothing here installs the new version over the one before. `ci.yml` tries that before the merge, for every pull request that changes how the data is stored. Before a version goes further than the internal test, also start `test-build.yml` by hand: it tries the update for what is on `main`.
 
 A pull request that changes how the bundle is made builds it too and checks it with a throwaway key (`tools/ci-try-play-bundle.sh`).

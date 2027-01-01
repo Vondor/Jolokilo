@@ -1,6 +1,6 @@
 # The test build: Jolokilo on your phone
 
-After every merge that changes the app, GitHub builds a test version by itself. On the phone it is called **Jolokilo Test**. It is kept for 14 days. This page says how it gets onto a phone from a Linux computer, how to update it, and what to try first.
+Testers get the app from Google Play's internal test ([`GOOGLE_PLAY.md`](GOOGLE_PLAY.md)). This page is about the older way without Google Play: a test version that GitHub builds only when somebody asks for it. On the phone it is called **Jolokilo Test**. It is kept for 14 days. This page says how it gets onto a phone from a Linux computer, how to update it, and what to try first.
 
 **Please read this first:** if you remove the app from the phone, **your training is gone with it**. Before you remove it, back it up: More → Backup → A folder on this phone. The backups stay on the phone when the app goes, and the app can get everything back from them.
 
@@ -12,7 +12,13 @@ After every merge that changes the app, GitHub builds a test version by itself. 
 
 ## Put the app on the phone, and update it later
 
-The same three commands every time:
+First make a build of what is on `main` now, and wait until it is done (about 10 minutes):
+
+```sh
+gh workflow run test-build.yml -R Vondor/Jolokilo --ref main
+```
+
+Then the same three commands every time:
 
 ```sh
 run=$(gh run list -R Vondor/Jolokilo -w test-build.yml -b main -s success -L 20 --json databaseId,event -q 'map(select(.event != "pull_request"))[0].databaseId')
@@ -115,7 +121,7 @@ gh secret set JOLOKILO_TEST_KEYSTORE_PASSWORD -R Vondor/Jolokilo
 
 ## How it works, for developers
 
-[`test-build.yml`](../.github/workflows/test-build.yml) runs only for commits on `main`, never for a pull request:
+[`test-build.yml`](../.github/workflows/test-build.yml) runs only when it is started by hand, and only for `main`, never for a pull request:
 
 1. It builds the app twice: as it is now, and as it was one merge earlier. Android's version code is the date and the counter of the build version (`tools/version-code.sh`), so it rises with every merge. Both get the id `io.github.vondor.jolokilo.test` and the name "Jolokilo Test" from `tools/test-build/`, which only this workflow puts into Gradle's folder `init.d` (a pull request that changes how builds are made only checks that both are still right); every other build is the app of the store, `de.serpentsoftware.jolokilo`. The id of the test build never changes, whatever happens to the other one: a phone would take a build with another id for another app, without the training. A test in `tools/test_play_bundle.py` watches over both ids.
 2. A separate job signs both with the test key. It builds nothing, and it is the only one that gets the key.
