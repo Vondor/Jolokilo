@@ -24,7 +24,7 @@ import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 from check_backup_folder import FOLDER, OLDER, ROOTS, SHOWN, FolderCheck, adb, expect, shell
-from check_on_emulator import print_app_log, wait_for
+from check_on_emulator import install, print_app_log, wait_for
 from emulator_database import DatabaseCheck, become_root
 from open_backup import PROTECTION, database_of, parts, prepared
 
@@ -362,15 +362,7 @@ def main():
     pictures.mkdir(parents=True, exist_ok=True)
     api = int(shell("getprop ro.build.version.sdk"))
     before = set(shell("pm list packages").split())
-    for attempt in range(3):
-        try:
-            adb("install", "-r", apk, timeout=100)
-            break
-        except subprocess.TimeoutExpired:
-            # As in check_backup_folder.py.
-            if attempt == 2:
-                raise
-            print("installing takes too long, once more")
+    install("-r", apk, run=adb)
     (app_id,) = set(shell("pm list packages").split()) - before
     app_id = app_id.removeprefix("package:")
     print(f"installed {app_id} on API {api}")
