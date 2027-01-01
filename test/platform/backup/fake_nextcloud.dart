@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:jolokilo/platform/backup/backup_place.dart';
+
 /// A certificate for `localhost` and 127.0.0.1 that nobody signed, made anew
 /// for each run. Needs openssl. With it, the tests of Flutter let real
 /// connections through.
@@ -175,7 +177,28 @@ final class FakeNextcloud {
   /// The prefix of WebDAV's names in the answers.
   String prefix = 'd';
 
-  Future<void> close() => _server.close(force: true);
+  Future<void> close() async {
+    await _server.close(force: true);
+    if (listedOthers.isNotEmpty) {
+      throw StateError(
+        'The app listed folders that are not its own: '
+        '$listedOthers',
+      );
+    }
+  }
+
+  /// Folders whose content the app asked for, though they are not its own. Not
+  /// one may be among them in any test: [close] looks.
+  final listedOthers = <String>[];
+
+  /// The one the app makes, or one with its backups, whatever its name.
+  bool _isOwn(String path) =>
+      path.split('/').last == 'Jolokilo' ||
+      files.keys.any(
+        (it) =>
+            it.startsWith('$path/') &&
+            backupName.hasMatch(it.substring(path.length + 1)),
+      );
 
   Future<void> _answer(HttpRequest request) async {
     try {
@@ -319,7 +342,9 @@ final class FakeNextcloud {
       case 'PROPFIND':
         if (isBadName) return 400;
         if (there == null) return 404;
-        final inside = request.headers.value('depth') == '1'
+        final listsIt = request.headers.value('depth') != '0';
+        if (listsIt && there.isFolder && !_isOwn(path)) listedOthers.add(path);
+        final inside = listsIt
             ? [
                 for (final it in files.keys)
                   if (path.isEmpty
@@ -393,26 +418,47 @@ final class FakeNextcloud {
   /// is any sign, `%` any number of them, and capitals make no difference.
   int _search(Uri uri, String question, List<int> out) {
     if (!canSearch || uri.path != '$root/remote.php/dav/') return 501;
-    final scope = RegExp('<d:scope><d:href>(.*)</d:href>').firstMatch(question);
-    if (Uri.decodeComponent(scope![1]!) != '/files/$user') return 404;
-    final pattern = RegExp('<d:literal>(.*)</d:literal>')
-        .firstMatch(question)![1]!;
+    questions.add(question);
+    String plain(String text) => text
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&amp;', '&');
+    String said(String tag) =>
+        plain(RegExp('<d:$tag>(.*)</d:$tag>').firstMatch(question)![1]!);
+    // As it stands there: a real one does not decode it.
+    final scope = plain(
+      RegExp('<d:scope><d:href>(.*)</d:href>').firstMatch(question)![1]!,
+    ).split('/');
+    if (scope.length < 3 || scope[1] != 'files' || scope[2] != user) return 404;
+    final folder = scope.skip(3).join('/');
+    final there = folder.isEmpty ? _home : files[folder];
+    if (there == null) return 404;
+    if (!there.isFolder) return 500;
     final like = RegExp(
-      '^${RegExp.escape(pattern).replaceAll('%', '.*').replaceAll('_', '.')}\$',
+      '^${said('literal').replaceAllMapped(RegExp(r'\\(.)|(%)|(_)|([^\\%_])'), (it) => it[2] != null
+          ? '.*'
+          : it[3] != null
+          ? '.'
+          : RegExp.escape(it[1] ?? it[4]!))}\$',
       caseSensitive: false,
     );
-    final most = int.parse(
-      RegExp('<d:nresults>(.*)</d:nresults>').firstMatch(question)![1]!,
-    );
+    final most = int.parse(said('nresults'));
+    final onlyFolders = question.contains('<d:is-collection/>');
     final found = [
       if (allowsFiles)
-        for (final path in files.keys)
-          if (like.hasMatch(path.split('/').last)) path,
+        for (final MapEntry(key: path, value: file) in files.entries)
+          if ((folder.isEmpty || path.startsWith('$folder/')) &&
+              (file.isFolder || !onlyFolders) &&
+              like.hasMatch(path.split('/').last))
+            path,
     ]..sort((a, b) => files[b]!.changed.compareTo(files[a]!.changed));
     searched = [...found.take(most)];
     out.addAll(utf8.encode(multistatus(searched)));
     return 207;
   }
+
+  /// Every search, as the app sent it.
+  final questions = <String>[];
 
   /// What the last search has told the app.
   var searched = <String>[];

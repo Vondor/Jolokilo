@@ -10,6 +10,7 @@ import 'backup_place.dart';
 import 'nextcloud_address.dart';
 import 'nextcloud_connection.dart';
 import 'nextcloud_path.dart';
+import 'nextcloud_query.dart';
 import 'nextcloud_sign_in.dart';
 import 'nextcloud_xml.dart';
 
@@ -92,9 +93,16 @@ final class NextcloudFolder implements DistantPlace {
     answer: Duration(seconds: 10),
   );
 
-  /// Writing takes the most: two questions for the folder, two for each folder
-  /// on the way to it to see what is there and one to make it, two again, the
-  /// file, its size, its name, and if the answer to that was lost, two more.
+  /// A search is not needed for a backup, and some servers never answer it.
+  static const _searchLimits = NetLimits(
+    silence: Duration(seconds: 30),
+    answer: Duration(seconds: 30),
+  );
+
+  /// Writing takes the most: two questions for the folder, for each folder on
+  /// the way to it two and a search to see what is there and one to make it,
+  /// two again, the file, its size, its name, and if the answer to that was
+  /// lost, two more.
   @override
   Duration longest(int bytes) => longestWith(bytes, _limits);
 
@@ -104,6 +112,7 @@ final class NextcloudFolder implements DistantPlace {
     NetLimits limits = const NetLimits(),
   ]) =>
       limits.answer * (10 + 3 * mostFolders) +
+      _searchLimits.answer * mostFolders +
       limits.perMegabyte * (bytes / (1 << 20)) +
       _dropLimits.answer * (_mostDropped + 1);
 
@@ -327,68 +336,105 @@ final class NextcloudFolder implements DistantPlace {
   /// that is the user's top folder, or if the server does not say it.
   String? _mayAround;
 
-  /// Finds out which folder is meant if the typed one is not there.
+  /// More folders of one name than this, and the app guesses nothing.
+  static const _mostAlike = 100;
+
+  /// Finds out which folder is meant if the one the user typed around ours is
+  /// not there, or ours is not in it.
   ///
   /// On each level a folder with exactly the name counts, otherwise the only
-  /// one that differs just in small and capital letters. For that the server
-  /// lists the level where the name is missing. And if the typed folder has no
-  /// `Jolokilo` in it, but backups of ours, it is the folder itself: somebody
-  /// has renamed it.
+  /// one that differs just in small and capital letters. And if the typed
+  /// folder has no `Jolokilo` in it, but backups of ours, it is the folder
+  /// itself: somebody has renamed it.
+  ///
+  /// It never lists what is there: that is nobody's business but the user's.
+  /// It searches for the one name, or for names of backups. Where the server
+  /// can't search, the folder is as it was typed.
   Future<void> _settle(NextcloudConnection connection) async {
-    final found = <String>[];
-    for (final (index, part) in _parts.indexed) {
-      final uri = _below([...found, part]);
-      final there = await _propfind(connection, uri, '0');
-      if (there.status == HttpStatus.multiStatus) {
-        found.add(part);
-        _mayAround = readDavEntries(there.body, uri).firstOrNull?.may;
-        continue;
-      }
-      _expect(there, 'PROPFIND', const {HttpStatus.notFound});
-      final level = await _level(connection, found);
-      final alike = [
-        for (final it in level)
-          if (it.isFolder && it.path.last.toLowerCase() == part.toLowerCase())
-            it,
-      ];
-      if (alike case [final only]) {
-        found.add(only.path.last);
-        _mayAround = only.may;
-        continue;
-      }
-      final isHolder =
-          index > 0 &&
-          index == _parts.length - 1 &&
-          part == nextcloudFolderName &&
-          level.any((it) => !it.isFolder && backupName.hasMatch(it.path.last));
-      if (!isHolder) found.addAll(_parts.skip(index));
-      break;
-    }
-    _parts = found;
     _isSettled = true;
+    final around = _parts.length - 1;
+    // Nobody typed the usual one.
+    if (around == 0 || _parts.last != nextcloudFolderName) return;
+    final found = <String>[];
+    for (final part in _parts.take(around)) {
+      var name = part;
+      var there = await _propfind(connection, _below([...found, name]), '0');
+      if (there.status == HttpStatus.notFound) {
+        final alike = await _alike(found, part);
+        if (alike == null) {
+          _parts = [...found, ..._parts.skip(found.length)];
+          return;
+        }
+        name = alike;
+        there = await _propfind(connection, _below([...found, name]), '0');
+      }
+      _expect(there, 'PROPFIND', const {HttpStatus.multiStatus});
+      found.add(name);
+      final uri = _below(found);
+      _mayAround = readDavEntries(there.body, uri).firstOrNull?.may;
+    }
+    final isHolder = [
+      for (final it in await _search(found, likeBackups, most: 500))
+        if (!it.isFolder && backupName.hasMatch(it.path.last)) it,
+    ].isNotEmpty;
+    _parts = [...found, if (!isHolder) nextcloudFolderName];
   }
 
-  /// What lies directly in the folder [path]. Nothing if that is too much to
-  /// read: then it is as somebody typed it.
-  Future<List<DavEntry>> _level(
-    NextcloudConnection connection,
-    List<String> path,
-  ) async {
-    final uri = _below(path);
-    final folder = uri.pathSegments;
-    final NetAnswer answer;
-    try {
-      answer = await _propfind(connection, uri, '1');
-    } on NetProblem catch (error) {
-      if (error.trouble != NetTrouble.strange) rethrow;
-      return const [];
-    }
-    _expect(answer, 'PROPFIND', const {207});
-    return [
-      for (final it in readDavEntries(answer.body, uri))
-        if (it.path.length == folder.length + 1 &&
-            _isSame(it.path.sublist(0, folder.length), folder) &&
+  /// The only folder directly in [level] that is called like [name], but for
+  /// small and capital letters.
+  Future<String?> _alike(List<String> level, String name) async {
+    final found = {
+      for (final it in await _search(
+        level,
+        likeName(name),
+        most: _mostAlike,
+        folders: true,
+      ))
+        if (it.isFolder &&
+            it.path.last.toLowerCase() == name.toLowerCase() &&
             isNextcloudPath(it.path.last))
+          it.path.last,
+    };
+    return found.length == 1 ? found.single : null;
+  }
+
+  /// What lies directly in the folder [level] and is called like [pattern].
+  /// Nothing if the server can't say it, whatever the reason: what the app does
+  /// next shows whether there is a connection at all. A server that only fails
+  /// at searching must not stop every backup.
+  Future<List<DavEntry>> _search(
+    List<String> level,
+    String pattern, {
+    required int most,
+    bool folders = false,
+  }) async {
+    final List<DavEntry> found;
+    // Of its own: without an answer it is of no use any more.
+    final connection = _connect(_searchLimits);
+    try {
+      (status: _, :found) = await searchNextcloud(
+        connection,
+        _account,
+        pattern: pattern,
+        most: most,
+        folder: level,
+        folders: folders,
+      );
+    } on NetProblem {
+      return const [];
+    } on FormatException {
+      return const [];
+    } finally {
+      connection.close();
+    }
+    // There may be more, and one of them may be the better one.
+    if (folders && found.length >= most) return const [];
+    // The server searches in all folders below, too.
+    final folder = _below(level).pathSegments;
+    return [
+      for (final it in found)
+        if (it.path.length == folder.length + 1 &&
+            _isSame(it.path.sublist(0, folder.length), folder))
           it,
     ];
   }

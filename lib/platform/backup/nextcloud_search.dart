@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2027 Jolokilo contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'dart:convert';
 import 'dart:io';
 
 import 'backup_place.dart';
@@ -9,8 +8,8 @@ import 'nextcloud_address.dart';
 import 'nextcloud_connection.dart';
 import 'nextcloud_folder.dart';
 import 'nextcloud_path.dart';
+import 'nextcloud_query.dart';
 import 'nextcloud_sign_in.dart';
-import 'nextcloud_xml.dart';
 
 /// A folder in somebody's Nextcloud with files that are called like backups of
 /// this app. [names] are those files.
@@ -43,15 +42,11 @@ Future<List<FoundFolder>> findNextcloudFolders(
     limits: limits,
   ),
   (connection) async {
-    final at = addressOf(account.server, ['remote.php', 'dav', '']);
-    final answer = await connection.ask(
-      'SEARCH',
-      at,
-      headers: const {
-        HttpHeaders.contentTypeHeader: 'application/xml; charset=utf-8',
-      },
-      body: utf8.encode(_question(account.userId)),
-      most: 4 * 1024 * 1024,
+    final answer = await searchNextcloud(
+      connection,
+      account,
+      pattern: likeBackups,
+      most: _mostFiles,
     );
     switch (answer.status) {
       case HttpStatus.multiStatus:
@@ -67,7 +62,7 @@ Future<List<FoundFolder>> findNextcloudFolders(
       ...['remote.php', 'dav', 'files', account.userId],
     ]).pathSegments;
     final folders = <String, ({List<String> names, DateTime? changed})>{};
-    for (final entry in readDavEntries(answer.body, at)) {
+    for (final entry in answer.found) {
       final path = entry.path;
       // The server's comparison is not as exact as ours.
       if (path.isEmpty || !backupName.hasMatch(path.last)) continue;
@@ -105,24 +100,3 @@ bool _beginsWith(List<String> path, List<String> start) {
   }
   return true;
 }
-
-/// What [backupName] takes, in the words of the server: `_` is any sign and `%`
-/// any number of them, and small and capital letters are the same.
-const _like = 'jolokilo-____-__-__-__.__-________-%.jolokilo';
-
-/// As in Nextcloud's manual for developers. The newest first, so that a limit
-/// leaves out only old ones.
-String _question(String userId) =>
-    '<?xml version="1.0" encoding="UTF-8"?>'
-    '<d:searchrequest xmlns:d="DAV:"><d:basicsearch>'
-    '<d:select><d:prop><d:resourcetype/><d:getcontentlength/>'
-    '<d:getlastmodified/></d:prop></d:select>'
-    // Encoded, nothing in it can be taken for a part of the question.
-    '<d:from><d:scope><d:href>/files/${Uri.encodeComponent(userId)}</d:href>'
-    '<d:depth>infinity</d:depth></d:scope></d:from>'
-    '<d:where><d:like><d:prop><d:displayname/></d:prop>'
-    '<d:literal>$_like</d:literal></d:like></d:where>'
-    '<d:orderby><d:order><d:prop><d:getlastmodified/></d:prop><d:descending/>'
-    '</d:order></d:orderby>'
-    '<d:limit><d:nresults>$_mostFiles</d:nresults></d:limit>'
-    '</d:basicsearch></d:searchrequest>';

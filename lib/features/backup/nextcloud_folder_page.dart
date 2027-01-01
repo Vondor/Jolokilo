@@ -123,7 +123,7 @@ class _NextcloudFolderPageState extends State<NextcloudFolderPage> {
             style: context.text.body,
           ),
         Text(
-          _looks ? texts.cloudFolderLooksToo : texts.cloudFolderStays,
+          _looks ? texts.cloudFolderLooksNamed : texts.cloudFolderStays,
           style: context.text.bodyMuted,
         ),
       ],

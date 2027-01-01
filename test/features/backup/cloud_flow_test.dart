@@ -308,6 +308,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('no longer in your Nextcloud'), findsOneWidget);
     expect(find.textContaining('can make it again'), findsOneWidget);
+    // True also where the server can't search: a new name typed helps only
+    // where it can.
+    expect(find.textContaining('name it “Jolokilo” again'), findsOneWidget);
     expect(find.text('Backed up'), findsNothing);
     expect(cloud.names, isEmpty);
 
@@ -344,7 +347,6 @@ void main() {
     await addWorkout(tester, 'later');
     await tap(tester, 'Pick another folder');
     await waitForText(tester, 'Which folder in your Nextcloud?');
-    expect(find.textContaining('goes on right there'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'old');
     await tap(tester, 'Use this folder');
     await waitUntil(tester, () => namesIn('Old').length == 2);

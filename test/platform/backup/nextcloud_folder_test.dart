@@ -661,7 +661,7 @@ void main() {
     test('makes what is missing on the way, with any name', () async {
       for (final way in [
         'Backups/Jolokilo',
-        'Backups/Jolokilo/Phone',
+        'Backups/Jolokilo/Phone/Jolokilo',
         'Sicherungen für zu Hause/#1 100% a+b?/😀/Jolokilo',
       ]) {
         cloud.files.clear();
@@ -802,6 +802,13 @@ void main() {
       expect(await place.list(), hasLength(1));
     });
 
+    test('with other capitals in a folder with any name', () async {
+      cloud.makeFolder('Über & 50% #1/%41/Backups');
+      final place = at('Über & 50% #1/%41/backups/Jolokilo');
+      await place.write(name, from);
+      expect(place.path, 'Über & 50% #1/%41/Backups/Jolokilo');
+    });
+
     test('with other capitals: of two it takes neither, and an exact name '
         'wins', () async {
       cloud
@@ -820,6 +827,75 @@ void main() {
       expect(cloud.files, contains('backups/Jolokilo/$name'));
       expect(cloud.files['Backups']!.bytes, [1]);
     });
+
+    test('with other capitals: signs of a pattern are only themselves, and '
+        'what lies deeper does not count', () async {
+      cloud
+        ..makeFolder('Back_ups 50% of <all> & more')
+        ..makeFolder('BackXups 50 cheap of <all> & more')
+        ..makeFolder('Deep/back_ups 50% of <all> & more');
+      final place = at('back_ups 50% of <all> & more/Jolokilo');
+      await place.write(name, from);
+      expect(place.path, 'Back_ups 50% of <all> & more/Jolokilo');
+      // The server told of no other name.
+      expect(cloud.searched, isEmpty); // the last one: backups in there
+      expect(cloud.questions, hasLength(2));
+      // Only deeper down there is one.
+      await at('deep/BACK_UPS 50% OF <ALL> & MORE/Jolokilo').list();
+      final typed = at('Cheap/Jolokilo');
+      cloud.makeFolder('Deep/cheap');
+      await typed.write(name, from);
+      expect(typed.path, 'Cheap/Jolokilo');
+    });
+
+    test('what is asked: only the typed name, only for folders, and only where '
+        'it is missing', () async {
+      cloud.makeFolder('Family/Backups');
+      await at('Family/backups/Jolokilo').write(name, from);
+      expect(cloud.questions, hasLength(2));
+      final [forName, forBackups] = cloud.questions;
+      expect(forName, contains('<d:literal>backups</d:literal>'));
+      expect(forName, contains('<d:is-collection/>'));
+      expect(forName, contains('/Family</d:href>'));
+      expect(forBackups, contains('<d:literal>jolokilo-____-__-'));
+      expect(forBackups, contains('/Family/Backups</d:href>'));
+      // Once it is there nothing is asked any more.
+      cloud.questions.clear();
+      await at('Family/Backups/Jolokilo').write('x$name', from);
+      expect(cloud.questions, isEmpty);
+    });
+
+    test('for the usual folder nothing is asked', () async {
+      cloud.makeFolder('jolokilo');
+      await at('Jolokilo').list();
+      await at('Jolokilo').write(name, from);
+      expect(cloud.questions, isEmpty);
+      expect(cloud.files, contains('Jolokilo/$name'));
+    });
+
+    test(
+      'a server that can not search: the folder is as it was typed',
+      () async {
+        for (final fault in <Future<bool> Function(HttpRequest)>[
+          always(501),
+          always(403),
+          always(207, body: '<html>Please sign in</html>'),
+          (request) async {
+            await cutOff(request);
+            return true;
+          },
+        ]) {
+          cloud.files.clear();
+          cloud
+            ..makeFolder('Backups')
+            ..fault = (request) async =>
+                request.method == 'SEARCH' && await fault(request);
+          await at('backups/Jolokilo').write(name, from);
+          expect(cloud.files, contains('backups/Jolokilo/$name'));
+          expect(cloud.files, isNot(contains('Backups/Jolokilo')));
+        }
+      },
+    );
 
     test('our folder has a new name: typing that goes on in it', () async {
       await at('Backups/Jolokilo').write(name, from);

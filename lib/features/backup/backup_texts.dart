@@ -128,7 +128,10 @@ extension BackupTexts on AppLocalizations {
         isCloud ? cloudGone : backupPlaceGone(folderNamed(backup.folderName)),
       BackupFailure.placeOffline => cloudOffline,
       BackupFailure.placeRefused => cloudRefused,
-      BackupFailure.placeMissing => cloudMissing(there),
+      BackupFailure.placeMissing => cloudMissing(
+        there,
+        _ownName(backup.folderThere),
+      ),
       BackupFailure.placeNoFolder => cloudNoFolder(there),
       BackupFailure.placeReadOnly => cloudReadOnly(there),
       BackupFailure.placeFailed ||
@@ -139,6 +142,9 @@ extension BackupTexts on AppLocalizations {
       BackupFailure.failed => backupFailed,
     };
   }
+
+  static String _ownName(String? folder) =>
+      shownPath((folder ?? nextcloudFolderName).split('/').last);
 
   /// Why the [place] can't be read and what to do. [folder] is its name, or its
   /// path in a Nextcloud.
@@ -152,7 +158,10 @@ extension BackupTexts on AppLocalizations {
     PlaceProblem.full => backupPhoneFull,
     PlaceProblem.offline => cloudOffline,
     PlaceProblem.refused => cloudRefused,
-    PlaceProblem.missing => cloudMissingHere(shownPath(folder)),
+    PlaceProblem.missing => cloudMissingHere(
+      shownPath(folder),
+      _ownName(folder),
+    ),
     PlaceProblem.noFolder => cloudNoFolder(shownPath(folder)),
     PlaceProblem.readOnly => cloudReadOnly(shownPath(folder)),
     PlaceProblem.noSuchFile || PlaceProblem.failed =>
@@ -170,7 +179,10 @@ extension BackupTexts on AppLocalizations {
     RestoreProblemKind.placeFailed => whyNoList(PlaceProblem.failed, place),
     RestoreProblemKind.placeOffline => cloudOffline,
     RestoreProblemKind.placeRefused => cloudRefused,
-    RestoreProblemKind.placeMissing => cloudMissingHere(shownPath(folder)),
+    RestoreProblemKind.placeMissing => cloudMissingHere(
+      shownPath(folder),
+      _ownName(folder),
+    ),
     RestoreProblemKind.noSuchBackup => backupIsGone,
     RestoreProblemKind.damaged => backupIsDamaged,
     RestoreProblemKind.newer => backupIsNewer,
