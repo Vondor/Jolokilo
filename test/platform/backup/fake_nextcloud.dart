@@ -316,6 +316,7 @@ final class FakeNextcloud {
         );
     switch (request.method) {
       case 'PROPFIND':
+        if (isBadName) return 400;
         if (there == null) return 404;
         final inside = request.headers.value('depth') == '1'
             ? [

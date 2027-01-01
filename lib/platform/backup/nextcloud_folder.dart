@@ -287,6 +287,10 @@ final class NextcloudFolder implements DistantPlace {
     bool toWrite = false,
   }) async {
     final answer = await _propfind(connection, _at(), '1');
+    // Some names it refuses even to look for.
+    if (answer.status == HttpStatus.badRequest) {
+      throw const PlaceException(PlaceProblem.noFolder, 'PROPFIND 400');
+    }
     if (answer.status != HttpStatus.notFound) {
       final content = _read(answer, toWrite: toWrite);
       await _knows();
