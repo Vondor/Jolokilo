@@ -454,7 +454,7 @@ final class Backups {
       final name = await _put(made, folder, answering);
       checked = {name};
       onGood?.call(copy.content, name, key?.recipe.salt);
-      if (place is DistantPlace) {
+      if (answering.mark.isNotEmpty) {
         seen = {
           ...made.seen,
           name: (
@@ -493,7 +493,7 @@ final class Backups {
         final numbers = _Numbers.of(await writer.setting(seriesSetting));
         await writer.setSetting(
           seriesSetting,
-          numbers.without(checked, seen).toJson(),
+          numbers.without(checked, seen, answering.mark).toJson(),
         );
       });
     } catch (_) {
@@ -681,7 +681,7 @@ final class Backups {
     late _Numbers numbers;
     await _database.write((writer) async {
       numbers = _Numbers.of(await writer.setting(seriesSetting))
-          .next(there, when);
+          .next(there, when, place.mark);
       await writer.setSetting(seriesSetting, numbers.toJson());
     });
     final header = BackupHeader(
@@ -788,8 +788,10 @@ final class Backups {
   /// size. That does not make a good backup go for a bad one: the newest was
   /// read back whole a moment ago, and each of the others when it was made. A
   /// server could spoil one since without changing its size, but then it could
-  /// also answer well today and spoil it tomorrow. [seen] is brought up to
-  /// date here.
+  /// also answer well today and spoil it tomorrow. What was found elsewhere is
+  /// not in [seen]: somebody may have copied the files to another server, and
+  /// not all of them well, see [DistantPlace.mark]. [seen] is brought up to date
+  /// here.
   Future<Set<String>> _dropOlder(
     _Made made,
     Directory folder,
@@ -1487,19 +1489,29 @@ final class _Numbers {
     this.last,
     this.unchecked, [
     this.seen = const {},
+    this.seenAt = '',
   ]);
 
   /// Whatever can't be read starts a new series.
   factory _Numbers.of(Object? stored) => switch (stored) {
     {'series': final String series, 'last_number': final int last}
         when BackupHeader.isSeries(series) && last >= 0 =>
-      _Numbers(series, last, [
-        if (stored['unchecked'] case final List<Object?> names)
-          for (final name in names)
-            if (name is String &&
-                series.startsWith(Backups._parseName(name)?.series ?? '-'))
-              name,
-      ], _seenOf(stored['seen'])),
+      _Numbers(
+        series,
+        last,
+        [
+          if (stored['unchecked'] case final List<Object?> names)
+            for (final name in names)
+              if (name is String &&
+                  series.startsWith(Backups._parseName(name)?.series ?? '-'))
+                name,
+        ],
+        _seenOf(stored['seen']),
+        switch (stored['seen_at']) {
+          final String mark => mark,
+          _ => '',
+        },
+      ),
     _ => _Numbers(newId(), 0, const []),
   };
 
@@ -1514,6 +1526,9 @@ final class _Numbers {
   /// phone, where reading costs nothing.
   final Map<String, _Seen> seen;
 
+  /// The [DistantPlace.mark] of the place where that was.
+  final String seenAt;
+
   /// Whatever can't be read is not in it: then the file is read again.
   static Map<String, _Seen> _seenOf(Object? stored) => {
     if (stored is Map<String, Object?>)
@@ -1527,7 +1542,7 @@ final class _Numbers {
 
   /// Every number is used once, also when a backup fails or an older copy of
   /// the database took the place of the last one.
-  _Numbers next(List<PlacedFile> there, Moment made) {
+  _Numbers next(List<PlacedFile> there, Moment made, String mark) {
     var number = last;
     for (final file in there) {
       final its = Backups._parseName(file.name);
@@ -1546,22 +1561,34 @@ final class _Numbers {
       ],
       {
         // In another place nothing is known yet.
-        for (final MapEntry(:key, :value) in seen.entries)
-          if (names.contains(key)) key: value,
+        if (mark.isNotEmpty && mark == seenAt)
+          for (final MapEntry(:key, :value) in seen.entries)
+            if (names.contains(key)) key: value,
       },
+      mark,
     );
   }
 
-  _Numbers without(Set<String> checked, Map<String, _Seen>? seen) =>
-      _Numbers(series, last, [
-        for (final it in unchecked)
-          if (!checked.contains(it)) it,
-      ], seen ?? const {});
+  _Numbers without(
+    Set<String> checked,
+    Map<String, _Seen>? seen,
+    String mark,
+  ) => _Numbers(
+    series,
+    last,
+    [
+      for (final it in unchecked)
+        if (!checked.contains(it)) it,
+    ],
+    seen ?? const {},
+    mark,
+  );
 
   Object toJson() => {
     'series': series,
     'last_number': last,
     if (unchecked.isNotEmpty) 'unchecked': unchecked,
+    if (seen.isNotEmpty) 'seen_at': seenAt,
     if (seen.isNotEmpty)
       'seen': {
         for (final MapEntry(key: name, value: it) in seen.entries)
@@ -1585,6 +1612,12 @@ final class _AnsweringPlace {
 
   /// About 100 KB in a second, which is slow for any place.
   static const _perMegabyte = Duration(seconds: 10);
+
+  /// Empty for a place on the phone, too: there nothing is remembered.
+  String get mark => switch (_place) {
+    final DistantPlace place => place.mark,
+    _ => '',
+  };
 
   Duration _for(int bytes) => switch (_place) {
     final DistantPlace place => place.longest(bytes),

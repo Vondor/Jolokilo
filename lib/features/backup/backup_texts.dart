@@ -10,7 +10,6 @@ import '../../domain/model/moment.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../platform/backup/backup_place.dart';
-import '../../platform/backup/nextcloud_access.dart';
 import '../workout/parts/workout_texts.dart';
 
 /// By the clock of the place where it was made.
@@ -52,13 +51,11 @@ extension BackupTexts on AppLocalizations {
   /// The place of the backups as the user knows it.
   String placeNamed(BackupJob backup) => switch (backup.place) {
     BackupPlaceKind.folder => folderNamed(backup.folderName),
-    BackupPlaceKind.nextcloud => nextcloudNamed(backup.nextcloud),
+    BackupPlaceKind.nextcloud => nextcloudNamed(backup.nextcloud.server),
   };
 
-  String nextcloudNamed(NextcloudAccess access) => switch (access.server) {
-    null => cloudRow,
-    final server => cloudNamed(server),
-  };
+  String nextcloudNamed(String? server) =>
+      server == null ? cloudRow : cloudNamed(server);
 
   /// Why the last backup failed and what to do, also if it never got to its
   /// end.

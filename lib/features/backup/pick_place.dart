@@ -76,7 +76,7 @@ Future<bool> moveBackup(BuildContext context) async {
   if (!context.mounted) return false;
   return switch (kind) {
     null => false,
-    BackupPlaceKind.folder => pickBackupFolder(context),
+    BackupPlaceKind.folder => pickBackupFolder(context, turnOn: true),
     BackupPlaceKind.nextcloud => signInToNextcloud(context, turnOn: true),
   };
 }
@@ -85,7 +85,7 @@ Future<bool> moveBackup(BuildContext context) async {
 /// if it does.
 Future<bool> pickPlaceAgain(BuildContext context) =>
     switch (context.services.backup.place) {
-      BackupPlaceKind.folder => pickBackupFolder(context),
+      BackupPlaceKind.folder => pickBackupFolder(context, turnOn: true),
       BackupPlaceKind.nextcloud => signInToNextcloud(
         context,
         turnOn: true,

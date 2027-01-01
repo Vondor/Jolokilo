@@ -93,7 +93,7 @@ class _BackupKeeperState extends State<BackupKeeper> {
     if (turnOn ?? false) {
       await _backup.turnOnHere();
     } else if (turnOn == false || !_backup.asks) {
-      await _backup.turnOff();
+      unawaited(_backup.turnOff());
     }
     // Without an answer it is asked again, and the page says so.
   }

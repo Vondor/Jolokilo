@@ -144,8 +144,8 @@ class BackupJob extends ChangeNotifier {
   ({BackupContent? content, DateTime at})? _tried;
 
   /// The last one since the app started, if it was good, and its name in the
-  /// folder.
-  ({BackupContent content, String name, String? salt})? _made;
+  /// folder. [DistantPlace.mark] is null for a folder on the phone.
+  ({BackupContent content, String name, String? salt, String? mark})? _made;
 
   /// Not read again each time something is stored: only this object changes it,
   /// and if the key can't be used any more, the next backup finds out.
@@ -175,12 +175,15 @@ class BackupJob extends ChangeNotifier {
       ? BackupPlaceKind.nextcloud
       : BackupPlaceKind.folder;
 
-  /// The [place] itself, to look at what is there and to get it back.
-  BackupPlace get files => _filesOf(place);
+  /// The [place] itself, to look at what is there and to get it back. Somebody
+  /// who only visits another Nextcloud looks at [NextcloudAccess.place].
+  BackupPlace get files =>
+      !isOn && place == BackupPlaceKind.nextcloud ? nextcloud.place : _files;
 
-  BackupPlace _filesOf(BackupPlaceKind place) => switch (place) {
+  /// Where it goes while it is on.
+  BackupPlace get _files => switch (_goesTo) {
     BackupPlaceKind.folder => folder,
-    BackupPlaceKind.nextcloud => nextcloud.place,
+    BackupPlaceKind.nextcloud => nextcloud.backupPlace,
   };
 
   /// False until the first look into the database.
@@ -267,9 +270,14 @@ class BackupJob extends ChangeNotifier {
         await _readPassword();
       }
       if (after != null && after.problem == null && after.isFromFolder) {
+        // Another Nextcloud than that of the backup may be where it came from.
+        // Then one more there does no harm, and one too few would.
         final content = await backups!.content();
         await _store(
-          (it) => it.isOn && it.place == after.place
+          (it) =>
+              it.isOn &&
+                  it.place == BackupPlaceKind.folder &&
+                  after.place == BackupPlaceKind.folder
               ? it.covered(content.text, _password.salt)
               : it,
         );
@@ -296,7 +304,7 @@ class BackupJob extends ChangeNotifier {
   Future<void> _goOnWithPlaces() async {
     try {
       unawaited(nextcloud.finishLeaving());
-      if (nextcloud.isSignedIn && nextcloud.turnsOn) {
+      if (nextcloud.wantsBackup) {
         await _useNextcloud();
       } else if (isOn && !nextcloud.isWaiting) {
         await _leaveOthers();
@@ -509,6 +517,9 @@ class BackupJob extends ChangeNotifier {
   Future<bool> _isThere() async {
     final made = _made;
     if (made == null || made.salt != _password.salt) return false;
+    // At another Nextcloud, or after another sign-in, a file with that name is
+    // not the one that was read back.
+    if (made.mark != _markOf(_files)) return false;
     try {
       if (await backups!.content() != made.content) return false;
     } catch (error, trace) {
@@ -516,19 +527,26 @@ class BackupJob extends ChangeNotifier {
       _report(error, trace);
       return false;
     }
-    if (!await backups!.has(_filesOf(_goesTo), made.name)) return false;
+    if (!await backups!.has(_files, made.name)) return false;
     await _store(
       (it) => it.isOn ? it.covered(made.content.text, made.salt) : it,
     );
     return true;
   }
 
+  static String? _markOf(BackupPlace place) =>
+      place is DistantPlace ? place.mark : null;
+
   Future<void> _backUp({Future<bool> Function()? unless}) {
     final before = _running;
     _turns++;
     late final Future<void> mine;
     mine = () async {
-      if (before != null) await before;
+      if (before != null) {
+        await before;
+        // Turned off while it waited.
+        if (!isOn) return;
+      }
       if (_isOver) return;
       try {
         if (unless != null && await unless()) return;
@@ -540,15 +558,26 @@ class BackupJob extends ChangeNotifier {
         _made = null;
         // What was entered while it began can be in it already.
         ({String content, String? salt})? held;
-        final run = await backups!.backUp(
-          _filesOf(place),
+        Future<BackupRun> make(BackupPlace at) => backups!.backUp(
+          at,
           placeName: place.stored,
           onGood: (content, name, salt) {
             held = (content: content.text, salt: salt);
             _tried = (content: content, at: _tried!.at);
-            _made = (content: content, name: name, salt: salt);
+            _made = (
+              content: content,
+              name: name,
+              salt: salt,
+              mark: _markOf(at),
+            );
           },
         );
+        // From here on it keeps the place it began with: it also deletes there
+        // what is too old, and that must not be done at another one.
+        final run = await switch (place) {
+          BackupPlaceKind.folder => make(folder),
+          BackupPlaceKind.nextcloud => nextcloud.useForBackup(make),
+        };
         final failure = BackupFailure.of(run);
         _failedHere = failure != null;
         _damaged = failure == BackupFailure.databaseDamaged ? run : null;
@@ -630,7 +659,7 @@ class BackupJob extends ChangeNotifier {
     if (!isOn || _isOver) return;
     int? count;
     try {
-      count = await backups!.count(_filesOf(_goesTo));
+      count = await backups!.count(_files);
     } on PlaceException {
       // The page says why when something is really asked of the folder.
     }
@@ -641,13 +670,15 @@ class BackupJob extends ChangeNotifier {
 
   var _isChoosing = false;
 
-  /// Opens Android's window for the folder. If the backup is on, or [turnOn],
-  /// it goes there from now on, for the first time at once.
+  /// Opens Android's window for the folder. With [turnOn], or if the backup
+  /// goes into a folder already, it goes there from now on, for the first time
+  /// at once. Otherwise it is only to get a backup back: one that goes to a
+  /// Nextcloud goes on there, and [endVisit] gives the folder back.
   Future<FolderChoice> choose({bool turnOn = false}) async {
     if (_isChoosing) return FolderChoice.cancelled;
     _isChoosing = true;
     try {
-      final goesThere = turnOn || isOn;
+      final goesThere = turnOn || isOn && _goesTo == BackupPlaceKind.folder;
       var canTell = true;
       final isElsewhere = isOn && _goesTo != BackupPlaceKind.folder;
       if (goesThere && (!isOn && !asks || isElsewhere) && await hasFolder()) {
@@ -661,9 +692,11 @@ class BackupJob extends ChangeNotifier {
       }
       final choice = await _choice();
       if (choice == FolderChoice.chosen) {
-        _moves++;
+        if (goesThere) {
+          _moves++;
+          _count = null;
+        }
         await _readName();
-        _count = null;
       }
       if (goesThere) {
         if (choice == FolderChoice.chosen) {
@@ -673,7 +706,7 @@ class BackupJob extends ChangeNotifier {
         }
       } else if (choice == FolderChoice.chosen) {
         // Nobody could tell where a backup would come from.
-        unawaited(nextcloud.leave());
+        unawaited(isOn ? nextcloud.endVisit() : nextcloud.leave());
       }
       if (!_isOver) notifyListeners();
       return choice;
@@ -696,23 +729,29 @@ class BackupJob extends ChangeNotifier {
   Future<void> _turnOnIn(BackupPlaceKind place) async {
     _moves++;
     _count = null;
+    final isCloud = place == BackupPlaceKind.nextcloud;
+    // First this: if the app ends now, `wantsBackup` makes the next start do
+    // the rest. The other way round nothing would show that it did not happen.
+    if (isCloud) await nextcloud.takeOver();
     _stored = await _store((it) => it.turnedOnIn(place));
     _goesTo = place;
     _moves++;
+    if (isCloud) await nextcloud.isTurnedOn();
     final before = _running;
     unawaited(_backUpFirst());
     unawaited(_leaveOthers(after: before));
   }
 
-  /// Gives up the right to the place where no backups go, [after] the one that
+  /// Gives up the right to the places where no backups go, [after] the one that
   /// may still be on its way there.
   Future<void> _leaveOthers({Future<void>? after}) async {
     switch (_goesTo) {
       case BackupPlaceKind.folder:
         if (nextcloud.isSignedIn || nextcloud.isWaiting || nextcloud.isLost) {
-          await nextcloud.leave(after: after);
+          await nextcloud.leave();
         }
       case BackupPlaceKind.nextcloud:
+        unawaited(nextcloud.endVisit());
         await after;
         // Not if the user has gone back to it meanwhile.
         if (!isOn || _goesTo != BackupPlaceKind.nextcloud) return;
@@ -721,13 +760,32 @@ class BackupJob extends ChangeNotifier {
     }
   }
 
+  /// Gives back what was picked only to get a backup back while the backup goes
+  /// somewhere else: a folder, or a sign-in to a Nextcloud. For a page that
+  /// closes; it need not wait. While the backup is off this does nothing: the
+  /// place stays known, and the user may turn it on there.
+  Future<void> endVisit() async {
+    if (!isOn) return;
+    unawaited(nextcloud.endVisit());
+    if (_goesTo == BackupPlaceKind.nextcloud &&
+        !_isChoosing &&
+        await hasFolder() &&
+        isOn &&
+        _goesTo == BackupPlaceKind.nextcloud) {
+      await forgetFolder();
+    }
+    _tell();
+  }
+
   /// Signs in to the Nextcloud at the address that somebody [typed]: opens its
   /// page in the browser and waits until they have agreed there. Null if that
   /// worked, and [SignInProblem.cancelled] also if another sign-in took over.
   ///
   /// With [turnOn] the backup goes there from then on, for the first time at
-  /// once. Without, it is only to get a backup back: a backup that is on stays
-  /// where it is, and if it goes to this Nextcloud already, it goes on.
+  /// once. Without, it is only to get a backup back from
+  /// [NextcloudAccess.place]: a backup that is on stays where it is, also at
+  /// another Nextcloud, and [endVisit] gives the new sign-in back. Only if it is
+  /// the same user of the same server, the backup goes on with the new one.
   ///
   /// The page need not wait: `nextcloud` says how far it is. If Android ends the
   /// app meanwhile, the next start goes on with it, also with [turnOn].
@@ -748,9 +806,10 @@ class BackupJob extends ChangeNotifier {
 
   /// After a sign-in.
   Future<void> _useNextcloud() async {
-    if (nextcloud.turnsOn || isOn && _goesTo == BackupPlaceKind.nextcloud) {
+    final isRenewed =
+        isOn && _goesTo == BackupPlaceKind.nextcloud && !nextcloud.isVisiting;
+    if (nextcloud.wantsBackup || isRenewed) {
       await _turnOnIn(BackupPlaceKind.nextcloud);
-      await nextcloud.isTurnedOn();
     } else if (!isOn) {
       // Nobody could tell where a backup would come from.
       await forgetFolder();
@@ -773,8 +832,11 @@ class BackupJob extends ChangeNotifier {
 
   /// The files stay. Android gets the right to use the folder back, and the
   /// Nextcloud the app's password, see [NextcloudAccess.passwordMayRemain].
+  ///
+  /// It is off almost at once, and listeners hear that. No page should wait for
+  /// the end of this: a backup on its way to a Nextcloud may end first, and
+  /// without a network the server is asked in vain. That can take minutes.
   Future<void> turnOff() async {
-    final before = _running;
     _moves++;
     _stored = await _store((_) => const _Stored());
     _goesTo = BackupPlaceKind.folder;
@@ -784,7 +846,7 @@ class BackupJob extends ChangeNotifier {
     _count = null;
     notifyListeners();
     await forgetFolder();
-    await nextcloud.leave(after: before);
+    await nextcloud.leave();
   }
 
   Future<void> forgetFolder() async {

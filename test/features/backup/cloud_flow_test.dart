@@ -450,6 +450,35 @@ void main() {
     await end(tester);
   });
 
+  testWidgets('a look into a folder while the backups go to a Nextcloud: they '
+      'still do, and the folder is given back', (tester) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    await tap(tester, 'Get a backup back');
+    await tap(tester, 'Pick another place');
+    await tap(tester, 'A folder on this phone');
+    await waitUntil(tester, () => folders.picked != null);
+    await waitForText(tester, 'Pick another place');
+    expect(find.text('Use this backup'), findsNothing);
+    expect(
+      (services!.backup.isOn, services!.backup.place),
+      (true, BackupPlaceKind.nextcloud),
+    );
+    await rest(tester);
+    await lookAt(tester);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await waitUntil(tester, () => folders.picked == null);
+    await addWorkout(tester, 'other');
+    await quiet(tester);
+    await waitUntil(tester, () => cloud.names.length == 2);
+    await quiet(tester);
+    expect(folders.first.files, isEmpty);
+    expect(cloud.access.isSignedIn, isTrue);
+    await end(tester);
+  });
+
   testWidgets('the one that was picked is damaged: nothing changes, and the '
       'list says so from then on', (tester) async {
     await train(tester);

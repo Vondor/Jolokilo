@@ -20,6 +20,8 @@ final class _Far implements DistantPlace {
   @override
   Duration longest(int bytes) => const Duration(minutes: 1);
   @override
+  String get mark => '';
+  @override
   Future<List<PlacedFile>> list() => near.list();
   @override
   Future<void> write(String name, File from) => near.write(name, from);

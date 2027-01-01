@@ -87,7 +87,8 @@ class _NextcloudPageState extends State<NextcloudPage> {
       // Android had ended the app behind the browser.
       _goOn();
     } else if (widget.again) {
-      if (_access.server case final server?) {
+      final server = widget.turnOn ? _access.server : _access.placeServer;
+      if (server != null) {
         _address.text = server;
         unawaited(_connect());
       }

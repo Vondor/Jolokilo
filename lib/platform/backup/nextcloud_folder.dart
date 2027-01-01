@@ -28,11 +28,15 @@ import 'nextcloud_xml.dart';
 final class NextcloudFolder implements DistantPlace {
   NextcloudFolder(
     this._account, {
+    this.mark = '',
     this._newClient,
     this._limits = const NetLimits(),
   });
 
   final NextcloudAccount _account;
+
+  @override
+  final String mark;
 
   /// Only tests have their own.
   final HttpClient Function()? _newClient;
@@ -400,12 +404,14 @@ final class NextcloudFolder implements DistantPlace {
     } on PlaceException {
       rethrow;
     } on NetProblem catch (error) {
-      throw PlaceException(
-        error.trouble == NetTrouble.offline
-            ? PlaceProblem.offline
-            : PlaceProblem.failed,
-        error.trouble.name,
-      );
+      throw PlaceException(switch (error.trouble) {
+        // The sign-in came from there over a connection that could be trusted.
+        // So this is most likely not the server but the Wi-Fi of a hotel or a
+        // gym that wants a sign-in of its own first: nothing was sent, and it
+        // is over when the phone is somewhere else.
+        NetTrouble.offline || NetTrouble.untrusted => PlaceProblem.offline,
+        NetTrouble.moved || NetTrouble.strange => PlaceProblem.failed,
+      }, error.trouble.name);
     } on FileSystemException catch (error) {
       // 28 and 122 are Linux's numbers for "no room left".
       final code = error.osError?.errorCode;

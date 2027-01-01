@@ -73,7 +73,8 @@ class _BackupPageState extends State<BackupPage> {
       no: texts.backupKeepIt,
       danger: true,
     );
-    if (yes) await _backup.turnOff();
+    // It can take minutes until a Nextcloud has the password back.
+    if (yes) unawaited(_backup.turnOff());
   }
 
   /// Signed in already, if only to get a backup back: then it needs no second

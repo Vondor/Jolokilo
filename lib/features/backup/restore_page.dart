@@ -131,12 +131,8 @@ class _RestorePageState extends State<RestorePage> {
 
   @override
   void dispose() {
-    // Signed in only for this page, while the backups go into a folder.
-    if (_services?.backup
-        case BackupJob(isOn: true, place: BackupPlaceKind.folder)
-        when _nextcloud.isSignedIn) {
-      unawaited(_nextcloud.leave());
-    }
+    // What was picked only for this page, while the backups go elsewhere.
+    if (_services case final services?) unawaited(services.backup.endVisit());
     super.dispose();
   }
 
@@ -431,7 +427,7 @@ class _RestorePageState extends State<RestorePage> {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final place = _isCloud
-        ? texts.nextcloudNamed(_nextcloud)
+        ? texts.nextcloudNamed(_nextcloud.placeServer)
         : texts.folderNamed(_name);
     if (_isLoading) {
       return AppPage(
@@ -461,7 +457,11 @@ class _RestorePageState extends State<RestorePage> {
       );
     }
     final problem = _problem;
-    final isOn = _services?.backup.isOn ?? false;
+    // While the backup goes into a folder, picking another one would move it.
+    final movesIt = switch (_services?.backup) {
+      null => false,
+      final backup => backup.isOn && backup.place == BackupPlaceKind.folder,
+    };
     final chosen = _chosen;
     return AppPage(
       title: texts.backupGetBack,
@@ -489,9 +489,7 @@ class _RestorePageState extends State<RestorePage> {
         else if (problem != null)
           AppButton.primary(texts.backupTryAgain, onPressed: _load),
         if (chosen == null) ...[
-          // While the backup goes into a Nextcloud, a folder would take its
-          // place.
-          if (_hasPlace && !(isOn && _isCloud))
+          if (_hasPlace && !(movesIt && _isCloud))
             AppButton.secondary(texts.backupPickOther, onPressed: _pickOther),
         ] else
           AppButton.secondary(
@@ -539,15 +537,14 @@ class _RestorePageState extends State<RestorePage> {
           FitText(place, style: context.text.bodyMuted),
           _list(context, texts),
         ],
-        // A folder picked only for this can be the wrong one. While the backup
-        // is on, picking another one would move it.
-        if (chosen != null && !isOn && _hasPlace)
+        // A place picked only for this can be the wrong one.
+        if (chosen != null && !movesIt && _hasPlace)
           AppButton.quiet(
             texts.backupPickOther,
             accent: true,
             onPressed: _isChecking ? null : _pickOther,
           )
-        else if (chosen != null && isOn && !_isCloud)
+        else if (chosen != null && movesIt && !_isCloud)
           AppButton.quiet(
             texts.cloudGetBack,
             accent: true,
