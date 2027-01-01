@@ -364,7 +364,9 @@ void main() {
     await tester.pump();
     expect(find.text('One moment …'), findsOneWidget);
     await tester.binding.handlePopRoute();
-    await tester.pump(const Duration(seconds: 1));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
     expect(find.text('Forgotten means gone'), findsOneWidget);
     await waitForText(tester, 'On');
     await waitUntil(tester, () => folders.first.files.length == 2);
@@ -386,6 +388,19 @@ void main() {
     expect(find.textContaining('or without one'), findsOneWidget);
     await tap(tester, 'Remove password');
     expect(find.textContaining('or without one'), findsNWidgets(2));
+
+    // Removed: one of the files is still locked, and no page may deny it.
+    await tap(tester, 'Remove password');
+    await waitForText(tester, 'Off');
+    await waitUntil(tester, () => folders.first.files.length == 3);
+    await quiet(tester);
+    expect(find.textContaining('New backups have no password'), findsOneWidget);
+    await tap(tester, 'Password for the backup');
+    expect(
+      find.textContaining('Those you have stay as they are.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('without a password'), findsOneWidget);
     await end(tester);
   });
 
