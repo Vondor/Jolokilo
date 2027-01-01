@@ -136,8 +136,14 @@ class _RestorePageState extends State<RestorePage> {
   var _isOnlyOne = false;
 
   /// The Nextcloud can't search, so nobody knows whether there are any, or any
-  /// others. Until the next sign-in the app does not try again.
+  /// others. That can be from an earlier visit of this page.
   var _noSearch = false;
+
+  /// It was this page that tried it. Until the next sign-in it does not again.
+  var _hasTriedSearch = false;
+
+  /// The user wants another folder than the only one that was found.
+  var _wantsOther = false;
 
   bool get _isCloud => _kind == BackupPlaceKind.nextcloud;
   BackupPlace get _place => _isCloud ? _nextcloud.place : _folder;
@@ -187,7 +193,7 @@ class _RestorePageState extends State<RestorePage> {
     if (!_signIns!.add(mark) || _isSettingFolder) return;
     _checked.clear();
     _isNewSignIn = true;
-    _isTyped = _noSearch = false;
+    _isTyped = _hasTriedSearch = _wantsOther = false;
     _pickedKind = BackupPlaceKind.nextcloud;
     unawaited(_load());
   }
@@ -234,7 +240,7 @@ class _RestorePageState extends State<RestorePage> {
         return (
           found: found,
           folders: const <FoundFolder>[],
-          noSearch: _noSearch,
+          noSearch: _nextcloud.hasSearchFailed,
           isOnlyOne: false,
         );
       }
@@ -250,7 +256,7 @@ class _RestorePageState extends State<RestorePage> {
       // Whatever it is, the folder that is known may open all the same. If not,
       // that says what is wrong.
       reportToConsole(error, trace);
-      noSearch = true;
+      noSearch = _hasTriedSearch = true;
     }
     if (folders.length > 1) {
       return (
@@ -298,7 +304,10 @@ class _RestorePageState extends State<RestorePage> {
   /// To the folders there are, and if the app knows of no other one, to the page
   /// where the user types it.
   Future<void> _pickAgain() async {
-    if (!_noSearch) {
+    // Two taps in one frame would come back here twice.
+    if (_wantsOther && _isLoading) return;
+    _wantsOther = true;
+    if (!_hasTriedSearch) {
       final before = _nextcloud.placeFolder;
       _isNewSignIn = true;
       _isTyped = false;
@@ -311,6 +320,8 @@ class _RestorePageState extends State<RestorePage> {
   }
 
   Future<void> _typeFolder() async {
+    // Two taps in one frame: that page is open already.
+    if (_isSettingFolder) return;
     _isSettingFolder = true;
     final isTyped = await typeNextcloudFolder(context, _nextcloud);
     _isSettingFolder = false;
@@ -334,7 +345,7 @@ class _RestorePageState extends State<RestorePage> {
     PlaceProblem? problem;
     var found = <FoundBackup>[];
     var folders = <FoundFolder>[];
-    var noSearch = _noSearch;
+    var noSearch = false;
     var isOnlyOne = false;
     var earlier = <EarlierState>[];
     String? ownSeries;
@@ -453,7 +464,7 @@ class _RestorePageState extends State<RestorePage> {
     _checked.clear();
     // The same place again is where it was.
     _isNewSignIn = !again;
-    _isTyped = _noSearch = false;
+    _isTyped = _hasTriedSearch = _wantsOther = false;
     // Nobody could tell which of them the backup was from.
     if (_isRescue) await _forgetFolder();
     _pickedKind = BackupPlaceKind.nextcloud;
@@ -762,7 +773,10 @@ class _RestorePageState extends State<RestorePage> {
             Text(texts.cloudOnlyHere, style: context.text.body),
           _list(context, texts),
         ],
-        if (_isCloud && problem == null && _found.isNotEmpty && !_isOnlyOne)
+        if (_isCloud &&
+            problem == null &&
+            _found.isNotEmpty &&
+            (!_isOnlyOne || _wantsOther))
           AppButton.quiet(
             texts.cloudFolderOther,
             accent: true,

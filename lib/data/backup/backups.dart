@@ -811,9 +811,9 @@ final class Backups {
   /// here.
   ///
   /// At a [DistantPlace] only files go that this app put there itself since the
-  /// user signed in. There the user can have a collection of backups, copied by
-  /// hand, and nobody could tell them from ours. After signing in again a few
-  /// too many stay.
+  /// user signed in, also if it never heard that one had arrived. There the user
+  /// can have a collection of backups, copied by hand, and nobody could tell
+  /// them from ours. After signing in again a few too many stay.
   Future<Set<String>> _dropOlder(
     _Made made,
     Directory folder,
@@ -852,7 +852,10 @@ final class Backups {
                 header!.series == newest.series &&
                 header.number == file.number,
             lock: _idOf(header?.lock?.recipe),
-            isOurs: false,
+            // Its upload arrived, but the app ended or lost the connection
+            // before it was noted. Nobody else ever gives a file this series
+            // and number, and the file says both itself.
+            isOurs: made.unchecked.contains(file.name),
           );
           seen?[file.name] = found;
         }

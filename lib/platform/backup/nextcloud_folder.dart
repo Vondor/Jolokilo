@@ -315,6 +315,8 @@ final class NextcloudFolder implements DistantPlace {
       if (_isKnown) throw const PlaceException(PlaceProblem.missing);
       if (!_isSettled) {
         await _settle(connection);
+        // Not if that failed: the next look must not take it for an empty place.
+        _isSettled = true;
         answer = await _propfind(connection, _at(), '1');
       }
     }
@@ -359,7 +361,6 @@ final class NextcloudFolder implements DistantPlace {
   /// It searches for the one name. Where the server can't search, the folder is
   /// as it was typed.
   Future<void> _settle(NextcloudConnection connection) async {
-    _isSettled = true;
     // Nobody typed the usual one.
     if (_parts.length == 1 || !_isOurs) return;
     Future<String?> isThere(List<String> path) async {
