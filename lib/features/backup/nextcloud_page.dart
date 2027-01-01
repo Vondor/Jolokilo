@@ -71,7 +71,10 @@ class _NextcloudPageState extends State<NextcloudPage> {
   final _address = TextEditingController();
 
   /// Not to get a backup back: then the app looks for its folder itself.
-  late final _folder = FolderTyped(widget.turnOn ? _access.folder : null);
+  late final _folder = FolderTyped(
+    widget.turnOn ? _access.folder : null,
+    server: () => _address.text,
+  );
   SignInProblem? _problem;
 
   /// "Connect" without an address.
@@ -238,7 +241,7 @@ class _NextcloudPageState extends State<NextcloudPage> {
             autofocus: !widget.again,
             textInputAction: TextInputAction.go,
             onChanged: (_) {
-              if (!_isEmpty && _problem == null) return;
+              // Also for the folder, which can't be this address.
               setState(() {
                 _isEmpty = false;
                 _problem = null;

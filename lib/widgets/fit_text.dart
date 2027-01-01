@@ -5,9 +5,10 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
-/// Text that wraps between words but never inside one: if the longest word is
-/// wider than its place, the text gets smaller until it fits. For titles and
-/// buttons, which would break at the largest text size of the phone.
+/// Text that wraps between words, and at a zero-width space, but never inside a
+/// word: if the longest word is wider than its place, the text gets smaller
+/// until it fits. For titles and buttons, which would break at the largest text
+/// size of the phone.
 ///
 /// Not for places that ask for the natural width of their content
 /// (`IntrinsicWidth`, Flutter's own dialogs).
@@ -45,7 +46,8 @@ class FitText extends StatelessWidget {
         painter
           // Bold is the widest: the chosen tab must not change the others.
           ..text = TextSpan(
-            text: each,
+            // Flutter breaks a line at this sign, but does not count with it.
+            text: each.replaceAll('\u200b', ' '),
             style: sameSizeAs.isEmpty
                 ? style
                 : style.copyWith(fontWeight: FontWeight.w700),

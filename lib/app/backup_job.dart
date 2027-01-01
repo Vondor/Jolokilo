@@ -682,7 +682,7 @@ class BackupJob extends ChangeNotifier {
     if (isLost == null || _running != null || !isOn || _isOver) return;
     final saysLost =
         failure == BackupFailure.placeMissing ||
-        isLost && failure == BackupFailure.placeNoFolder;
+        failure == BackupFailure.placeNoFolder;
     if (isLost != saysLost) unawaited(_backUp());
   }
 
@@ -913,12 +913,13 @@ class BackupJob extends ChangeNotifier {
       ? nextcloud.server
       : nextcloud.placeServer;
 
-  /// The folder there, such as `Backups/Jolokilo`. Null with [serverName].
+  /// The folder there where the backups go, or would go, such as
+  /// `Backups/Jolokilo`. Null with [serverName].
   String? get folderThere => place == BackupPlaceKind.folder
       ? null
       : isOn
       ? nextcloud.folder
-      : nextcloud.placeFolder;
+      : nextcloud.placeFolderForBackup;
 
   /// For the [place] that is known already.
   Future<void> turnOnHere() => _turnOnIn(place);

@@ -51,12 +51,20 @@ final _reserved = RegExp(
 /// The folder of this app inside the one that somebody [typed], such as
 /// `Backups/Jolokilo` for `Backups`, without a slash at either end. Nothing
 /// typed is `Jolokilo`, and so is that itself. Throws a [PathException].
-String nextcloudPath(String typed) {
+///
+/// With the [server] that somebody typed or that is in use, such as
+/// `cloud.example.org/nextcloud`, an address there is none either if it has no
+/// `https://`.
+String nextcloudPath(String typed, {String? server}) {
   if (_address.hasMatch(typed)) throw const PathException(PathProblem.address);
   final parts = [
     for (final part in typed.replaceAll(_unseen, '').split('/'))
       if (part.trim() case final name when name.isNotEmpty && name != '.') name,
   ];
+  final host = _hostOf(server ?? '');
+  if (host.contains('.') && parts.isNotEmpty && _hostOf(parts.first) == host) {
+    throw const PathException(PathProblem.address);
+  }
   if (parts.lastOrNull?.toLowerCase() == nextcloudFolderName.toLowerCase()) {
     parts.removeLast();
   }
@@ -76,6 +84,23 @@ String nextcloudPath(String typed) {
     throw const PathException(PathProblem.tooLong);
   }
   return path;
+}
+
+String _hostOf(String address) => address
+    .trim()
+    .toLowerCase()
+    .replaceFirst(RegExp('^https?://'), '')
+    .split(RegExp('[/:?#]'))
+    .first;
+
+/// The folder for the backups of the app, if somebody's backups were found in
+/// [path]: that one if it is called `Jolokilo`, otherwise that in it. The app
+/// deletes old backups where it makes new ones, and in any other folder they
+/// can be a collection of the user's.
+String ownFolderIn(String path) {
+  if (path.split('/').last == nextcloudFolderName) return path;
+  final own = '$path/$nextcloudFolderName';
+  return isNextcloudPath(own) ? own : nextcloudFolderName;
 }
 
 /// What to type to get [path], as short as it can be. Nothing for the usual

@@ -837,9 +837,12 @@ void main() {
       final place = at('back_ups 50% of <all> & more/Jolokilo');
       await place.write(name, from);
       expect(place.path, 'Back_ups 50% of <all> & more/Jolokilo');
-      // The server told of no other name.
-      expect(cloud.searched, isEmpty); // the last one: backups in there
-      expect(cloud.questions, hasLength(2));
+      // The server told of no other name on this level.
+      expect(cloud.searched, [
+        'Deep/back_ups 50% of <all> & more',
+        'Back_ups 50% of <all> & more',
+      ]);
+      expect(cloud.questions, hasLength(1));
       // Only deeper down there is one.
       await at('deep/BACK_UPS 50% OF <ALL> & MORE/Jolokilo').list();
       final typed = at('Cheap/Jolokilo');
@@ -852,13 +855,10 @@ void main() {
         'it is missing', () async {
       cloud.makeFolder('Family/Backups');
       await at('Family/backups/Jolokilo').write(name, from);
-      expect(cloud.questions, hasLength(2));
-      final [forName, forBackups] = cloud.questions;
+      final forName = cloud.questions.single;
       expect(forName, contains('<d:literal>backups</d:literal>'));
       expect(forName, contains('<d:is-collection/>'));
       expect(forName, contains('/Family</d:href>'));
-      expect(forBackups, contains('<d:literal>jolokilo-____-__-'));
-      expect(forBackups, contains('/Family/Backups</d:href>'));
       // Once it is there nothing is asked any more.
       cloud.questions.clear();
       await at('Family/Backups/Jolokilo').write('x$name', from);
@@ -897,25 +897,6 @@ void main() {
       },
     );
 
-    test('our folder has a new name: typing that goes on in it', () async {
-      await at('Backups/Jolokilo').write(name, from);
-      cloud.rename('Backups/Jolokilo', 'Backups/Old');
-      String? used;
-      final place = at(
-        'Backups/Old/Jolokilo',
-        onKnown: (it) async {
-          used = it;
-        },
-      );
-      expect((await place.list()).map((it) => it.name), [name]);
-      expect(used, 'Backups/Old');
-      await place.write('x$name', from);
-      expect(cloud.files, contains('Backups/Old/x$name'));
-      expect(cloud.files, isNot(contains('Backups/Old/Jolokilo')));
-      // The next one knows it by that name.
-      expect(await at(used!, isKnown: true).list(), hasLength(2));
-    });
-
     test('the folder around it has a new name: typing that finds it', () async {
       await at('Backups/Jolokilo').write(name, from);
       cloud.rename('Backups', 'Old');
@@ -924,17 +905,70 @@ void main() {
       expect(place.path, 'Old/Jolokilo');
     });
 
-    test('a folder with other files is not taken for ours', () async {
+    test(
+      'a typed folder that holds backups is only the one around ours',
+      () async {
+        // Collected by hand, also one of another phone.
+        final mine = {
+          for (var i = 1; i <= 21; i++)
+            'Archive/jolokilo-2026-11-${'$i'.padLeft(2, '0')}-18.05-1a2b3c4d-$i'
+                '.jolokilo': CloudFile([
+              i,
+            ], DateTime.utc(2026, 11, i)),
+        };
+        cloud
+          ..makeFolder('Archive')
+          ..files.addAll(mine);
+        final place = at('Archive/Jolokilo');
+        expect(await place.list(), isEmpty);
+        await place.write(name, from);
+        expect(place.path, 'Archive/Jolokilo');
+        expect(cloud.files, contains('Archive/Jolokilo/$name'));
+        for (final MapEntry(:key, :value) in mine.entries) {
+          expect(cloud.files[key], same(value));
+        }
+        expect(cloud.questions, isEmpty);
+      },
+    );
+
+    test('in a folder of another name nothing is written or deleted', () async {
       cloud
-        ..makeFolder('Docs')
-        ..files['Docs/a.jolokilo'] = CloudFile([1], DateTime.now());
-      await at('Docs/Jolokilo').write(name, from);
-      expect(cloud.files, contains('Docs/Jolokilo/$name'));
-      // And backups right at the top make nobody's whole Nextcloud the folder.
-      cloud.files.clear();
-      cloud.files[name] = CloudFile([1], DateTime.now());
-      await at('Jolokilo').write(name, from);
-      expect(cloud.files, contains('Jolokilo/$name'));
+        ..makeFolder('Archive')
+        ..files['Archive/$name'] = CloudFile([1], DateTime.now());
+      final place = at('Archive');
+      expect(await place.list(), hasLength(1));
+      await place.read(name, to);
+      await expectLater(
+        place.write('x$name', from),
+        fails(PlaceProblem.noFolder),
+      );
+      await expectLater(place.delete(name), fails(PlaceProblem.noFolder));
+      expect(cloud.files.keys, ['Archive', 'Archive/$name']);
+    });
+
+    test('a file with the typed name is told as one', () async {
+      cloud.files['Notes'] = CloudFile([1], DateTime.now());
+      for (final way in ['Notes/Jolokilo', 'Notes/a/Jolokilo']) {
+        await expectLater(at(way).list(), fails(PlaceProblem.noFolder));
+        await expectLater(
+          at(way).write(name, from),
+          fails(PlaceProblem.noFolder),
+        );
+      }
+      expect(cloud.files.keys, ['Notes']);
+    });
+
+    test('a server that names a folder that is gone', () async {
+      cloud.makeFolder('Backups');
+      // Its search still knows it, and the rest does not.
+      final answer = cloud
+          .multistatus(['Backups'])
+          .replaceAll('/Backups/', '/BACKUPS/');
+      cloud.fault = (request) async =>
+          request.method == 'SEARCH' &&
+          await always(207, body: answer)(request);
+      await at('backups/Jolokilo').write(name, from);
+      expect(cloud.files, contains('backups/Jolokilo/$name'));
     });
 
     test('a name that the server refuses is told', () async {

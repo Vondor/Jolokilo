@@ -12,7 +12,7 @@ import 'backup_texts.dart';
 /// What is in a [NextcloudFolderField], and what it means.
 final class FolderTyped {
   /// Begins with the folder that is [known], if there is one.
-  FolderTyped(this._known)
+  FolderTyped(this._known, {required this.server})
     : field = TextEditingController(
         text: typedFor(_known ?? nextcloudFolderName),
       );
@@ -20,9 +20,12 @@ final class FolderTyped {
   final String? _known;
   final TextEditingController field;
 
+  /// The one that is typed or in use: its address is no folder.
+  final String? Function() server;
+
   PathProblem? get problem {
     try {
-      nextcloudPath(field.text);
+      nextcloudPath(field.text, server: server());
       return null;
     } on PathException catch (error) {
       return error.problem;

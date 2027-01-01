@@ -70,6 +70,14 @@ extension on FoundBackup {
       state == BackupState.locked;
 }
 
+/// The backups in the folder of the Nextcloud, or the folders to pick from.
+typedef _InNextcloud = ({
+  List<FoundBackup> found,
+  List<FoundFolder> folders,
+  bool noSearch,
+  bool isOnlyOne,
+});
+
 /// Something that can be taken.
 typedef _Choice = ({FoundBackup? backup, EarlierState? earlier});
 
@@ -124,10 +132,11 @@ class _RestorePageState extends State<RestorePage> {
   /// which one. The one with the newest first.
   var _folders = <FoundFolder>[];
 
-  /// The user has picked one of several, and may want to see the others.
-  var _hasPicked = false;
+  /// The Nextcloud has just said that there are backups in no other folder.
+  var _isOnlyOne = false;
 
-  /// The Nextcloud can't search, so nobody knows whether there are any.
+  /// The Nextcloud can't search, so nobody knows whether there are any, or any
+  /// others. Until the next sign-in the app does not try again.
   var _noSearch = false;
 
   bool get _isCloud => _kind == BackupPlaceKind.nextcloud;
@@ -178,7 +187,7 @@ class _RestorePageState extends State<RestorePage> {
     if (!_signIns!.add(mark) || _isSettingFolder) return;
     _checked.clear();
     _isNewSignIn = true;
-    _isTyped = _hasPicked = false;
+    _isTyped = _noSearch = false;
     _pickedKind = BackupPlaceKind.nextcloud;
     unawaited(_load());
   }
@@ -211,8 +220,7 @@ class _RestorePageState extends State<RestorePage> {
   /// The backups in the Nextcloud. On a new phone nobody has to know in which
   /// folder they are: the app looks for it. If there are several with backups,
   /// those are the answer.
-  Future<({List<FoundBackup> found, List<FoundFolder> folders, bool noSearch})>
-  _lookInNextcloud() async {
+  Future<_InNextcloud> _lookInNextcloud() async {
     var found = <FoundBackup>[];
     PlaceException? missing;
     if (_isTyped || _nextcloud.knowsPlaceFolder && !_isNewSignIn) {
@@ -223,7 +231,12 @@ class _RestorePageState extends State<RestorePage> {
         missing = error;
       }
       if (found.isNotEmpty || _isTyped && missing == null) {
-        return (found: found, folders: const <FoundFolder>[], noSearch: false);
+        return (
+          found: found,
+          folders: const <FoundFolder>[],
+          noSearch: _noSearch,
+          isOnlyOne: false,
+        );
       }
     }
     var folders = <FoundFolder>[];
@@ -240,7 +253,12 @@ class _RestorePageState extends State<RestorePage> {
       noSearch = true;
     }
     if (folders.length > 1) {
-      return (found: found, folders: folders, noSearch: false);
+      return (
+        found: found,
+        folders: folders,
+        noSearch: false,
+        isOnlyOne: false,
+      );
     }
     if (folders case [final only]) {
       await _lookInto(only.path);
@@ -252,6 +270,7 @@ class _RestorePageState extends State<RestorePage> {
       found: await _look(BackupPlaceKind.nextcloud),
       folders: const <FoundFolder>[],
       noSearch: noSearch,
+      isOnlyOne: !noSearch,
     );
   }
 
@@ -273,17 +292,22 @@ class _RestorePageState extends State<RestorePage> {
   Future<void> _pickNextcloudFolder(FoundFolder folder) async {
     await _lookInto(folder.path);
     _isTyped = true;
-    _hasPicked = true;
     if (mounted) await _load();
   }
 
-  /// Back to the folders there are.
+  /// To the folders there are, and if the app knows of no other one, to the page
+  /// where the user types it.
   Future<void> _pickAgain() async {
-    _isNewSignIn = true;
-    _isTyped = false;
-    _hasPicked = false;
-    _checked.clear();
-    await _load();
+    if (!_noSearch) {
+      final before = _nextcloud.placeFolder;
+      _isNewSignIn = true;
+      _isTyped = false;
+      _checked.clear();
+      await _load();
+      if (!mounted || _problem != null || _folders.isNotEmpty) return;
+      if (_nextcloud.placeFolder != before) return;
+    }
+    await _typeFolder();
   }
 
   Future<void> _typeFolder() async {
@@ -293,7 +317,6 @@ class _RestorePageState extends State<RestorePage> {
     if (!isTyped || !mounted) return;
     _checked.clear();
     _isTyped = true;
-    _hasPicked = false;
     await _load();
   }
 
@@ -311,7 +334,8 @@ class _RestorePageState extends State<RestorePage> {
     PlaceProblem? problem;
     var found = <FoundBackup>[];
     var folders = <FoundFolder>[];
-    var noSearch = false;
+    var noSearch = _noSearch;
+    var isOnlyOne = false;
     var earlier = <EarlierState>[];
     String? ownSeries;
     try {
@@ -337,7 +361,7 @@ class _RestorePageState extends State<RestorePage> {
           hasPlace = true;
         }
         if (kind == BackupPlaceKind.nextcloud) {
-          (:found, :folders, :noSearch) = await _lookInNextcloud();
+          (:found, :folders, :noSearch, :isOnlyOne) = await _lookInNextcloud();
         } else if (hasPlace) {
           found = await _look(kind);
         }
@@ -366,6 +390,7 @@ class _RestorePageState extends State<RestorePage> {
       _found = found;
       _folders = folders;
       _noSearch = noSearch;
+      _isOnlyOne = isOnlyOne;
       if (problem == null) _isNewSignIn = false;
       _earlier = earlier;
       _showsAll = false;
@@ -428,7 +453,7 @@ class _RestorePageState extends State<RestorePage> {
     _checked.clear();
     // The same place again is where it was.
     _isNewSignIn = !again;
-    _isTyped = _hasPicked = false;
+    _isTyped = _noSearch = false;
     // Nobody could tell which of them the backup was from.
     if (_isRescue) await _forgetFolder();
     _pickedKind = BackupPlaceKind.nextcloud;
@@ -733,9 +758,11 @@ class _RestorePageState extends State<RestorePage> {
           ),
         ] else ...[
           FitText(place, style: context.text.bodyMuted),
+          if (_isCloud && _noSearch)
+            Text(texts.cloudOnlyHere, style: context.text.body),
           _list(context, texts),
         ],
-        if (_hasPicked && _isCloud)
+        if (_isCloud && problem == null && _found.isNotEmpty && !_isOnlyOne)
           AppButton.quiet(
             texts.cloudFolderOther,
             accent: true,

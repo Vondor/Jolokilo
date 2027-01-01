@@ -474,6 +474,7 @@ final class Backups {
             bytes: await made.file.length(),
             isGood: true,
             lock: _idOf(key?.recipe),
+            isOurs: true,
           ),
         };
       }
@@ -808,6 +809,11 @@ final class Backups {
   /// not in [seen]: somebody may have copied the files to another server, and
   /// not all of them well, see [DistantPlace.mark]. [seen] is brought up to date
   /// here.
+  ///
+  /// At a [DistantPlace] only files go that this app put there itself since the
+  /// user signed in. There the user can have a collection of backups, copied by
+  /// hand, and nobody could tell them from ours. After signing in again a few
+  /// too many stay.
   Future<Set<String>> _dropOlder(
     _Made made,
     Directory folder,
@@ -846,6 +852,7 @@ final class Backups {
                 header!.series == newest.series &&
                 header.number == file.number,
             lock: _idOf(header?.lock?.recipe),
+            isOurs: false,
           );
           seen?[file.name] = found;
         }
@@ -855,7 +862,7 @@ final class Backups {
           if (found.lock == null || found.lock == _idOf(made.key?.recipe)) {
             good++;
           }
-        } else {
+        } else if (seen == null || found.isOurs) {
           old.add(file.name);
         }
       }
@@ -1498,8 +1505,8 @@ typedef _Made = ({
 });
 
 /// What was found in a file at a [DistantPlace] when it was read whole. [lock]
-/// says which key it needs.
-typedef _Seen = ({int bytes, bool isGood, String? lock});
+/// says which key it needs. [isOurs] if the app has put it there itself.
+typedef _Seen = ({int bytes, bool isGood, String? lock, bool isOurs});
 
 /// What [Backups.seriesSetting] holds.
 final class _Numbers {
@@ -1554,9 +1561,14 @@ final class _Numbers {
       for (final MapEntry(key: name, :value) in stored.entries)
         if (value case {'bytes': final int bytes})
           if (value case {'bad': true})
-            name: (bytes: bytes, isGood: false, lock: null)
+            name: (bytes: bytes, isGood: false, lock: null, isOurs: false)
           else if (value['lock'] case final String? lock)
-            name: (bytes: bytes, isGood: true, lock: lock),
+            name: (
+              bytes: bytes,
+              isGood: true,
+              lock: lock,
+              isOurs: value['ours'] == true,
+            ),
   };
 
   /// Every number is used once, also when a backup fails or an older copy of
@@ -1575,7 +1587,8 @@ final class _Numbers {
       series,
       number,
       [
-        ...unchecked.where(names.contains),
+        // Nor is it clear there who put one of that name there.
+        if (mark == seenAt) ...unchecked.where(names.contains),
         Backups._nameOf(made, series, number),
       ],
       {
@@ -1607,13 +1620,14 @@ final class _Numbers {
     'series': series,
     'last_number': last,
     if (unchecked.isNotEmpty) 'unchecked': unchecked,
-    if (seen.isNotEmpty) 'seen_at': seenAt,
+    if (seenAt.isNotEmpty) 'seen_at': seenAt,
     if (seen.isNotEmpty)
       'seen': {
         for (final MapEntry(key: name, value: it) in seen.entries)
           name: {
             'bytes': it.bytes,
             'lock': ?it.lock,
+            if (it.isOurs) 'ours': true,
             if (!it.isGood) 'bad': true,
           },
       },

@@ -316,13 +316,16 @@ void main() {
           folder: 'Family Example/Backups of our phones/Jolokilo',
           isKnown: name == 'missing',
         );
+        if (name == 'no_folder') {
+          cloud.server.files['Family Example'] = CloudFile([1], DateTime.now());
+        }
         return on(
           tester,
           runs: [(at(27, 11, 20), null), (at(29, 17, 42), failure.stored)],
         );
       },
       prepare: (tester) async {
-        if (name != 'missing') {
+        if (name == 'read_only') {
           await waitUntil(tester, () => job(tester).count == 0);
         }
         await done(tester);
@@ -399,30 +402,47 @@ void main() {
     },
   );
 
+  for (final (name, family) in [
+    ('', 'Family Example/Backups of our'),
+    ('_long', 'FamilyExampleSharedFiles/BackupsOfAllOurDevicesAndOur'),
+  ]) {
+    looks(
+      'restore_cloud_folders$name',
+      page: RestorePage.new,
+      services: (tester) {
+        cloud.signIn();
+        for (final (folder, day, files) in [
+          ('Jolokilo', 12, 3),
+          ('$family${name.isEmpty ? ' phones' : 'Phones'}/Jolokilo', 29, 10),
+          ('$family${name.isEmpty ? ' tablets' : 'Tablets'}/Jolokilo', 3, 1),
+        ]) {
+          cloud.server.makeFolder(folder);
+          for (var i = 0; i < files; i++) {
+            final file =
+                'jolokilo-2026-12-${'$day'.padLeft(2, '0')}-17.42-'
+                '01234567-${i + 1}.jolokilo';
+            cloud.server.files['$folder/$file'] = CloudFile(
+              broken,
+              DateTime.utc(2026, 12, day, 17, 42, i),
+            );
+          }
+        }
+        return empty(tester);
+      },
+      prepare: loaded,
+    );
+  }
+
   looks(
-    'restore_cloud_folders',
+    'restore_cloud_only_here',
     page: RestorePage.new,
     services: (tester) {
       cloud.signIn();
-      for (final (folder, day, files) in [
-        ('Jolokilo', 12, 3),
-        ('Family Example/Backups of our phones/Jolokilo', 29, 10),
-        ('Family Example/Backups of our tablets/Jolokilo', 3, 1),
-      ]) {
-        cloud.server.makeFolder(folder);
-        for (var i = 0; i < files; i++) {
-          final name =
-              'jolokilo-2026-12-${'$day'.padLeft(2, '0')}-17.42-'
-              '01234567-${i + 1}.jolokilo';
-          cloud.server.files['$folder/$name'] = CloudFile(
-            broken,
-            DateTime.utc(2026, 12, day, 17, 42, i),
-          );
-        }
-      }
+      count(3);
+      cloud.server.canSearch = false;
       return empty(tester);
     },
-    prepare: loaded,
+    prepare: listed,
   );
 
   looks(

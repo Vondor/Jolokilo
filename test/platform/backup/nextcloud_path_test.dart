@@ -67,4 +67,43 @@ void main() {
       expect(isNextcloudPath(path), isFalse, reason: path);
     }
   });
+
+  test('the address of the own server is no folder, also without https', () {
+    for (final server in [
+      'cloud.example.org',
+      ' https://Cloud.Example.org/nextcloud',
+      'cloud.example.org:8443',
+    ]) {
+      for (final typed in [
+        'cloud.example.org/apps/files/?dir=/Backups',
+        'CLOUD.example.org',
+        'cloud.example.org:8443/f/12',
+      ]) {
+        expect(
+          () => nextcloudPath(typed, server: server),
+          throwsA(
+            isA<PathException>().having(
+              (it) => it.problem,
+              'problem',
+              PathProblem.address,
+            ),
+          ),
+        );
+      }
+    }
+    // Any other can be a folder.
+    expect(
+      nextcloudPath('www.example.com/2026', server: 'cloud.example.org'),
+      'www.example.com/2026/Jolokilo',
+    );
+    expect(nextcloudPath('cloud', server: 'cloud'), 'cloud/Jolokilo');
+    expect(nextcloudPath('', server: ''), 'Jolokilo');
+  });
+
+  test('where backups were found: ours is that one or in it', () {
+    expect(ownFolderIn('Jolokilo'), 'Jolokilo');
+    expect(ownFolderIn('A/Jolokilo'), 'A/Jolokilo');
+    expect(ownFolderIn('Archive'), 'Archive/Jolokilo');
+    expect(ownFolderIn('x/jolokilo'), 'x/jolokilo/Jolokilo');
+  });
 }

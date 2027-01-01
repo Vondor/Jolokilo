@@ -308,8 +308,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('no longer in your Nextcloud'), findsOneWidget);
     expect(find.textContaining('can make it again'), findsOneWidget);
-    // True also where the server can't search: a new name typed helps only
-    // where it can.
     expect(find.textContaining('name it “Jolokilo” again'), findsOneWidget);
     expect(find.text('Backed up'), findsNothing);
     expect(cloud.names, isEmpty);
@@ -338,25 +336,28 @@ void main() {
     await end(tester);
   });
 
-  testWidgets('our folder was renamed: with its new name typed the backup goes '
-      'on in it', (tester) async {
-    await train(tester);
-    await start(tester);
-    await turnOn(tester);
-    cloud.server.rename('Jolokilo', 'Old');
-    await addWorkout(tester, 'later');
-    await tap(tester, 'Pick another folder');
-    await waitForText(tester, 'Which folder in your Nextcloud?');
-    await tester.enterText(find.byType(TextField), 'old');
-    await tap(tester, 'Use this folder');
-    await waitUntil(tester, () => namesIn('Old').length == 2);
-    await quiet(tester);
-    await tester.pumpAndSettle();
-    expect(plain(tester, 'cloud.example.org\nOld'), isTrue);
-    await waitForText(tester, '2 backups');
-    expect(cloud.server.files, isNot(contains('Old/Jolokilo')));
-    await end(tester);
-  });
+  testWidgets(
+    'our folder was renamed: its new name typed is only the one around '
+    'a new one',
+    (tester) async {
+      await train(tester);
+      await start(tester);
+      await turnOn(tester);
+      cloud.server.rename('Jolokilo', 'Old');
+      await addWorkout(tester, 'later');
+      await tap(tester, 'Pick another folder');
+      await waitForText(tester, 'Which folder in your Nextcloud?');
+      await tester.enterText(find.byType(TextField), 'old');
+      await tap(tester, 'Use this folder');
+      await waitUntil(tester, () => namesIn('Old/Jolokilo').length == 1);
+      await quiet(tester);
+      await tester.pumpAndSettle();
+      expect(plain(tester, 'cloud.example.org\nOld/Jolokilo'), isTrue);
+      await waitForText(tester, '1 backup');
+      expect(namesIn('Old'), hasLength(2)); // also those below it
+      await end(tester);
+    },
+  );
 
   testWidgets('a folder where a file is in the way: no word of "no backup" '
       'below the last good one', (tester) async {
@@ -392,6 +393,16 @@ void main() {
       await tester.pump();
       expect(find.textContaining('the address of a page'), findsOneWidget);
       expect(plain(tester, 'its own folder'), isFalse);
+      // Without the https it is one only if it is of the server above.
+      await tester.enterText(
+        find.byType(TextField).last,
+        'cloud.example.org/apps/files',
+      );
+      await tester.pump();
+      expect(find.textContaining('the address of a page'), findsNothing);
+      await tester.enterText(find.byType(TextField).first, 'cloud.example.org');
+      await tester.pump();
+      expect(find.textContaining('the address of a page'), findsOneWidget);
       expect(
         find.text('Jolokilo connects only to this address.'),
         findsOneWidget,
@@ -549,13 +560,75 @@ void main() {
     await tap(tester, 'Look there');
     await waitUntil(
       tester,
-      () => plain(tester, 'No backup here: Nowhere/Jolokilo'),
+      () => plain(tester, 'not in this folder: Nowhere/Jolokilo.'),
     );
     await tap(tester, 'Type the folder');
     await tester.enterText(find.byType(TextField), 'Backups');
     await tap(tester, 'Look there');
     await waitForText(tester, 'Use this backup');
     expect(cloud.server.files, isNot(contains('Nowhere')));
+    await end(tester);
+  });
+
+  testWidgets('a server that can not search, and newer backups in another '
+      'folder: said above the list, and the other one can be typed', (
+    tester,
+  ) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    cloud.server
+      ..makeFolder('Backups/Jolokilo')
+      ..files['Backups/${namesIn('Jolokilo').single}'] =
+          cloud.server.files[namesIn('Jolokilo').single]!;
+    await end(tester);
+    cloud.server.canSearch = false;
+    takeNewPhone();
+    await start(tester);
+    await tap(tester, 'I have a backup');
+    await tap(tester, 'Nextcloud');
+    await connect(tester);
+    await waitForText(tester, 'Use this backup');
+    expect(plain(tester, 'cloud.example.org\nJolokilo'), isTrue);
+    expect(find.textContaining('only the backups in this folder'), findsOne);
+    await tap(tester, 'Another folder');
+    await waitForText(tester, 'Which folder in your Nextcloud?');
+    await tester.enterText(find.byType(TextField), 'Backups');
+    await tap(tester, 'Look there');
+    await waitForText(tester, 'Use this backup');
+    expect(plain(tester, 'cloud.example.org\nBackups/Jolokilo'), isTrue);
+
+    // Also when the page is opened again.
+    await tap(tester, 'Cancel');
+    await tap(tester, 'I have a backup');
+    await waitForText(tester, 'Use this backup');
+    expect(find.text('Another folder'), findsOneWidget);
+    await end(tester);
+  });
+
+  testWidgets('backups found in a folder of another name: the page says in '
+      'which folder the backup goes on, and it does', (tester) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    await end(tester);
+    cloud.server.rename('Jolokilo', 'Archive');
+    final before = namesIn('Archive');
+    takeNewPhone();
+    await start(tester);
+    await tap(tester, 'I have a backup');
+    await tap(tester, 'Nextcloud');
+    await connect(tester);
+    await waitForText(tester, 'Use this backup');
+    expect(plain(tester, 'cloud.example.org\nArchive'), isTrue);
+    await tap(tester, 'Use this backup');
+    await waitForText(tester, 'Everything is back');
+    expect(plain(tester, 'Archive/Jolokilo'), isTrue);
+    await tap(tester, 'Yes, turn backup on');
+    await waitUntil(tester, () => namesIn('Archive/Jolokilo').length == 1);
+    await quiet(tester);
+    expect(services!.backup.failure, isNull);
+    expect(namesIn('Archive'), containsAll(before));
     await end(tester);
   });
 

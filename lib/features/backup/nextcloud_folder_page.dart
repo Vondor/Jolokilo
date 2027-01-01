@@ -55,6 +55,7 @@ class _NextcloudFolderPageState extends State<NextcloudFolderPage> {
   late final bool _looks = widget.lookWith != null;
   late final _typed = FolderTyped(
     _looks ? _access.placeFolder : _access.folder,
+    server: () => _looks ? _access.placeServer : _access.server,
   );
   var _isBusy = false;
 

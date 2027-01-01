@@ -112,6 +112,13 @@ final class NextcloudAccess extends ChangeNotifier {
   String? get placeServer => _textOf(_newest?.account.server);
   String? get placeFolder => _newest?.path;
 
+  /// Where the backup goes if it goes to the Nextcloud of [place]. The folder
+  /// where a backup was found can have any name; see [ownFolderIn].
+  String? get placeFolderForBackup => switch (_newest) {
+    null => null,
+    final seat => ownFolderIn(seat.path),
+  };
+
   /// Whether the folder of [place] was ever seen there. If not, nobody knows
   /// yet where the backups are, see [findFolders].
   bool get knowsPlaceFolder => _newest?.isKnown ?? false;
@@ -581,6 +588,14 @@ final class _Seat {
     turnsOn: turnsOn ?? this.turnsOn,
   );
 
+  /// To make backups there, see [ownFolderIn].
+  _Seat get forBackup {
+    final own = ownFolderIn(path);
+    return own == path
+        ? _with(turnsOn: true)
+        : _Seat(account, path: own, turnsOn: true);
+  }
+
   bool sharesPasswordWith(NextcloudAccount other) =>
       account.server == other.server &&
       account.appPassword == other.appPassword;
@@ -841,7 +856,7 @@ final class _Kept {
 
   _Kept get takenOver => switch (visit) {
     final visit? when visit.turnsOn || account == null => _Kept(
-      account: visit._with(turnsOn: true),
+      account: visit.forBackup,
       pending: pending,
       pendingPath: pendingPath,
       pendingTurnsOn: pendingTurnsOn,

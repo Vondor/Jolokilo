@@ -507,7 +507,10 @@ final class FakeNextcloud {
             : '<${p}response><${p}href>$href</${p}href><${p}propstat><${p}prop>'
                   '<${p}resourcetype/><${p}getcontentlength>'
                   '${file.bytes!.length}</${p}getcontentlength>'
-                  '<${p}getlastmodified>$date</${p}getlastmodified></${p}prop>'
+                  // A file never has the right to make something in it.
+                  '<${p}getlastmodified>$date</${p}getlastmodified>'
+                  '${shown.replaceAll(RegExp('[CK](?=[A-Z]*</oc:perm)'), '')}'
+                  '</${p}prop>'
                   '<${p}status>HTTP/1.1 200 OK</${p}status></${p}propstat>'
                   '</${p}response>',
       );

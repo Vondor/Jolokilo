@@ -1013,6 +1013,7 @@
   "cloudOnlyConnects": "Jolokilo connects only to this address.",
   "cloudFolderAddress": "This is the address of a page. Type only the name of the folder, such as Backups.",
   "cloudFolderOnly": "Folder",
+  "cloudOnlyHere": "Your Nextcloud can’t search. These are only the backups in this folder.",
   "cloudFolderOther": "Another folder",
   "cloudFolderLooksNamed": "If the folder with your backups has another name now, name it “Jolokilo” again first.",
   "cloudMissingHere": "This folder is no longer in your Nextcloud: {folder}. If it has a new name, name it “{name}” again there. If a folder around it has a new name, type that one.",
