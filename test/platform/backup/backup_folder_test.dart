@@ -74,6 +74,24 @@ void main() {
     }
   });
 
+  test('no answer of Android goes to two parts of the app', () {
+    // `MainActivity` asks one part after the other whose number it is.
+    final codes = [
+      for (final it in Directory(
+        'android/app/src/main/kotlin',
+      ).listSync(recursive: true).whereType<File>())
+        for (final found in RegExp(
+          r'(?:const val \w+ = |", )(\d{4})\b',
+        ).allMatches(it.readAsStringSync()))
+          found[1],
+    ];
+    expect(
+      codes,
+      containsAll(['2311', '2312', '2513', '2514', '2515', '2521']),
+    );
+    expect(codes.toSet(), hasLength(codes.length), reason: '$codes');
+  });
+
   test('the folder to look into is another one for Android, too', () async {
     final visit = folder.visit;
     expect(kotlin, contains('call.argument<Boolean>("looks")'));
