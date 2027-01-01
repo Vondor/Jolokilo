@@ -215,6 +215,7 @@ void main() {
     page: BackupPage.new,
     services: on,
     prepare: (tester) async {
+      await waitUntil(tester, () => job(tester).count == 0);
       await done(tester);
       await lookAt(tester);
       await reach(tester, texts(tester, BackupPage).backupTurnOff, BackupPage);
@@ -267,6 +268,7 @@ void main() {
     page: BackupPage.new,
     services: on,
     prepare: (tester) async {
+      await waitUntil(tester, () => job(tester).count == 0);
       await done(tester);
       await lookAt(tester);
       await reach(tester, texts(tester, BackupPage).backupMove, BackupPage);
@@ -319,7 +321,12 @@ void main() {
           runs: [(at(27, 11, 20), null), (at(29, 17, 42), failure.stored)],
         );
       },
-      prepare: done,
+      prepare: (tester) async {
+        if (name != 'missing') {
+          await waitUntil(tester, () => job(tester).count == 0);
+        }
+        await done(tester);
+      },
     );
   }
 
@@ -400,7 +407,7 @@ void main() {
       for (final (folder, day, files) in [
         ('Jolokilo', 12, 3),
         ('Family Example/Backups of our phones/Jolokilo', 29, 10),
-        ('Old phone/Jolokilo', 3, 1),
+        ('Family Example/Backups of our tablets/Jolokilo', 3, 1),
       ]) {
         cloud.server.makeFolder(folder);
         for (var i = 0; i < files; i++) {

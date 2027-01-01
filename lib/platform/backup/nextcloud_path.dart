@@ -9,6 +9,9 @@ enum PathProblem {
   signs,
   tooLong,
 
+  /// The address of a page, perhaps of the folder in the browser.
+  address,
+
   /// Nextcloud needs a name like this for itself.
   reserved,
 }
@@ -38,6 +41,7 @@ const _longestPath = 1000;
 final _unseen = RegExp(
   '[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]',
 );
+final _address = RegExp(r'^\s*https?:|://', caseSensitive: false);
 final _signs = RegExp(r'[\\\x00-\x1f\x7f-\x9f]');
 final _reserved = RegExp(
   r'^\.ht(?:access|passwd)$|\.(?:file)?part$',
@@ -48,6 +52,7 @@ final _reserved = RegExp(
 /// `Backups/Jolokilo` for `Backups`, without a slash at either end. Nothing
 /// typed is `Jolokilo`, and so is that itself. Throws a [PathException].
 String nextcloudPath(String typed) {
+  if (_address.hasMatch(typed)) throw const PathException(PathProblem.address);
   final parts = [
     for (final part in typed.replaceAll(_unseen, '').split('/'))
       if (part.trim() case final name when name.isNotEmpty && name != '.') name,

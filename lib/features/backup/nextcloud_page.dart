@@ -200,9 +200,12 @@ class _NextcloudPageState extends State<NextcloudPage> {
             AppIcon(AppIcons.lock, color: context.colors.muted),
             Expanded(
               child: FitText(
-                widget.turnOn
-                    ? texts.cloudOnlyThere(shownPath(_folder.shown))
-                    : texts.cloudOnlyLooks,
+                !widget.turnOn
+                    ? texts.cloudOnlyLooks
+                    : switch (_folder.path) {
+                        null => texts.cloudOnlyConnects,
+                        final path => texts.cloudOnlyThere(shownPath(path)),
+                      },
                 style: context.text.bodyMuted,
               ),
             ),
@@ -248,6 +251,8 @@ class _NextcloudPageState extends State<NextcloudPage> {
         if (widget.turnOn)
           NextcloudFolderField(
             _folder,
+            label: texts.cloudFolder,
+            help: texts.cloudFolderHelp,
             onChanged: () => setState(() {}),
             onSubmitted: () => unawaited(_connect()),
           ),

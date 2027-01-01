@@ -38,9 +38,6 @@ final class FolderTyped {
     return problem == null ? nextcloudPath(field.text) : null;
   }
 
-  /// For the line that says where, which is there all the time.
-  String get shown => path ?? nextcloudFolderName;
-
   void dispose() => field.dispose();
 }
 
@@ -51,7 +48,8 @@ class NextcloudFolderField extends StatelessWidget {
     this.typed, {
     required this.onChanged,
     required this.onSubmitted,
-    this.help,
+    required this.label,
+    required this.help,
     this.autofocus = false,
     super.key,
   });
@@ -61,8 +59,10 @@ class NextcloudFolderField extends StatelessWidget {
   final VoidCallback onSubmitted;
   final bool autofocus;
 
-  /// In place of the usual line below it.
-  final String? help;
+  final String label;
+
+  /// The line below it.
+  final String help;
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +75,7 @@ class NextcloudFolderField extends StatelessWidget {
         Semantics(
           liveRegion: problem != null,
           child: AppTextField(
-            label: texts.cloudFolder,
+            label: label,
             controller: typed.field,
             error: problem == null ? null : texts.whyNoPath(problem),
             autofocus: autofocus,
@@ -84,7 +84,7 @@ class NextcloudFolderField extends StatelessWidget {
             onSubmitted: (_) => onSubmitted(),
           ),
         ),
-        Text(help ?? texts.cloudFolderHelp, style: context.text.bodyMuted),
+        Text(help, style: context.text.bodyMuted),
       ],
     );
   }

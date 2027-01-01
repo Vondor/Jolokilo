@@ -61,6 +61,12 @@ class _BackupPageState extends State<BackupPage> {
     super.dispose();
   }
 
+  /// That page may have found out that the folder is gone.
+  Future<void> _getBack() async {
+    await AppRoute.restore.open<void>(context);
+    if (mounted) await _backup.countThem();
+  }
+
   Future<void> _turnOff() async {
     final texts = AppLocalizations.of(context);
     final yes = await askFirst(
@@ -145,7 +151,7 @@ class _BackupPageState extends State<BackupPage> {
                   : _isSignedInOnly
                   ? texts.cloudSignedIn(
                       '${_backup.serverName!}\n'
-                      '${shownPath(_backup.folderThere)}',
+                      '${shownPath(_backup.folderThere, isShort: true)}',
                     )
                   : null,
               last: false,
@@ -229,15 +235,17 @@ class _BackupPageState extends State<BackupPage> {
               title: texts.backupGetBack,
               sub: switch (_backup.count) {
                 null => null,
+                // Beside "the last good one" it would sound as if that is gone.
+                0 when needsFolder => null,
                 final count => texts.backupCount(count),
               },
-              onTap: () => AppRoute.restore.open<void>(context),
+              onTap: () => unawaited(_getBack()),
             ),
             AppRow(
               title: texts.backupMove,
               sub: texts.backupMoveSub(
                 [
-                  texts.placeNamed(_backup),
+                  texts.placeNamed(_backup, isShort: true),
                   if (isCloud) ?_backup.nextcloud.loginName,
                 ].join('\n'),
               ),
@@ -268,7 +276,7 @@ class _State extends StatelessWidget {
     final texts = AppLocalizations.of(context);
     final now = context.services.now();
     final good = backup.lastGood;
-    final place = texts.placeNamed(backup);
+    final place = texts.placeNamed(backup, isShort: true);
     final lastGood = good == null
         ? texts.backupNoneYet
         : texts.backupLastGood(backupTime(context, good.when, now: now));

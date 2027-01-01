@@ -39,19 +39,41 @@ String exactTime(BuildContext context, Moment moment) =>
     '${Formats.time(context, _local(moment))}';
 
 /// A folder in a Nextcloud for the screen: `Backups/Jolokilo`. A line may break
-/// behind each slash. Of a long one the first and the last folder stay, since
-/// those tell where it is and that it is ours.
-String shownPath(String? path) {
+/// behind each slash. With [isShort] only the first and the last folder of a
+/// long one stay: for where it is only a reminder. Two folders can look the
+/// same then, so never where the user has to know which one it is.
+String shownPath(String? path, {bool isShort = false}) {
   final parts = (path ?? nextcloudFolderName).split('/');
-  final shown = parts.join('/').length > 40 && parts.length > 2
+  final shown = isShort && parts.join('/').length > 40 && parts.length > 2
       ? [parts.first, '…', parts.last]
       : parts;
-  return shown.map(_shownName).join('/\u200b');
+  return shown.map((it) => _shownName(it, isShort)).join('/\u200b');
 }
 
-String _shownName(String name) {
-  final signs = name.characters;
-  return signs.length <= 24 ? name : '${signs.take(14)}…${signs.takeLast(8)}';
+/// Signs that nobody sees, or that turn the text after them around: a name from
+/// a server could pretend with them to be another one.
+final _tricks = RegExp(
+  '[\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]',
+);
+
+String _shownName(String name, bool isShort) {
+  final plain = name.replaceAll(_tricks, '\ufffd');
+  final signs = plain.characters;
+  if (isShort) {
+    return signs.length <= 24
+        ? plain
+        : '${signs.take(14)}…${signs.takeLast(8)}';
+  }
+  // A long word needs somewhere to break.
+  return plain.splitMapJoin(
+    RegExp('[^ ]{21,}'),
+    onMatch: (word) {
+      final signs = word[0]!.characters;
+      return [
+        for (var i = 0; i < signs.length; i += 10) '${signs.skip(i).take(10)}',
+      ].join('\u200b');
+    },
+  );
 }
 
 extension BackupTexts on AppLocalizations {
@@ -65,23 +87,32 @@ extension BackupTexts on AppLocalizations {
   String folderNamed(String? name) =>
       name == null ? backupFolder : backupFolderNamed(name);
 
-  /// The place of the backups as the user knows it.
-  String placeNamed(BackupJob backup) => switch (backup.place) {
-    BackupPlaceKind.folder => folderNamed(backup.folderName),
-    BackupPlaceKind.nextcloud => nextcloudNamed(
-      backup.serverName,
-      backup.folderThere,
-    ),
-  };
+  /// The place of the backups as the user knows it. For [isShort] see
+  /// [shownPath].
+  String placeNamed(BackupJob backup, {bool isShort = false}) =>
+      switch (backup.place) {
+        BackupPlaceKind.folder => folderNamed(backup.folderName),
+        BackupPlaceKind.nextcloud => nextcloudNamed(
+          backup.serverName,
+          backup.folderThere,
+          isShort: isShort,
+        ),
+      };
 
   /// With its folder on a line of its own.
-  String nextcloudNamed(String? server, String? folder) =>
-      server == null ? cloudRow : '${cloudNamed(server)}\n${shownPath(folder)}';
+  String nextcloudNamed(
+    String? server,
+    String? folder, {
+    bool isShort = false,
+  }) => server == null
+      ? cloudRow
+      : '${cloudNamed(server)}\n${shownPath(folder, isShort: isShort)}';
 
   /// What is wrong with a folder that was typed.
   String whyNoPath(PathProblem problem) => switch (problem) {
     PathProblem.signs => cloudFolderSigns,
     PathProblem.tooLong => cloudFolderLong,
+    PathProblem.address => cloudFolderAddress,
     PathProblem.reserved => cloudFolderReserved,
   };
 
@@ -121,7 +152,7 @@ extension BackupTexts on AppLocalizations {
     PlaceProblem.full => backupPhoneFull,
     PlaceProblem.offline => cloudOffline,
     PlaceProblem.refused => cloudRefused,
-    PlaceProblem.missing => cloudMissing(shownPath(folder)),
+    PlaceProblem.missing => cloudMissingHere(shownPath(folder)),
     PlaceProblem.noFolder => cloudNoFolder(shownPath(folder)),
     PlaceProblem.readOnly => cloudReadOnly(shownPath(folder)),
     PlaceProblem.noSuchFile || PlaceProblem.failed =>
@@ -139,7 +170,7 @@ extension BackupTexts on AppLocalizations {
     RestoreProblemKind.placeFailed => whyNoList(PlaceProblem.failed, place),
     RestoreProblemKind.placeOffline => cloudOffline,
     RestoreProblemKind.placeRefused => cloudRefused,
-    RestoreProblemKind.placeMissing => cloudMissing(shownPath(folder)),
+    RestoreProblemKind.placeMissing => cloudMissingHere(shownPath(folder)),
     RestoreProblemKind.noSuchBackup => backupIsGone,
     RestoreProblemKind.damaged => backupIsDamaged,
     RestoreProblemKind.newer => backupIsNewer,

@@ -649,7 +649,7 @@ void main() {
     NextcloudFolder at(
       String path, {
       bool isKnown = false,
-      Future<void> Function()? onKnown,
+      Future<void> Function(String path)? onKnown,
     }) => NextcloudFolder(
       account(),
       path: path,
@@ -696,7 +696,7 @@ void main() {
 
     test('says that it was there, once', () async {
       var known = 0;
-      final place = at('Backups/Jolokilo', onKnown: () async => known++);
+      final place = at('Backups/Jolokilo', onKnown: (_) async => known++);
       await place.list();
       expect(known, 0);
       await place.write(name, from);
@@ -757,6 +757,108 @@ void main() {
         expect(await at('Family/Jolokilo').list(), isEmpty);
       }
       expect(cloud.log.where((it) => it.startsWith('PUT')), isEmpty);
+    });
+
+    test('a share without the right to write gets no empty folder', () async {
+      cloud
+        ..makeFolder('Family')
+        ..makeFolder('Jolokilo');
+      for (final rights in [
+        FakeNextcloud.onlyReading,
+        FakeNextcloud.onlyAdding,
+        FakeNextcloud.withoutDeleting,
+      ]) {
+        cloud
+          ..rights['Family'] = rights
+          ..log.clear();
+        for (final way in ['Family/Jolokilo', 'Family/a/Jolokilo']) {
+          await expectLater(
+            at(way).write(name, from),
+            fails(PlaceProblem.readOnly),
+          );
+        }
+        expect(cloud.files.keys, ['Family', 'Jolokilo']);
+        expect(cloud.log.where((it) => it.startsWith('MKCOL')), isEmpty);
+      }
+      // A share with every right is as good as a folder of one's own.
+      cloud.rights.clear();
+      await at('Family/Jolokilo').write(name, from);
+      expect(cloud.files, contains('Family/Jolokilo/$name'));
+    });
+
+    test('with other capitals it is the folder that is there', () async {
+      cloud.makeFolder('Backups/Größe');
+      String? used;
+      final place = at(
+        'backups/gRÖSSE/Jolokilo'.replaceFirst('SS', 'ß'),
+        onKnown: (it) async => used = it,
+      );
+      expect(await place.list(), isEmpty);
+      await place.write(name, from);
+      expect(used, 'Backups/Größe/Jolokilo');
+      expect(place.path, used);
+      expect(cloud.files, contains('Backups/Größe/Jolokilo/$name'));
+      expect(cloud.files, isNot(contains('backups')));
+      expect(await place.list(), hasLength(1));
+    });
+
+    test('with other capitals: of two it takes neither, and an exact name '
+        'wins', () async {
+      cloud
+        ..makeFolder('Backups')
+        ..makeFolder('BACKUPS');
+      await at('backups/Jolokilo').write(name, from);
+      expect(cloud.files, contains('backups/Jolokilo/$name'));
+      await at('BACKUPS/Jolokilo').write(name, from);
+      expect(cloud.files, contains('BACKUPS/Jolokilo/$name'));
+      expect(cloud.files, isNot(contains('Backups/Jolokilo')));
+    });
+
+    test('a file with other capitals is not taken for a folder', () async {
+      cloud.files['Backups'] = CloudFile([1], DateTime.now());
+      await at('backups/Jolokilo').write(name, from);
+      expect(cloud.files, contains('backups/Jolokilo/$name'));
+      expect(cloud.files['Backups']!.bytes, [1]);
+    });
+
+    test('our folder has a new name: typing that goes on in it', () async {
+      await at('Backups/Jolokilo').write(name, from);
+      cloud.rename('Backups/Jolokilo', 'Backups/Old');
+      String? used;
+      final place = at(
+        'Backups/Old/Jolokilo',
+        onKnown: (it) async {
+          used = it;
+        },
+      );
+      expect((await place.list()).map((it) => it.name), [name]);
+      expect(used, 'Backups/Old');
+      await place.write('x$name', from);
+      expect(cloud.files, contains('Backups/Old/x$name'));
+      expect(cloud.files, isNot(contains('Backups/Old/Jolokilo')));
+      // The next one knows it by that name.
+      expect(await at(used!, isKnown: true).list(), hasLength(2));
+    });
+
+    test('the folder around it has a new name: typing that finds it', () async {
+      await at('Backups/Jolokilo').write(name, from);
+      cloud.rename('Backups', 'Old');
+      final place = at('Old/Jolokilo');
+      expect((await place.list()).map((it) => it.name), [name]);
+      expect(place.path, 'Old/Jolokilo');
+    });
+
+    test('a folder with other files is not taken for ours', () async {
+      cloud
+        ..makeFolder('Docs')
+        ..files['Docs/a.jolokilo'] = CloudFile([1], DateTime.now());
+      await at('Docs/Jolokilo').write(name, from);
+      expect(cloud.files, contains('Docs/Jolokilo/$name'));
+      // And backups right at the top make nobody's whole Nextcloud the folder.
+      cloud.files.clear();
+      cloud.files[name] = CloudFile([1], DateTime.now());
+      await at('Jolokilo').write(name, from);
+      expect(cloud.files, contains('Jolokilo/$name'));
     });
 
     test('a name that the server refuses is told', () async {

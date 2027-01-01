@@ -206,7 +206,7 @@ final class _XmlReader {
 /// A file or folder on the server. [path] has no `%20` or the like any more.
 /// [may] says with letters what the user may do with it, if that was asked for
 /// and the server says it: C to make something in it, D and V to delete and
-/// rename.
+/// rename. D only if that is so for what is in it, too.
 typedef DavEntry = ({
   List<String> path,
   bool isFolder,
@@ -219,6 +219,7 @@ const _dav = 'DAV:';
 
 /// What Nextcloud took over with the code it came from.
 const _ownCloud = 'http://owncloud.org/ns';
+const _shares = 'http://open-collaboration-services.org/ns';
 
 /// What a PROPFIND or SEARCH at [asked] says. Throws a [FormatException].
 List<DavEntry> readDavEntries(List<int> bytes, Uri asked) {
@@ -259,6 +260,13 @@ DavEntry _readEntry(XmlElement response, Uri asked) {
   } on Exception {
     // It only helps to clean up.
   }
+  var may = text('permissions', _ownCloud);
+  // Everybody may delete a share itself, which only means to leave it. This sum
+  // says with its 8 whether they may delete in it.
+  if (int.tryParse(text('share-permissions', _shares) ?? '') case final sum?
+      when sum & 8 == 0) {
+    may = may?.replaceAll('D', '');
+  }
   return (
     path: path,
     isFolder: found.any(
@@ -266,6 +274,6 @@ DavEntry _readEntry(XmlElement response, Uri asked) {
     ),
     bytes: bytes,
     changed: changed,
-    may: text('permissions', _ownCloud),
+    may: may,
   );
 }

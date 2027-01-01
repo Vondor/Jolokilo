@@ -411,6 +411,57 @@ void main() {
     expect(inCloud(), hasLength(2));
   });
 
+  test('the folder is gone: a look at the page finds out, and stays quiet '
+      'without a network', () async {
+    await turnOn();
+    cloud.fault = away;
+    await job.countThem();
+    await settle();
+    expect((job.failure, job.count), (null, null));
+    cloud
+      ..fault = null
+      ..rename('Jolokilo', 'Old');
+    await job.countThem();
+    await settle();
+    expect(job.failure, BackupFailure.placeMissing);
+    // It is stored: also the next start says it.
+    expect((await runs()).last.failure, isNotNull);
+    await close();
+    await open();
+    expect(job.failure, BackupFailure.placeMissing);
+    // Looked at again, nothing new happens.
+    await settle();
+    final before = (await runs()).length;
+    await job.countThem();
+    await settle();
+    expect((await runs()).length, before);
+    expect(cloud.files, isNot(contains('Jolokilo')));
+    // It is back.
+    cloud.rename('Old', 'Jolokilo');
+    await job.countThem();
+    await settle();
+    expect(job.failure, isNull);
+    expect(inCloud(), hasLength(2));
+  });
+
+  test('the typed folder holds the backups itself: it goes on there, also '
+      'after a start', () async {
+    await turnOn();
+    cloud.rename('Jolokilo', 'Old');
+    await job.useFolderThere('Old/Jolokilo');
+    await settle();
+    expect((job.failure, job.folderThere), (null, 'Old'));
+    await close();
+    await open();
+    await days(1);
+    expect((job.failure, job.folderThere), (null, 'Old'));
+    expect(
+      cloud.files.keys.where((it) => it.startsWith('Old/jolokilo-')),
+      hasLength(3),
+    );
+    expect(cloud.files, isNot(contains('Old/Jolokilo')));
+  });
+
   test('"Allow filesystem access" is off: told apart', () async {
     await turnOn();
     cloud.fault = (request) async =>

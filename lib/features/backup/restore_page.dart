@@ -124,6 +124,9 @@ class _RestorePageState extends State<RestorePage> {
   /// which one. The one with the newest first.
   var _folders = <FoundFolder>[];
 
+  /// The user has picked one of several, and may want to see the others.
+  var _hasPicked = false;
+
   /// The Nextcloud can't search, so nobody knows whether there are any.
   var _noSearch = false;
 
@@ -175,7 +178,7 @@ class _RestorePageState extends State<RestorePage> {
     if (!_signIns!.add(mark) || _isSettingFolder) return;
     _checked.clear();
     _isNewSignIn = true;
-    _isTyped = false;
+    _isTyped = _hasPicked = false;
     _pickedKind = BackupPlaceKind.nextcloud;
     unawaited(_load());
   }
@@ -231,7 +234,8 @@ class _RestorePageState extends State<RestorePage> {
           if (it.names.any((name) => Backups.timeOf(name) != null)) it,
       ]..sort((a, b) => _newestIn(b).compareTo(_newestIn(a)));
     } on PlaceException catch (error, trace) {
-      if (error.problem != PlaceProblem.failed) rethrow;
+      // Whatever it is, the folder that is known may open all the same. If not,
+      // that says what is wrong.
       reportToConsole(error, trace);
       noSearch = true;
     }
@@ -269,7 +273,17 @@ class _RestorePageState extends State<RestorePage> {
   Future<void> _pickNextcloudFolder(FoundFolder folder) async {
     await _lookInto(folder.path);
     _isTyped = true;
+    _hasPicked = true;
     if (mounted) await _load();
+  }
+
+  /// Back to the folders there are.
+  Future<void> _pickAgain() async {
+    _isNewSignIn = true;
+    _isTyped = false;
+    _hasPicked = false;
+    _checked.clear();
+    await _load();
   }
 
   Future<void> _typeFolder() async {
@@ -279,6 +293,7 @@ class _RestorePageState extends State<RestorePage> {
     if (!isTyped || !mounted) return;
     _checked.clear();
     _isTyped = true;
+    _hasPicked = false;
     await _load();
   }
 
@@ -413,7 +428,7 @@ class _RestorePageState extends State<RestorePage> {
     _checked.clear();
     // The same place again is where it was.
     _isNewSignIn = !again;
-    _isTyped = false;
+    _isTyped = _hasPicked = false;
     // Nobody could tell which of them the backup was from.
     if (_isRescue) await _forgetFolder();
     _pickedKind = BackupPlaceKind.nextcloud;
@@ -708,7 +723,9 @@ class _RestorePageState extends State<RestorePage> {
                   !_isCloud
                       ? texts.backupEmptyText
                       : _noSearch
-                      ? texts.cloudNoSearchText
+                      ? texts.cloudNoSearchText(
+                          shownPath(_nextcloud.placeFolder),
+                        )
                       : texts.cloudEmptyText,
                   style: context.text.body,
                 ),
@@ -718,6 +735,12 @@ class _RestorePageState extends State<RestorePage> {
           FitText(place, style: context.text.bodyMuted),
           _list(context, texts),
         ],
+        if (_hasPicked && _isCloud)
+          AppButton.quiet(
+            texts.cloudFolderOther,
+            accent: true,
+            onPressed: _isChecking ? null : () => unawaited(_pickAgain()),
+          ),
         // A place picked only for this can be the wrong one.
         if (chosen != null && _hasPlace)
           AppButton.quiet(

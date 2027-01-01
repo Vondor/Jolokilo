@@ -23,6 +23,10 @@ import 'nextcloud_xml.dart';
 /// [PlaceProblem.missing]: a new one would begin empty, while the backups may
 /// just have moved with a folder that was renamed.
 ///
+/// As long as it was never seen, [path] is what somebody typed, and what is
+/// there counts more, see [_settle]: `backups` is their `Backups`, and if they
+/// type the folder that holds the backups itself, it is that one.
+///
 /// [PlaceProblem.gone] means that the app's password does not work any more:
 /// the user has to sign in again. [PlaceProblem.refused] means that it works,
 /// but "Allow filesystem access" is switched off for it in their Nextcloud.
@@ -37,25 +41,26 @@ import 'nextcloud_xml.dart';
 final class NextcloudFolder implements DistantPlace {
   NextcloudFolder(
     this._account, {
-    this.path = nextcloudFolderName,
+    String path = nextcloudFolderName,
     this._isKnown = false,
     this.onKnown,
     this.mark = '',
     this._newClient,
     this._limits = const NetLimits(),
-  });
+  }) : _parts = path.split('/');
 
   final NextcloudAccount _account;
 
   /// Such as `Backups/Jolokilo`, see [isNextcloudPath].
-  final String path;
+  String get path => _parts.join('/');
+  List<String> _parts;
 
   /// It was there before.
   bool get isKnown => _isKnown;
   bool _isKnown;
 
-  /// Called when it is seen or made for the first time.
-  final Future<void> Function()? onKnown;
+  /// Called with the [path] when it is seen or made for the first time.
+  final Future<void> Function(String path)? onKnown;
 
   @override
   final String mark;
@@ -73,8 +78,6 @@ final class NextcloudFolder implements DistantPlace {
   /// Enough for any backup, and less than any phone has in all.
   static const _largestFile = 1024 * 1024 * 1024;
 
-  late final _parts = path.split('/');
-
   Uri _at([String? file]) => _below([..._parts, ?file]);
 
   Uri _below(List<String> path) => addressOf(_account.server, [
@@ -89,9 +92,9 @@ final class NextcloudFolder implements DistantPlace {
     answer: Duration(seconds: 10),
   );
 
-  /// Writing takes the most: two questions for the folder, one for each folder
-  /// on the way to it, two again, the file, its size, its name, and if the
-  /// answer to that was lost, two more.
+  /// Writing takes the most: two questions for the folder, two for each folder
+  /// on the way to it to see what is there and one to make it, two again, the
+  /// file, its size, its name, and if the answer to that was lost, two more.
   @override
   Duration longest(int bytes) => longestWith(bytes, _limits);
 
@@ -100,7 +103,7 @@ final class NextcloudFolder implements DistantPlace {
     int bytes, [
     NetLimits limits = const NetLimits(),
   ]) =>
-      limits.answer * (9 + mostFolders) +
+      limits.answer * (10 + 3 * mostFolders) +
       limits.perMegabyte * (bytes / (1 << 20)) +
       _dropLimits.answer * (_mostDropped + 1);
 
@@ -286,7 +289,15 @@ final class NextcloudFolder implements DistantPlace {
     NextcloudConnection connection, {
     bool toWrite = false,
   }) async {
-    final answer = await _propfind(connection, _at(), '1');
+    var answer = await _propfind(connection, _at(), '1');
+    if (answer.status == HttpStatus.notFound) {
+      await _checkHome(connection);
+      if (_isKnown) throw const PlaceException(PlaceProblem.missing);
+      if (!_isSettled) {
+        await _settle(connection);
+        answer = await _propfind(connection, _at(), '1');
+      }
+    }
     // Some names it refuses even to look for.
     if (answer.status == HttpStatus.badRequest) {
       throw const PlaceException(PlaceProblem.noFolder, 'PROPFIND 400');
@@ -296,20 +307,96 @@ final class NextcloudFolder implements DistantPlace {
       await _knows();
       return content;
     }
-    // Without the right to the files Nextcloud shows none, as if they were not
-    // there. That is no reason to speak of a folder that is gone.
+    return null;
+  }
+
+  /// Without the right to the files Nextcloud shows none, as if they were not
+  /// there. That is no reason to speak of a folder that is gone.
+  Future<void> _checkHome(NextcloudConnection connection) async {
     final home = await _propfind(connection, _below(const []), '0');
     _expect(home, 'PROPFIND', const {207});
     final may = readDavEntries(home.body, _below(const [])).firstOrNull?.may;
     if (may != null && !may.contains('C')) {
       throw const PlaceException(PlaceProblem.refused, 'no files');
     }
-    if (_isKnown) throw const PlaceException(PlaceProblem.missing);
-    return null;
+  }
+
+  var _isSettled = false;
+
+  /// What may be done in the deepest folder on the way that is there. Null if
+  /// that is the user's top folder, or if the server does not say it.
+  String? _mayAround;
+
+  /// Finds out which folder is meant if the typed one is not there.
+  ///
+  /// On each level a folder with exactly the name counts, otherwise the only
+  /// one that differs just in small and capital letters. For that the server
+  /// lists the level where the name is missing. And if the typed folder has no
+  /// `Jolokilo` in it, but backups of ours, it is the folder itself: somebody
+  /// has renamed it.
+  Future<void> _settle(NextcloudConnection connection) async {
+    final found = <String>[];
+    for (final (index, part) in _parts.indexed) {
+      final uri = _below([...found, part]);
+      final there = await _propfind(connection, uri, '0');
+      if (there.status == HttpStatus.multiStatus) {
+        found.add(part);
+        _mayAround = readDavEntries(there.body, uri).firstOrNull?.may;
+        continue;
+      }
+      _expect(there, 'PROPFIND', const {HttpStatus.notFound});
+      final level = await _level(connection, found);
+      final alike = [
+        for (final it in level)
+          if (it.isFolder && it.path.last.toLowerCase() == part.toLowerCase())
+            it,
+      ];
+      if (alike case [final only]) {
+        found.add(only.path.last);
+        _mayAround = only.may;
+        continue;
+      }
+      final isHolder =
+          index > 0 &&
+          index == _parts.length - 1 &&
+          part == nextcloudFolderName &&
+          level.any((it) => !it.isFolder && backupName.hasMatch(it.path.last));
+      if (!isHolder) found.addAll(_parts.skip(index));
+      break;
+    }
+    _parts = found;
+    _isSettled = true;
+  }
+
+  /// What lies directly in the folder [path]. Nothing if that is too much to
+  /// read: then it is as somebody typed it.
+  Future<List<DavEntry>> _level(
+    NextcloudConnection connection,
+    List<String> path,
+  ) async {
+    final uri = _below(path);
+    final folder = uri.pathSegments;
+    final NetAnswer answer;
+    try {
+      answer = await _propfind(connection, uri, '1');
+    } on NetProblem catch (error) {
+      if (error.trouble != NetTrouble.strange) rethrow;
+      return const [];
+    }
+    _expect(answer, 'PROPFIND', const {207});
+    return [
+      for (final it in readDavEntries(answer.body, uri))
+        if (it.path.length == folder.length + 1 &&
+            _isSame(it.path.sublist(0, folder.length), folder) &&
+            isNextcloudPath(it.path.last))
+          it,
+    ];
   }
 
   Future<_Content> _lookOrMake(NextcloudConnection connection) async {
     if (await _look(connection, toWrite: true) case final there?) return there;
+    // Before an empty folder is left behind where nothing can be written.
+    _checkRights(_mayAround);
     for (var depth = 1; depth <= _parts.length; depth++) {
       final made = await connection.ask(
         'MKCOL',
@@ -336,7 +423,15 @@ final class NextcloudFolder implements DistantPlace {
   Future<void> _knows() async {
     if (_isKnown) return;
     _isKnown = true;
-    await onKnown?.call();
+    await onKnown?.call(path);
+  }
+
+  /// All three: a file is renamed when it is complete, and old ones go. Without
+  /// one of them each try would leave half a backup behind.
+  static void _checkRights(String? may) {
+    if (may != null && !const ['C', 'D', 'V'].every(may.contains)) {
+      throw const PlaceException(PlaceProblem.readOnly, 'rights');
+    }
   }
 
   _Content _read(NetAnswer answer, {bool toWrite = false}) {
@@ -350,13 +445,7 @@ final class NextcloudFolder implements DistantPlace {
         if (!entry.isFolder) {
           throw const PlaceException(PlaceProblem.noFolder, 'a file');
         }
-        // All three: a file is renamed when it is complete, and old ones go.
-        // Without one of them each try would leave half a backup behind.
-        if (entry.may case final may? when toWrite) {
-          if (!const ['C', 'D', 'V'].every(may.contains)) {
-            throw const PlaceException(PlaceProblem.readOnly, 'rights');
-          }
-        }
+        if (toWrite) _checkRights(entry.may);
         isThere = true;
         continue;
       }
@@ -409,9 +498,10 @@ final class NextcloudFolder implements DistantPlace {
     },
     body: utf8.encode(
       '<?xml version="1.0" encoding="UTF-8"?>'
-      '<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">'
+      '<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" '
+      'xmlns:s="http://open-collaboration-services.org/ns">'
       '<d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/>'
-      '<oc:permissions/></d:prop></d:propfind>',
+      '<oc:permissions/><s:share-permissions/></d:prop></d:propfind>',
     ),
     most: _longestList,
   );

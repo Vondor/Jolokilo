@@ -447,8 +447,8 @@ final class NextcloudAccess extends ChangeNotifier {
     seat.account,
     path: seat.path,
     isKnown: seat.isKnown,
-    onKnown: () async {
-      await _changeAnyway((it) => it.knowing(seat.mark));
+    onKnown: (path) async {
+      await _changeAnyway((it) => it.knowing(seat.mark, path));
     },
     mark: seat.mark,
     newClient: _newClient,
@@ -573,9 +573,9 @@ final class _Seat {
   /// The user wants the backup to go there, and it does not yet.
   final bool turnsOn;
 
-  _Seat _with({bool? turnsOn, bool? isKnown}) => _Seat(
+  _Seat _with({bool? turnsOn, bool? isKnown, String? path}) => _Seat(
     account,
-    path: path,
+    path: path ?? this.path,
     isKnown: isKnown ?? this.isKnown,
     mark: mark,
     turnsOn: turnsOn ?? this.turnsOn,
@@ -778,8 +778,10 @@ final class _Kept {
     );
   }
 
-  _Kept knowing(String mark) {
-    _Seat? seen(_Seat? it) => it?.mark == mark ? it!._with(isKnown: true) : it;
+  /// The folder was seen, at this [path].
+  _Kept knowing(String mark, String path) {
+    _Seat? seen(_Seat? it) =>
+        it?.mark == mark ? it!._with(isKnown: true, path: path) : it;
     return account?.mark == mark || visit?.mark == mark
         ? _with(account: seen(account), visit: seen(visit), leaving: leaving)
         : this;

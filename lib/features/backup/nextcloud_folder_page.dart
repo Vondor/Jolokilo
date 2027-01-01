@@ -91,7 +91,7 @@ class _NextcloudFolderPageState extends State<NextcloudFolderPage> {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final path = shownPath(_typed.shown);
+    final path = _typed.path;
     final server = _looks ? _access.placeServer : _access.server;
     return AppPage(
       title: texts.cloudRow,
@@ -109,17 +109,23 @@ class _NextcloudFolderPageState extends State<NextcloudFolderPage> {
         if (server != null) FitText(server, style: context.text.bodyMuted),
         NextcloudFolderField(
           _typed,
-          help: _looks ? texts.cloudFolderHelpLook : null,
+          label: texts.cloudFolderOnly,
+          help: _looks ? texts.cloudFolderHelpLook : texts.cloudFolderHelp,
           autofocus: true,
           onChanged: () => setState(() {}),
           onSubmitted: () => unawaited(_use()),
         ),
-        FitText(
-          _looks ? texts.cloudFolderLooks(path) : texts.cloudFolderGoes(path),
-          style: context.text.body,
+        if (path != null)
+          FitText(
+            _looks
+                ? texts.cloudFolderLooks(shownPath(path))
+                : texts.cloudFolderGoes(shownPath(path)),
+            style: context.text.body,
+          ),
+        Text(
+          _looks ? texts.cloudFolderLooksToo : texts.cloudFolderStays,
+          style: context.text.bodyMuted,
         ),
-        if (!_looks)
-          Text(texts.cloudFolderStays, style: context.text.bodyMuted),
       ],
     );
   }

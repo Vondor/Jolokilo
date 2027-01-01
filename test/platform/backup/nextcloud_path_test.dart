@@ -38,6 +38,9 @@ void main() {
   test('what Nextcloud would refuse is told before it is asked', () {
     for (final MapEntry(key: typed, value: problem) in {
       '..': PathProblem.signs,
+      'https://cloud.example.org/f/12': PathProblem.address,
+      ' HTTP:/cloud': PathProblem.address,
+      'dav://cloud.example.org': PathProblem.address,
       'Backups/../Private': PathProblem.signs,
       r'Backups\Phone': PathProblem.signs,
       'Back\x00ups': PathProblem.signs,

@@ -120,6 +120,7 @@ final class FakeNextcloud {
   /// As in a share with some of the rights.
   static const onlyReading = 'SG';
   static const onlyAdding = 'SGCK';
+  static const withoutDeleting = 'SGNVCK';
 
   /// "Allow filesystem access" of the app's password.
   var allowsFiles = true;
@@ -388,21 +389,33 @@ final class FakeNextcloud {
 
   static final _home = CloudFile.folder(DateTime.now());
 
-  /// Only what the app asks for: files whose name has the text between two `%`.
+  /// Files and folders whose name is like the pattern, as databases do it: `_`
+  /// is any sign, `%` any number of them, and capitals make no difference.
   int _search(Uri uri, String question, List<int> out) {
     if (!canSearch || uri.path != '$root/remote.php/dav/') return 501;
     final scope = RegExp('<d:scope><d:href>(.*)</d:href>').firstMatch(question);
     if (Uri.decodeComponent(scope![1]!) != '/files/$user') return 404;
-    final name = RegExp('<d:literal>%(.*)%</d:literal>')
+    final pattern = RegExp('<d:literal>(.*)</d:literal>')
         .firstMatch(question)![1]!;
+    final like = RegExp(
+      '^${RegExp.escape(pattern).replaceAll('%', '.*').replaceAll('_', '.')}\$',
+      caseSensitive: false,
+    );
+    final most = int.parse(
+      RegExp('<d:nresults>(.*)</d:nresults>').firstMatch(question)![1]!,
+    );
     final found = [
       if (allowsFiles)
-        for (final MapEntry(key: path, value: file) in files.entries)
-          if (!file.isFolder && path.split('/').last.contains(name)) path,
+        for (final path in files.keys)
+          if (like.hasMatch(path.split('/').last)) path,
     ]..sort((a, b) => files[b]!.changed.compareTo(files[a]!.changed));
-    out.addAll(utf8.encode(multistatus(found)));
+    searched = [...found.take(most)];
+    out.addAll(utf8.encode(multistatus(searched)));
     return 207;
   }
+
+  /// What the last search has told the app.
+  var searched = <String>[];
 
   /// The answer to a PROPFIND as Nextcloud writes it.
   String multistatus(List<String> paths) {
@@ -421,13 +434,25 @@ final class FakeNextcloud {
         if (file.isFolder) '',
       ].map(Uri.encodeComponent).join('/');
       final date = HttpDate.format(file.changed);
-      final may = !allowsFiles && path.isEmpty ? 'MG' : _rightsOf(path);
-      final rights = '<oc:permissions>$may</oc:permissions>';
+      final inside = !allowsFiles && path.isEmpty ? 'MG' : _rightsOf(path);
+      // A share itself may always be deleted, which means to leave it. Only the
+      // sum says what may be done in it.
+      final may = rights.containsKey(path) && !inside.contains('D')
+          ? '${inside}D'
+          : inside;
+      final sum = [
+        for (final (letter, worth) in [('G', 1), ('V', 2), ('C', 4), ('D', 8)])
+          if (inside.contains(letter)) worth,
+      ].reduce((a, b) => a + b);
+      const space = 'http://open-collaboration-services.org/ns';
+      final shown =
+          '<oc:permissions>$may</oc:permissions>'
+          '<x1:share-permissions xmlns:x1="$space">$sum</x1:share-permissions>';
       text.write(
         file.isFolder
             ? '<${p}response><${p}href>$href</${p}href><${p}propstat><${p}prop>'
                   '<${p}resourcetype><${p}collection/></${p}resourcetype>'
-                  '<${p}getlastmodified>$date</${p}getlastmodified>$rights'
+                  '<${p}getlastmodified>$date</${p}getlastmodified>$shown'
                   '</${p}prop>'
                   '<${p}status>HTTP/1.1 200 OK</${p}status></${p}propstat>'
                   '<${p}propstat><${p}prop><${p}getcontentlength/></${p}prop>'

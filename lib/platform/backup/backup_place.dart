@@ -3,6 +3,14 @@
 
 import 'dart:io';
 
+/// The names that this app gives its backups, such as
+/// `jolokilo-2026-12-29-18.05-1a2b3c4d-12.jolokilo`: when, the beginning of the
+/// series, and the number. A name proves nothing about what is in the file.
+final backupName = RegExp(
+  r'^jolokilo-\d{4}-\d\d-\d\d-\d\d\.\d\d-([0-9a-f]{8})-([1-9]\d{0,8})'
+  r'\.jolokilo$',
+);
+
 /// A file at a [BackupPlace].
 typedef PlacedFile = ({String name, int bytes});
 

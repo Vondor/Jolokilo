@@ -884,13 +884,8 @@ final class Backups {
         '$number$backupEnding';
   }
 
-  static final _names = RegExp(
-    r'^jolokilo-\d{4}-\d\d-\d\d-\d\d\.\d\d-([0-9a-f]{8})-([1-9]\d{0,8})'
-    r'\.jolokilo$',
-  );
-
   static ({String series, int number})? _parseName(String name) =>
-      switch (_names.firstMatch(name)) {
+      switch (backupName.firstMatch(name)) {
         null => null,
         final match => (series: match[1]!, number: int.parse(match[2]!)),
       };

@@ -297,13 +297,33 @@ void main() {
     await train(tester);
     await start(tester);
     await turnOn(tester);
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     cloud.server.rename('Jolokilo', 'Renamed');
-    await addWorkout(tester, 'later');
+    // Nothing was trained since: opening the page is enough to see it.
+    await tap(tester, 'Backup');
     await waitForText(tester, 'The last backup didn’t work');
     await quiet(tester);
     await tester.pumpAndSettle();
     expect(find.textContaining('no longer in your Nextcloud'), findsOneWidget);
+    expect(find.textContaining('can make it again'), findsOneWidget);
+    expect(find.text('Backed up'), findsNothing);
     expect(cloud.names, isEmpty);
+
+    // Nobody can make it here, so nothing says so. With a search it would just
+    // be found under its new name.
+    cloud.server.canSearch = false;
+    await tap(tester, 'Get a backup back');
+    await waitForText(tester, 'Type the folder');
+    expect(find.textContaining('no longer in your Nextcloud'), findsOneWidget);
+    expect(find.textContaining('can make it again'), findsNothing);
+    await tester.pumpAndSettle();
+    await lookAt(tester);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await quiet(tester);
+    await tester.pumpAndSettle();
     await tap(tester, 'Pick another folder');
     await waitForText(tester, 'Which folder in your Nextcloud?');
     await tap(tester, 'Use this folder');
@@ -314,6 +334,99 @@ void main() {
     expect(namesIn('Renamed'), hasLength(1));
     await end(tester);
   });
+
+  testWidgets('our folder was renamed: with its new name typed the backup goes '
+      'on in it', (tester) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    cloud.server.rename('Jolokilo', 'Old');
+    await addWorkout(tester, 'later');
+    await tap(tester, 'Pick another folder');
+    await waitForText(tester, 'Which folder in your Nextcloud?');
+    expect(find.textContaining('goes on right there'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'old');
+    await tap(tester, 'Use this folder');
+    await waitUntil(tester, () => namesIn('Old').length == 2);
+    await quiet(tester);
+    await tester.pumpAndSettle();
+    expect(plain(tester, 'cloud.example.org\nOld'), isTrue);
+    await waitForText(tester, '2 backups');
+    expect(cloud.server.files, isNot(contains('Old/Jolokilo')));
+    await end(tester);
+  });
+
+  testWidgets('a folder where a file is in the way: no word of "no backup" '
+      'below the last good one', (tester) async {
+    await train(tester);
+    await start(tester);
+    await turnOn(tester);
+    cloud.server.files
+      ..removeWhere((path, _) => path.startsWith('Jolokilo'))
+      ..['Jolokilo'] = CloudFile([1], DateTime.now());
+    await addWorkout(tester, 'later');
+    await waitForText(tester, 'The last backup didn’t work');
+    await quiet(tester);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('The last good one'), findsOneWidget);
+    expect(find.textContaining('No backup'), findsNothing);
+    await end(tester);
+  });
+
+  testWidgets(
+    'only the address of the server goes online, also in the folder',
+    (tester) async {
+      await train(tester);
+      await start(tester);
+      await openBackup(tester);
+      await tap(tester, 'Nextcloud');
+      await waitForText(tester, 'Where is your Nextcloud?');
+      expect(plain(tester, 'its own folder, “Jolokilo”'), isTrue);
+      expect(find.text('Folder (optional)'), findsOneWidget);
+      await tester.enterText(
+        find.byType(TextField).last,
+        'https://cloud.example.org/apps/files/?dir=/Backups',
+      );
+      await tester.pump();
+      expect(find.textContaining('the address of a page'), findsOneWidget);
+      expect(plain(tester, 'its own folder'), isFalse);
+      expect(
+        find.text('Jolokilo connects only to this address.'),
+        findsOneWidget,
+      );
+      await end(tester);
+    },
+  );
+
+  for (final (name, fault) in <(String, Future<bool> Function(HttpRequest))>[
+    ('forbidden', always(403)),
+    ('not understood', always(400)),
+    (
+      'cut off',
+      (request) async {
+        await cutOff(request);
+        return true;
+      },
+    ),
+  ]) {
+    testWidgets('only the search is $name: the folder that is known opens all '
+        'the same', (tester) async {
+      await train(tester);
+      await start(tester);
+      await turnOn(tester);
+      await end(tester);
+      cloud.server.fault = (request) async =>
+          request.method == 'SEARCH' && await fault(request);
+      takeNewPhone();
+      await start(tester);
+      await tap(tester, 'I have a backup');
+      await tap(tester, 'Nextcloud');
+      await connect(tester);
+      await waitForText(tester, 'Use this backup');
+      expect(plain(tester, 'cloud.example.org\nJolokilo'), isTrue);
+      await end(tester);
+    });
+  }
 
   testWidgets('a new phone finds the folder by itself', (tester) async {
     await train(tester);
@@ -356,10 +469,23 @@ void main() {
     await start(tester);
     await turnOn(tester);
     await end(tester);
+    // Shortened they would look the same.
+    const old = 'Things of years ago/From my last and';
     cloud.server
-      ..makeFolder('Old/Jolokilo')
-      ..files['Old/Jolokilo/jolokilo-2026-01-02-10.00-01234567-1.jolokilo'] =
-          CloudFile([1, 2, 3], DateTime.now());
+      ..makeFolder('$old phone/Jolokilo')
+      ..files['$old phone/Jolokilo/'
+          'jolokilo-2026-01-02-10.00-01234567-1.jolokilo'] = CloudFile([
+        1,
+        2,
+        3,
+      ], DateTime.now())
+      ..makeFolder('$old tablet/Jolokilo')
+      ..files['$old tablet/Jolokilo/'
+          'jolokilo-2026-01-01-10.00-01234567-1.jolokilo'] = CloudFile([
+        1,
+        2,
+        3,
+      ], DateTime.now());
     takeNewPhone();
     await start(tester);
     await tap(tester, 'I have a backup');
@@ -370,11 +496,24 @@ void main() {
     final rows = [
       for (final it in tester.widgetList<AppRow>(find.byType(AppRow))) it.title,
     ];
-    expect(rows.map(withoutBreaks), ['Jolokilo', 'Old/Jolokilo']);
+    expect(rows.map(withoutBreaks), [
+      'Jolokilo',
+      '$old phone/Jolokilo',
+      '$old tablet/Jolokilo',
+    ]);
+    expect(find.text('Another folder'), findsNothing);
     await tap(tester, rows.last);
     await waitForText(tester, 'Use this backup');
-    expect(plain(tester, 'cloud.example.org\nOld/Jolokilo'), isTrue);
+    expect(plain(tester, 'cloud.example.org\n$old tablet/Jolokilo'), isTrue);
     expect(find.byType(AppRadioRow), findsOneWidget);
+    // The wrong one: back to all of them, and not to the browser.
+    final opened = cloud.opened;
+    await tap(tester, 'Another folder');
+    await waitForText(tester, 'Which folder?');
+    await tap(tester, rows[1]);
+    await waitForText(tester, 'Use this backup');
+    expect(plain(tester, '$old phone/Jolokilo'), isTrue);
+    expect(cloud.opened, opened);
     await end(tester);
   });
 
@@ -396,8 +535,14 @@ void main() {
     await tap(tester, 'Nextcloud');
     await connect(tester);
     await waitForText(tester, 'Your Nextcloud can’t search for your backups');
+    expect(plain(tester, 'not in this folder: Jolokilo.'), isTrue);
     await tap(tester, 'Type the folder');
     await waitForText(tester, 'Which folder in your Nextcloud?');
+    expect(find.text('Folder'), findsOneWidget);
+    expect(find.text('Folder (optional)'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'https://x');
+    await tester.pump();
+    expect(find.textContaining('Jolokilo looks here'), findsNothing);
     await tester.enterText(find.byType(TextField), 'Nowhere');
     await tap(tester, 'Look there');
     await waitUntil(

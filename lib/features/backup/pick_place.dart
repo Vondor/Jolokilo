@@ -94,7 +94,7 @@ Future<bool> moveBackup(BuildContext context) async {
               backup.failure != BackupFailure.placeGone)
             AppRow(
               title: texts.cloudFolderRow,
-              sub: shownPath(backup.folderThere),
+              sub: shownPath(backup.folderThere, isShort: true),
               icon: AppIcons.cloud,
               height: 78,
               onTap: () => Navigator.pop(context, moveInNextcloud),

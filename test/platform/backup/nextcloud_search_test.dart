@@ -73,9 +73,28 @@ void main() {
     final now = DateTime.now();
     cloud
       ..makeFolder('Jolokilo')
-      ..files['my.jolokilo.txt'] = CloudFile([1], now)
-      ..files['Jolokilo/holiday.jpg'] = CloudFile([1], now);
+      ..makeFolder('Plans/jolokilo-2026-12-29-18.05-1a2b3c4d-9');
+    for (final name in [
+      'holiday.jpg',
+      'notes.jolokilo.txt',
+      'Push day.jolokiloplan',
+      'my.jolokilo',
+      'jolokilo-my.jolokilo',
+      '${nameOf(1)}.part',
+      'Copy of ${nameOf(1)}',
+      nameOf(1).replaceFirst('.05', '-05'),
+    ]) {
+      cloud.files['Plans/$name'] = CloudFile([1], now);
+    }
     expect(await find(), isEmpty);
+    // The server itself told of none of them, so they can't fill the limit.
+    expect(cloud.searched, isEmpty);
+    // Letters where digits should be: the server can't tell, but the app does.
+    final strange = nameOf(1).replaceFirst('2026', 'year');
+    cloud.files['Plans/$strange'] = CloudFile([1], now);
+    cloud.files['Plans/${nameOf(1).toUpperCase()}'] = CloudFile([1], now);
+    expect(await find(), isEmpty);
+    expect(cloud.searched, hasLength(2));
     // Right at the top.
     cloud.files[nameOf(1)] = CloudFile([1], now);
     expect((await find()).map((it) => it.path), isNot(contains('Jolokilo')));

@@ -633,7 +633,7 @@ class BackupJob extends ChangeNotifier {
         _isEnding = false;
         if (!_isOver) notifyListeners();
       }
-      if (_running == null) await countThem();
+      if (_running == null) await _countThem();
     });
   }
 
@@ -674,18 +674,37 @@ class BackupJob extends ChangeNotifier {
     if (isOn && !_isOver) unawaited(_backUp());
   }
 
-  /// Only for the number on the page.
+  /// For the number on the page. If that shows that the folder is gone, or is
+  /// there again, the next backup runs at once: the page must not go on saying
+  /// what is wrong by now, and how that one went stays known.
   Future<void> countThem() async {
-    if (!isOn || _isOver) return;
+    final isLost = await _countThem();
+    if (isLost == null || _running != null || !isOn || _isOver) return;
+    final saysLost =
+        failure == BackupFailure.placeMissing ||
+        isLost && failure == BackupFailure.placeNoFolder;
+    if (isLost != saysLost) unawaited(_backUp());
+  }
+
+  /// Whether the folder that was there is gone. Null if nobody knows.
+  Future<bool?> _countThem() async {
+    if (!isOn || _isOver) return null;
+    final moves = _moves;
+    var isLost = false;
     int? count;
     try {
       count = await backups!.count(_files);
-    } on PlaceException {
-      // The page says why when something is really asked of the folder.
+    } on PlaceException catch (error) {
+      // Of the rest the page says why when something is really asked of it.
+      isLost = const {
+        PlaceProblem.missing,
+        PlaceProblem.noFolder,
+      }.contains(error.problem);
     }
-    if (_isOver) return;
+    if (_isOver || !isOn || moves != _moves) return null;
     _count = count;
     notifyListeners();
+    return isLost || count != null ? isLost : null;
   }
 
   var _isChoosing = false;
