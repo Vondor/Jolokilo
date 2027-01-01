@@ -19,7 +19,9 @@ import '../../widgets/app_page.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/fit_text.dart';
 import '../../widgets/tap_guard.dart';
+import 'backup_texts.dart';
 import 'backup_warning.dart';
+import 'nextcloud_folder_field.dart';
 
 /// Lets the user sign in to their Nextcloud. True if they are signed in then.
 ///
@@ -67,6 +69,9 @@ class _NextcloudPageState extends State<NextcloudPage> {
   late final AppLifecycleListener _phone;
 
   final _address = TextEditingController();
+
+  /// Not to get a backup back: then the app looks for its folder itself.
+  late final _folder = FolderTyped(widget.turnOn ? _access.folder : null);
   SignInProblem? _problem;
 
   /// "Connect" without an address.
@@ -93,7 +98,11 @@ class _NextcloudPageState extends State<NextcloudPage> {
       final server = widget.turnOn ? _access.server : _access.placeServer;
       if (server != null) {
         _address.text = server;
-        unawaited(_connect());
+        unawaited(
+          _connect(
+            folder: widget.turnOn ? _access.folder : _access.placeFolder,
+          ),
+        );
       }
     } else if (_access.problem == SignInProblem.expired) {
       // Nobody has looked since. Otherwise it would seem to have forgotten it.
@@ -106,6 +115,7 @@ class _NextcloudPageState extends State<NextcloudPage> {
     _access.removeListener(_change);
     _phone.dispose();
     _address.dispose();
+    _folder.dispose();
     super.dispose();
   }
 
@@ -119,11 +129,13 @@ class _NextcloudPageState extends State<NextcloudPage> {
     setState(() {});
   }
 
-  Future<void> _connect() async {
+  /// Into the [folder] that is known, or the one that was typed.
+  Future<void> _connect({String? folder}) async {
     if (_isConnecting) return;
-    if (_address.text.trim().isEmpty) {
+    final path = folder ?? _folder.path;
+    if (_address.text.trim().isEmpty || path == null) {
       return setState(() {
-        _isEmpty = true;
+        _isEmpty = _address.text.trim().isEmpty;
         _problem = null;
       });
     }
@@ -134,8 +146,8 @@ class _NextcloudPageState extends State<NextcloudPage> {
     });
     final typed = _address.text;
     await _until(
-      _backup?.signInToNextcloud(typed, turnOn: widget.turnOn) ??
-          _access.signIn(typed),
+      _backup?.signInToNextcloud(typed, folder: path, turnOn: widget.turnOn) ??
+          _access.signIn(typed, folder: path),
     );
   }
 
@@ -187,7 +199,12 @@ class _NextcloudPageState extends State<NextcloudPage> {
           children: [
             AppIcon(AppIcons.lock, color: context.colors.muted),
             Expanded(
-              child: Text(texts.cloudOnlyThere, style: context.text.bodyMuted),
+              child: FitText(
+                widget.turnOn
+                    ? texts.cloudOnlyThere(shownPath(_folder.shown))
+                    : texts.cloudOnlyLooks,
+                style: context.text.bodyMuted,
+              ),
             ),
           ],
         ),
@@ -227,6 +244,13 @@ class _NextcloudPageState extends State<NextcloudPage> {
             onSubmitted: (_) => unawaited(_connect()),
           ),
         ),
+        // Below the button of the keyboard: whoever needs none never gets here.
+        if (widget.turnOn)
+          NextcloudFolderField(
+            _folder,
+            onChanged: () => setState(() {}),
+            onSubmitted: () => unawaited(_connect()),
+          ),
         Text(texts.cloudHow, style: context.text.lead),
       ],
     );

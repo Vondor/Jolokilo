@@ -204,16 +204,23 @@ final class _XmlReader {
 }
 
 /// A file or folder on the server. [path] has no `%20` or the like any more.
+/// [may] says with letters what the user may do with it, if that was asked for
+/// and the server says it: C to make something in it, D and V to delete and
+/// rename.
 typedef DavEntry = ({
   List<String> path,
   bool isFolder,
   int? bytes,
   DateTime? changed,
+  String? may,
 });
 
 const _dav = 'DAV:';
 
-/// What a PROPFIND at [asked] says. Throws a [FormatException].
+/// What Nextcloud took over with the code it came from.
+const _ownCloud = 'http://owncloud.org/ns';
+
+/// What a PROPFIND or SEARCH at [asked] says. Throws a [FormatException].
 List<DavEntry> readDavEntries(List<int> bytes, Uri asked) {
   final root = readXml(bytes);
   if (root.space != _dav || root.name != 'multistatus') throw _wrong;
@@ -240,8 +247,8 @@ DavEntry _readEntry(XmlElement response, Uri asked) {
       if (it.one(_dav, 'status')?.text.split(' ') case [_, '200', ...])
         ...it.all(_dav, 'prop'),
   ];
-  String? text(String name) =>
-      [for (final it in found) ?it.one(_dav, name)?.text].firstOrNull;
+  String? text(String name, [String space = _dav]) =>
+      [for (final it in found) ?it.one(space, name)?.text].firstOrNull;
   final length = text('getcontentlength');
   final bytes = length != null && RegExp(r'^\d{1,15}$').hasMatch(length)
       ? int.parse(length)
@@ -259,5 +266,6 @@ DavEntry _readEntry(XmlElement response, Uri asked) {
     ),
     bytes: bytes,
     changed: changed,
+    may: text('permissions', _ownCloud),
   );
 }

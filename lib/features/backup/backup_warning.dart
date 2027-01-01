@@ -143,7 +143,8 @@ class _BackupWarningState extends State<BackupWarning> {
     final days = widget.days;
     final isRunning = _backup.isRunning;
     // What does not help comes second, or not at all.
-    final isGone = _backup.failure == BackupFailure.placeGone;
+    final isGone =
+        _backup.needsFolderThere || _backup.failure == BackupFailure.placeGone;
     final again = isRunning ? texts.backupRunning : texts.backupTryAgain;
     return Semantics(
       container: true,
@@ -162,7 +163,7 @@ class _BackupWarningState extends State<BackupWarning> {
               texts.backupDaysWithout(days),
               onTap: () => AppRoute.backup.open<void>(context),
             ),
-          Text(
+          FitText(
             widget.needsPassword
                 ? texts.backupPasswordGone
                 : texts.whyNotBackedUp(_backup),
@@ -177,7 +178,9 @@ class _BackupWarningState extends State<BackupWarning> {
           ] else if (days != null) ...[
             if (isGone) ...[
               AppButton.primary(
-                _backup.place == BackupPlaceKind.nextcloud
+                _backup.needsFolderThere
+                    ? texts.cloudFolderPick
+                    : _backup.place == BackupPlaceKind.nextcloud
                     ? texts.cloudSignInAgain
                     : texts.backupPickAgain,
                 onPressed: () => unawaited(_after(pickPlaceAgain(context))),

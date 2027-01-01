@@ -14,6 +14,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_messages.dart';
+import '../../widgets/fit_text.dart';
 import 'backup_texts.dart';
 
 /// Keeps the backup going for as long as the app is open: no page that ends a
@@ -72,7 +73,7 @@ class _BackupKeeperState extends State<BackupKeeper> {
   List<Widget> _question(BuildContext context) {
     final texts = AppLocalizations.of(context);
     return [
-      Text(
+      FitText(
         texts.backupKeepOn(texts.placeNamed(_backup)),
         style: context.text.body,
       ),
@@ -116,8 +117,12 @@ class _BackupKeeperState extends State<BackupKeeper> {
         final texts = AppLocalizations.of(context);
         return [
           if (note.problem case final problem?) ...[
-            Text(
-              texts.whyNotBack(problem, note.place),
+            FitText(
+              texts.whyNotBack(
+                problem,
+                note.place,
+                folder: _backup.nextcloud.placeFolder,
+              ),
               style: context.text.body,
             ),
             Text(texts.backupNothingChanged, style: context.text.body),

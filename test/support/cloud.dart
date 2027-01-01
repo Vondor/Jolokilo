@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/platform/backup/key_store.dart';
 import 'package:jolokilo/platform/backup/nextcloud_access.dart';
+import 'package:jolokilo/platform/backup/nextcloud_path.dart';
 import 'package:jolokilo/platform/backup/nextcloud_sign_in.dart';
 import 'package:jolokilo/platform/backup/phone_browser.dart';
 
@@ -130,18 +131,25 @@ final class CloudOfTest implements PhoneBrowser {
   }
 
   /// Signed in since earlier.
-  void signIn({List<String> remains = const []}) =>
-      secrets.content = utf8.encode(
-        jsonEncode({
-          'account': NextcloudAccount(
-            server: Uri.parse('https://$host'),
-            loginName: FakeNextcloud.loginName,
-            userId: server.user,
-            appPassword: FakeNextcloud.password,
-          ).toJson(),
-          if (remains.isNotEmpty) 'remains': remains,
-        }),
-      );
+  void signIn({
+    List<String> remains = const [],
+    String folder = nextcloudFolderName,
+    bool isKnown = false,
+  }) => secrets.content = utf8.encode(
+    jsonEncode({
+      'account': {
+        ...NextcloudAccount(
+          server: Uri.parse('https://$host'),
+          loginName: FakeNextcloud.loginName,
+          userId: server.user,
+          appPassword: FakeNextcloud.password,
+        ).toJson(),
+        'folder': folder,
+        if (isKnown) 'known': true,
+      },
+      if (remains.isNotEmpty) 'remains': remains,
+    }),
+  );
 
   /// The user has agreed in the browser.
   void agree() => server.hasAgreed = true;

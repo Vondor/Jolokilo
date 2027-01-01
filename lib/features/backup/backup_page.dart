@@ -122,7 +122,7 @@ class _BackupPageState extends State<BackupPage> {
             children: [
               WarningTitle(texts.backupAskTitle),
               Text(texts.backupAskText, style: context.text.body),
-              Text(
+              FitText(
                 texts.backupKeepOn(texts.placeNamed(_backup)),
                 style: context.text.body,
               ),
@@ -143,7 +143,10 @@ class _BackupPageState extends State<BackupPage> {
               cloudSub: _backup.nextcloud.isWaiting
                   ? texts.cloudRowWaiting
                   : _isSignedInOnly
-                  ? texts.cloudSignedIn(_backup.serverName!)
+                  ? texts.cloudSignedIn(
+                      '${_backup.serverName!}\n'
+                      '${shownPath(_backup.folderThere)}',
+                    )
                   : null,
               last: false,
               onPick: _turnOnIn,
@@ -171,7 +174,8 @@ class _BackupPageState extends State<BackupPage> {
   Widget _on(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final isCloud = _backup.place == BackupPlaceKind.nextcloud;
-    final isGone = _backup.failure == BackupFailure.placeGone;
+    final needsFolder = _backup.needsFolderThere;
+    final isGone = needsFolder || _backup.failure == BackupFailure.placeGone;
     final now = AppButton.secondary(
       _backup.isRunning ? texts.backupRunning : texts.backupNow,
       onPressed: _backup.isRunning ? null : () => unawaited(_backup.backUp()),
@@ -189,7 +193,11 @@ class _BackupPageState extends State<BackupPage> {
       footer: [
         if (isGone && !_backup.isRunning)
           AppButton.primary(
-            isCloud ? texts.cloudSignInAgain : texts.backupPickAgain,
+            needsFolder
+                ? texts.cloudFolderPick
+                : isCloud
+                ? texts.cloudSignInAgain
+                : texts.backupPickAgain,
             onPressed: () => unawaited(pickPlaceAgain(context)),
           ),
         if (_backup.needsPassword && !_backup.isRunning)
@@ -331,7 +339,7 @@ class _State extends StatelessWidget {
                 ? texts.backupDamagedHereTitle
                 : texts.backupNotDone,
           ),
-          Text(texts.whyNotBackedUp(backup), style: context.text.body),
+          FitText(texts.whyNotBackedUp(backup), style: context.text.body),
           Text(lastGood, style: context.text.label),
         ],
       );

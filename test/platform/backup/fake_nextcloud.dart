@@ -112,6 +112,52 @@ final class FakeNextcloud {
   /// What is in the user's files, by path.
   final files = <String, CloudFile>{};
 
+  /// What the user may do in a folder, by its path, as Nextcloud says it. For
+  /// what is not named here: everything, as in folders of one's own.
+  final rights = <String, String>{};
+  static const _allRights = 'RGDNVCK';
+
+  /// As in a share with some of the rights.
+  static const onlyReading = 'SG';
+  static const onlyAdding = 'SGCK';
+
+  /// "Allow filesystem access" of the app's password.
+  var allowsFiles = true;
+
+  /// Nextcloud's own search; an older or a strange server may have none.
+  var canSearch = true;
+
+  String _rightsOf(String path) {
+    var at = path;
+    while (at.isNotEmpty) {
+      if (rights[at] case final found?) return found;
+      at = at.contains('/') ? at.substring(0, at.lastIndexOf('/')) : '';
+    }
+    return _allRights;
+  }
+
+  bool _may(String path, String right) => _rightsOf(path).contains(right);
+
+  /// Makes the folder [path] and all it lies in.
+  void makeFolder(String path) {
+    final parts = path.split('/');
+    for (var i = 1; i <= parts.length; i++) {
+      files.putIfAbsent(
+        parts.take(i).join('/'),
+        () => CloudFile.folder(DateTime.now()),
+      );
+    }
+  }
+
+  /// As somebody does on the web page: everything in it comes along.
+  void rename(String from, String to) {
+    for (final path in [...files.keys]) {
+      if (path == from || path.startsWith('$from/')) {
+        files[to + path.substring(from.length)] = files.remove(path)!;
+      }
+    }
+  }
+
   /// Every question as `METHOD path`, decoded.
   final log = <String>[];
 
@@ -225,7 +271,7 @@ final class FakeNextcloud {
       }
       return 404;
     }
-    return _dav(request, out);
+    return _dav(request, out, body ?? '');
   }
 
   static void _json(List<int> out, Object json) =>
@@ -246,21 +292,39 @@ final class FakeNextcloud {
     return parts.skip(home.length).join('/');
   }
 
-  Future<int> _dav(HttpRequest request, List<int> out) async {
+  Future<int> _dav(HttpRequest request, List<int> out, String body) async {
+    if (request.method == 'SEARCH') return _search(request.uri, body, out);
     final path = _below(request.uri);
     if (path == null) return 404;
-    final there = files[path];
+    if (!allowsFiles) {
+      // As it is then: an empty home where nothing may be made.
+      if (path.isNotEmpty) return request.method == 'MKCOL' ? 403 : 404;
+    }
+    final there = path.isEmpty ? _home : files[path];
     final parent = path.contains('/')
         ? path.substring(0, path.lastIndexOf('/'))
         : null;
     final hasParent = parent == null || (files[parent]?.isFolder ?? false);
+    final isBadName = path
+        .split('/')
+        .any(
+          (it) =>
+              it.contains(RegExp(r'[\\\x00-\x1f]')) ||
+              it.toLowerCase().endsWith('.filepart') ||
+              it.toLowerCase() == '.htaccess' ||
+              utf8.encode(it).length > 250,
+        );
     switch (request.method) {
       case 'PROPFIND':
         if (there == null) return 404;
         final inside = request.headers.value('depth') == '1'
             ? [
                 for (final it in files.keys)
-                  if (it.startsWith('$path/')) it,
+                  if (path.isEmpty
+                      ? !it.contains('/')
+                      : it.startsWith('$path/') &&
+                            !it.substring(path.length + 1).contains('/'))
+                    it,
               ]
             : const <String>[];
         request.response.headers.contentType = ContentType(
@@ -273,6 +337,8 @@ final class FakeNextcloud {
       case 'MKCOL':
         if (there != null) return 405;
         if (!hasParent) return 409;
+        if (isBadName) return 400;
+        if (!_may(parent ?? '', 'C')) return 403;
         files[path] = CloudFile.folder(DateTime.now());
         return 201;
       case 'PUT':
@@ -280,7 +346,12 @@ final class FakeNextcloud {
         if (request.headers.value('if-none-match') == '*' && there != null) {
           return 412;
         }
-        if (!hasParent) return 409;
+        // As it is today; 409 before.
+        if (!hasParent) return 404;
+        if (!_may(path, 'C')) {
+          await request.drain<void>();
+          return 403;
+        }
         final bytes = <int>[];
         await request.forEach(bytes.addAll);
         if (bytes.length != request.contentLength) return 400;
@@ -294,10 +365,12 @@ final class FakeNextcloud {
         return 200;
       case 'DELETE':
         if (there == null) return 404;
+        if (!_may(path, 'D')) return 403;
         files.removeWhere((it, _) => it == path || it.startsWith('$path/'));
         return 204;
       case 'MOVE':
         if (there == null) return 404;
+        if (!_may(path, 'D') || !_may(path, 'V')) return 403;
         final to = Uri.parse(request.headers.value('destination')!);
         if (to.authority != 'localhost:$port' &&
             to.authority != Uri.parse(ownAddress).authority) {
@@ -312,6 +385,24 @@ final class FakeNextcloud {
     return 501;
   }
 
+  static final _home = CloudFile.folder(DateTime.now());
+
+  /// Only what the app asks for: files whose name has the text between two `%`.
+  int _search(Uri uri, String question, List<int> out) {
+    if (!canSearch || uri.path != '$root/remote.php/dav/') return 501;
+    final scope = RegExp('<d:scope><d:href>(.*)</d:href>').firstMatch(question);
+    if (Uri.decodeComponent(scope![1]!) != '/files/$user') return 404;
+    final name = RegExp('<d:literal>%(.*)%</d:literal>')
+        .firstMatch(question)![1]!;
+    final found = [
+      if (allowsFiles)
+        for (final MapEntry(key: path, value: file) in files.entries)
+          if (!file.isFolder && path.split('/').last.contains(name)) path,
+    ]..sort((a, b) => files[b]!.changed.compareTo(files[a]!.changed));
+    out.addAll(utf8.encode(multistatus(found)));
+    return 207;
+  }
+
   /// The answer to a PROPFIND as Nextcloud writes it.
   String multistatus(List<String> paths) {
     final p = prefix.isEmpty ? '' : '$prefix:';
@@ -321,19 +412,22 @@ final class FakeNextcloud {
       'xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns">',
     );
     for (final path in paths) {
-      final file = files[path]!;
+      final file = path.isEmpty ? _home : files[path]!;
       final href = [
         ...root.split('/'),
         ...['remote.php', 'dav', 'files', user],
-        ...path.split('/'),
+        if (path.isNotEmpty) ...path.split('/'),
         if (file.isFolder) '',
       ].map(Uri.encodeComponent).join('/');
       final date = HttpDate.format(file.changed);
+      final may = !allowsFiles && path.isEmpty ? 'MG' : _rightsOf(path);
+      final rights = '<oc:permissions>$may</oc:permissions>';
       text.write(
         file.isFolder
             ? '<${p}response><${p}href>$href</${p}href><${p}propstat><${p}prop>'
                   '<${p}resourcetype><${p}collection/></${p}resourcetype>'
-                  '<${p}getlastmodified>$date</${p}getlastmodified></${p}prop>'
+                  '<${p}getlastmodified>$date</${p}getlastmodified>$rights'
+                  '</${p}prop>'
                   '<${p}status>HTTP/1.1 200 OK</${p}status></${p}propstat>'
                   '<${p}propstat><${p}prop><${p}getcontentlength/></${p}prop>'
                   '<${p}status>HTTP/1.1 404 Not Found</${p}status>'

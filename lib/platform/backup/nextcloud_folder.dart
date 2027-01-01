@@ -9,16 +9,25 @@ import 'dart:math';
 import 'backup_place.dart';
 import 'nextcloud_address.dart';
 import 'nextcloud_connection.dart';
+import 'nextcloud_path.dart';
 import 'nextcloud_sign_in.dart';
 import 'nextcloud_xml.dart';
 
-/// The folder "Jolokilo" in somebody's own Nextcloud, made when it is first
-/// used and made again if they deleted it. The app's password would open all
-/// their files, but nothing here ever leaves this folder.
+/// A folder in somebody's own Nextcloud: [path] below their files, `Jolokilo`
+/// if they did not say anything else. The app's password would open all their
+/// files, but nothing here ever leaves this folder, except to make the ones it
+/// lies in.
+///
+/// **It is made when the first file is written, and only then.** Once it was
+/// seen ([isKnown], [onKnown]) and is not there any more, that is
+/// [PlaceProblem.missing]: a new one would begin empty, while the backups may
+/// just have moved with a folder that was renamed.
 ///
 /// [PlaceProblem.gone] means that the app's password does not work any more:
 /// the user has to sign in again. [PlaceProblem.refused] means that it works,
 /// but "Allow filesystem access" is switched off for it in their Nextcloud.
+/// [PlaceProblem.readOnly] is a folder that somebody else shares with them
+/// without the right to change it.
 ///
 /// While a file is written it is called `jolokilo-unfinished-….tmp`. Not
 /// `.part` as in a folder on the phone: Nextcloud uses that name itself and
@@ -28,6 +37,9 @@ import 'nextcloud_xml.dart';
 final class NextcloudFolder implements DistantPlace {
   NextcloudFolder(
     this._account, {
+    this.path = nextcloudFolderName,
+    this._isKnown = false,
+    this.onKnown,
     this.mark = '',
     this._newClient,
     this._limits = const NetLimits(),
@@ -35,15 +47,22 @@ final class NextcloudFolder implements DistantPlace {
 
   final NextcloudAccount _account;
 
+  /// Such as `Backups/Jolokilo`, see [isNextcloudPath].
+  final String path;
+
+  /// It was there before.
+  bool get isKnown => _isKnown;
+  bool _isKnown;
+
+  /// Called when it is seen or made for the first time.
+  final Future<void> Function()? onKnown;
+
   @override
   final String mark;
 
   /// Only tests have their own.
   final HttpClient Function()? _newClient;
   final NetLimits _limits;
-
-  /// The name of the folder, also for the screen.
-  static const name = 'Jolokilo';
 
   static final _unfinished = RegExp(r'^jolokilo-unfinished-[\w-]{20}\.tmp$');
   static final _random = Random.secure();
@@ -54,15 +73,14 @@ final class NextcloudFolder implements DistantPlace {
   /// Enough for any backup, and less than any phone has in all.
   static const _largestFile = 1024 * 1024 * 1024;
 
-  List<String> get _path => [
-    'remote.php',
-    'dav',
-    'files',
-    _account.userId,
-    name,
-  ];
+  late final _parts = path.split('/');
 
-  Uri _at([String? file]) => addressOf(_account.server, [..._path, ?file]);
+  Uri _at([String? file]) => _below([..._parts, ?file]);
+
+  Uri _below(List<String> path) => addressOf(_account.server, [
+    ...['remote.php', 'dav', 'files', _account.userId],
+    ...path,
+  ]);
 
   /// How many broken uploads are removed at most before one file is written.
   static const _mostDropped = 5;
@@ -71,8 +89,9 @@ final class NextcloudFolder implements DistantPlace {
     answer: Duration(seconds: 10),
   );
 
-  /// Writing takes the most: three questions for the folder, the file, its
-  /// size, its name, and if the answer to that was lost, three again.
+  /// Writing takes the most: two questions for the folder, one for each folder
+  /// on the way to it, two again, the file, its size, its name, and if the
+  /// answer to that was lost, two more.
   @override
   Duration longest(int bytes) => longestWith(bytes, _limits);
 
@@ -81,13 +100,13 @@ final class NextcloudFolder implements DistantPlace {
     int bytes, [
     NetLimits limits = const NetLimits(),
   ]) =>
-      limits.answer * 9 +
+      limits.answer * (9 + mostFolders) +
       limits.perMegabyte * (bytes / (1 << 20)) +
       _dropLimits.answer * (_mostDropped + 1);
 
   @override
   Future<List<PlacedFile>> list() => _with((connection) async {
-    final (:files, now: _) = await _look(connection);
+    final (:files, now: _) = await _look(connection) ?? _empty;
     return [
       for (final file in files)
         if (!file.isFolder)
@@ -111,7 +130,7 @@ final class NextcloudFolder implements DistantPlace {
     try {
       await _with((connection) async {
         final bytes = await from.length();
-        final (:files, :now) = await _look(connection);
+        final (:files, :now) = await _lookOrMake(connection);
         // Also with other capital letters: somebody's computer may show the
         // folder on a disk that does not tell them apart.
         if (files.any((it) => it.name.toLowerCase() == name.toLowerCase())) {
@@ -227,7 +246,7 @@ final class NextcloudFolder implements DistantPlace {
     String name,
     int bytes,
   ) async {
-    final (:files, now: _) = await _look(connection);
+    final (:files, now: _) = await _look(connection) ?? _empty;
     return !files.any((it) => it.name == part) &&
         files.any((it) => it.name == name && it.bytes == bytes);
   }
@@ -259,26 +278,64 @@ final class NextcloudFolder implements DistantPlace {
     }
   }
 
-  /// What is in the folder, and the time on the server's clock. Makes the
-  /// folder if it is missing.
-  Future<({List<_Found> files, DateTime? now})> _look(
-    NextcloudConnection connection,
-  ) async {
+  static const _Content _empty = (files: [], now: null);
+
+  /// What is in the folder, and the time on the server's clock. Null if it was
+  /// never there. With [toWrite] it has to be one that can be written into.
+  Future<_Content?> _look(
+    NextcloudConnection connection, {
+    bool toWrite = false,
+  }) async {
     final answer = await _propfind(connection, _at(), '1');
-    if (answer.status == HttpStatus.notFound) {
-      final made = await connection.ask('MKCOL', _at());
-      // 405: another phone was faster.
-      _expect(made, 'MKCOL', const {201, 405});
-      if (made.status == HttpStatus.created) {
-        return (files: const <_Found>[], now: null);
-      }
-      final again = await _propfind(connection, _at(), '1');
-      return _read(again);
+    if (answer.status != HttpStatus.notFound) {
+      final content = _read(answer, toWrite: toWrite);
+      await _knows();
+      return content;
     }
-    return _read(answer);
+    // Without the right to the files Nextcloud shows none, as if they were not
+    // there. That is no reason to speak of a folder that is gone.
+    final home = await _propfind(connection, _below(const []), '0');
+    _expect(home, 'PROPFIND', const {207});
+    final may = readDavEntries(home.body, _below(const [])).firstOrNull?.may;
+    if (may != null && !may.contains('C')) {
+      throw const PlaceException(PlaceProblem.refused, 'no files');
+    }
+    if (_isKnown) throw const PlaceException(PlaceProblem.missing);
+    return null;
   }
 
-  ({List<_Found> files, DateTime? now}) _read(NetAnswer answer) {
+  Future<_Content> _lookOrMake(NextcloudConnection connection) async {
+    if (await _look(connection, toWrite: true) case final there?) return there;
+    for (var depth = 1; depth <= _parts.length; depth++) {
+      final made = await connection.ask(
+        'MKCOL',
+        _below([..._parts.take(depth)]),
+      );
+      switch (made.status) {
+        // 405: it is there, or a file of that name; the next one shows which.
+        case HttpStatus.created || HttpStatus.methodNotAllowed:
+          break;
+        case HttpStatus.badRequest || HttpStatus.conflict:
+          throw PlaceException(PlaceProblem.noFolder, 'MKCOL ${made.status}');
+        case HttpStatus.forbidden when depth > 1:
+          throw const PlaceException(PlaceProblem.readOnly, 'MKCOL 403');
+        default:
+          _expect(made, 'MKCOL', const {});
+      }
+    }
+    // Not only trusted: another phone can have been faster, or a file is there.
+    final there = _read(await _propfind(connection, _at(), '1'), toWrite: true);
+    await _knows();
+    return there;
+  }
+
+  Future<void> _knows() async {
+    if (_isKnown) return;
+    _isKnown = true;
+    await onKnown?.call();
+  }
+
+  _Content _read(NetAnswer answer, {bool toWrite = false}) {
     _expect(answer, 'PROPFIND', const {207});
     final folder = _at().pathSegments;
     final files = <_Found>[];
@@ -287,7 +344,14 @@ final class NextcloudFolder implements DistantPlace {
     for (final entry in readDavEntries(answer.body, _at())) {
       if (_isSame(entry.path, folder)) {
         if (!entry.isFolder) {
-          throw const PlaceException(PlaceProblem.failed, 'no folder');
+          throw const PlaceException(PlaceProblem.noFolder, 'a file');
+        }
+        // All three: a file is renamed when it is complete, and old ones go.
+        // Without one of them each try would leave half a backup behind.
+        if (entry.may case final may? when toWrite) {
+          if (!const ['C', 'D', 'V'].every(may.contains)) {
+            throw const PlaceException(PlaceProblem.readOnly, 'rights');
+          }
         }
         isThere = true;
         continue;
@@ -341,8 +405,9 @@ final class NextcloudFolder implements DistantPlace {
     },
     body: utf8.encode(
       '<?xml version="1.0" encoding="UTF-8"?>'
-      '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/>'
-      '<d:getcontentlength/><d:getlastmodified/></d:prop></d:propfind>',
+      '<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">'
+      '<d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/>'
+      '<oc:permissions/></d:prop></d:propfind>',
     ),
     most: _longestList,
   );
@@ -362,6 +427,9 @@ final class NextcloudFolder implements DistantPlace {
       // Before anything was done with a file, so it is about all of them.
       HttpStatus.forbidden when step == 'PROPFIND' || step == 'MKCOL' =>
         PlaceProblem.refused,
+      // The folder is there. Nobody but its owner can say what is allowed.
+      HttpStatus.forbidden when step == 'PUT' || step == 'MOVE' =>
+        PlaceProblem.readOnly,
       HttpStatus.notFound when isFile => PlaceProblem.noSuchFile,
       HttpStatus.insufficientStorage => PlaceProblem.full,
       _ => PlaceProblem.failed,
@@ -395,38 +463,45 @@ final class NextcloudFolder implements DistantPlace {
     limits: limits ?? _limits,
   );
 
-  /// Nothing but a [PlaceException] comes out, and none names the server or
-  /// the user.
-  Future<R> _with<R>(Future<R> Function(NextcloudConnection) act) async {
-    final connection = _connect();
-    try {
-      return await act(connection);
-    } on PlaceException {
-      rethrow;
-    } on NetProblem catch (error) {
-      throw PlaceException(switch (error.trouble) {
-        // The sign-in came from there over a connection that could be trusted.
-        // So this is most likely not the server but the Wi-Fi of a hotel or a
-        // gym that wants a sign-in of its own first: nothing was sent, and it
-        // is over when the phone is somewhere else.
-        NetTrouble.offline || NetTrouble.untrusted => PlaceProblem.offline,
-        NetTrouble.moved || NetTrouble.strange => PlaceProblem.failed,
-      }, error.trouble.name);
-    } on FileSystemException catch (error) {
-      // 28 and 122 are Linux's numbers for "no room left".
-      final code = error.osError?.errorCode;
-      throw PlaceException(
-        code == 28 || code == 122 ? PlaceProblem.full : PlaceProblem.failed,
-        'on the phone: $code',
-      );
-    } on FormatException {
-      throw const PlaceException(PlaceProblem.failed, 'answer');
-    } catch (error) {
-      throw PlaceException(PlaceProblem.failed, '${error.runtimeType}');
-    } finally {
-      connection.close();
-    }
+  Future<R> _with<R>(Future<R> Function(NextcloudConnection) act) =>
+      withNextcloud(_connect, act);
+}
+
+/// Nothing but a [PlaceException] comes out of it, and none names the server or
+/// the user.
+Future<R> withNextcloud<R>(
+  NextcloudConnection Function() connect,
+  Future<R> Function(NextcloudConnection) act,
+) async {
+  final connection = connect();
+  try {
+    return await act(connection);
+  } on PlaceException {
+    rethrow;
+  } on NetProblem catch (error) {
+    throw PlaceException(switch (error.trouble) {
+      // The sign-in came from there over a connection that could be trusted.
+      // So this is most likely not the server but the Wi-Fi of a hotel or a
+      // gym that wants a sign-in of its own first: nothing was sent, and it
+      // is over when the phone is somewhere else.
+      NetTrouble.offline || NetTrouble.untrusted => PlaceProblem.offline,
+      NetTrouble.moved || NetTrouble.strange => PlaceProblem.failed,
+    }, error.trouble.name);
+  } on FileSystemException catch (error) {
+    // 28 and 122 are Linux's numbers for "no room left".
+    final code = error.osError?.errorCode;
+    throw PlaceException(
+      code == 28 || code == 122 ? PlaceProblem.full : PlaceProblem.failed,
+      'on the phone: $code',
+    );
+  } on FormatException {
+    throw const PlaceException(PlaceProblem.failed, 'answer');
+  } catch (error) {
+    throw PlaceException(PlaceProblem.failed, '${error.runtimeType}');
+  } finally {
+    connection.close();
   }
 }
 
+typedef _Content = ({List<_Found> files, DateTime? now});
 typedef _Found = ({String name, int? bytes, bool isFolder, DateTime? changed});

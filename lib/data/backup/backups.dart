@@ -49,6 +49,16 @@ enum BackupFailure {
   /// [PlaceProblem.refused].
   placeRefused('place_refused'),
 
+  /// The folder there is gone, see [PlaceProblem.missing]: the user has to say
+  /// where the backups go from now on.
+  placeMissing('place_missing'),
+
+  /// See [PlaceProblem.noFolder].
+  placeNoFolder('place_no_folder'),
+
+  /// See [PlaceProblem.readOnly].
+  placeReadOnly('place_read_only'),
+
   /// What came back from the place is not what was written.
   notAsWritten('not_as_written'),
   phoneFull('phone_full'),
@@ -139,6 +149,9 @@ enum RestoreProblemKind {
 
   /// See [PlaceProblem.refused].
   placeRefused,
+
+  /// See [PlaceProblem.missing].
+  placeMissing,
   noSuchBackup,
 
   /// Cut off, changed, or no backup at all.
@@ -558,6 +571,9 @@ final class Backups {
       PlaceProblem.noSuchFile => BackupFailure.notAsWritten,
       PlaceProblem.offline => BackupFailure.placeOffline,
       PlaceProblem.refused => BackupFailure.placeRefused,
+      PlaceProblem.missing => BackupFailure.placeMissing,
+      PlaceProblem.noFolder => BackupFailure.placeNoFolder,
+      PlaceProblem.readOnly => BackupFailure.placeReadOnly,
       PlaceProblem.failed => BackupFailure.placeFailed,
     },
     _NoAnswer() => BackupFailure.placeFailed,
@@ -1002,6 +1018,10 @@ final class Backups {
     );
   }
 
+  /// The same for a name alone. Null if it is not one that this app gives.
+  static Moment? timeOf(String name) =>
+      _parseName(name) == null ? null : _timeIn(name);
+
   /// By the clock of the phone that made it, which the name does not say: so
   /// only for the screen. Null if there is no such day or time.
   static Moment? _timeIn(String name) {
@@ -1035,6 +1055,7 @@ final class Backups {
       return switch (error.problem) {
         PlaceProblem.gone ||
         PlaceProblem.offline ||
+        PlaceProblem.missing ||
         PlaceProblem.refused => throw error,
         _ => null,
       };
@@ -1366,6 +1387,9 @@ final class Backups {
       PlaceProblem.noSuchFile => RestoreProblemKind.noSuchBackup,
       PlaceProblem.offline => RestoreProblemKind.placeOffline,
       PlaceProblem.refused => RestoreProblemKind.placeRefused,
+      PlaceProblem.missing => RestoreProblemKind.placeMissing,
+      PlaceProblem.noFolder ||
+      PlaceProblem.readOnly ||
       PlaceProblem.failed => RestoreProblemKind.placeFailed,
       // While reading, only the phone can be full.
       PlaceProblem.full => RestoreProblemKind.phoneFull,

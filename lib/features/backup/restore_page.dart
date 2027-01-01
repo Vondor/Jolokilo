@@ -20,16 +20,20 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../platform/backup/backup_folder.dart';
 import '../../platform/backup/backup_place.dart';
 import '../../platform/backup/nextcloud_access.dart';
+import '../../platform/backup/nextcloud_search.dart';
 import '../../widgets/app_box.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/app_icon.dart';
 import '../../widgets/app_messages.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_radio_row.dart';
+import '../../widgets/app_row.dart';
 import '../../widgets/fit_text.dart';
 import '../../widgets/tap_guard.dart';
 import 'backup_password_page.dart';
 import 'backup_texts.dart';
 import 'backup_warning.dart';
+import 'nextcloud_folder_page.dart';
 import 'nextcloud_page.dart';
 import 'pick_folder.dart';
 import 'pick_place.dart';
@@ -107,6 +111,22 @@ class _RestorePageState extends State<RestorePage> {
   /// The page for the address is open: what comes of it is its answer.
   var _isSigningIn = false;
 
+  /// Just signed in, perhaps to look for others than those that are known.
+  var _isNewSignIn = false;
+
+  /// The user typed the folder: what is there counts, and nothing is searched.
+  var _isTyped = false;
+
+  /// The app itself changes the folder of the Nextcloud: no new sign-in.
+  var _isSettingFolder = false;
+
+  /// There are backups in several folders of the Nextcloud: the user has to say
+  /// which one. The one with the newest first.
+  var _folders = <FoundFolder>[];
+
+  /// The Nextcloud can't search, so nobody knows whether there are any.
+  var _noSearch = false;
+
   bool get _isCloud => _kind == BackupPlaceKind.nextcloud;
   BackupPlace get _place => _isCloud ? _nextcloud.place : _folder;
 
@@ -152,8 +172,10 @@ class _RestorePageState extends State<RestorePage> {
   void _hear() {
     final mark = _nextcloud.place.mark;
     if (!mounted || _isSigningIn || _isChecking || mark.isEmpty) return;
-    if (!_signIns!.add(mark)) return;
+    if (!_signIns!.add(mark) || _isSettingFolder) return;
     _checked.clear();
+    _isNewSignIn = true;
+    _isTyped = false;
     _pickedKind = BackupPlaceKind.nextcloud;
     unawaited(_load());
   }
@@ -183,6 +205,83 @@ class _RestorePageState extends State<RestorePage> {
           it,
   ];
 
+  /// The backups in the Nextcloud. On a new phone nobody has to know in which
+  /// folder they are: the app looks for it. If there are several with backups,
+  /// those are the answer.
+  Future<({List<FoundBackup> found, List<FoundFolder> folders, bool noSearch})>
+  _lookInNextcloud() async {
+    var found = <FoundBackup>[];
+    PlaceException? missing;
+    if (_isTyped || _nextcloud.knowsPlaceFolder && !_isNewSignIn) {
+      try {
+        found = await _look(BackupPlaceKind.nextcloud);
+      } on PlaceException catch (error) {
+        if (error.problem != PlaceProblem.missing) rethrow;
+        missing = error;
+      }
+      if (found.isNotEmpty || _isTyped && missing == null) {
+        return (found: found, folders: const <FoundFolder>[], noSearch: false);
+      }
+    }
+    var folders = <FoundFolder>[];
+    var noSearch = false;
+    try {
+      folders = [
+        for (final it in await _nextcloud.findFolders())
+          if (it.names.any((name) => Backups.timeOf(name) != null)) it,
+      ]..sort((a, b) => _newestIn(b).compareTo(_newestIn(a)));
+    } on PlaceException catch (error, trace) {
+      if (error.problem != PlaceProblem.failed) rethrow;
+      reportToConsole(error, trace);
+      noSearch = true;
+    }
+    if (folders.length > 1) {
+      return (found: found, folders: folders, noSearch: false);
+    }
+    if (folders case [final only]) {
+      await _lookInto(only.path);
+    } else if (missing != null) {
+      throw missing;
+    }
+    return (
+      // Also if none was found: it says so if the app may not see any files.
+      found: await _look(BackupPlaceKind.nextcloud),
+      folders: const <FoundFolder>[],
+      noSearch: noSearch,
+    );
+  }
+
+  /// By the names of the files. Every folder here has one with a time.
+  static int _newestIn(FoundFolder folder) => [
+    for (final name in folder.names)
+      ?Backups.timeOf(name)?.utc.millisecondsSinceEpoch,
+  ].reduce(max);
+
+  Future<void> _lookInto(String folder) async {
+    _isSettingFolder = true;
+    try {
+      await _nextcloud.lookInto(folder);
+    } finally {
+      _isSettingFolder = false;
+    }
+  }
+
+  Future<void> _pickNextcloudFolder(FoundFolder folder) async {
+    await _lookInto(folder.path);
+    _isTyped = true;
+    if (mounted) await _load();
+  }
+
+  Future<void> _typeFolder() async {
+    _isSettingFolder = true;
+    final isTyped = await typeNextcloudFolder(context, _nextcloud);
+    _isSettingFolder = false;
+    if (!isTyped || !mounted) return;
+    _checked.clear();
+    _isTyped = true;
+    await _load();
+  }
+
   Future<void> _load() async {
     final load = ++_loads;
     setState(() {
@@ -196,6 +295,8 @@ class _RestorePageState extends State<RestorePage> {
     var hasPlace = false;
     PlaceProblem? problem;
     var found = <FoundBackup>[];
+    var folders = <FoundFolder>[];
+    var noSearch = false;
     var earlier = <EarlierState>[];
     String? ownSeries;
     try {
@@ -220,7 +321,11 @@ class _RestorePageState extends State<RestorePage> {
           // Without a sign-in the place says that it is gone.
           hasPlace = true;
         }
-        if (hasPlace) found = await _look(kind);
+        if (kind == BackupPlaceKind.nextcloud) {
+          (:found, :folders, :noSearch) = await _lookInNextcloud();
+        } else if (hasPlace) {
+          found = await _look(kind);
+        }
         ownSeries = await _backups.ownSeries();
       }
     } on PlaceException catch (error, trace) {
@@ -244,6 +349,9 @@ class _RestorePageState extends State<RestorePage> {
       _hasPlace = hasPlace;
       _problem = problem;
       _found = found;
+      _folders = folders;
+      _noSearch = noSearch;
+      if (problem == null) _isNewSignIn = false;
       _earlier = earlier;
       _showsAll = false;
       _ownSeries = own == null ? null : ownSeries;
@@ -256,7 +364,7 @@ class _RestorePageState extends State<RestorePage> {
         _ => !good.every(isOwn),
       };
       // Never by itself one of another phone if there is one of this.
-      _chosen = switch (own ?? good.firstOrNull) {
+      _chosen = switch (folders.isEmpty ? own ?? good.firstOrNull : null) {
         null => null,
         final newest => (backup: newest, earlier: null),
       };
@@ -303,6 +411,9 @@ class _RestorePageState extends State<RestorePage> {
     _isSigningIn = false;
     if (!isIn) return;
     _checked.clear();
+    // The same place again is where it was.
+    _isNewSignIn = !again;
+    _isTyped = false;
     // Nobody could tell which of them the backup was from.
     if (_isRescue) await _forgetFolder();
     _pickedKind = BackupPlaceKind.nextcloud;
@@ -384,7 +495,9 @@ class _RestorePageState extends State<RestorePage> {
         isFromFolder: choice.backup != null,
         place: _kind,
         // The backup that is on does not go there.
-        isVisit: _pickedKind != null && (_services?.backup.isOn ?? false),
+        isVisit:
+            (_pickedKind != null || _isCloud && _nextcloud.isVisiting) &&
+            (_services?.backup.isOn ?? false),
       );
     } finally {
       if (mounted) setState(() => _isChecking = false);
@@ -443,7 +556,10 @@ class _RestorePageState extends State<RestorePage> {
       context,
       title: texts.backupNotUsed,
       children: (context) => [
-        Text(texts.whyNotBack(problem, _kind), style: context.text.body),
+        FitText(
+          texts.whyNotBack(problem, _kind, folder: _nextcloud.placeFolder),
+          style: context.text.body,
+        ),
         Text(texts.backupNothingChanged, style: context.text.body),
         AppButton.primary(
           texts.commonDone,
@@ -463,7 +579,7 @@ class _RestorePageState extends State<RestorePage> {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final place = _isCloud
-        ? texts.nextcloudNamed(_nextcloud.placeServer)
+        ? texts.nextcloudNamed(_nextcloud.placeServer, _nextcloud.placeFolder)
         : texts.folderNamed(_name);
     if (_isLoading) {
       return AppPage(
@@ -517,6 +633,14 @@ class _RestorePageState extends State<RestorePage> {
             onPressed: () =>
                 unawaited(_isCloud ? _signIn(again: true) : _pickFolder()),
           )
+        else if (_isCloud &&
+            (problem == PlaceProblem.missing ||
+                problem == PlaceProblem.noFolder ||
+                problem == null && _found.isEmpty && _folders.isEmpty))
+          AppButton.primary(
+            texts.cloudFolderType,
+            onPressed: () => unawaited(_typeFolder()),
+          )
         else if (problem != null)
           AppButton.primary(texts.backupTryAgain, onPressed: _load),
         if (chosen == null) ...[
@@ -535,8 +659,12 @@ class _RestorePageState extends State<RestorePage> {
               WarningTitle(
                 _isCloud ? texts.cloudNoListTitle : texts.backupNoListTitle,
               ),
-              Text(
-                texts.whyNoList(problem, _kind, folder: _name),
+              FitText(
+                texts.whyNoList(
+                  problem,
+                  _kind,
+                  folder: _isCloud ? _nextcloud.placeFolder : _name,
+                ),
                 style: context.text.body,
               ),
             ],
@@ -545,6 +673,16 @@ class _RestorePageState extends State<RestorePage> {
           FitText(texts.backupPickTitle, style: context.text.headline),
           PlaceRows(toGetBack: true, onPick: (kind) => unawaited(_pick(kind))),
           Text(texts.backupPickText, style: context.text.bodyMuted),
+        ] else if (_folders.isNotEmpty) ...[
+          Semantics(
+            header: true,
+            child: FitText(
+              texts.cloudFoldersTitle,
+              style: context.text.headline,
+            ),
+          ),
+          Text(texts.cloudFoldersText, style: context.text.lead),
+          _folderRows(context, texts),
         ] else if (_found.isEmpty) ...[
           if (_isCloud) FitText(place, style: context.text.bodyMuted),
           AppBox(
@@ -552,16 +690,28 @@ class _RestorePageState extends State<RestorePage> {
               Semantics(
                 header: true,
                 child: FitText(
-                  _isCloud
-                      ? texts.cloudEmptyTitle
-                      : texts.backupEmptyTitle(place),
+                  !_isCloud
+                      ? texts.backupEmptyTitle(place)
+                      : _noSearch
+                      ? texts.cloudNoSearchTitle
+                      : _isTyped
+                      ? texts.backupEmptyTitle(
+                          shownPath(_nextcloud.placeFolder),
+                        )
+                      : texts.cloudEmptyTitle,
                   style: context.text.boxTitle,
                 ),
               ),
-              Text(
-                _isCloud ? texts.cloudEmptyText : texts.backupEmptyText,
-                style: context.text.body,
-              ),
+              // Of a folder that was typed the title says it all.
+              if (!_isCloud || _noSearch || !_isTyped)
+                Text(
+                  !_isCloud
+                      ? texts.backupEmptyText
+                      : _noSearch
+                      ? texts.cloudNoSearchText
+                      : texts.cloudEmptyText,
+                  style: context.text.body,
+                ),
             ],
           ),
         ] else ...[
@@ -576,6 +726,38 @@ class _RestorePageState extends State<RestorePage> {
             onPressed: _isChecking ? null : _pickOther,
           ),
         if (_earlier.isNotEmpty) ..._copies(context, texts),
+      ],
+    );
+  }
+
+  Widget _folderRows(BuildContext context, AppLocalizations texts) {
+    final now = _services?.now() ?? Moment.now();
+    return Column(
+      children: [
+        for (final (index, folder) in _folders.indexed)
+          AppRow(
+            title: shownPath(folder.path),
+            sub: [
+              texts.cloudFolderNewest(
+                backupTime(
+                  context,
+                  Moment(
+                    DateTime.fromMillisecondsSinceEpoch(
+                      _newestIn(folder),
+                      isUtc: true,
+                    ),
+                    offsetMinutes: 0,
+                  ),
+                  now: now,
+                ),
+              ),
+              texts.backupCount(folder.names.length),
+            ].join('\n'),
+            icon: AppIcons.folder,
+            height: 78,
+            last: index == _folders.length - 1,
+            onTap: () => unawaited(_pickNextcloudFolder(folder)),
+          ),
       ],
     );
   }

@@ -14,6 +14,7 @@ import 'package:jolokilo/app/services.dart';
 import 'package:jolokilo/data/backup/backups.dart';
 import 'package:jolokilo/domain/model/moment.dart';
 import 'package:jolokilo/features/backup/backup_page.dart';
+import 'package:jolokilo/features/backup/nextcloud_folder_page.dart';
 import 'package:jolokilo/features/backup/nextcloud_page.dart';
 import 'package:jolokilo/features/backup/restore_page.dart';
 import 'package:jolokilo/widgets/app_radio_row.dart';
@@ -85,7 +86,7 @@ void main() {
     services: empty,
     prepare: (tester) async {
       await known(tester);
-      await tester.enterText(find.byType(TextField), 'my cloud');
+      await tester.enterText(find.byType(TextField).first, 'my cloud');
       await tester.testTextInput.receiveAction(TextInputAction.go);
       await waitForText(tester, texts(tester, NextcloudPage).cloudNotAnAddress);
     },
@@ -101,6 +102,24 @@ void main() {
       await waitForText(tester, texts(tester, NextcloudPage).cloudNoAddress);
     },
   );
+
+  for (final (name, folder) in [
+    // Too long for one line, also in the line below.
+    ('folder', 'Family Example/Backups of our phones'),
+    ('folder_wrong', r'Backups\Phone'),
+  ]) {
+    looks(
+      'cloud_address_$name',
+      page: address,
+      services: empty,
+      prepare: (tester) async {
+        await known(tester);
+        await tester.enterText(find.byType(TextField).last, folder);
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
+      },
+    );
+  }
 
   /// Begun before the app and outside the made-up time, so that no timer is
   /// left for the test.
@@ -270,6 +289,40 @@ void main() {
     prepare: done,
   );
 
+  // The folder there.
+
+  looks(
+    'cloud_folder',
+    page: NextcloudFolderPage.new,
+    services: (tester) {
+      cloud.signIn(folder: 'Backups/Jolokilo');
+      return on(tester);
+    },
+    prepare: known,
+  );
+
+  for (final (name, failure) in [
+    ('missing', BackupFailure.placeMissing),
+    ('no_folder', BackupFailure.placeNoFolder),
+    ('read_only', BackupFailure.placeReadOnly),
+  ]) {
+    looks(
+      'backup_cloud_$name',
+      page: BackupPage.new,
+      services: (tester) {
+        cloud.signIn(
+          folder: 'Family Example/Backups of our phones/Jolokilo',
+          isKnown: name == 'missing',
+        );
+        return on(
+          tester,
+          runs: [(at(27, 11, 20), null), (at(29, 17, 42), failure.stored)],
+        );
+      },
+      prepare: done,
+    );
+  }
+
   // Getting one back.
 
   Future<void> listed(WidgetTester tester) =>
@@ -337,6 +390,54 @@ void main() {
       await reach(tester, texts(tester, RestorePage).backupUse, RestorePage);
       await waitForText(tester, texts(tester, RestorePage).backupNotUsed);
     },
+  );
+
+  looks(
+    'restore_cloud_folders',
+    page: RestorePage.new,
+    services: (tester) {
+      cloud.signIn();
+      for (final (folder, day, files) in [
+        ('Jolokilo', 12, 3),
+        ('Family Example/Backups of our phones/Jolokilo', 29, 10),
+        ('Old phone/Jolokilo', 3, 1),
+      ]) {
+        cloud.server.makeFolder(folder);
+        for (var i = 0; i < files; i++) {
+          final name =
+              'jolokilo-2026-12-${'$day'.padLeft(2, '0')}-17.42-'
+              '01234567-${i + 1}.jolokilo';
+          cloud.server.files['$folder/$name'] = CloudFile(
+            broken,
+            DateTime.utc(2026, 12, day, 17, 42, i),
+          );
+        }
+      }
+      return empty(tester);
+    },
+    prepare: loaded,
+  );
+
+  looks(
+    'restore_cloud_no_search',
+    page: RestorePage.new,
+    services: (tester) {
+      cloud
+        ..signIn()
+        ..server.canSearch = false;
+      return empty(tester);
+    },
+    prepare: loaded,
+  );
+
+  looks(
+    'cloud_folder_look',
+    page: () => NextcloudFolderPage(lookWith: cloud.access),
+    services: (tester) {
+      cloud.signIn();
+      return empty(tester);
+    },
+    prepare: known,
   );
 
   // What the app asks when it opens again with what was there.

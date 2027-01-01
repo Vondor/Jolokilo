@@ -24,6 +24,17 @@ enum PlaceProblem {
   /// allow it there.
   refused,
 
+  /// The place works, but the folder in it that held the backups is gone:
+  /// deleted, renamed or moved. A new one is made only if the user says so.
+  missing,
+
+  /// There can't be a folder where it was asked for: a file has its name, or
+  /// the place does not take such a name.
+  noFolder,
+
+  /// The app may look into the folder, but not change what is in it.
+  readOnly,
+
   /// The file asked for is not there.
   noSuchFile,
 
@@ -71,7 +82,7 @@ abstract interface class DistantPlace implements BackupPlace {
   /// itself has given up. Whoever waits longer than that waits for nothing.
   Duration longest(int bytes);
 
-  /// Another one for each server, user and sign-in. What was found in a file at
+  /// Another one for each server, user, folder and sign-in. What was found in a file at
   /// one place says nothing about a file with the same name at another. It names
   /// nobody, so it may be stored anywhere. Empty: nothing may be remembered.
   String get mark;

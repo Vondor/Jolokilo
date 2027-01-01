@@ -5,10 +5,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/backup_job.dart';
 import '../../app/services.dart';
+import '../../data/backup/backups.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_messages.dart';
 import '../../widgets/app_row.dart';
+import 'backup_texts.dart';
+import 'nextcloud_folder_page.dart';
 import 'nextcloud_page.dart';
 import 'pick_folder.dart';
 
@@ -77,22 +80,54 @@ Future<BackupPlaceKind?> askForPlace(
 /// Asks where the backup should go from now on, and goes there. True if it
 /// does.
 Future<bool> moveBackup(BuildContext context) async {
-  final kind = await askForPlace(
+  final texts = AppLocalizations.of(context);
+  final backup = context.services.backup;
+  final go = await showAppSheet<Future<bool> Function(BuildContext)>(
     context,
-    title: AppLocalizations.of(context).backupWhere,
+    title: texts.backupWhere,
+    children: (context) => [
+      Column(
+        children: [
+          // Signed in there already, so this needs no browser.
+          if (backup.isOn &&
+              backup.place == BackupPlaceKind.nextcloud &&
+              backup.failure != BackupFailure.placeGone)
+            AppRow(
+              title: texts.cloudFolderRow,
+              sub: shownPath(backup.folderThere),
+              icon: AppIcons.cloud,
+              height: 78,
+              onTap: () => Navigator.pop(context, moveInNextcloud),
+            ),
+          PlaceRows(
+            onPick: (kind) => Navigator.pop(
+              context,
+              (BuildContext context) => switch (kind) {
+                BackupPlaceKind.folder => pickBackupFolder(
+                  context,
+                  turnOn: true,
+                ),
+                BackupPlaceKind.nextcloud => signInToNextcloud(
+                  context,
+                  turnOn: true,
+                ),
+              },
+            ),
+          ),
+        ],
+      ),
+    ],
   );
-  if (!context.mounted) return false;
-  return switch (kind) {
-    null => false,
-    BackupPlaceKind.folder => pickBackupFolder(context, turnOn: true),
-    BackupPlaceKind.nextcloud => signInToNextcloud(context, turnOn: true),
-  };
+  return go != null && context.mounted && await go(context);
 }
 
-/// For a place that does not let the app in any more: the same one again. True
-/// if it does.
+/// For a place that does not let the app in any more: the same one again. Or
+/// for one in a Nextcloud whose folder can't be used: another one there. True
+/// if it can go on.
 Future<bool> pickPlaceAgain(BuildContext context) =>
     switch (context.services.backup.place) {
+      BackupPlaceKind.nextcloud when context.services.backup.needsFolderThere =>
+        moveInNextcloud(context),
       BackupPlaceKind.folder => pickBackupFolder(context, turnOn: true),
       BackupPlaceKind.nextcloud => signInToNextcloud(
         context,
